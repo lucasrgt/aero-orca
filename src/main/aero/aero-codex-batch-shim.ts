@@ -39,7 +39,12 @@ export async function codexRunsThroughBatchShim(input: {
     cwd: input.cwd,
     platform
   }).catch(() => null)
-  if (resolved === null || !WINDOWS_BATCH.test(resolved)) {
+  if (resolved === null) {
+    // The pane's shell may find one Orca's PATH can't (a profile adding a folder); only Git Bash,
+    // which never runs a bare name's batch file, is safe then.
+    return input.shell !== 'posix'
+  }
+  if (!WINDOWS_BATCH.test(resolved)) {
     return false
   }
   const stem = resolved.replace(WINDOWS_BATCH, '')

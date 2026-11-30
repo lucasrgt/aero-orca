@@ -50,6 +50,12 @@ describe('codexRunsThroughBatchShim', () => {
           cwd: bin,
           platform: 'win32'
         })
+      // Not found: PowerShell and cmd may still find a batch file through their own PATH.
+      expect([await check('powershell'), await check('posix'), await check('cmd')]).toEqual([
+        true,
+        false,
+        true
+      ])
       await writeFile(join(bin, 'codex.cmd'), '@echo off\r\n')
       expect([await check('powershell'), await check('posix'), await check('cmd')]).toEqual([
         true,
