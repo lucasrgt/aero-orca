@@ -52,7 +52,10 @@ export async function collectAeroImportDirectory(
   }
   const probe = await probeDirectory(root, directory)
   if (probe.status !== 'ok') {
-    snapshot.skipped.push({ path: destination, reason: probe.status })
+    snapshot.skipped.push({
+      path: destination,
+      reason: probe.status === 'skipped' ? probe.reason : 'Directory is missing'
+    })
     return
   }
   for (const entry of await readdir(directory, { withFileTypes: true })) {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   mkdir,
   mkdtemp,
@@ -9,13 +10,14 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { dirname, join, sep } from 'node:path'
+import { afterEach, expect, it, vi } from 'vitest'
 import { stageAeroImport } from './aero-import-stage'
 import { aeroImportPathsOverlap } from './aero-import-snapshot'
 
 const roots: string[] = []
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
@@ -79,7 +81,10 @@ it('refuses overlapping source/destination trees and never traverses source link
   const result = await stageAeroImport(source, parent)
   const receipt = JSON.parse(await readFile(result.receipt, 'utf8'))
   expect(receipt.skipped).toContainEqual(
-    expect.objectContaining({ path: join('source-profile', 'sessions'), reason: 'skipped' })
+    expect.objectContaining({
+      path: join('source-profile', 'sessions'),
+      reason: 'is a symbolic link; skipped'
+    })
   )
   expect(
     receipt.preservedFiles.some((file: { path: string }) => file.path.includes('secret'))
@@ -108,4 +113,62 @@ it('keeps confidential stores outside project mirrors', async () => {
   await expect(
     readdir(join(result.destination, 'projects', id, '.aerofortress'))
   ).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
+it('registers workspaces inside one repo as one project and keeps each workspace folder', async () => {
+  const { source, parent, project } = await fixture()
+  execFileSync('git', ['init', '-q', project])
+  const [api, web] = [join(project, 'api'), join(project, 'web')]
+  await Promise.all([mkdir(api), mkdir(web)])
+  await writeFile(
+    join(source, 'workspaces.json'),
+    JSON.stringify([
+      { id: 'api', root: api },
+      { id: 'web', root: web }
+    ])
+  )
+  const result = await stageAeroImport(source, parent)
+  const receipt = JSON.parse(await readFile(result.receipt, 'utf8'))
+  const catalog = JSON.parse(await readFile(join(result.destination, 'orca-data.json'), 'utf8'))
+  const top = execFileSync('git', ['-C', api, 'rev-parse', '--show-toplevel'], {
+    encoding: 'utf8'
+  }).trim()
+  expect(catalog.repos).toEqual([expect.objectContaining({ kind: 'git', path: top })])
+  expect(receipt.projects).toEqual([
+    expect.objectContaining({ repoId: catalog.repos[0].id, folder: await realpath(api) }),
+    expect.objectContaining({ repoId: catalog.repos[0].id, folder: await realpath(web) })
+  ])
+})
+
+it('reads the checkout marker upward when git cannot answer, as Orca does', async () => {
+  const { source, parent, project } = await fixture()
+  // Keep git from answering for a repository that might enclose the temp folder.
+  vi.stubEnv('GIT_CEILING_DIRECTORIES', dirname(project))
+  // A marker Orca's scan accepts (HEAD file, objects/, refs/) but git refuses (HEAD is garbage).
+  await Promise.all(
+    ['objects', 'refs'].map((name) => mkdir(join(project, '.git', name), { recursive: true }))
+  )
+  await writeFile(join(project, '.git', 'HEAD'), 'not a ref')
+  const sub = join(project, 'sub')
+  const loose = join(parent, '..', 'loose')
+  await Promise.all([mkdir(sub), mkdir(join(loose, '.git'), { recursive: true })])
+  await writeFile(
+    join(source, 'workspaces.json'),
+    JSON.stringify([
+      { id: 'sub', root: sub },
+      { id: 'loose', root: loose }
+    ])
+  )
+  const result = await stageAeroImport(source, parent)
+  const catalog = JSON.parse(await readFile(join(result.destination, 'orca-data.json'), 'utf8'))
+  const root = await realpath(project)
+  expect(catalog.repos).toEqual([
+    expect.objectContaining({
+      kind: 'git',
+      path: process.platform === 'win32' ? root.replaceAll(sep, '/') : root,
+      displayName: 'project'
+    }),
+    // An empty `.git` is invalid to Orca: the workspace stays a plain folder.
+    expect.objectContaining({ kind: 'folder', path: await realpath(loose) })
+  ])
 })
