@@ -1,3 +1,5 @@
+export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
+
 export type AeroKanbanPanelCard = {
   id: string
   title: string
@@ -21,6 +23,7 @@ export type AeroKanbanPanelCard = {
     assumptions: string[]
     acceptance: { given: string; when: string; then: string }[]
   }
+  attachments?: { name: string; path: string; kind: string; note: string }[]
   blockedBy?: string[]
   blocks?: string[]
   clarifications?: { id: string; question: string; answer: string; options: string[] }[]
@@ -51,6 +54,12 @@ export type AeroKanbanPanelApi = {
     story: string
     acceptance: { given: string; when: string; then: string }[]
   }) => Promise<AeroKanbanPanelSnapshot>
+  attachment: (
+    args: { path: string; board: string; card: string } & (
+      | { action: 'attach'; name: string; bytes: Uint8Array; note?: string }
+      | { action: 'detach'; attachmentPath: string }
+    )
+  ) => Promise<AeroKanbanPanelSnapshot>
   list: (args: { path: string }) => Promise<AeroKanbanPanelSnapshot>
   mutate: (args: {
     path: string

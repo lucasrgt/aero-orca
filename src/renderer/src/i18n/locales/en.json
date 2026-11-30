@@ -31470,7 +31470,12 @@
       "triageCheck5": "The build and test commands are known.",
       "triageCheck6": "There is one interpretation, and it is not an architecture or product decision.",
       "triageCheck7": "The blast radius and deploy impact are known.",
-      "triageCheck8": "A bug can get a regression test; other work passes."
+      "triageCheck8": "A bug can get a regression test; other work passes.",
+      "fileLimit": "Choose a file up to 16 MB.",
+      "attachmentFile": "Attachment · up to 16 MB",
+      "attachFile": "Attach file",
+      "detachFile": "Detach",
+      "detachKeepsFile": "Detaching removes the reference and keeps the stored file."
     }
   }
 }

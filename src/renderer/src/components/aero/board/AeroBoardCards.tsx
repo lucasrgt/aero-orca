@@ -11,6 +11,7 @@ import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroCardDossier } from './AeroCardDossier'
 import { AeroCardReadiness } from './AeroCardReadiness'
 import { AeroCardSpecEditor } from './AeroCardSpecEditor'
+import { AeroAttachments } from './AeroAttachments'
 
 export function AeroBoardCards({
   board,
@@ -73,6 +74,15 @@ export function AeroBoardCards({
                               .map((task) => `${task.done ? '✓' : '○'} ${task.title}`)
                               .join('\n')}
                           </p>
+                        )}
+                        {path && onChanged && (
+                          <AeroAttachments
+                            key={`${path}:${board.stem}:${card.id}:attachments`}
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
                         )}
                         {path && onChanged && (
                           <AeroCardSpecEditor
