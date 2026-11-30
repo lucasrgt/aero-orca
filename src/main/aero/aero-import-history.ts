@@ -9,8 +9,24 @@ import { inspectAeroSession } from '../../shared/aero/aero-session-continuity'
 import type { AeroIssue } from '../../shared/aero/aero-workspace-snapshot'
 
 const workspacesSchema = z.array(z.object({ id: z.string(), root: z.string() }))
-const identitySchema = z.object({ claudeSessionId: z.string(), claudeFresh: z.literal(false) })
+const identitySchema = z.object({
+  claudeSessionId: z.string(),
+  claudeFresh: z.literal(false),
+  title: z.string().optional()
+})
 type Index = Awaited<ReturnType<typeof indexAeroProviderTranscripts>>
+
+/** A staged Aero chat whose provider transcript Orca's own reader accepted. */
+export type AeroImportConversation = {
+  provider: 'claude' | 'codex'
+  providerSessionId: string
+  workspaceSourceId: string
+  workspaceRoot: string
+  title: string | null
+  transcriptPath: string
+  accountHome: { variable: 'CLAUDE_CONFIG_DIR' | 'CODEX_HOME'; path: string }
+  codexSessionsDirs: string[]
+}
 
 function accountRoot(name: string, fallback: string): string {
   const override = process.env[name]
@@ -20,8 +36,14 @@ function accountRoot(name: string, fallback: string): string {
 async function validateSession(
   raw: unknown,
   workspaces: Map<string, string>,
-  indexes: { claude: Index; codex: Index[]; codexRoots: string[] }
-) {
+  indexes: {
+    claude: Index
+    codex: Index[]
+    codexRoots: string[]
+    claudeHome: string
+    codexHome: string
+  }
+): Promise<{ status: string; nativeItems: number; conversation?: AeroImportConversation }> {
   const session = inspectAeroSession(raw, new Set(workspaces.keys()))
   const identity = identitySchema.safeParse(raw)
   if (
@@ -37,18 +59,35 @@ async function validateSession(
     session.provider === 'claude'
       ? (indexes.claude.found.get(id) ?? [])
       : indexes.codex.flatMap((index) => index.found.get(id) ?? [])
+  const workspaceRoot = workspaces.get(session.workspace) ?? ''
   for (const filePath of paths) {
     const prepared = await prepareLegacyTranscriptImport({
       agent: session.provider,
       sessionId: id,
       options: {
         filePath,
-        source: { providerSessionId: id, workspaceCwd: workspaces.get(session.workspace) ?? '' },
+        source: { providerSessionId: id, workspaceCwd: workspaceRoot },
         codexSessionsDirs: indexes.codexRoots
       }
     })
     if (prepared.ok && prepared.items.length) {
-      return { status: 'native-transcript-validated', nativeItems: prepared.items.length }
+      return {
+        status: 'native-transcript-validated',
+        nativeItems: prepared.items.length,
+        conversation: {
+          provider: session.provider,
+          providerSessionId: id,
+          workspaceSourceId: session.workspace,
+          workspaceRoot,
+          title: identity.data.title?.trim() || null,
+          transcriptPath: filePath,
+          accountHome:
+            session.provider === 'claude'
+              ? { variable: 'CLAUDE_CONFIG_DIR', path: indexes.claudeHome }
+              : { variable: 'CODEX_HOME', path: indexes.codexHome },
+          codexSessionsDirs: indexes.codexRoots
+        }
+      }
     }
   }
   return {
@@ -59,7 +98,8 @@ async function validateSession(
   }
 }
 
-export async function validateAeroImportHistory(directory: string) {
+/** Read-only: the report plus every conversation Orca's native reader accepted. */
+export async function collectAeroImportHistory(directory: string) {
   const root = await realpath(directory)
   const marker = await readGuardedFile(root, join(root, 'aero-migration-receipt.json'))
   if (
@@ -80,15 +120,15 @@ export async function validateAeroImportHistory(directory: string) {
       .parse(JSON.parse(registry.text))
       .map((workspace) => [workspace.id, workspace.root])
   )
-  const claude = await indexAeroProviderTranscripts(
-    join(accountRoot('CLAUDE_CONFIG_DIR', '.claude'), 'projects')
-  )
+  const claudeHome = accountRoot('CLAUDE_CONFIG_DIR', '.claude')
+  const claude = await indexAeroProviderTranscripts(join(claudeHome, 'projects'))
   const codexHome = accountRoot('CODEX_HOME', '.codex')
   const codexRoots = [join(codexHome, 'sessions'), join(codexHome, 'archived_sessions')]
   const codex = await Promise.all(codexRoots.map(indexAeroProviderTranscripts))
   const issues: AeroIssue[] = []
   const results: { file: string; status: string; nativeItems: number; providerResumed: false }[] =
     []
+  const conversations: AeroImportConversation[] = []
   for (const folder of ['sessions', 'sessions-archive', 'session-backups']) {
     for (const file of await listFiles(root, join(source, folder), '.json', true, issues)) {
       try {
@@ -96,15 +136,15 @@ export async function validateAeroImportHistory(directory: string) {
         if (read.status !== 'read') {
           throw new Error('Unreadable staged session')
         }
-        results.push({
-          file: relative(root, file),
-          ...(await validateSession(JSON.parse(read.text), workspaces, {
-            claude,
-            codex,
-            codexRoots
-          })),
-          providerResumed: false
-        })
+        const { conversation, ...result } = await validateSession(
+          JSON.parse(read.text),
+          workspaces,
+          { claude, codex, codexRoots, claudeHome, codexHome }
+        )
+        results.push({ file: relative(root, file), ...result, providerResumed: false })
+        if (conversation) {
+          conversations.push(conversation)
+        }
       } catch {
         results.push({
           file: relative(root, file),
@@ -115,7 +155,7 @@ export async function validateAeroImportHistory(directory: string) {
       }
     }
   }
-  return {
+  const report = {
     schema: 1,
     writes: 0,
     readyForCutover: false,
@@ -131,4 +171,5 @@ export async function validateAeroImportHistory(directory: string) {
       'Only uncompressed JSONL in environment/default account homes was searched; additional accounts and compressed transcripts require a separate check'
     ]
   }
+  return { report, conversations }
 }

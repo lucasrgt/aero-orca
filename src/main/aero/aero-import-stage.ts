@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/repository/repo-types'
@@ -46,9 +46,10 @@ export async function stageAeroImport(source: string, parent: string) {
     id: string
     sourceId: string
     name: string
-    metadataOnly: boolean
     externalStore: boolean
   }[] = []
+  // Native chats adopt only in a project whose path is the conversation's own folder.
+  const catalog: { id: string; root: string; kind: 'git' | 'folder' }[] = []
   for (const workspace of workspaces) {
     if (!isAbsolute(workspace.root)) {
       throw new Error('Source workspace roots must be absolute paths')
@@ -58,7 +59,6 @@ export async function stageAeroImport(source: string, parent: string) {
       id,
       sourceId: workspace.id,
       name: basename(workspace.root),
-      metadataOnly: true,
       externalStore: Boolean(workspace.store)
     })
     if (workspace.store) {
@@ -81,6 +81,11 @@ export async function stageAeroImport(source: string, parent: string) {
     if (aeroImportPathsOverlap(projectRoot, directory)) {
       throw new Error('The rehearsal parent must be outside every source project')
     }
+    const git = await stat(join(projectRoot, '.git')).then(
+      () => true,
+      () => false
+    )
+    catalog.push({ id, root: projectRoot, kind: git ? 'git' : 'folder' })
     for (const name of workspace.store ? ['.nya'] : ['.aerofortress', '.nya']) {
       await collectAeroImportDirectory(
         snapshot,
@@ -113,19 +118,14 @@ export async function stageAeroImport(source: string, parent: string) {
       await writeFile(target, captured.text, { flag: 'wx', mode: 0o600 })
     }
     const now = Date.now()
-    const repos: Repo[] = []
-    for (const project of projects) {
-      const path = join(destination, 'projects', project.id)
-      await mkdir(path, { recursive: true, mode: 0o700 })
-      repos.push({
-        id: project.id,
-        path,
-        displayName: project.name,
-        kind: 'folder',
-        badgeColor: '',
-        addedAt: now
-      })
-    }
+    const repos: Repo[] = catalog.map((entry) => ({
+      id: entry.id,
+      path: entry.root,
+      displayName: projects.find((project) => project.id === entry.id)?.name ?? entry.id,
+      kind: entry.kind,
+      badgeColor: '',
+      addedAt: now
+    }))
     await writeFile(
       join(destination, 'orca-data.json'),
       JSON.stringify(
@@ -156,8 +156,8 @@ export async function stageAeroImport(source: string, parent: string) {
             : 'unmapped'
       })),
       limitations: [
-        'Project mirrors contain migration metadata only; copy project code before trial work',
-        'Chat snapshots preserve Aero history; native adoption and provider continuation are pending',
+        'Projects point at the original folders so chats resume where they were written; project mirrors hold a preserved copy of migration metadata only',
+        'Chat snapshots preserve Aero history; native adoption runs when Orca opens this profile; provider continuation is verified separately',
         'Credentials, integrations, automations and unknown state are not activated',
         'Confidential stores remain outside project mirrors; native external-store routing is pending',
         'Source files were read individually and may represent different points in time'

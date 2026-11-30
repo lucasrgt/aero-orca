@@ -1,4 +1,13 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -37,9 +46,11 @@ it('stages a private separate profile and preserves data without enabling creden
   const receipt = JSON.parse(await readFile(result.receipt, 'utf8'))
   const catalog = JSON.parse(await readFile(join(result.destination, 'orca-data.json'), 'utf8'))
   expect(catalog.repos).toHaveLength(1)
-  expect(catalog.repos[0].path.startsWith(result.destination)).toBe(true)
+  // Chats adopt only where they were written, so the project is the original folder.
+  expect(catalog.repos[0]).toMatchObject({ path: await realpath(project), kind: 'folder' })
   expect(catalog.repos[0].id).toMatch(/^aero-[a-f0-9]{24}$/)
-  expect(await readFile(join(catalog.repos[0].path, '.aerofortress', 'README.md'), 'utf8')).toBe(
+  const mirror = join(result.destination, 'projects', catalog.repos[0].id)
+  expect(await readFile(join(mirror, '.aerofortress', 'README.md'), 'utf8')).toBe(
     'Project knowledge'
   )
   expect(await readdir(join(result.destination, 'source-profile'))).not.toContain(
@@ -93,5 +104,8 @@ it('keeps confidential stores outside project mirrors', async () => {
   expect(await readFile(join(result.destination, 'private-stores', id, 'README.md'), 'utf8')).toBe(
     'Confidential knowledge'
   )
-  expect(await readdir(join(result.destination, 'projects', id))).not.toContain('.aerofortress')
+  // A stored workspace keeps its knowledge in the private store, never in its project mirror.
+  await expect(
+    readdir(join(result.destination, 'projects', id, '.aerofortress'))
+  ).rejects.toMatchObject({ code: 'ENOENT' })
 })
