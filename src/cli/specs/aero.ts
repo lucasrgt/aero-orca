@@ -3,12 +3,23 @@ import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const AERO_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['aero', 'import', 'stage'],
+    summary: 'Stage Aero data into a new isolated rehearsal folder without changing the source',
+    usage: 'orca aero import stage --source <constellation> --directory <parent> [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'source', 'directory'],
+    notes: [
+      'Creates a new randomly named folder under the existing parent. Copies bounded text snapshots, workspace metadata and a native Orca project catalog. Credentials and automations are not activated.',
+      'This is a staging step, not cutover: project code, native chat adoption and verified provider continuation remain required. Consult aero-migration-receipt.json for coverage and skipped files.'
+    ]
+  },
+  {
     path: ['aero', 'inspect'],
     summary:
       'Report the AeroFortress artifacts (knowledge, boards, autopilot, routines) found in a repo',
-    usage: 'orca aero inspect [--path <repo>] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path'],
+    usage: 'orca aero inspect [--path <repo> | --profile <constellation>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'profile'],
     notes: [
+      '--profile inspects a personal constellation directory without writing: lists all top-level artifacts, unmapped data and session-continuity candidates. Outputs JSON without message bodies, credential contents or provider IDs. This is not a native import or verified resume.',
       'Read-only: reads .aerofortress/ and .nya/ and never writes. Works without a running Orca app.',
       '--path defaults to the current directory. Files that do not parse are listed as issues; one bad file never fails the whole read.'
     ],

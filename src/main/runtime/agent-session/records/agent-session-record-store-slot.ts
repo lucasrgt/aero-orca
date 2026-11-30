@@ -13,6 +13,7 @@ import type { JournalSqlDatabase } from '../../../native-chat/agent-session-jour
 import { openStructuredAgentSessionSqlJournalDatabase } from '../installation/structured-agent-session-journal-open'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { setAgentProcessChatReader } from '../../../memory/agent-process-registry'
+import { adoptStagedAeroConversations } from '../../../aero/aero-import-adoption'
 
 export type AgentSessionRecordStoreLocation = {
   stateDirectory: string
@@ -138,16 +139,21 @@ async function openRecordStore(
     closeFailedOpen: closeAgentSessionRecordStoreDatabase
   })
   try {
-    return {
+    const store = AgentSessionRecordStore.open({
       journalDatabase,
-      store: AgentSessionRecordStore.open({
-        journalDatabase,
-        records,
-        hostId: location.hostId,
-        legacySessionTabIds: location.legacySessionTabIds,
-        deletedChats: await readDeletedChats(journalDatabase)
-      })
-    }
+      records,
+      hostId: location.hostId,
+      legacySessionTabIds: location.legacySessionTabIds,
+      deletedChats: await readDeletedChats(journalDatabase)
+    })
+    // A staged Aero rehearsal adopts its chats before any reader can open them.
+    await adoptStagedAeroConversations({
+      stateDirectory: location.stateDirectory,
+      store,
+      journalDatabase,
+      logger: location.logger
+    })
+    return { journalDatabase, store }
   } catch (error) {
     await closeAgentSessionRecordStoreDatabase(journalDatabase)
     throw error
