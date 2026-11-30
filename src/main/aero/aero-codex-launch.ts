@@ -47,7 +47,7 @@ export async function aeroCodexThreadConfig(
   const hooksTaken =
     codexArgsHookKeys(launch.args).some(isHookEventKey) ||
     Object.keys(threadConfig).some(isHookEventKey)
-  const hooks = hooksTaken ? {} : aeroCodexHookThreadConfig(prepared.codexHooks)
+  const hooks = hooksTaken ? null : aeroCodexHookThreadConfig(prepared.codexHooks)
   const ownState = threadConfig['hooks.state']
   return {
     ...(serverTaken
@@ -57,8 +57,8 @@ export async function aeroCodexThreadConfig(
           [`${KNOWLEDGE_KEY}.args`]: prepared.server.args
         }),
     ...hooks,
-    ...(hooks['hooks.state'] && typeof ownState === 'object' && ownState !== null
-      ? { 'hooks.state': { ...ownState, ...(hooks['hooks.state'] as object) } }
+    ...(hooks && typeof ownState === 'object' && ownState !== null
+      ? { 'hooks.state': { ...ownState, ...hooks['hooks.state'] } }
       : {})
   }
 }

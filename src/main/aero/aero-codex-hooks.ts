@@ -55,7 +55,7 @@ export function aeroCodexHooks(launcher: string, platform: NodeJS.Platform): Aer
 /** The hooks as a Codex thread's `config` (dotted keys, as `thread/start` and `thread/resume` take). */
 export function aeroCodexHookThreadConfig(
   hooks: readonly AeroCodexHook[]
-): Record<string, unknown> {
+): Record<string, unknown> & { 'hooks.state': Record<string, { trusted_hash: string }> } {
   return {
     ...Object.fromEntries(
       hooks.map(({ event, command }) => [

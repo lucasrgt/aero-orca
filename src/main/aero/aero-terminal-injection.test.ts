@@ -105,11 +105,11 @@ describe('withAeroTerminalInjection', () => {
   it('does not add a Codex server that a -c override on the command already names', async () => {
     const command = await run('codex', 'codex -c \'mcp_servers.knowledge.url="http://x"\'')
     expect(command).not.toContain('mcp_servers.knowledge.command')
-    expect(command.endsWith('-c \'mcp_servers.knowledge.url="http://x"\'')).toBe(true)
+    expect(command?.endsWith('-c \'mcp_servers.knowledge.url="http://x"\'')).toBe(true)
   })
 
   it('gives Codex the server, then both hooks with their trust, before its own args', async () => {
-    const command = await run('codex', 'codex --model x')
+    const command = (await run('codex', 'codex --model x')) ?? ''
     expect(command.startsWith("codex '-c' 'mcp_servers.knowledge.command=")).toBe(true)
     const at = ['hooks.SessionStart=[{', 'hooks.UserPromptSubmit=[{', 'hooks.state={'].map(
       (override) => command.indexOf(`'-c' '${override}`)

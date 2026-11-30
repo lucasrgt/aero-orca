@@ -46,7 +46,7 @@ const SERVER = {
 
 async function threadConfigOf(
   launch: Launch,
-  { isAeroRepo = true, ownNames = [] as string[] } = {}
+  { isAeroRepo = true, ownNames = [] }: { isAeroRepo?: boolean; ownNames?: string[] } = {}
 ): Promise<Record<string, unknown> | undefined> {
   state.launch = launch
   state.isAeroRepo = isAeroRepo
@@ -72,12 +72,13 @@ describe('composeAeroCodexLaunch', () => {
   })
 
   it('keeps the hooks but adds no server when a knowledge server is already named', async () => {
-    for (const [launch, ownNames] of [
+    const cases: [Launch, string[]][] = [
       [{ args: [] }, ['knowledge']],
       [{ args: ['-c', 'mcp_servers.knowledge.url="http://x"'] }, []],
       [{ args: [], threadConfig: { 'mcp_servers.knowledge.url': 'http://x' } }, []]
-    ] as const) {
-      const config = await threadConfigOf(launch, { ownNames: [...ownNames] })
+    ]
+    for (const [launch, ownNames] of cases) {
+      const config = await threadConfigOf(launch, { ownNames })
       expect(config).not.toHaveProperty(['mcp_servers.knowledge.command'])
       expect(config).toHaveProperty(['hooks.SessionStart'])
     }
@@ -99,7 +100,7 @@ describe('composeAeroCodexLaunch', () => {
     })
     expect(config?.['hooks.state']).toEqual({
       '/h.json:stop:0:0': { enabled: false },
-      ...(HOOKS['hooks.state'] as object)
+      ...HOOKS['hooks.state']
     })
   })
 })
