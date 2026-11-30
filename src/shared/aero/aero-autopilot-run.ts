@@ -19,3 +19,14 @@ export type AeroAutopilotRunInput = {
   maxMinutes: number
   maxBudgetUsd: number
 }
+
+export type AeroAutopilotEvaluationInput = {
+  path: string
+  board: string
+  card: string
+  id: string
+  fingerprint: string
+  action: 'merge' | 'request_changes' | 'discard' | 'resume'
+  comment: string
+  waiveCi: boolean
+}

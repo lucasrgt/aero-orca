@@ -23,8 +23,13 @@ export function aeroAutopilotGitEnvironment(): NodeJS.ProcessEnv {
   }
 }
 
-export async function runAeroAutopilotGit(root: string, args: readonly string[]): Promise<string> {
+export async function runAeroAutopilotGit(
+  root: string,
+  args: readonly string[],
+  input?: string
+): Promise<string> {
   const result = await runProcess({
+    input,
     program: await resolveCliCommandAsync('git'),
     args: [
       '-C',

@@ -49,6 +49,8 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     card: input.card,
     branch,
     base_sha: base,
+    base_branch: policy.base_branch,
+    policy_text: context.policyText,
     started_at: context.startedAt,
     approval: input,
     repository: remote.repository,
@@ -101,7 +103,7 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     await assertHostIntegrity()
     await runAeroAutopilotGit(seed, ['remote', 'remove', 'origin'])
     await runAeroAutopilotGit(seed, [
-      ...aeroAutopilotGitHubCredentialArgs(),
+      ...(await aeroAutopilotGitHubCredentialArgs()),
       'fetch',
       remote.pushUrl,
       base
@@ -231,6 +233,8 @@ async function execute(context: RunContext, launcher: string, control: Control) 
       evidence: verification.gaps,
       verified_sha: head,
       base_sha: base,
+      base_branch: policy.base_branch,
+      policy_text: context.policyText,
       fully_proven: verification.fully_proven,
       criteria_proof: verification.criteria_proof.map((proof) => ({ ...proof, text: '' }))
     })

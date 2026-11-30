@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
-import { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import {
@@ -49,7 +49,10 @@ export async function prepareAeroAutopilotRun(
   ) {
     throw new Error('This card already has an active or interrupted Autopilot run')
   }
-  if (isAeroTomlTable(card.autopilot_run) && readString(card.autopilot_run, 'state') === 'review') {
+  if (
+    isAeroTomlTable(card.autopilot_run) &&
+    ['review', 'merged', 'discarded'].includes(readString(card.autopilot_run, 'state'))
+  ) {
     throw new Error('Review the existing Autopilot delivery before approving another run')
   }
   const reading = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
@@ -167,6 +170,8 @@ export async function prepareAeroAutopilotRun(
       state: 'starting',
       branch,
       base_sha: base,
+      base_branch: policy.base_branch,
+      policy_text: reading.text,
       started_at: startedAt,
       approval: input,
       repository: remote.repository,
@@ -206,7 +211,7 @@ export async function copyAeroAutopilotGitIdentity(source: string, seed: string)
   delete env.GIT_CONFIG_GLOBAL
   for (const field of ['user.name', 'user.email']) {
     const result = await runProcess({
-      program: resolveCliCommand('git'),
+      program: await resolveCliCommandAsync('git'),
       args: ['-C', source, 'config', '--get', field],
       env,
       timeoutMs: 30_000,

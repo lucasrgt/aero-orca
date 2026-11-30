@@ -31491,7 +31491,17 @@
       "proven": "Fully proven",
       "unproven": "Proof incomplete",
       "openDraft": "Open draft PR",
-      "needsApproval": "Needs approval"
+      "needsApproval": "Needs approval",
+      "evaluated": "Evaluation",
+      "evaluate": "Evaluate delivery",
+      "savedEvaluation": "Saved evaluation",
+      "resumeEvaluation": "Resume saved evaluation",
+      "reviewComment": "Review comment",
+      "localProof": "Use the recorded local proof instead of CI (comment required)",
+      "mergeExplanation": "Merge uses only the host-verified commit. Request changes closes the PR and adds your feedback to the next run. Discard closes the PR and keeps its history.",
+      "mergeVerified": "Merge verified commit",
+      "requestChanges": "Request changes",
+      "discard": "Discard delivery"
     }
   }
 }

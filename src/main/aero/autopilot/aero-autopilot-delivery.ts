@@ -1,16 +1,16 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { normalizeGitRemoteUrl } from '../../../shared/git/remotes/git-remote-identity'
 import { quoteStartupArg } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { z } from 'zod'
 
-export function aeroAutopilotGitHubCredentialArgs(): string[] {
+export async function aeroAutopilotGitHubCredentialArgs(): Promise<string[]> {
   return [
     '-c',
-    `credential.helper=!${quoteStartupArg(resolveCliCommand('gh'), 'posix')} auth git-credential`
+    `credential.helper=!${quoteStartupArg(await resolveCliCommandAsync('gh'), 'posix')} auth git-credential`
   ]
 }
 
@@ -68,7 +68,7 @@ export async function readAeroAutopilotRemoteRef(
 ): Promise<string | null> {
   const text = (
     await runAeroAutopilotGit(root, [
-      ...aeroAutopilotGitHubCredentialArgs(),
+      ...(await aeroAutopilotGitHubCredentialArgs()),
       'ls-remote',
       remote,
       ref
@@ -87,7 +87,7 @@ export async function readAeroAutopilotRemoteRef(
 
 async function github(root: string, args: string[]): Promise<string> {
   const result = await runProcess({
-    program: resolveCliCommand('gh'),
+    program: await resolveCliCommandAsync('gh'),
     args,
     cwd: root,
     env: { ...process.env, GH_PROMPT_DISABLED: '1' },
@@ -182,7 +182,7 @@ export async function publishAeroAutopilotDraft(input: {
     throw new Error('Autopilot never overwrites an existing remote branch')
   }
   await runAeroAutopilotGit(input.root, [
-    ...aeroAutopilotGitHubCredentialArgs(),
+    ...(await aeroAutopilotGitHubCredentialArgs()),
     'push',
     `--force-with-lease=refs/heads/${input.branch}:`,
     input.pushUrl,

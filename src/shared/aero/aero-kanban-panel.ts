@@ -1,4 +1,8 @@
-import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopilot-run'
+import type {
+  AeroAutopilotEvaluationInput,
+  AeroAutopilotRunInput,
+  AeroAutopilotRunState
+} from './aero-autopilot-run'
 
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
@@ -10,7 +14,14 @@ export type AeroKanbanPanelCard = {
   priority: string
   fingerprint?: string
   autopilotRun?: AeroAutopilotRunState
-  outcome?: { summary: string; pr: string; fullyProven: boolean; verifiedSha: string }
+  outcome?: {
+    summary: string
+    pr: string
+    fullyProven: boolean
+    verifiedSha: string
+    evaluation?: { action: string; comment?: string }
+    merge?: { state: string; commit: string }
+  }
   readiness?: {
     verdict: string
     score: number
@@ -49,6 +60,18 @@ export type AeroKanbanPanelSnapshot = {
 }
 
 export type AeroKanbanPanelApi = {
+  getEvaluationIntent: (args: {
+    path: string
+    board: string
+    card: string
+    id: string
+  }) => Promise<{
+    action: 'merge' | 'request_changes' | 'discard'
+    comment: string
+    waiveCi: boolean
+    state: string
+  } | null>
+  evaluateRun: (args: AeroAutopilotEvaluationInput) => Promise<AeroKanbanPanelSnapshot>
   approveAndRun: (args: AeroAutopilotRunInput) => Promise<AeroKanbanPanelSnapshot>
   stopRun: (args: { path: string; board: string; card: string }) => Promise<AeroKanbanPanelSnapshot>
   recoverRun: (args: {

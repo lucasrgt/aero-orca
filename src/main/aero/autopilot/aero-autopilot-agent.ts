@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
   aeroSessionStartContext,
   aeroPromptRecallContext
@@ -132,7 +132,7 @@ export async function runAeroAutopilotAgent(input: {
   ])
   await input.beforeStart([mcp], attachments)
   const result = await runAeroAutopilotContainedProcess({
-    program: resolveCliCommand('claude'),
+    program: await resolveCliCommandAsync('claude'),
     args: [
       '-p',
       '--output-format',
