@@ -12,6 +12,7 @@
 1 src/main/acp/text-task/acp-text-task.ts
 1 src/main/aero/aero-import-adoption.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
 1 src/main/aero/aero-import-history.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
+2 src/main/aero/autopilot/aero-autopilot-process.ts # phase shutdown: async native snapshots; cached addon capability inspection reads its binary once (independent reviewer approved)
 1 src/main/agent-hooks/first-work/first-work-generation-target.ts
 1 src/main/agent-hooks/installation/bare-shell-plugin-agent-presence.ts
 2 src/main/agent-hooks/installation/configuration/hooks-json-read.ts

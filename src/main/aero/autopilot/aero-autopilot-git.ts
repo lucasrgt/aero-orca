@@ -1,5 +1,6 @@
 import { devNull } from 'node:os'
 import { runProcess } from '@orca/process-host'
+import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
   normalizeAeroAutopilotTestPath,
   type AeroAutopilotTestFile
@@ -24,7 +25,7 @@ export function aeroAutopilotGitEnvironment(): NodeJS.ProcessEnv {
 
 export async function runAeroAutopilotGit(root: string, args: readonly string[]): Promise<string> {
   const result = await runProcess({
-    program: 'git',
+    program: await resolveCliCommandAsync('git'),
     args: [
       '-C',
       root,

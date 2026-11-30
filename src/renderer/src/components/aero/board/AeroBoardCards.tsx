@@ -12,6 +12,7 @@ import { AeroCardDossier } from './AeroCardDossier'
 import { AeroCardReadiness } from './AeroCardReadiness'
 import { AeroCardSpecEditor } from './AeroCardSpecEditor'
 import { AeroAttachments } from './AeroAttachments'
+import { AeroAutopilotControls } from './AeroAutopilotControls'
 
 export function AeroBoardCards({
   board,
@@ -52,6 +53,16 @@ export function AeroBoardCards({
                   <AccordionItem key={card.id} value={card.id}>
                     <AccordionTrigger>
                       <span className="min-w-0 break-words">{card.title || card.id}</span>
+                      {card.autopilotRun && (
+                        <Badge variant="secondary">{card.autopilotRun.state}</Badge>
+                      )}
+                      {!card.autopilotRun &&
+                        card.readiness?.verdict === 'ready' &&
+                        !card.readiness.stale && (
+                          <Badge variant="secondary">
+                            {t('aero.autopilot.needsApproval', 'Needs approval')}
+                          </Badge>
+                        )}
                     </AccordionTrigger>
                     <AccordionContent>
                       <div className="space-y-2">
@@ -102,6 +113,15 @@ export function AeroBoardCards({
                             onChanged={onChanged}
                           />
                         )}
+                        {path && onChanged ? (
+                          <AeroAutopilotControls
+                            key={`${path}:${board.stem}:${card.id}:autopilot`}
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
+                        ) : null}
                         {path && onChanged ? (
                           <AeroCardDossier
                             key={`${path}:${board.stem}:${card.id}`}

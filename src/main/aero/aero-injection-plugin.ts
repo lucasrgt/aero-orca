@@ -17,8 +17,12 @@ const MCP_FILE = 'mcp.json'
 export type AeroStdioServer = { type: 'stdio'; command: string; args: string[] }
 
 /** The `orca aero mcp` server, started the way each platform's launcher needs (a .cmd runs through cmd). */
-export function aeroKnowledgeServer(launcher: string, platform: NodeJS.Platform): AeroStdioServer {
-  const args = ['aero', 'mcp']
+export function aeroKnowledgeServer(
+  launcher: string,
+  platform: NodeJS.Platform,
+  extraArgs: readonly string[] = []
+): AeroStdioServer {
+  const args = ['aero', 'mcp', ...extraArgs]
   return platform === 'win32' && /\.(cmd|bat)$/i.test(launcher)
     ? { type: 'stdio', command: 'cmd', args: ['/c', launcher, ...args.map(cmdShimArgument)] }
     : { type: 'stdio', command: launcher, args }

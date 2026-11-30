@@ -1,12 +1,53 @@
-import { ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
 import { mutateAeroKanbanPanel, saveAeroKanbanSpecPanel } from '../aero/aero-kanban-mutation'
 import { triageAeroKanbanPanel } from '../aero/aero-kanban-triage'
 import { mutateAeroKanbanAttachment } from '../aero/aero-kanban-attachment'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
+import { recoverAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-recovery'
+import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
+import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
+import { z } from 'zod'
+import { isAbsolute } from 'node:path'
 
 export function registerAeroKanbanHandlers(store: Store): void {
+  ipcMain.handle('aeroKanban:recoverRun', async (_event, args: unknown) => {
+    const source = await recoverAeroAutopilotRun(
+      args,
+      (path) => resolveAuthorizedPath(path, store),
+      app.getPath('userData')
+    )
+    return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
+  })
+  ipcMain.handle('aeroKanban:approveAndRun', async (_event, args: unknown) => {
+    const userData = app.getPath('userData')
+    const launcher = thisAppOrcaCliLauncher(userData)
+    if (!launcher) {
+      throw new Error('The Orca CLI launcher is unavailable')
+    }
+    await startAeroAutopilotRun(
+      args,
+      (path) => resolveAuthorizedPath(path, store),
+      userData,
+      launcher
+    )
+    return readAeroKanbanPanel(z.object({ path: z.string() }).parse(args).path, (path) =>
+      resolveAuthorizedPath(path, store)
+    )
+  })
+  ipcMain.handle('aeroKanban:stopRun', async (_event, args: unknown) => {
+    const input = z
+      .strictObject({ path: z.string().refine(isAbsolute), board: z.string(), card: z.string() })
+      .parse(args)
+    const source = await resolveAuthorizedPath(
+      await resolveAeroKanbanRoot(await resolveAuthorizedPath(input.path, store)),
+      store
+    )
+    stopAeroAutopilotRun(source, input.board, input.card)
+    return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
+  })
   ipcMain.handle('aeroKanban:triage', (_event, args: unknown) =>
     triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
   )

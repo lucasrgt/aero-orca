@@ -28,6 +28,8 @@
     "../src/cli/aero/aero-nya-diff-collector.ts",
     "../src/cli/aero/aero-nya-judge-process.ts",
     "../src/cli/aero/aero-nya-scar-store.ts",
+    "../src/cli/aero/aero-agent-context.ts",
+    "../src/cli/aero/aero-knowledge-corpus.ts",
     "../src/cli/aero/aero-item-file-writer.ts",
     "../src/cli/aero/aero-kanban-temp-sweep.ts",
     "../src/cli/aero/aero-knowledge-lock.ts",

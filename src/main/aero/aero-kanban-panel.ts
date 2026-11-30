@@ -5,6 +5,8 @@ import { readString, readStrings, readTables } from '../../shared/aero/aero-kanb
 import { isAeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
+import { aeroAutopilotPanelFields } from './autopilot/aero-autopilot-approval'
+import { isAeroAutopilotRunActive } from './autopilot/aero-autopilot-run'
 
 export async function readAeroKanbanPanel(
   given: unknown,
@@ -32,6 +34,10 @@ export async function readAeroKanbanPanel(
         desc: readString(card, 'desc'),
         column: readString(card, 'column'),
         priority: readString(card, 'priority'),
+        ...aeroAutopilotPanelFields(
+          card,
+          isAeroAutopilotRunActive(root, stem, readString(card, 'id'))
+        ),
         ...(isAeroTomlTable(card.readiness)
           ? {
               readiness: {

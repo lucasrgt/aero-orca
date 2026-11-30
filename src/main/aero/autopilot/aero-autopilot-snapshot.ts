@@ -75,7 +75,8 @@ async function capture(paths: string[]): Promise<ControlSnapshot> {
 
 export async function takeAeroAutopilotSnapshot(
   root: string,
-  extraPaths: string[] = []
+  extraPaths: string[] = [],
+  options: { includeWorktreeState?: boolean } = {}
 ): Promise<ControlSnapshot> {
   const commonGiven = (await runAeroAutopilotGit(root, ['rev-parse', '--git-common-dir'])).trim()
   const common = await realpath(isAbsolute(commonGiven) ? commonGiven : resolve(root, commonGiven))
@@ -86,7 +87,10 @@ export async function takeAeroAutopilotSnapshot(
       join(root, '.git'),
       join(root, '.aerofortress', 'autopilot.toml'),
       join(root, '.nya'),
-      ...['index', 'HEAD', 'config.worktree'].map((path) => join(gitDirectory, path)),
+      ...(options.includeWorktreeState === false ? [] : ['index', 'HEAD']).map((path) =>
+        join(gitDirectory, path)
+      ),
+      join(gitDirectory, 'config.worktree'),
       ...extraPaths,
       ...['config', 'config.worktree', 'hooks', 'info', 'refs/replace', 'packed-refs'].map((path) =>
         join(common, path)

@@ -13,21 +13,29 @@ import { createAeroNyaTools } from './aero-nya-tools'
  * Serves AeroFortress's `knowledge` tools (the network, the Kanban boards, and Not You Again's recall,
  * remember and check) for the repo at `root` over stdio until the agent hangs up.
  */
-export async function serveAeroKnowledge(root: string, version: string): Promise<void> {
+export function createAeroKnowledgeMcpServer(
+  root: string,
+  version: string,
+  options: { readOnly?: boolean } = {}
+): Server {
   const knowledge = createAeroKnowledgeTools(root)
   const nya = createAeroNyaTools(root)
   const kanban = createAeroKanbanTools(root)
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
+  const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
       ...AERO_KNOWLEDGE_TOOLS,
       ...AERO_KANBAN_BOARD_TOOLS,
       ...AERO_KANBAN_CARD_TOOLS,
       ...AERO_NYA_TOOLS
-    ]
+    ].filter((tool) => !options.readOnly || allowed.has(tool.name))
   }))
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     try {
+      if (options.readOnly && !allowed.has(params.name)) {
+        throw new Error('This Autopilot knowledge server is read-only')
+      }
       const args = params.arguments ?? {}
       const provider = nya.handles(params.name)
         ? nya
@@ -41,6 +49,15 @@ export async function serveAeroKnowledge(root: string, version: string): Promise
       return { content: [{ type: 'text', text: `erro: ${reason}` }], isError: true }
     }
   })
+  return server
+}
+
+export async function serveAeroKnowledge(
+  root: string,
+  version: string,
+  options: { readOnly?: boolean } = {}
+): Promise<void> {
+  const server = createAeroKnowledgeMcpServer(root, version, options)
   const closed = new Promise<void>((resolve) => {
     server.onclose = resolve
   })
