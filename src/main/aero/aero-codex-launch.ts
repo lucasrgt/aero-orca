@@ -1,6 +1,7 @@
 import type { CodexStructuredLaunch } from '../codex/structured/session-lifecycle/codex-structured-session-state'
 import {
   codexArgsHookKeys,
+  codexArgsHookStateTable,
   codexArgsMcpServerNames
 } from '../codex/structured/launch/codex-structured-launch-args'
 import { agentOwnMcpServerNames } from '../mcp-servers/agent-own-mcp-server-names'
@@ -24,6 +25,9 @@ const isHookEventKey = (key: string): boolean =>
  * app-server is not split by it: the `knowledge` server unless the user's config, the launch's
  * `-c` overrides or the host list already name one, and the two hooks with their trust unless the
  * launch sets hooks of its own (both would be the session-flags layer's first of their event).
+ * Codex merges a thread's `config` into the same session-flags layer as the launch's `-c`
+ * overrides, where a later `hooks.state` table replaces the earlier one, so ours carries every
+ * entry the launch's table holds (Orca's own hooks-off ones, a user's) and the thread's own.
  * Codex gives each hook the thread's own folder, so the pack and recall are that repo's.
  */
 export async function aeroCodexThreadConfig(
@@ -56,9 +60,15 @@ export async function aeroCodexThreadConfig(
           [`${KNOWLEDGE_KEY}.command`]: prepared.server.command,
           [`${KNOWLEDGE_KEY}.args`]: prepared.server.args
         }),
-    ...hooks,
-    ...(hooks && typeof ownState === 'object' && ownState !== null
-      ? { 'hooks.state': { ...ownState, ...hooks['hooks.state'] } }
+    ...(hooks
+      ? {
+          ...hooks,
+          'hooks.state': {
+            ...codexArgsHookStateTable(launch.args),
+            ...(typeof ownState === 'object' && ownState !== null ? ownState : {}),
+            ...hooks['hooks.state']
+          }
+        }
       : {})
   }
 }

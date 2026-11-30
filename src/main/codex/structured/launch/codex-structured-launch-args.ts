@@ -139,12 +139,10 @@ export function codexArgsMcpServerNames(tokens: readonly string[]): string[] {
   return [...names]
 }
 
-/**
- * The keys of the `-c`/`--config` overrides that set hooks (`hooks`, `hooks.state`,
- * `hooks.SessionStart`, …), trimmed, as Codex reads an override's key: before the first `=`.
- */
-export function codexArgsHookKeys(tokens: readonly string[]): string[] {
-  const keys: string[] = []
+/** Each `-c`/`--config` override up to `--`, split as Codex reads one: the trimmed key before the
+ *  first `=`, then the value. */
+function configOverrides(tokens: readonly string[]): { key: string; value: string }[] {
+  const overrides: { key: string; value: string }[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!
     if (token === '--') {
@@ -154,14 +152,43 @@ export function codexArgsHookKeys(tokens: readonly string[]): string[] {
     if (option !== '-c' && option !== '--config') {
       continue
     }
-    const value = (inlineValue(token, option) ?? tokens[++index] ?? '').replace(/^=(?=.*=)/, '')
-    const equals = value.indexOf('=')
-    const key = equals === -1 ? '' : value.slice(0, equals).trim()
-    if (key.split('.')[0] === 'hooks') {
-      keys.push(key)
+    const override = (inlineValue(token, option) ?? tokens[++index] ?? '').replace(/^=(?=.*=)/, '')
+    const equals = override.indexOf('=')
+    if (equals !== -1) {
+      overrides.push({
+        key: override.slice(0, equals).trim(),
+        value: override.slice(equals + 1).trim()
+      })
     }
   }
-  return keys
+  return overrides
+}
+
+/**
+ * The keys of the `-c`/`--config` overrides that set hooks (`hooks`, `hooks.state`,
+ * `hooks.SessionStart`, …), trimmed, as Codex reads an override's key: before the first `=`.
+ */
+export function codexArgsHookKeys(tokens: readonly string[]): string[] {
+  return configOverrides(tokens)
+    .map(({ key }) => key)
+    .filter((key) => key.split('.')[0] === 'hooks')
+}
+
+/**
+ * The `hooks.state` table the overrides leave (each `-c hooks.state={…}` replaces the one before,
+ * as Codex applies them in order); empty when none sets one or the last is not a TOML table.
+ */
+export function codexArgsHookStateTable(tokens: readonly string[]): Record<string, unknown> {
+  const last = configOverrides(tokens).findLast(({ key }) => key === 'hooks.state')
+  if (!last) {
+    return {}
+  }
+  try {
+    const table = parseToml(`state = ${last.value}`).state
+    return typeof table === 'object' && table !== null && !Array.isArray(table) ? { ...table } : {}
+  } catch {
+    return {}
+  }
 }
 
 function configMcpServerNames(override: string): { names: string[]; table: boolean } {

@@ -84,13 +84,31 @@ describe('composeAeroCodexLaunch', () => {
     }
   })
 
-  it("adds no hooks when the launch sets hook events, but trusts beside Orca's hooks-off state", async () => {
-    const own = await threadConfigOf({ args: ['-c', 'hooks.SessionStart=[]'] })
-    expect(own).toEqual(SERVER)
+  it('adds no hooks when the launch sets hook events of its own', async () => {
+    for (const own of ['hooks.SessionStart=[]', 'hooks.state."/h.json:stop:0:0".enabled=false']) {
+      expect(await threadConfigOf({ args: ['-c', own] })).toEqual(SERVER)
+    }
+  })
+
+  it("keeps Orca's hooks-off entries, which the thread's hooks.state table replaces otherwise", async () => {
     const hooksOff = await threadConfigOf({
-      args: ['-c', 'hooks.state={"/h.json:stop:0:0"={enabled=false}}']
+      args: [
+        '-c',
+        'hooks.state={"/old.json:stop:0:0"={enabled=false}}',
+        '-c',
+        'hooks.state={"C:\\\\Users\\\\a\\\\.codex\\\\hooks.json:stop:0:0"={enabled=false}}',
+        'app-server'
+      ]
     })
-    expect(hooksOff).toEqual({ ...SERVER, ...HOOKS })
+    expect(hooksOff).toEqual({
+      ...SERVER,
+      ...HOOKS,
+      // Only the last table: Codex drops the earlier one too.
+      'hooks.state': {
+        'C:\\Users\\a\\.codex\\hooks.json:stop:0:0': { enabled: false },
+        ...HOOKS['hooks.state']
+      }
+    })
   })
 
   it("merges the hooks' trust into a thread's own hook state", async () => {
