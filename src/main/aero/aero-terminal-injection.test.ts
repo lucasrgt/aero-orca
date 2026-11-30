@@ -11,13 +11,17 @@ const state = vi.hoisted(() => {
 })
 
 vi.mock('./aero-agent-repo', () => ({ hasAeroAgentData: async () => true }))
-vi.mock('./aero-agent-injection', () => ({
-  prepareAeroAgentInjection: async () => ({
-    pluginDir: '/ud/aero-agent-injection',
-    mcpConfigPath: '/ud/aero-agent-injection/mcp.json',
-    server: { type: 'stdio', command: '/bin/orca', args: ['aero', 'mcp'] }
-  })
-}))
+vi.mock('./aero-agent-injection', async () => {
+  const { aeroCodexHooks } = await import('./aero-codex-hooks')
+  return {
+    prepareAeroAgentInjection: async () => ({
+      pluginDir: '/ud/aero-agent-injection',
+      mcpConfigPath: '/ud/aero-agent-injection/mcp.json',
+      server: { type: 'stdio', command: '/bin/orca', args: ['aero', 'mcp'] },
+      codexHooks: aeroCodexHooks('/bin/orca', 'linux')
+    })
+  }
+})
 vi.mock('../claude/cli-capabilities/claude-cli-flag-support', () => ({
   CLAUDE_CLI_FLAG_PROBE_BUDGET_MS: 1_500,
   CLAUDE_PLUGIN_DIR_FLAG: { option: '--plugin-dir', firstVersion: '2.0.25' },
@@ -43,8 +47,13 @@ const base = {
   isLocalFreshLaunch: true
 }
 
-function run(launchAgent: 'claude' | 'codex', command: string, env: Record<string, string> = {}) {
-  return withAeroTerminalInjection({ ...base, launchAgent, command, env })
+function run(
+  launchAgent: 'claude' | 'codex',
+  command: string,
+  env: Record<string, string> = {},
+  shell: 'posix' | 'powershell' | 'cmd' = 'posix'
+) {
+  return withAeroTerminalInjection({ ...base, launchAgent, command, env, shell })
 }
 
 describe('withAeroTerminalInjection', () => {
@@ -88,13 +97,40 @@ describe('withAeroTerminalInjection', () => {
     expect(command).toContain('--plugin-dir')
     expect(command).not.toContain('--mcp-config')
     state.ownNames = ['knowledge']
-    expect(await run('codex', 'codex')).toBe('codex')
+    const codex = await run('codex', 'codex')
+    expect(codex).not.toContain('mcp_servers.knowledge')
+    expect(codex).toContain('hooks.SessionStart=')
   })
 
   it('does not add a Codex server that a -c override on the command already names', async () => {
-    expect(await run('codex', 'codex -c \'mcp_servers.knowledge.url="http://x"\'')).toBe(
-      'codex -c \'mcp_servers.knowledge.url="http://x"\''
+    const command = await run('codex', 'codex -c \'mcp_servers.knowledge.url="http://x"\'')
+    expect(command).not.toContain('mcp_servers.knowledge.command')
+    expect(command.endsWith('-c \'mcp_servers.knowledge.url="http://x"\'')).toBe(true)
+  })
+
+  it('gives Codex the server, then both hooks with their trust, before its own args', async () => {
+    const command = await run('codex', 'codex --model x')
+    expect(command.startsWith("codex '-c' 'mcp_servers.knowledge.command=")).toBe(true)
+    const at = ['hooks.SessionStart=[{', 'hooks.UserPromptSubmit=[{', 'hooks.state={'].map(
+      (override) => command.indexOf(`'-c' '${override}`)
     )
+    expect(at.every((index) => index > command.indexOf('mcp_servers.knowledge.args'))).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(command.endsWith(' --model x')).toBe(true)
+  })
+
+  it('adds no Codex hooks to a command that sets hooks of its own', async () => {
+    for (const own of ["-c 'hooks.state={}'", "--config='hooks.SessionStart=[]'"]) {
+      const command = await run('codex', `codex ${own}`)
+      expect(command).toContain('mcp_servers.knowledge.command')
+      expect(command).not.toContain('hooks.SessionStart=[{')
+    }
+  })
+
+  it('adds the server but no hooks to a Codex in cmd, whose quoting keeps carets', async () => {
+    const command = await run('codex', 'codex', {}, 'cmd')
+    expect(command).toContain('mcp_servers.knowledge.command')
+    expect(command).not.toContain('hooks.')
   })
 
   it('rewrites the agent command a setup script runs from its variable, not the script', async () => {

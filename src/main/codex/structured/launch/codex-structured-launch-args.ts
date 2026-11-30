@@ -139,6 +139,31 @@ export function codexArgsMcpServerNames(tokens: readonly string[]): string[] {
   return [...names]
 }
 
+/**
+ * The keys of the `-c`/`--config` overrides that set hooks (`hooks`, `hooks.state`,
+ * `hooks.SessionStart`, …), trimmed, as Codex reads an override's key: before the first `=`.
+ */
+export function codexArgsHookKeys(tokens: readonly string[]): string[] {
+  const keys: string[] = []
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]!
+    if (token === '--') {
+      break
+    }
+    const option = optionName(token)
+    if (option !== '-c' && option !== '--config') {
+      continue
+    }
+    const value = (inlineValue(token, option) ?? tokens[++index] ?? '').replace(/^=(?=.*=)/, '')
+    const equals = value.indexOf('=')
+    const key = equals === -1 ? '' : value.slice(0, equals).trim()
+    if (key.split('.')[0] === 'hooks') {
+      keys.push(key)
+    }
+  }
+  return keys
+}
+
 function configMcpServerNames(override: string): { names: string[]; table: boolean } {
   // As Codex reads an override: the key before the first `=`, trimmed, split on `.` with no
   // unquoting, so `"github"` names a server spelled with its quotes.

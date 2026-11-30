@@ -16,6 +16,7 @@ import {
   type StructuredAgentLaunchResolver
 } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { hasAeroAgentData } from './aero-agent-repo'
+import { aeroCodexHooks, type AeroCodexHook } from './aero-codex-hooks'
 import {
   AERO_KNOWLEDGE_SERVER_NAME,
   aeroKnowledgeServer,
@@ -24,12 +25,16 @@ import {
   type AeroStdioServer
 } from './aero-injection-plugin'
 
-export type PreparedAeroInjection = AeroInjectionPlugin & { server: AeroStdioServer }
+export type PreparedAeroInjection = AeroInjectionPlugin & {
+  server: AeroStdioServer
+  /** The plugin's two hooks as Codex takes them: session flags, not a plugin folder. */
+  codexHooks: AeroCodexHook[]
+}
 
 /**
- * The generated plugin and the `knowledge` server for this host; null without an `orca` launcher or
- * app environment. The caller has already found AeroFortress data. Injection never stops an agent
- * starting.
+ * The generated plugin, the `knowledge` server and the Codex hooks for this host; null without an
+ * `orca` launcher or app environment. The caller has already found AeroFortress data. Injection
+ * never stops an agent starting.
  */
 export async function prepareAeroAgentInjection(): Promise<PreparedAeroInjection | null> {
   if (!hasAppEnvironment()) {
@@ -48,7 +53,11 @@ export async function prepareAeroAgentInjection(): Promise<PreparedAeroInjection
       return null
     }
     const plugin = await writeAeroInjectionPlugin(userDataPath, launcher)
-    return { ...plugin, server: aeroKnowledgeServer(launcher, process.platform) }
+    return {
+      ...plugin,
+      server: aeroKnowledgeServer(launcher, process.platform),
+      codexHooks: aeroCodexHooks(launcher, process.platform)
+    }
   } catch (error) {
     console.warn('[aero] agent injection could not be prepared; the agent starts without it', error)
     return null

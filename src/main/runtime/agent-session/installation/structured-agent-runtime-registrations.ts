@@ -3,6 +3,7 @@ import { resolveNativeChatVisualsSkillLocation } from '../../../native-chat/conv
 import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { composeAeroClaudeLaunch } from '../../../aero/aero-agent-injection'
+import { composeAeroCodexLaunch } from '../../../aero/aero-codex-launch'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
@@ -72,7 +73,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
       skillRoots: codexAtRestSkillRoots(deps)
     }),
     resolveLaunch: withSupportedCodexCli(
-      composeStructuredLaunch(
+      composeAeroCodexLaunch(
         CODEX_STRUCTURED_AGENT,
         structuredAgentLaunchSources(context),
         codexStructuredLaunchPart({

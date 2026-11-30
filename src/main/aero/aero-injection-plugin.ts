@@ -10,7 +10,8 @@ import { cmdShimArgument } from '../bots/bot-tools-claude'
 /** Same name as AeroFortress gives its server, so the tools are `mcp__knowledge__*` there and here. */
 export const AERO_KNOWLEDGE_SERVER_NAME = 'knowledge'
 const PLUGIN_NAME = 'aero-agent-injection'
-const HOOK_TIMEOUT_SECONDS = 20
+/** Seconds an agent waits for one of the hooks: a pack or a recall, never a long job. */
+export const AERO_HOOK_TIMEOUT_SECONDS = 20
 const MCP_FILE = 'mcp.json'
 
 export type AeroStdioServer = { type: 'stdio'; command: string; args: string[] }
@@ -23,10 +24,15 @@ export function aeroKnowledgeServer(launcher: string, platform: NodeJS.Platform)
     : { type: 'stdio', command: launcher, args }
 }
 
-// Windows hooks run in Git Bash or, without it, PowerShell, so the command must parse in both: a bare
-// forward-slash path where the path allows it, else the encoded PowerShell launcher (as upstream's
-// managed hooks do). The bash form with a quoted path is a syntax error in PowerShell.
-function hookCommand(launcher: string, platform: NodeJS.Platform, subcommand: string): string {
+// Windows hooks run in Git Bash or, without it, PowerShell (Claude Code), or in PowerShell or cmd
+// (Codex), so the command must parse in all three: a bare forward-slash path where the path allows
+// it, else the encoded PowerShell launcher (as upstream's managed hooks do). The bash form with a
+// quoted path is a syntax error in PowerShell.
+export function aeroHookCommand(
+  launcher: string,
+  platform: NodeJS.Platform,
+  subcommand: string
+): string {
   if (platform !== 'win32') {
     return `${quoteStartupArg(launcher, 'posix')} aero hook ${subcommand}`
   }
@@ -48,8 +54,8 @@ export function aeroInjectionPluginFiles(
       hooks: [
         {
           type: 'command',
-          command: hookCommand(launcher, platform, subcommand),
-          timeout: HOOK_TIMEOUT_SECONDS
+          command: aeroHookCommand(launcher, platform, subcommand),
+          timeout: AERO_HOOK_TIMEOUT_SECONDS
         }
       ]
     }
