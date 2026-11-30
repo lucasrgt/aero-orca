@@ -18,6 +18,8 @@ function useVerdictLabel(): (verdict: string) => string {
         return t('aero.kanban.verdictClarify', 'Needs clarification')
       case 'human':
         return t('aero.kanban.verdictHuman', 'Needs a human')
+      case 'split':
+        return t('aero.kanban.verdictSplit', 'Split into smaller cards')
       default:
         return verdict
     }

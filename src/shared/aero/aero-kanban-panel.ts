@@ -17,6 +17,8 @@ export type AeroKanbanPanelCard = {
     story: string
     refinedAt: string
     edited: boolean
+    /** The technical decisions the triage made itself; a run follows them. */
+    assumptions: string[]
     acceptance: { given: string; when: string; then: string }[]
   }
   blockedBy?: string[]

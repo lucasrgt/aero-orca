@@ -11,6 +11,19 @@ type Criterion = { id: string; given: string; when: string; then: string }
 type Draft = { story: string; acceptance: Criterion[] }
 const MAX_CRITERIA = 6
 
+/** A stable key per shown criterion, also when a spec repeats the same criterion. */
+function keyedCriteria(
+  list: readonly { given: string; when: string; then: string }[]
+): { given: string; when: string; then: string; key: string }[] {
+  const seen = new Map<string, number>()
+  return list.map((criterion) => {
+    const text = JSON.stringify([criterion.given, criterion.when, criterion['then']])
+    const count = (seen.get(text) ?? 0) + 1
+    seen.set(text, count)
+    return { ...criterion, key: `${text}#${count}` }
+  })
+}
+
 export function AeroCardSpecEditor({
   path,
   board,
@@ -74,8 +87,10 @@ export function AeroCardSpecEditor({
         acceptance: draft.acceptance.map(({ id: _id, ...criterion }) => criterion)
       })
       if (alive.current) {
-        setOpen(false)
         await onChanged()
+      }
+      if (alive.current) {
+        setOpen(false)
       }
     } catch (reason) {
       if (alive.current) {
@@ -124,16 +139,27 @@ export function AeroCardSpecEditor({
       {card.spec?.story && (
         <p className="whitespace-pre-wrap break-words text-sm">{card.spec.story}</p>
       )}
-      {card.spec?.acceptance.map((criterion, index) => (
-        <p
-          key={`${criterion.given}:${criterion.when}:${criterion.then}`}
-          className="whitespace-pre-wrap break-words text-xs"
-        >
+      {keyedCriteria(card.spec?.acceptance ?? []).map((criterion, index) => (
+        <p key={criterion.key} className="whitespace-pre-wrap break-words text-xs">
           {t('aero.kanban.criterionNumber', 'Criterion {{number}}', { number: index + 1 })}:{' '}
           {t('aero.kanban.given', 'Given')} {criterion.given}, {t('aero.kanban.when', 'when')}{' '}
           {criterion.when}, {t('aero.kanban.then', 'then')} {criterion.then}
         </p>
       ))}
+      {card.spec && card.spec.assumptions.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium">
+            {t('aero.kanban.assumptions', 'Decided by the triage (a run follows these)')}
+          </p>
+          <ul className="list-disc space-y-1 pl-4 text-xs">
+            {card.spec.assumptions.map((assumption) => (
+              <li key={assumption} className="break-words">
+                {assumption}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <Dialog
         open={open}
         onOpenChange={(next) => {

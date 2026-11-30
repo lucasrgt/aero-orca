@@ -26858,6 +26858,8 @@
       "verdictPlanGate": "Pronto com aprovação do plano",
       "verdictClarify": "Precisa de esclarecimento",
       "verdictHuman": "Precisa de uma pessoa",
+      "verdictSplit": "Dividido em cards menores",
+      "assumptions": "Decidido pela triagem (uma execução segue isto)",
       "triage": "Triar",
       "triageAgain": "Triar de novo",
       "triaging": "Triando…",

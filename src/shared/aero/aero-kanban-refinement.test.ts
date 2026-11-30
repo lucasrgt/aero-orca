@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseAeroKanbanDocument } from './aero-kanban-document'
+import { parseAeroKanbanDocument, type AeroKanbanDocument } from './aero-kanban-document'
 import {
   aeroKanbanVerdict,
   applyAeroKanbanTriage,
@@ -19,6 +19,7 @@ import {
 } from './aero-toml-document-writer'
 
 const STAMP = '2026-11-29T12:00:00.123+00:00'
+const BLOCKED = [true, false, true, true, true, true, true, true]
 const fixture = (name: string): string =>
   readFileSync(join(import.meta.dirname, '__fixtures__', name), 'utf8')
 
@@ -32,13 +33,21 @@ function tableOf(value: unknown): AeroTomlTable {
 function answer(overrides: Partial<AeroKanbanTriageAnswer> = {}): AeroKanbanTriageAnswer {
   return {
     checks: Array.from({ length: 8 }, () => true),
+    assumptions: [],
     questions: [],
+    split: [],
     story: 'As a user, I want the export, so that I can share it.',
     acceptance: [{ given: 'a board', when: 'I export it', then: 'a file is written' }],
     risk: 'low',
     estimateMin: 30,
     ...overrides
   }
+}
+
+function boardWith(...cards: AeroTomlTable[]): AeroKanbanDocument {
+  const document = parseAeroKanbanDocument('name = "work"\ncard = []\n', 'work')
+  document.tree.card = cards
+  return document
 }
 
 function freshCard(): AeroTomlTable {
@@ -64,7 +73,7 @@ describe('the readiness verdict', () => {
 })
 
 describe('a triage stored on a card', () => {
-  it('writes the computed readiness, the proposal and the questions, bound to the judged text', () => {
+  it('asks only askable product questions, with options, bound to the judged text', () => {
     const card = freshCard()
     card.readiness_error = {
       error: 'timed out',
@@ -75,10 +84,17 @@ describe('a triage stored on a card', () => {
     }
     const judged = aeroKanbanCardTextHash(card)
     applyAeroKanbanTriage(
-      card,
+      boardWith(card),
+      'export-1',
       answer({
-        checks: [true, false, true, true, true, true, true, true],
-        questions: ['  Which   format? ', 'Which format?', 'Where?', 'Who?', 'When?']
+        checks: BLOCKED,
+        assumptions: ['Use the existing  export folder.', 'use the existing export folder.'],
+        questions: [
+          { question: '  Which   format? ', options: ['CSV', 'JSON', 'csv', ' '], recommended: 2 },
+          { question: 'Open-ended?', options: [] },
+          { question: 'Who?', options: ['Me', 'You'], recommended: 9 },
+          { question: 'Third?', options: ['A', 'B'], recommended: 1 }
+        ]
       }),
       judged,
       STAMP,
@@ -87,33 +103,73 @@ describe('a triage stored on a card', () => {
     expect(card.readiness).toEqual({
       verdict: 'needs-clarification',
       score: 7n,
-      checks: [true, false, true, true, true, true, true, true],
-      // as in Aero: the first three questions are kept, then a repeat in other spacing is dropped
-      missing_questions: ['Which   format?', 'Where?'],
+      checks: BLOCKED,
+      missing_questions: ['Which format?', 'Who?'],
       risk: 'low',
       estimate_min: 30n,
       triaged_at: STAMP,
       text_hash: judged
     })
+    expect(readTables(card, 'clarifications')).toEqual([
+      expect.objectContaining({
+        question: 'Which format?',
+        options: ['CSV', 'JSON'],
+        recommended: 0n
+      }),
+      expect.objectContaining({ question: 'Who?', options: ['Me', 'You'], recommended: 0n })
+    ])
     expect(card.spec).toEqual({
       story: 'As a user, I want the export, so that I can share it.',
       refined_at: STAMP,
       text_hash: judged,
+      assumptions: ['Use the existing export folder.', 'Open-ended?', 'Third? -> B'],
       acceptance: [{ given: 'a board', when: 'I export it', then: 'a file is written' }]
     })
-    expect(
-      readTables(card, 'clarifications').map((entry) => readString(entry, 'question'))
-    ).toEqual(['Which   format?', 'Where?'])
     expect(card.readiness_error).toBeUndefined()
     expect(card.touched).toBe('old')
     // the proposal is not card text, so storing it does not make the very same triage stale
     expect(aeroKanbanCardTextHash(card)).toBe(judged)
   })
 
-  it('keeps answered questions and a re-asked open question, and never asks an answered one again', () => {
+  it('turns questions into assumptions when no blocker failed, and a blocker with nothing to ask into human', () => {
+    const passing = freshCard()
+    applyAeroKanbanTriage(
+      boardWith(passing),
+      'export-1',
+      answer({
+        questions: [{ question: 'Which format?', options: ['CSV', 'JSON'], recommended: 1 }]
+      }),
+      'hash',
+      STAMP
+    )
+    expect(tableOf(passing.readiness).verdict).toBe('ready')
+    expect(passing.clarifications).toBeUndefined()
+    expect(tableOf(passing.spec).assumptions).toEqual(['Which format? -> JSON'])
+
+    const blocked = freshCard()
+    applyAeroKanbanTriage(
+      boardWith(blocked),
+      'export-1',
+      answer({ checks: BLOCKED, questions: [{ question: 'What is missing?', options: [] }] }),
+      'hash',
+      STAMP
+    )
+    expect(tableOf(blocked.readiness)).toMatchObject({ verdict: 'human', missing_questions: [] })
+  })
+
+  it('keeps answered questions and a re-asked open one, never asks an answered one again', () => {
     const card = freshCard()
     card.clarifications = [
-      { id: 'qold', question: 'Where?', answer: '', asked_at: 'then', answered_at: '', via: '' },
+      {
+        id: 'qold',
+        question: 'Where?',
+        answer: '',
+        asked_at: 'then',
+        answered_at: '',
+        via: '',
+        options: ['A', 'B'],
+        tr: { lang: 'pt', question: 'Onde?', options: ['A', 'B'] }
+      },
       {
         id: 'qdone',
         question: 'Which format?',
@@ -125,10 +181,15 @@ describe('a triage stored on a card', () => {
       { id: 'qgone', question: 'Obsolete?', answer: '', asked_at: 'a', answered_at: '', via: '' }
     ]
     applyAeroKanbanTriage(
-      card,
+      boardWith(card),
+      'export-1',
       answer({
-        checks: [true, false, true, true, true, true, true, true],
-        questions: ['which  FORMAT?', 'where?', 'Who?']
+        checks: BLOCKED,
+        questions: [
+          { question: 'which  FORMAT?', options: ['CSV', 'JSON'] },
+          { question: 'where?', options: ['Here', 'There'], recommended: 1 },
+          { question: 'Who?', options: ['Me', 'You'] }
+        ]
       }),
       'hash',
       STAMP,
@@ -143,56 +204,127 @@ describe('a triage stored on a card', () => {
         answered_at: 'b',
         via: 'app'
       },
-      { id: 'qold', question: 'Where?', answer: '', asked_at: 'then', answered_at: '', via: '' },
-      { id: 'qnew', question: 'Who?', answer: '', asked_at: STAMP, answered_at: '', via: '' }
+      {
+        id: 'qold',
+        question: 'Where?',
+        answer: '',
+        asked_at: 'then',
+        answered_at: '',
+        via: '',
+        options: ['Here', 'There'],
+        recommended: 1n
+      },
+      {
+        id: 'qnew',
+        question: 'Who?',
+        answer: '',
+        asked_at: STAMP,
+        answered_at: '',
+        via: '',
+        options: ['Me', 'You'],
+        recommended: 0n
+      }
     ])
     expect(tableOf(card.readiness).missing_questions).toEqual(['Where?', 'Who?'])
   })
 
-  it('asks one question per failed blocker when the judge asked none', () => {
+  it("keeps the user's spec but refreshes the triage's assumptions, and drops a stale plan approval", () => {
     const card = freshCard()
-    applyAeroKanbanTriage(
-      card,
-      answer({ checks: [true, false, true, false, true, true, true, true], questions: [] }),
-      'hash',
-      STAMP
-    )
-    expect(tableOf(card.readiness).missing_questions).toEqual([
-      'What is the verifiable acceptance check: a test, a command, or an observable behaviour (for a bug: repro steps and the expected result)?',
-      'Does this depend on a secret, third-party access, a design decision or another team? Who provides it?'
-    ])
-    expect(readTables(card, 'clarifications')[0].id).toMatch(/^q[0-9a-f]{8}$/)
-  })
-
-  it('leaves a spec the user wrote alone and drops a stale plan approval', () => {
-    const card = freshCard()
-    const userSpec = { story: 'mine', refined_at: 'a', text_hash: '', edited: true, acceptance: [] }
-    card.spec = userSpec
+    card.spec = {
+      story: 'mine',
+      refined_at: 'a',
+      text_hash: '',
+      edited: true,
+      assumptions: ['old'],
+      assumptions_tr: { lang: 'pt', items: ['velho'] },
+      acceptance: []
+    }
     card.readiness = {
       verdict: 'ready-with-plan-gate',
       gate_approved_hash: 'abc',
       future_field: 'kept'
     }
-    applyAeroKanbanTriage(card, answer(), 'hash', STAMP)
-    expect(card.spec).toBe(userSpec)
+    applyAeroKanbanTriage(
+      boardWith(card),
+      'export-1',
+      answer({ assumptions: ['new'] }),
+      'hash',
+      STAMP
+    )
+    expect(card.spec).toEqual({
+      story: 'mine',
+      refined_at: 'a',
+      text_hash: '',
+      edited: true,
+      assumptions: ['new'],
+      acceptance: []
+    })
     expect(tableOf(card.readiness).gate_approved_hash).toBeUndefined()
     expect(tableOf(card.readiness).future_field).toBe('kept')
-    expect(card.clarifications).toBeUndefined()
+  })
+
+  it('keeps a card that was cut into pieces a split parent, so it never runs itself', () => {
+    const parent = freshCard()
+    const child = { id: 'piece-1', title: 'Piece', split_from: 'export-1' }
+    applyAeroKanbanTriage(
+      boardWith(parent, child),
+      'export-1',
+      answer({
+        checks: BLOCKED,
+        questions: [{ question: 'Which?', options: ['A', 'B'] }],
+        split: [
+          { title: 'Again 1', desc: '' },
+          { title: 'Again 2', desc: '' }
+        ]
+      }),
+      'hash',
+      STAMP
+    )
+    expect(tableOf(parent.readiness)).toMatchObject({
+      verdict: 'split',
+      split_into: ['piece-1'],
+      missing_questions: []
+    })
+    expect(parent.clarifications).toBeUndefined()
+    // a split parent is never told to be split again
+    expect(tableOf(parent.spec).assumptions).toBeUndefined()
+  })
+
+  it('records where a too-big card should be cut, since this app does not cut cards', () => {
+    const card = freshCard()
+    applyAeroKanbanTriage(
+      boardWith(card),
+      'export-1',
+      answer({
+        split: [
+          { title: 'Back end', desc: '' },
+          { title: 'Front end', desc: '' }
+        ]
+      }),
+      'hash',
+      STAMP
+    )
+    expect(tableOf(card.spec).assumptions).toEqual([
+      'Too big for one run; worth splitting into: Back end; Front end.'
+    ])
   })
 })
 
 describe('a spec the user writes', () => {
-  it('counts as card text, keeps the proposal hash and leaves the rest of a real board as it was', () => {
+  it('counts as card text, keeps the triage assumptions and leaves the rest of a real board as it was', () => {
     const raw = fixture('kanban-real-autopilot-trimmed.toml')
     const document = parseAeroKanbanDocument(raw, 'autopilot')
     const target = readTables(document.tree, 'card').find(
-      (card) => isAeroTomlTable(card.spec) && isAeroTomlTable(card.readiness)
+      (card) =>
+        isAeroTomlTable(card.spec) &&
+        isAeroTomlTable(card.readiness) &&
+        Array.isArray(card.spec.assumptions)
     )
     if (target === undefined) {
-      throw new Error('no triaged card in the fixture')
+      throw new Error('no triaged card with assumptions in the fixture')
     }
     const id = readString(target, 'id')
-    const proposalHash = readString(tableOf(target.spec), 'text_hash')
+    const previous = tableOf(target.spec)
     const touched = readString(target, 'touched')
     saveAeroKanbanSpec(
       document,
@@ -206,11 +338,12 @@ describe('a spec the user writes', () => {
       },
       STAMP
     )
-    expect(target.spec).toEqual({
+    expect(target.spec).toMatchObject({
       story: 'As a user, I can refine this card.',
       refined_at: STAMP,
-      text_hash: proposalHash,
+      text_hash: readString(previous, 'text_hash'),
       edited: true,
+      assumptions: previous.assumptions,
       acceptance: [
         { given: 'A board exists', when: 'I save a spec', then: 'the edited spec persists' }
       ]
@@ -223,10 +356,11 @@ describe('a spec the user writes', () => {
     })
 
     const rendered = renderAeroTomlDocument(document.tree)
-    const reparsed = parseAeroKanbanDocument(rendered, 'autopilot')
     const others = (tree: AeroTomlTable) =>
       readTables(tree, 'card').filter((card) => readString(card, 'id') !== id)
-    expect(others(reparsed.tree)).toEqual(others(parseAeroKanbanDocument(raw, 'autopilot').tree))
+    expect(others(parseAeroKanbanDocument(rendered, 'autopilot').tree)).toEqual(
+      others(parseAeroKanbanDocument(raw, 'autopilot').tree)
+    )
 
     saveAeroKanbanSpec(document, id, { story: '  ', acceptance: [] }, STAMP)
     expect(target.spec).toBeUndefined()

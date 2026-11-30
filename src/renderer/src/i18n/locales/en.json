@@ -31451,6 +31451,8 @@
       "verdictPlanGate": "Ready with plan approval",
       "verdictClarify": "Needs clarification",
       "verdictHuman": "Needs a human",
+      "verdictSplit": "Split into smaller cards",
+      "assumptions": "Decided by the triage (a run follows these)",
       "triage": "Triage",
       "triageAgain": "Triage again",
       "triaging": "Triaging…",

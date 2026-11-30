@@ -27,9 +27,11 @@ process.stdin.on('end', () => {
     checks: [true, false, true, true, true, true, true, true],
     spec: {
       story: 'As a user, I want the export, so that I can share it.',
-      acceptance: [{ given: 'a board', when: 'I export it', then: 'a file is written' }],
-      questions: ['Which format?']
+      acceptance: [{ given: 'a board', when: 'I export it', then: 'a file is written' }]
     },
+    assumptions: ['Write the file next to the board.'],
+    questions: [{ q: 'Which format?', options: ['CSV', 'JSON'], recommended: 1 }],
+    split: [],
     risk: 'medium',
     estimate_min: 40
   }))
@@ -80,7 +82,7 @@ describe('the Triage button', () => {
 
     const asked: unknown = JSON.parse(await readFile(record, 'utf8'))
     expect(asked).toMatchObject({
-      required: ['checks', 'spec', 'risk', 'estimate_min'],
+      required: ['checks', 'spec', 'assumptions', 'questions', 'split', 'risk', 'estimate_min'],
       prompt: expect.stringContaining('title: Export the board')
     })
     expect(asked).toMatchObject({ prompt: expect.stringContaining('test: pnpm test') })
@@ -96,10 +98,11 @@ describe('the Triage button', () => {
     })
     expect(card.spec).toMatchObject({
       story: 'As a user, I want the export, so that I can share it.',
-      edited: false
+      edited: false,
+      assumptions: ['Write the file next to the board.']
     })
     expect(card.clarifications).toEqual([
-      expect.objectContaining({ question: 'Which format?', answer: '' })
+      expect.objectContaining({ question: 'Which format?', answer: '', options: ['CSV', 'JSON'] })
     ])
     expect(await readFile(boardPath, 'utf8')).toContain('verdict = "needs-clarification"')
 
@@ -114,7 +117,10 @@ describe('the Triage button', () => {
       },
       ALLOW
     )
-    expect(edited.boards[0].cards[0].spec).toMatchObject({ edited: true })
+    expect(edited.boards[0].cards[0].spec).toMatchObject({
+      edited: true,
+      assumptions: ['Write the file next to the board.']
+    })
     expect(edited.boards[0].cards[0].readiness?.stale).toBe(true)
   })
 

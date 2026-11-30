@@ -67,6 +67,7 @@ export async function readAeroKanbanPanel(
                 story: readString(card.spec, 'story'),
                 refinedAt: readString(card.spec, 'refined_at'),
                 edited: card.spec.edited === true,
+                assumptions: readStrings(card.spec, 'assumptions'),
                 acceptance: readTables(card.spec, 'acceptance').map((criterion) => ({
                   given: readString(criterion, 'given'),
                   when: readString(criterion, 'when'),

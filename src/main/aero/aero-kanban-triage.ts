@@ -3,6 +3,7 @@ import { createAeroJudge, type AeroJudge } from '../../cli/aero/aero-judge-proce
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { readAeroUserJudgeConfig } from '../../cli/aero/aero-nya-judge-config'
+import { runAeroNyaGit } from '../../cli/aero/aero-nya-git'
 import {
   absentAeroAutopilotReading,
   parseAeroAutopilotPolicy
@@ -14,6 +15,7 @@ import { AeroKanbanError, readString, readTables } from '../../shared/aero/aero-
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import {
   AERO_KANBAN_TRIAGE_SCHEMA,
+  aeroKanbanTriageContext,
   buildAeroKanbanTriagePrompt,
   parseAeroKanbanTriageAnswer,
   type AeroKanbanProofCommands
@@ -63,6 +65,11 @@ async function readProofCommands(root: string): Promise<AeroKanbanProofCommands>
   return reading.valid ? reading.policy.checks : absentAeroAutopilotReading().policy.checks
 }
 
+/** The latest commit subjects, context for dependencies; a repo without history has none. */
+async function readCommitSubjects(root: string): Promise<string> {
+  return runAeroNyaGit(root, ['log', '-n', '30', '--no-merges', '--pretty=%s']).catch(() => '')
+}
+
 function findCard(tree: AeroTomlTable, id: string): AeroTomlTable | undefined {
   return readTables(tree, 'card').find((card) => readString(card, 'id') === id)
 }
@@ -100,10 +107,11 @@ export async function triageAeroKanbanPanel(
     const store = createAeroKanbanStore(root)
     const document = await store.read(stem)
     const card = document === undefined ? undefined : findCard(document.tree, cardId)
-    if (card === undefined) {
+    if (document === undefined || card === undefined) {
       throw new AeroKanbanError(`card '${cardId}' not found on board '${given.board}'`)
     }
-    const prompt = buildAeroKanbanTriagePrompt(card, await readProofCommands(root))
+    const context = aeroKanbanTriageContext(document.tree, cardId, await readCommitSubjects(root))
+    const prompt = buildAeroKanbanTriagePrompt(card, await readProofCommands(root), context)
     const textHash = aeroKanbanCardTextHash(card)
     const judge = await (options.judge ?? resolveUserTriageJudge)()
     let output: string
@@ -123,11 +131,10 @@ export async function triageAeroKanbanPanel(
     const stamp = aeroKanbanTimestamp((options.now ?? (() => new Date()))())
     await store.transact({ required: [stem] }, (boards) => {
       const current = boards.get(stem)
-      const target = current === undefined ? undefined : findCard(current.tree, cardId)
-      if (target === undefined) {
-        throw new AeroKanbanError('the card disappeared while it was being triaged')
+      if (current === undefined) {
+        throw new AeroKanbanError('the board disappeared while the card was being triaged')
       }
-      applyAeroKanbanTriage(target, answer, textHash, stamp)
+      applyAeroKanbanTriage(current, cardId, answer, textHash, stamp)
       return { changed: [stem], result: undefined }
     })
   } finally {
