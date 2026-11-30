@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { access, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { JournalSqlDatabase } from '../native-chat/agent-session-journal/database/journal-sql-database'
@@ -22,8 +22,21 @@ const stagedSchema = z.object({
   schema: z.literal(1),
   status: z.literal('staged'),
   createdAt: z.string(),
-  projects: z.array(z.object({ id: z.string(), sourceId: z.string() }))
+  projects: z.array(
+    z.object({
+      id: z.string(),
+      sourceId: z.string(),
+      repoId: z.string().optional(),
+      folder: z.string().optional()
+    })
+  )
 })
+const adoptionSchema = z.object({
+  status: z.enum(['complete', 'incomplete']),
+  attempts: z.number()
+})
+/** A deterministic failure must not rescan every provider home on every launch forever. */
+const MAX_ADOPTION_ATTEMPTS = 3
 const catalogSchema = z.object({ repos: z.array(z.object({ id: z.string(), path: z.string() })) })
 
 type AdoptionOutcome = {
@@ -49,7 +62,7 @@ function uuidFrom(digest: string): string {
 
 async function adoptOne(
   conversation: AeroImportConversation,
-  target: { repoId: string; path: string },
+  target: { repoId: string; path: string; folder: string },
   deps: { store: AgentSessionRecordStore; journalDatabase: JournalSqlDatabase; stagedAt: number }
 ): Promise<AdoptionOutcome> {
   const { provider, providerSessionId } = conversation
@@ -63,7 +76,8 @@ async function adoptOne(
     sessionId: providerSessionId,
     options: {
       filePath: conversation.transcriptPath,
-      source: { providerSessionId, workspaceCwd: target.path },
+      // The folder the conversation ran in; it may be inside the project.
+      source: { providerSessionId, workspaceCwd: target.folder },
       codexSessionsDirs: conversation.codexSessionsDirs
     }
   })
@@ -95,7 +109,7 @@ async function adoptOne(
         },
         provider,
         accountHome: conversation.accountHome,
-        launchDirectory: target.path,
+        launchDirectory: target.folder,
         ...(conversation.title ? { conversationName: conversation.title } : {}),
         expectedFence: null,
         spawnToken: '',
@@ -156,12 +170,54 @@ export async function adoptStagedAeroConversations(args: {
   const { stateDirectory, store, journalDatabase, logger } = args
   const receiptPath = join(stateDirectory, AERO_MIGRATION_RECEIPT)
   const adoptionPath = join(stateDirectory, AERO_ADOPTION_RECEIPT)
-  if (!(await exists(receiptPath)) || (await exists(adoptionPath))) {
+  if (!(await exists(receiptPath))) {
+    return
+  }
+  // Never throws: store open must not depend on this file. Unreadable or malformed means done.
+  const previous = (await exists(adoptionPath))
+    ? await readFile(adoptionPath, 'utf8')
+        .then(
+          (text) => adoptionSchema.safeParse(JSON.parse(text)),
+          () => ({ success: false as const })
+        )
+        .catch(() => ({ success: false as const }))
+    : null
+  if (
+    previous &&
+    (!previous.success ||
+      previous.data.status === 'complete' ||
+      previous.data.attempts >= MAX_ADOPTION_ATTEMPTS)
+  ) {
     return
   }
   if (store.readOnly) {
     logger.warn('Aero import skipped: the chat store is read-only', { scope: 'aero-import' })
     return
+  }
+  const attempts = (previous?.success ? previous.data.attempts : 0) + 1
+  const record = async (body: Record<string, unknown>) => {
+    const complete = body.status === 'complete'
+    if (!complete) {
+      // A committed record whose journal stayed empty is refilled by the next attempt.
+      logger.error(
+        attempts < MAX_ADOPTION_ATTEMPTS
+          ? 'Aero import adoption incomplete; it retries on the next open'
+          : 'Aero import adoption incomplete; giving up after repeated attempts',
+        { scope: 'aero-import', attempts, error: body.error }
+      )
+    }
+    // Written aside then renamed: a crash mid-write never leaves a half receipt.
+    const pending = `${adoptionPath}.${process.pid}.tmp`
+    await writeFile(
+      pending,
+      JSON.stringify(
+        { schema: 1, attempts, recordedAt: new Date().toISOString(), ...body },
+        null,
+        2
+      ),
+      { mode: 0o600 }
+    )
+    await rename(pending, adoptionPath)
   }
   try {
     const staged = stagedSchema.safeParse(JSON.parse(await readFile(receiptPath, 'utf8')))
@@ -184,7 +240,7 @@ export async function adoptStagedAeroConversations(args: {
       const project = staged.data.projects.find(
         (entry) => entry.sourceId === conversation.workspaceSourceId
       )
-      const repo = catalog.repos.find((entry) => entry.id === project?.id)
+      const repo = catalog.repos.find((entry) => entry.id === (project?.repoId ?? project?.id))
       if (!repo) {
         results.push({
           provider: conversation.provider,
@@ -197,7 +253,7 @@ export async function adoptStagedAeroConversations(args: {
         results.push(
           await adoptOne(
             conversation,
-            { repoId: repo.id, path: repo.path },
+            { repoId: repo.id, path: repo.path, folder: project?.folder ?? repo.path },
             { store, journalDatabase, stagedAt }
           )
         )
@@ -210,33 +266,31 @@ export async function adoptStagedAeroConversations(args: {
         })
       }
     }
-    await writeFile(
-      adoptionPath,
-      JSON.stringify(
-        {
-          schema: 1,
-          adoptedAt: new Date().toISOString(),
-          adopted: results.filter((result) => result.status === 'adopted').length,
-          providerResumed: false,
-          results: results.map(
-            ({ provider, providerSessionId, sessionId, status, items, reason }) => ({
-              provider,
-              providerSessionId,
-              sessionId,
-              status,
-              items,
-              reason
-            })
-          ),
-          history: report
-        },
-        null,
-        2
-      ),
-      { flag: 'wx', mode: 0o600 }
-    )
+    const failed = results.filter((result) => result.status === 'failed')
+    await record({
+      status: failed.length ? 'incomplete' : 'complete',
+      ...(failed.length ? { error: failed[0].reason } : {}),
+      // Chats adopted by an earlier attempt report `already-adopted` and still count.
+      adopted: results.filter(
+        (result) => result.status === 'adopted' || result.status === 'already-adopted'
+      ).length,
+      providerResumed: false,
+      results: results.map(({ provider, providerSessionId, sessionId, status, items, reason }) => ({
+        provider,
+        providerSessionId,
+        sessionId,
+        status,
+        items,
+        reason
+      })),
+      history: report
+    })
   } catch (error) {
-    // No receipt: the next open retries, replaying the same deterministic records.
-    logger.error('Aero import adoption failed', { scope: 'aero-import', error })
+    await record({
+      status: 'incomplete',
+      error: error instanceof Error ? error.message : String(error)
+    }).catch((writeError: unknown) =>
+      logger.error('Aero import adoption failed', { scope: 'aero-import', error: writeError })
+    )
   }
 }

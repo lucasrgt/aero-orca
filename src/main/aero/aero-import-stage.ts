@@ -1,7 +1,15 @@
-import { mkdir, mkdtemp, realpath, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/repository/repo-types'
+import { runProcess } from '@orca/process-host'
+import {
+  normalizeRuntimePathForComparison,
+  normalizeRuntimePathSeparators
+} from '../../shared/file-access/cross-platform-path'
+import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
+import { resolveGitMetadataPath } from '../../shared/git/metadata/git-metadata-path'
+import { parseGitdirMarkerPayload } from '../../shared/git/metadata/gitdir-marker-payload'
 import { inspectAeroProfile } from './aero-profile-inspection'
 import { readGuardedFile } from './aero-workspace-files'
 import {
@@ -22,6 +30,99 @@ const workspaceSchema = z.array(
     store: z.string().nullable().optional()
   })
 )
+
+const gitSpelling = (path: string) =>
+  process.platform === 'win32' ? normalizeRuntimePathSeparators(path) : path
+
+async function gitTopLevel(folder: string): Promise<string | null> {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_TERMINAL_PROMPT: '0'
+  }
+  // An inherited hook environment would answer for another repository.
+  delete env.GIT_DIR
+  delete env.GIT_WORK_TREE
+  const result = await runProcess({
+    program: 'git',
+    args: ['-C', folder, 'rev-parse', '--show-toplevel'],
+    env,
+    timeoutMs: 30_000,
+    maxOutputBytes: 64 * 1024
+  }).catch(() => null)
+  const top =
+    result && result.code === 0 && !result.timedOut ? result.stdout.replace(/\r?\n$/, '') : ''
+  return top || null
+}
+
+/** The project Orca would register for a workspace folder, spelled as Orca's repo detection does:
+ *  git's top level with `/` separators on Windows, a WSL checkout by its UNC path, a checkout git
+ *  refuses by its `.git` marker, else the folder itself. Chat workspace ids must match it exactly. */
+async function orcaProject(folder: string): Promise<{ root: string; kind: 'git' | 'folder' }> {
+  const wsl = parseWslUncPath(folder)
+  const top = wsl ? null : await gitTopLevel(folder)
+  if (top) {
+    return { root: gitSpelling(top), kind: 'git' }
+  }
+  // Orca's marker scan (repo-git-marker-scan): the nearest `.git` upward decides; only a valid one
+  // makes a checkout, an invalid one stops the walk and leaves a plain folder.
+  for (let dir = folder; ; dir = dirname(dir)) {
+    const marker = await gitMarker(join(dir, '.git'))
+    if (marker !== 'absent') {
+      return marker === 'valid'
+        ? { root: wsl ? dir : gitSpelling(dir), kind: 'git' }
+        : { root: folder, kind: 'folder' }
+    }
+    if (dirname(dir) === dir) {
+      return { root: folder, kind: 'folder' }
+    }
+  }
+}
+
+const isFile = (path: string) =>
+  stat(path).then(
+    (entry) => entry.isFile(),
+    () => false
+  )
+const isDirectory = (path: string) =>
+  stat(path).then(
+    (entry) => entry.isDirectory(),
+    () => false
+  )
+
+async function isGitDirectory(gitDir: string): Promise<boolean> {
+  if (!(await isFile(join(gitDir, 'HEAD')))) {
+    return false
+  }
+  if ((await isDirectory(join(gitDir, 'objects'))) && (await isDirectory(join(gitDir, 'refs')))) {
+    return true
+  }
+  // A linked worktree's gitdir names its common directory.
+  const common = await readFile(join(gitDir, 'commondir'), 'utf8').catch(() => null)
+  const commonDir = common === null ? null : resolveGitMetadataPath(gitDir, common)
+  return (
+    commonDir !== null &&
+    (await isFile(join(commonDir, 'HEAD'))) &&
+    (await isDirectory(join(commonDir, 'objects'))) &&
+    (await isDirectory(join(commonDir, 'refs')))
+  )
+}
+
+async function gitMarker(dotGit: string): Promise<'absent' | 'valid' | 'invalid'> {
+  const entry = await stat(dotGit).catch(() => null)
+  if (!entry) {
+    return 'absent'
+  }
+  if (entry.isDirectory()) {
+    return (await isGitDirectory(dotGit)) ? 'valid' : 'invalid'
+  }
+  if (!entry.isFile()) {
+    return 'invalid'
+  }
+  const payload = parseGitdirMarkerPayload(await readFile(dotGit, 'utf8').catch(() => ''))
+  const gitDir = payload === null ? null : resolveGitMetadataPath(dirname(dotGit), payload)
+  return gitDir !== null && (await isGitDirectory(gitDir)) ? 'valid' : 'invalid'
+}
 
 export async function stageAeroImport(source: string, parent: string) {
   const root = await realpath(source)
@@ -47,20 +148,25 @@ export async function stageAeroImport(source: string, parent: string) {
     sourceId: string
     name: string
     externalStore: boolean
+    /** The Orca project holding this workspace; several workspaces of one repo share it. */
+    repoId?: string
+    /** The workspace's own folder, where its conversations ran (may be inside the project). */
+    folder?: string
   }[] = []
-  // Native chats adopt only in a project whose path is the conversation's own folder.
-  const catalog: { id: string; root: string; kind: 'git' | 'folder' }[] = []
+  // Native chats adopt only in the project of the folder they ran in; one project per path.
+  const catalog = new Map<string, { id: string; root: string; kind: 'git' | 'folder' }>()
   for (const workspace of workspaces) {
     if (!isAbsolute(workspace.root)) {
       throw new Error('Source workspace roots must be absolute paths')
     }
     const id = `aero-${aeroImportHash(workspace.id).slice(0, 24)}`
-    projects.push({
+    const entry: (typeof projects)[number] = {
       id,
       sourceId: workspace.id,
       name: basename(workspace.root),
       externalStore: Boolean(workspace.store)
-    })
+    }
+    projects.push(entry)
     if (workspace.store) {
       if (!isAbsolute(workspace.store)) {
         throw new Error('External workspace stores must be absolute paths')
@@ -81,11 +187,12 @@ export async function stageAeroImport(source: string, parent: string) {
     if (aeroImportPathsOverlap(projectRoot, directory)) {
       throw new Error('The rehearsal parent must be outside every source project')
     }
-    const git = await stat(join(projectRoot, '.git')).then(
-      () => true,
-      () => false
-    )
-    catalog.push({ id, root: projectRoot, kind: git ? 'git' : 'folder' })
+    const project = await orcaProject(projectRoot)
+    const key = normalizeRuntimePathForComparison(project.root)
+    const repo = catalog.get(key) ?? { id, ...project }
+    catalog.set(key, repo)
+    entry.repoId = repo.id
+    entry.folder = projectRoot
     for (const name of workspace.store ? ['.nya'] : ['.aerofortress', '.nya']) {
       await collectAeroImportDirectory(
         snapshot,
@@ -118,10 +225,10 @@ export async function stageAeroImport(source: string, parent: string) {
       await writeFile(target, captured.text, { flag: 'wx', mode: 0o600 })
     }
     const now = Date.now()
-    const repos: Repo[] = catalog.map((entry) => ({
+    const repos: Repo[] = [...catalog.values()].map((entry) => ({
       id: entry.id,
       path: entry.root,
-      displayName: projects.find((project) => project.id === entry.id)?.name ?? entry.id,
+      displayName: basename(entry.root) || entry.root,
       kind: entry.kind,
       badgeColor: '',
       addedAt: now
