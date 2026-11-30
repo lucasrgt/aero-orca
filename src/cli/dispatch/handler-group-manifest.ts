@@ -1,4 +1,5 @@
 import type { CommandHandler } from './dispatch'
+import { AERO_HANDLER_KEYS, loadAeroHandlers } from '../aero/aero-handlers'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
@@ -283,11 +284,8 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   },
   {
     name: 'aero',
-    keys: ['aero inspect', 'aero nya recall', 'aero nya remember', 'aero nya check'],
-    load: async () => ({
-      ...(await import('../aero/aero-inspect.js')).AERO_HANDLERS,
-      ...(await import('../aero/aero-nya.js')).AERO_NYA_HANDLERS
-    })
+    keys: AERO_HANDLER_KEYS,
+    load: loadAeroHandlers
   },
   {
     name: 'aero-agent',

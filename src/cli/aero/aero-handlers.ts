@@ -1,0 +1,15 @@
+export const AERO_HANDLER_KEYS = [
+  'aero inspect',
+  'aero import stage',
+  'aero nya recall',
+  'aero nya remember',
+  'aero nya check'
+]
+
+export async function loadAeroHandlers() {
+  return {
+    ...(await import('./aero-inspect.js')).AERO_HANDLERS,
+    ...(await import('./aero-import.js')).AERO_IMPORT_HANDLERS,
+    ...(await import('./aero-nya.js')).AERO_NYA_HANDLERS
+  }
+}
