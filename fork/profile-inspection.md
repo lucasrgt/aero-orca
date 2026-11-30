@@ -1,5 +1,7 @@
 # Personal profile inspection
 
+For the end-to-end trial (copy, open, check, use, roll back), follow [rehearsal.md](./rehearsal.md).
+
 Run `orca aero inspect --profile <constellation-directory> --json` locally before planning a personal-data import. It works without a running Orca app and performs no writes. `--profile` cannot be combined with `--path` or remote execution flags.
 
 The report inventories every top-level personal artifact, validates workspace identities, and checks session metadata plus the associated event sidecar. It does not output message bodies, credential contents, workspace roots or provider IDs. Keep reports private: file names and workspace/session identities still describe personal activity.
