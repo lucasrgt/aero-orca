@@ -1,0 +1,223 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
+import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
+import { checkAeroNya } from '../../../cli/aero/aero-nya-operations'
+import { resolveAeroNyaJudge } from '../../../cli/aero/aero-nya-judge-process'
+import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
+import {
+  aeroAutopilotProofGaps,
+  proveAeroAutopilotCriteria,
+  type AeroAutopilotBinding
+} from '../../../shared/aero/aero-autopilot-proof'
+import { compileAeroNyaGlob, matchesAeroNyaScope } from '../../../shared/aero/aero-nya-glob'
+import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
+import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
+import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import { readGuardedFile } from '../aero-workspace-files'
+import { runAeroAutopilotCheck, type AeroAutopilotCheck } from './aero-autopilot-check'
+import {
+  readAeroAutopilotGitFacts,
+  readAeroAutopilotTestFile,
+  resolveAeroAutopilotCommit,
+  runAeroAutopilotGit
+} from './aero-autopilot-git'
+import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
+
+export async function verifyAeroAutopilotCandidate(input: {
+  path: string
+  board: string
+  card: string
+  branch: string
+  base?: string
+  bindings: AeroAutopilotBinding[]
+  signal?: AbortSignal
+}) {
+  const root = await realpath(input.path)
+  if (
+    (await realpath((await runAeroAutopilotGit(root, ['rev-parse', '--show-toplevel'])).trim())) !==
+    root
+  ) {
+    throw new Error('Autopilot verification requires the repository top level')
+  }
+  const boardRoot = await resolveAeroKanbanRoot(root)
+  const store = createAeroKanbanStore(boardRoot)
+  const snapshot = await takeAeroAutopilotSnapshot(root, [store.boardPath(input.board)])
+  const document = await store.read(input.board)
+  const card =
+    document &&
+    readTables(document.tree, 'card').find((entry) => readString(entry, 'id') === input.card)
+  if (!card || !isAeroTomlTable(card.readiness) || !isAeroTomlTable(card.spec)) {
+    throw new Error(
+      'Autopilot verification requires a card with readiness and an acceptance specification'
+    )
+  }
+  const policyFile = await readGuardedFile(root, join(root, '.aerofortress', 'autopilot.toml'))
+  if (policyFile.status !== 'read') {
+    throw new Error('Autopilot verification requires an explicit readable policy')
+  }
+  const reading = parseAeroAutopilotPolicy(policyFile.text)
+  if (!reading.valid) {
+    throw new Error(reading.errors.join('; '))
+  }
+  const policy = reading.policy
+  if (policy.merge.protected_paths.some((pattern) => compileAeroNyaGlob(pattern) === undefined)) {
+    throw new Error('Autopilot policy contains an invalid protected-path pattern')
+  }
+  const base = await resolveAeroAutopilotCommit(
+    root,
+    input.base ?? `refs/remotes/origin/${policy.base_branch}`
+  )
+  const head = await resolveAeroAutopilotCommit(root, input.branch)
+  const facts = await readAeroAutopilotGitFacts(root, base, head)
+  const protectedPaths = facts.changed.filter((path) =>
+    matchesAeroNyaScope(
+      [
+        '.nya',
+        '.nya/**',
+        '.aerofortress',
+        '.aerofortress/**',
+        '.github',
+        '.github/**',
+        'orca.yaml',
+        ...policy.merge.protected_paths
+      ],
+      [path]
+    )
+  )
+  const acceptance = readTables(card.spec, 'acceptance')
+  const stale = readString(card.readiness, 'text_hash') !== aeroKanbanCardTextHash(card)
+  const specStale =
+    card.spec.edited !== true && readString(card.spec, 'text_hash') !== aeroKanbanCardTextHash(card)
+  const verdict = stale || specStale ? 'stale' : readString(card.readiness, 'verdict')
+  const bug = /\bbug|\bfix\b/i.test(`${readString(card, 'category')} ${readString(card, 'title')}`)
+  const scratch = await mkdtemp(join(tmpdir(), 'aero-autopilot-verify-'))
+  const fresh = join(scratch, 'checkout')
+  const checks: AeroAutopilotCheck[] = []
+  let nya: 'pass' | 'not-applicable' | 'fail' | 'error' = 'error'
+  let nyaError = ''
+  let regressionProof: 'not-applicable' | 'e2e-green' | 'unproven' = bug
+    ? 'unproven'
+    : 'not-applicable'
+  try {
+    if (!facts.clean || protectedPaths.length > 0) {
+      throw new Error(
+        !facts.clean
+          ? 'the source worktree is dirty'
+          : `protected paths changed: ${protectedPaths.join(', ')}`
+      )
+    }
+    await runAeroAutopilotGit(root, [
+      'clone',
+      '--no-local',
+      '--no-hardlinks',
+      '--no-checkout',
+      '--',
+      root,
+      fresh
+    ])
+    await assertAeroAutopilotSnapshot(snapshot)
+    await runAeroAutopilotGit(fresh, ['checkout', '--detach', head])
+    const freshSnapshot = await takeAeroAutopilotSnapshot(fresh)
+    const intact = async () => {
+      input.signal?.throwIfAborted()
+      await assertAeroAutopilotSnapshot(snapshot)
+      await assertAeroAutopilotSnapshot(freshSnapshot)
+      if (
+        (await resolveAeroAutopilotCommit(fresh, 'HEAD')) !== head ||
+        (await resolveAeroAutopilotCommit(root, input.branch)) !== head ||
+        (await resolveAeroAutopilotCommit(
+          root,
+          input.base ?? `refs/remotes/origin/${policy.base_branch}`
+        )) !== base
+      ) {
+        throw new Error('a pinned verification commit moved')
+      }
+    }
+    await intact()
+    const baseNya = await runAeroAutopilotGit(fresh, ['ls-tree', base, '--', '.nya'])
+    if (baseNya === '') {
+      nya = 'not-applicable'
+    } else {
+      try {
+        const result = await checkAeroNya(
+          fresh,
+          { base },
+          { resolveJudge: () => resolveAeroNyaJudge(root) }
+        )
+        nya = result.passed ? 'pass' : 'fail'
+        nyaError = JSON.stringify(result)
+      } catch (error) {
+        nyaError = error instanceof Error ? error.message : String(error)
+      }
+    }
+    await intact()
+    if (nya === 'pass' || nya === 'not-applicable') {
+      for (const [name, command] of Object.entries(policy.checks)) {
+        if (!command.trim()) {
+          continue
+        }
+        checks.push(await runAeroAutopilotCheck(fresh, scratch, name, command, input.signal))
+        await intact()
+        if (checks.at(-1)?.status !== 'pass') {
+          break
+        }
+      }
+    }
+    if (bug && checks.some((check) => check.name === 'e2e' && check.status === 'pass')) {
+      regressionProof = 'e2e-green'
+    }
+    const criteria = await proveAeroAutopilotCriteria(
+      acceptance.length,
+      input.bindings,
+      checks.find((check) => check.name === 'test')?.status ?? 'none',
+      (path) => readAeroAutopilotTestFile(fresh, head, path)
+    )
+    const requiredChecks = Object.entries(policy.checks).filter(([, command]) => command.trim())
+    const dirtyAfter = await runAeroAutopilotGit(fresh, [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--name-only',
+      head
+    ])
+    const gaps = aeroAutopilotProofGaps({
+      verificationPassed:
+        facts.clean &&
+        dirtyAfter === '' &&
+        checks.length === requiredChecks.length &&
+        checks.every((check) => check.status === 'pass'),
+      integrityClean: true,
+      protectedPaths,
+      checks,
+      nya,
+      criteria,
+      expectedCriteria: acceptance.length,
+      bug,
+      regressionProof,
+      verdict
+    })
+    await intact()
+    return {
+      base_sha: base,
+      verified_sha: head,
+      commits: facts.commits,
+      changed: facts.changed,
+      checks,
+      nya,
+      nya_detail: nyaError,
+      criteria_proof: criteria,
+      regression_proof: regressionProof,
+      fully_proven: gaps.length === 0,
+      gaps
+    }
+  } finally {
+    // Only this freshly allocated temporary directory is removed; no repository worktree is deleted.
+    if (
+      resolve(scratch).startsWith(resolve(tmpdir()) + (process.platform === 'win32' ? '\\' : '/'))
+    ) {
+      await rm(scratch, { recursive: true, force: true })
+    }
+  }
+}

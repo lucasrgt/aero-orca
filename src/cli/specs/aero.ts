@@ -3,6 +3,18 @@ import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const AERO_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['aero', 'autopilot', 'verify'],
+    summary: 'Verify a candidate commit and its acceptance bindings in a fresh temporary checkout',
+    usage:
+      'orca aero autopilot verify --path <repo> --board <name> --card <id> --branch <ref> --bindings <json> [--base <ref>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'board', 'card', 'branch', 'bindings', 'base'],
+    notes: [
+      'Executes the explicitly configured checks from .aerofortress/autopilot.toml. Local trusted repositories only: this is process isolation, not an operating-system sandbox.',
+      'Uses a fresh independent clone at the exact candidate SHA. Rejects dirty worktrees, protected-path changes, replacement history and control-file tampering. Never starts an agent, pushes, opens a PR, updates the board or merges.',
+      'Bindings are a JSON array of {index, test_path, test_name}. The host checks regular test blobs at the verified commit and computes fully_proven from its own measurements. An unproven result exits 1.'
+    ]
+  },
+  {
     path: ['aero', 'import', 'stage'],
     summary: 'Stage Aero data into a new isolated rehearsal folder without changing the source',
     usage: 'orca aero import stage --source <constellation> --directory <parent> [--json]',
