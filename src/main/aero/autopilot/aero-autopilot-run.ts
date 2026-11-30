@@ -1,0 +1,296 @@
+import { access } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
+import { parseAeroAgentOutcome } from '../../../shared/aero/aero-kanban-outcome'
+import { readString } from '../../../shared/aero/aero-kanban-tables'
+import { prepareAeroAutopilotRun, copyAeroAutopilotGitIdentity } from './aero-autopilot-run-context'
+import {
+  aeroAutopilotGitHubCredentialArgs,
+  publishAeroAutopilotDraft,
+  readAeroAutopilotRemoteRef
+} from './aero-autopilot-delivery'
+import { resolveAeroAutopilotCommit, runAeroAutopilotGit } from './aero-autopilot-git'
+import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
+import { runAeroAutopilotAgent } from './aero-autopilot-agent'
+import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
+import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
+
+type RunContext = Awaited<ReturnType<typeof prepareAeroAutopilotRun>>
+type Control = { abort: AbortController; publishing: boolean }
+const active = new Map<string, Control>()
+let starting = false
+export function reserveAeroAutopilotStart(): () => void {
+  if (starting || active.size > 0) {
+    throw new Error('An Autopilot run is already starting or running')
+  }
+  starting = true
+  let released = false
+  return () => {
+    if (!released) {
+      starting = false
+      released = true
+    }
+  }
+}
+const keyOf = (source: string, board: string, card: string) =>
+  `${process.platform === 'win32' ? source.toLowerCase() : source}\0${slugifyAeroKanban(board)}\0${card}`
+export function isAeroAutopilotRunActive(source: string, board: string, card: string): boolean {
+  return active.has(keyOf(source, board, card))
+}
+
+async function execute(context: RunContext, launcher: string, control: Control) {
+  const { source, slot, input, base, branch, remote, policy } = context
+  const seed = join(slot.directory, 'repository')
+  const worktree = join(slot.directory, 'worktree')
+  const record: Record<string, unknown> = {
+    source,
+    board: context.stem,
+    card: input.card,
+    branch,
+    base_sha: base,
+    started_at: context.startedAt,
+    approval: input,
+    repository: remote.repository,
+    push_url: remote.pushUrl
+  }
+  let assertHostIntegrity = async () => {
+    await slot.assertOwned()
+  }
+  const phase = async (state: string) => {
+    if (!control.publishing) {
+      control.abort.signal.throwIfAborted()
+    }
+    await assertHostIntegrity()
+    await context.assertPolicy()
+    await context.update(state)
+    record.state = state
+    await slot.write(record)
+  }
+  const deadline = setTimeout(
+    () => control.abort.abort(new Error('Autopilot time limit reached')),
+    input.maxMinutes * 60_000
+  )
+  try {
+    await access(launcher)
+    const hostControls = await takeAeroAutopilotSnapshot(source, [
+      userConfigPath(),
+      join(homedir(), '.gitconfig'),
+      launcher,
+      slot.lockPath
+    ])
+    assertHostIntegrity = async () => {
+      await slot.assertOwned()
+      await assertAeroAutopilotSnapshot(hostControls)
+    }
+    const sourceBefore = await takeAeroAutopilotSnapshot(source, [
+      context.store.boardPath(context.stem),
+      userConfigPath(),
+      join(homedir(), '.gitconfig')
+    ])
+    await runAeroAutopilotGit(source, [
+      'clone',
+      '--no-local',
+      '--no-hardlinks',
+      '--no-checkout',
+      '--',
+      source,
+      seed
+    ])
+    await assertAeroAutopilotSnapshot(sourceBefore)
+    await assertHostIntegrity()
+    await runAeroAutopilotGit(seed, ['remote', 'remove', 'origin'])
+    await runAeroAutopilotGit(seed, [
+      ...aeroAutopilotGitHubCredentialArgs(),
+      'fetch',
+      remote.pushUrl,
+      base
+    ])
+    await copyAeroAutopilotGitIdentity(source, seed)
+    await runAeroAutopilotGit(seed, ['config', '--local', 'gc.auto', '0'])
+    await runAeroAutopilotGit(seed, [
+      'config',
+      '--local',
+      'core.hooksPath',
+      process.platform === 'win32' ? 'NUL' : '/dev/null'
+    ])
+    await runAeroAutopilotGit(seed, ['worktree', 'add', '-b', branch, worktree, base])
+    await assertAeroAutopilotSnapshot(sourceBefore)
+    await phase('running')
+    let assertAgentIntegrity = async () => {}
+    const result = await runAeroAutopilotAgent({
+      source,
+      worktree,
+      scratch: slot.directory,
+      launcher,
+      card: context.card,
+      branch,
+      note: input.note,
+      maxMinutes: input.maxMinutes,
+      maxBudgetUsd: input.maxBudgetUsd,
+      signal: control.abort.signal,
+      onUsage: (usage) => {
+        Object.assign(record, usage, {
+          usage_unknown: usage.cost_usd === undefined || usage.tokens === undefined
+        })
+      },
+      beforeStart: async (paths, attachments) => {
+        record.attachments = attachments
+        await slot.write(record)
+        await context.assertPolicy()
+        const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
+          context.store.boardPath(context.stem),
+          ...paths,
+          userConfigPath(),
+          join(homedir(), '.gitconfig'),
+          join(slot.directory, 'run.json')
+        ])
+        const worktreeSnapshot = await takeAeroAutopilotSnapshot(worktree, [], {
+          includeWorktreeState: false
+        })
+        assertAgentIntegrity = async () => {
+          await assertAeroAutopilotSnapshot(sourceSnapshot)
+          await assertAeroAutopilotSnapshot(worktreeSnapshot)
+        }
+      }
+    }).finally(() => assertAgentIntegrity())
+    record.summary = result.summary
+    await phase('verifying')
+    const head = await resolveAeroAutopilotCommit(worktree, 'HEAD')
+    const verification = await verifyAeroAutopilotCandidate({
+      path: worktree,
+      sourcePath: source,
+      controlPaths: [launcher, slot.lockPath, join(slot.directory, 'run.json')],
+      board: context.stem,
+      card: input.card,
+      branch: 'HEAD',
+      base,
+      bindings: result.criteria,
+      signal: control.abort.signal
+    })
+    record.verification = verification
+    await assertHostIntegrity()
+    await slot.write(record)
+    if (
+      !verification.verification_passed ||
+      !['pass', 'not-applicable'].includes(verification.nya)
+    ) {
+      throw new Error('Autopilot host verification failed; nothing was published')
+    }
+    if (
+      head !== verification.verified_sha ||
+      (await readAeroAutopilotRemoteRef(
+        seed,
+        remote.pushUrl,
+        `refs/heads/${policy.base_branch}`
+      )) !== base
+    ) {
+      throw new Error('The candidate or origin base moved; nothing was published')
+    }
+    await phase('publishing')
+    control.abort.signal.throwIfAborted()
+    control.publishing = true
+    const publicationControls = await takeAeroAutopilotSnapshot(source, [
+      launcher,
+      slot.lockPath,
+      userConfigPath(),
+      join(homedir(), '.gitconfig'),
+      context.store.boardPath(context.stem)
+    ])
+    const pr = await publishAeroAutopilotDraft({
+      root: seed,
+      scratch: slot.directory,
+      ...remote,
+      branch,
+      baseBranch: policy.base_branch,
+      baseSha: base,
+      sha: head,
+      title: readString(context.card, 'title'),
+      summary: result.summary,
+      fullyProven: verification.fully_proven,
+      onPublished: async (event) => {
+        Object.assign(record, event)
+        await slot.write(record)
+      }
+    })
+    await assertHostIntegrity()
+    await assertAeroAutopilotSnapshot(publicationControls)
+    record.pr = pr
+    await slot.write(record)
+    const outcome = parseAeroAgentOutcome({
+      cost_usd: record.cost_usd,
+      tokens: record.tokens,
+      status: 'completed',
+      summary: result.summary,
+      pr,
+      branch,
+      criteria: {
+        pass: verification.criteria_proof.filter((proof) => proof.status === 'proven').length,
+        fail: verification.criteria_proof.filter((proof) => proof.status !== 'proven').length
+      },
+      evidence: verification.gaps,
+      verified_sha: head,
+      base_sha: base,
+      fully_proven: verification.fully_proven,
+      criteria_proof: verification.criteria_proof.map((proof) => ({ ...proof, text: '' }))
+    })
+    await context.update('review', '', pr, true, outcome)
+    record.state = 'review'
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    const state = control.abort.signal.aborted ? 'stopped' : 'failed'
+    record.state = state
+    record.reason = reason
+    await context
+      .update(state, reason, typeof record.pr === 'string' ? record.pr : '', false)
+      .catch(() => {})
+  } finally {
+    clearTimeout(deadline)
+    record.finished_at = new Date().toISOString()
+    try {
+      await slot.write(record)
+    } finally {
+      try {
+        await slot.cleanupCode()
+      } finally {
+        await slot.release()
+      }
+    }
+  }
+}
+
+export async function startAeroAutopilotRun(
+  given: unknown,
+  authorize: (path: string) => Promise<string>,
+  dataDirectory: string,
+  launcher: string
+) {
+  const release = reserveAeroAutopilotStart()
+  let context: RunContext
+  try {
+    context = await prepareAeroAutopilotRun(given, authorize, dataDirectory)
+  } finally {
+    release()
+  }
+  const key = keyOf(context.source, context.stem, context.input.card)
+  const control: Control = { abort: new AbortController(), publishing: false }
+  active.set(key, control)
+  const completed = execute(context, launcher, control).finally(() => {
+    active.delete(key)
+  })
+  void completed.catch((error: unknown) => {
+    console.error('[aero] Autopilot run finalization failed', error)
+  })
+  return { id: context.slot.id, completed }
+}
+
+export function stopAeroAutopilotRun(source: string, board: string, card: string): void {
+  const control = active.get(keyOf(source, board, card))
+  if (!control) {
+    throw new Error('This run is not active in this app instance')
+  }
+  if (control.publishing) {
+    throw new Error('Draft delivery has started; wait for it to finish')
+  }
+  control.abort.abort(new Error('Stopped by the owner'))
+}

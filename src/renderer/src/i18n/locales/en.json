@@ -31476,6 +31476,22 @@
       "attachFile": "Attach file",
       "detachFile": "Detach",
       "detachKeepsFile": "Detaching removes the reference and keeps the stored file."
+    },
+    "autopilot": {
+      "title": "Autopilot",
+      "explanation": "Uses your Claude quota in a throwaway copy, rechecks the commit and opens a draft PR. Never merges.",
+      "note": "Comment for the agent (optional)",
+      "minutes": "Time limit (minutes)",
+      "budget": "Cost ceiling (USD estimate)",
+      "approveRun": "Approve and run",
+      "needsReady": "Triage this card and resolve its questions before running it.",
+      "stop": "Stop run",
+      "recover": "Recover interrupted run",
+      "lastResult": "Last delivered result",
+      "proven": "Fully proven",
+      "unproven": "Proof incomplete",
+      "openDraft": "Open draft PR",
+      "needsApproval": "Needs approval"
     }
   }
 }

@@ -1,7 +1,8 @@
 # Autopilot verification
 
-The first Autopilot slice verifies a candidate before a runner or dispatcher can deliver it.
-It does not start an agent, push, open a pull request, update a board, merge or deploy.
+The verifier checks a candidate independently. The board also offers a manually approved
+Claude runner that delivers a draft PR. Automatic dispatch, evaluation, merge and deployment
+remain pending.
 
 ```sh
 orca aero autopilot verify --path /path/to/repo --board autopilot --card card-id \
@@ -43,5 +44,33 @@ kill-on-close job on Windows, or an owned process group on POSIX. Windows refuse
 when the required native job API is unavailable.
 Commands can access the user's files. Control changes are detected and stop execution; the verifier
 does not overwrite concurrent user edits to restore them. Temporary clone data is removed on exit.
-WSL/SSH execution, the headless runner, durable run records, approvals, dispatcher and publication
-remain pending. This command alone does not complete roadmap item 2.4.
+WSL/SSH execution remains pending. This command alone does not complete roadmap item 2.4.
+
+## Manually approved runs
+
+Open a card in the Aero board, triage it, resolve its questions and select **Approve and run**.
+The repository policy must explicitly allow `pr` or higher, include the board and enable Kanban.
+Approval captures the exact card fingerprint, optional comment, time limit and estimated USD
+ceiling. Editing the task, specification, attachments or answers invalidates that approval.
+Dependencies must be complete; high-risk cards are refused. This human-only operation is not
+exposed through agent MCP tools.
+
+The app creates a private independent repository and worktree outside the source project.
+Claude receives the approved task, copied attachments, knowledge pack and NYA recall. Its MCP
+server exposes only read operations. The process has a deadline and Claude cost ceiling, records
+reported usage, and reports unknown usage explicitly on interruption. These restrictions do not
+make repository commands an operating-system sandbox; run only trusted projects and policies.
+
+The app verifies the committed result in another clean clone, checks that the remote base has
+not moved, pushes only the exact verified SHA to a new run-specific branch and opens a draft PR.
+Publication never overwrites an existing branch. The card moves to Review with the host-computed
+proof and SHA. Run receipts remain under the app's `aero-autopilot` data directory after disposable
+code is removed. The original source code and checkout are preserved.
+
+**Stop run** terminates owned agent/check processes before publication. Once publication starts,
+the app completes its bounded delivery reconciliation; it cannot undo a push already accepted by
+the remote. After a crash, **Recover interrupted run** checks same-host process ownership and,
+for publication, queries the exact repository, branch and SHA before releasing the slot. An
+ambiguous branch-only delivery stays blocked for manual inspection rather than starting again.
+Existing deliveries cannot be rerun until reviewed. Automated evaluation and SHA-pinned merge,
+RED/GREEN bug proof, a global budget/stop center and automatic dispatch are subsequent slices.

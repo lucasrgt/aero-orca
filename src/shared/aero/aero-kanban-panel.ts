@@ -1,3 +1,5 @@
+import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopilot-run'
+
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
 export type AeroKanbanPanelCard = {
@@ -6,6 +8,9 @@ export type AeroKanbanPanelCard = {
   desc: string
   column: string
   priority: string
+  fingerprint?: string
+  autopilotRun?: AeroAutopilotRunState
+  outcome?: { summary: string; pr: string; fullyProven: boolean; verifiedSha: string }
   readiness?: {
     verdict: string
     score: number
@@ -44,6 +49,14 @@ export type AeroKanbanPanelSnapshot = {
 }
 
 export type AeroKanbanPanelApi = {
+  approveAndRun: (args: AeroAutopilotRunInput) => Promise<AeroKanbanPanelSnapshot>
+  stopRun: (args: { path: string; board: string; card: string }) => Promise<AeroKanbanPanelSnapshot>
+  recoverRun: (args: {
+    path: string
+    board: string
+    card: string
+    id: string
+  }) => Promise<AeroKanbanPanelSnapshot>
   /** Runs the user's judge on the card and stores its readiness, spec proposal and questions. */
   triage: (args: { path: string; board: string; card: string }) => Promise<AeroKanbanPanelSnapshot>
   /** Stores the spec as the user wrote it; an empty story with no criteria clears it. */

@@ -41,7 +41,8 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
     path: ['aero', 'mcp'],
     summary: "Serve a repo's AeroFortress knowledge network to an agent as an MCP server (stdio)",
     usage: 'orca aero mcp [--path <repo>]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path'],
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'read-only'],
+    booleanFlags: ['read-only'],
     notes: [
       'Speaks the same tools as the AeroFortress `knowledge` server: query, explore, read, store, link, validate, pack; the Kanban tools kanban_board, kanban_board_create, kanban_board_mode, kanban_board_pipeline, kanban_column_pipeline, kanban_card_add, kanban_card_update, kanban_card_move, kanban_card_remove, kanban_card_link, kanban_card_unlink, kanban_card_answer; and the Not You Again tools nya_recall, nya_remember, nya_check. Works without a running Orca app.',
       '--path defaults to the current directory; the server is rooted at the nearest directory at or above it that holds .aerofortress. store, link and validate write only under .aerofortress/items.',

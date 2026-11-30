@@ -38,6 +38,7 @@ export const AERO_KANBAN_TABLES: Record<string, readonly AeroKanbanField[]> = {
     ['touched', 's'],
     ['readiness', 't:readiness', 'absent'],
     ['outcome', 't:outcome', 'absent'],
+    ['autopilot_run', 't:autopilot_run', 'absent'],
     ['effort', 's', 'empty'],
     ['spec', 't:spec', 'absent'],
     ['clarifications', 'T:clarification', 'empty'],
@@ -49,6 +50,21 @@ export const AERO_KANBAN_TABLES: Record<string, readonly AeroKanbanField[]> = {
     ['suggestion_via', 's', 'empty'],
     ['split_from', 's', 'empty'],
     ['split_hash', 's', 'empty']
+  ],
+  autopilot_run: [
+    ['id', 's'],
+    ['state', 's'],
+    ['fingerprint', 's'],
+    ['note', 's'],
+    ['reason', 's'],
+    ['pr', 's'],
+    ['started_at', 's'],
+    ['max_minutes', 'n'],
+    ['max_budget_usd', 'f'],
+    ['owner_pid', 'n'],
+    ['owner_host', 's'],
+    ['via', 's'],
+    ['level_cap', 's']
   ],
   subtask: [
     ['title', 's'],

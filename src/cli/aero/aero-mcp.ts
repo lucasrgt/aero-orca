@@ -20,6 +20,8 @@ export const AERO_MCP_HANDLERS: Record<string, CommandHandler> = {
         error instanceof Error ? error.message : String(error)
       )
     })
-    await serveAeroKnowledge(root, readOrcaCliVersion() ?? '0.0.0')
+    await serveAeroKnowledge(root, readOrcaCliVersion() ?? '0.0.0', {
+      readOnly: flags.get('read-only') === true
+    })
   }
 }

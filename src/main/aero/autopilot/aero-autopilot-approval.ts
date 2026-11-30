@@ -1,0 +1,109 @@
+import { createHash } from 'node:crypto'
+import { isAbsolute } from 'node:path'
+import { z } from 'zod'
+import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
+import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
+import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
+import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
+import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import type { AeroAutopilotRunInput } from '../../../shared/aero/aero-autopilot-run'
+import { readStoredAeroOutcome } from '../../../shared/aero/aero-kanban-outcome'
+
+const RunInput = z.strictObject({
+  path: z.string().refine(isAbsolute),
+  board: z.string().min(1).max(200),
+  card: z.string().min(1).max(200),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  note: z.string().max(4000),
+  maxMinutes: z.number().int().min(1).max(120),
+  maxBudgetUsd: z.number().finite().min(0.01).max(100)
+})
+
+export function parseAeroAutopilotRunInput(given: unknown): AeroAutopilotRunInput {
+  return RunInput.parse(given)
+}
+
+export function aeroAutopilotCardFingerprint(card: AeroTomlTable): string {
+  const fields = [
+    'id',
+    'title',
+    'desc',
+    'priority',
+    'category',
+    'subtasks',
+    'attachments',
+    'knowledge',
+    'pipeline',
+    'blocked_by',
+    'spec',
+    'clarifications',
+    'readiness',
+    'effort'
+  ]
+  const text = JSON.stringify(
+    fields.map((field) => [field, card[field] === undefined ? null : aeroTomlToJson(card[field])])
+  )
+  return createHash('sha256').update(text).digest('hex')
+}
+
+export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = false) {
+  const run = card.autopilot_run
+  const outcome = readStoredAeroOutcome(card)
+  return {
+    fingerprint: aeroAutopilotCardFingerprint(card),
+    ...(isAeroTomlTable(run)
+      ? {
+          autopilotRun: {
+            id: readString(run, 'id'),
+            runningHere,
+            state: readString(run, 'state'),
+            note: readString(run, 'note'),
+            reason: readString(run, 'reason'),
+            pr: readString(run, 'pr'),
+            startedAt: readString(run, 'started_at'),
+            maxMinutes: typeof run.max_minutes === 'bigint' ? Number(run.max_minutes) : 0,
+            maxBudgetUsd: typeof run.max_budget_usd === 'number' ? run.max_budget_usd : 0
+          }
+        }
+      : {}),
+    ...(outcome
+      ? {
+          outcome: {
+            summary: outcome.summary,
+            pr: outcome.pr,
+            fullyProven: outcome.fully_proven,
+            verifiedSha: outcome.verified_sha
+          }
+        }
+      : {})
+  }
+}
+
+export function assertAeroAutopilotRunnable(card: AeroTomlTable, policyText: string) {
+  const reading = parseAeroAutopilotPolicy(policyText)
+  if (!reading.valid || !['pr', 'merge', 'deploy'].includes(reading.level)) {
+    throw new Error('Autopilot requires a valid repository policy at level pr or above')
+  }
+  if (
+    !isAeroTomlTable(card.readiness) ||
+    readString(card.readiness, 'verdict') !== 'ready' ||
+    readString(card.readiness, 'text_hash') !== aeroKanbanCardTextHash(card) ||
+    !['low', 'medium'].includes(readString(card.readiness, 'risk'))
+  ) {
+    throw new Error('Autopilot requires current ready triage with low or medium risk')
+  }
+  if (
+    !isAeroTomlTable(card.spec) ||
+    readTables(card.spec, 'acceptance').length === 0 ||
+    (card.spec.edited !== true &&
+      readString(card.spec, 'text_hash') !== aeroKanbanCardTextHash(card))
+  ) {
+    throw new Error('Autopilot requires a current acceptance specification')
+  }
+  if (
+    readTables(card, 'clarifications').some((question) => !readString(question, 'answer').trim())
+  ) {
+    throw new Error('Answer the card questions before running Autopilot')
+  }
+  return reading.policy
+}

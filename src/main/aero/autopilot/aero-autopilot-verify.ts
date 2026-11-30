@@ -1,10 +1,11 @@
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import { checkAeroNya } from '../../../cli/aero/aero-nya-operations'
 import { resolveAeroNyaJudge } from '../../../cli/aero/aero-nya-judge-process'
+import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
 import {
   aeroAutopilotProofGaps,
@@ -27,6 +28,8 @@ import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-a
 
 export async function verifyAeroAutopilotCandidate(input: {
   path: string
+  sourcePath?: string
+  controlPaths?: string[]
   board: string
   card: string
   branch: string
@@ -35,15 +38,22 @@ export async function verifyAeroAutopilotCandidate(input: {
   signal?: AbortSignal
 }) {
   const root = await realpath(input.path)
+  const source = await realpath(input.sourcePath ?? input.path)
   if (
     (await realpath((await runAeroAutopilotGit(root, ['rev-parse', '--show-toplevel'])).trim())) !==
     root
   ) {
     throw new Error('Autopilot verification requires the repository top level')
   }
-  const boardRoot = await resolveAeroKanbanRoot(root)
+  const boardRoot = await resolveAeroKanbanRoot(source)
   const store = createAeroKanbanStore(boardRoot)
-  const snapshot = await takeAeroAutopilotSnapshot(root, [store.boardPath(input.board)])
+  const snapshot = await takeAeroAutopilotSnapshot(source, [
+    store.boardPath(input.board),
+    userConfigPath(),
+    join(homedir(), '.gitconfig'),
+    ...(input.controlPaths ?? [])
+  ])
+  const candidateSnapshot = root === source ? snapshot : await takeAeroAutopilotSnapshot(root)
   const document = await store.read(input.board)
   const card =
     document &&
@@ -53,7 +63,7 @@ export async function verifyAeroAutopilotCandidate(input: {
       'Autopilot verification requires a card with readiness and an acceptance specification'
     )
   }
-  const policyFile = await readGuardedFile(root, join(root, '.aerofortress', 'autopilot.toml'))
+  const policyFile = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
   if (policyFile.status !== 'read') {
     throw new Error('Autopilot verification requires an explicit readable policy')
   }
@@ -123,6 +133,7 @@ export async function verifyAeroAutopilotCandidate(input: {
     const intact = async () => {
       input.signal?.throwIfAborted()
       await assertAeroAutopilotSnapshot(snapshot)
+      await assertAeroAutopilotSnapshot(candidateSnapshot)
       await assertAeroAutopilotSnapshot(freshSnapshot)
       if (
         (await resolveAeroAutopilotCommit(fresh, 'HEAD')) !== head ||
@@ -144,7 +155,7 @@ export async function verifyAeroAutopilotCandidate(input: {
         const result = await checkAeroNya(
           fresh,
           { base },
-          { resolveJudge: () => resolveAeroNyaJudge(root) }
+          { resolveJudge: () => resolveAeroNyaJudge(source) }
         )
         nya = result.passed ? 'pass' : 'fail'
         nyaError = JSON.stringify(result)
@@ -182,12 +193,14 @@ export async function verifyAeroAutopilotCandidate(input: {
       '--name-only',
       head
     ])
+    const verificationPassed =
+      facts.clean &&
+      dirtyAfter === '' &&
+      checks.length > 0 &&
+      checks.length === requiredChecks.length &&
+      checks.every((check) => check.status === 'pass')
     const gaps = aeroAutopilotProofGaps({
-      verificationPassed:
-        facts.clean &&
-        dirtyAfter === '' &&
-        checks.length === requiredChecks.length &&
-        checks.every((check) => check.status === 'pass'),
+      verificationPassed,
       integrityClean: true,
       protectedPaths,
       checks,
@@ -210,6 +223,7 @@ export async function verifyAeroAutopilotCandidate(input: {
       criteria_proof: criteria,
       regression_proof: regressionProof,
       fully_proven: gaps.length === 0,
+      verification_passed: verificationPassed,
       gaps
     }
   } finally {
