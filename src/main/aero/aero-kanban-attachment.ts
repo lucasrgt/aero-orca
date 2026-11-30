@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { unlink } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
@@ -75,6 +76,7 @@ export async function mutateAeroKanbanAttachment(
   const raw = normalizeAeroKanbanText(read.text, stem)
   assertAeroKanbanRewriteSafe(raw, parseAeroKanbanDocument(raw, stem))
   let attachment: { name: string; path: string; kind: string; note: string } | undefined
+  let written: string | undefined
   if (given.action === 'attach') {
     if (
       typeof given.name !== 'string' ||
@@ -88,7 +90,7 @@ export async function mutateAeroKanbanAttachment(
     }
     const extension = extname(given.name).toLowerCase()
     const fileName = `${randomUUID()}${/^\.[a-z0-9]{1,8}$/.test(extension) ? extension : '.bin'}`
-    await writeAeroGuardedFile(
+    written = await writeAeroGuardedFile(
       root,
       ['.aerofortress'],
       ['kanban', 'attachments'],
@@ -105,19 +107,31 @@ export async function mutateAeroKanbanAttachment(
   } else if (typeof given.attachmentPath !== 'string') {
     throw new Error('Attachment path is required.')
   }
-  await store.transact({ required: [stem] }, (boards) => {
-    const current = boards.get(stem)
-    if (!current) {
-      throw new Error('Board not found.')
+  try {
+    await store.transact({ required: [stem] }, (boards) => {
+      const current = boards.get(stem)
+      if (!current) {
+        throw new Error('Board not found.')
+      }
+      const card = requireAeroKanbanCard(current, cardId)
+      const attachments = readTables(card, 'attachments')
+      const next = attachment
+        ? [...attachments, attachment]
+        : attachments.filter((item) => readString(item, 'path') !== given.attachmentPath)
+      if (next.length === attachments.length && !attachment) {
+        // the reference is already gone (a stale view, or a detach made elsewhere): nothing to write
+        return { changed: [], result: null }
+      }
+      setKnownKey(card, 'attachments', next, aeroKanbanKeyOrder('card'))
+      setKnownKey(card, 'touched', aeroKanbanTimestamp(new Date()), aeroKanbanKeyOrder('card'))
+      return { changed: [stem], result: null }
+    })
+  } catch (error) {
+    // the bytes were stored under a fresh unique name no card points to yet, so they can go
+    if (written !== undefined) {
+      await unlink(written).catch(() => {})
     }
-    const card = requireAeroKanbanCard(current, cardId)
-    const attachments = readTables(card, 'attachments')
-    const next = attachment
-      ? [...attachments, attachment]
-      : attachments.filter((item) => readString(item, 'path') !== given.attachmentPath)
-    setKnownKey(card, 'attachments', next, aeroKanbanKeyOrder('card'))
-    setKnownKey(card, 'touched', aeroKanbanTimestamp(new Date()), aeroKanbanKeyOrder('card'))
-    return { changed: [stem], result: null }
-  })
+    throw error
+  }
   return readAeroKanbanPanel(root, authorize)
 }
