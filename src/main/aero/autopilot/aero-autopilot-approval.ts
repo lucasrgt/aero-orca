@@ -72,7 +72,11 @@ export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = fals
             summary: outcome.summary,
             pr: outcome.pr,
             fullyProven: outcome.fully_proven,
-            verifiedSha: outcome.verified_sha
+            verifiedSha: outcome.verified_sha,
+            evaluation: outcome.evaluation,
+            merge: outcome.merge
+              ? { state: outcome.merge.state, commit: outcome.merge.merge_commit }
+              : undefined
           }
         }
       : {})

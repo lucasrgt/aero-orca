@@ -1,4 +1,6 @@
 import { app, ipcMain } from 'electron'
+import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evaluation-record'
+import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
 import { mutateAeroKanbanPanel, saveAeroKanbanSpecPanel } from '../aero/aero-kanban-mutation'
@@ -13,6 +15,21 @@ import { z } from 'zod'
 import { isAbsolute } from 'node:path'
 
 export function registerAeroKanbanHandlers(store: Store): void {
+  ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
+    getAeroEvaluationIntent(
+      args,
+      (path) => resolveAuthorizedPath(path, store),
+      app.getPath('userData')
+    )
+  )
+  ipcMain.handle('aeroKanban:evaluateRun', async (_event, args: unknown) => {
+    const source = await evaluateAeroAutopilotDelivery(
+      args,
+      (path) => resolveAuthorizedPath(path, store),
+      app.getPath('userData')
+    )
+    return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
+  })
   ipcMain.handle('aeroKanban:recoverRun', async (_event, args: unknown) => {
     const source = await recoverAeroAutopilotRun(
       args,

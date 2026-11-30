@@ -1,3 +1,5 @@
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { AeroAutopilotEvaluation } from './AeroAutopilotEvaluation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,7 +46,7 @@ export function AeroAutopilotControls({
   async function openDraft() {
     try {
       if (draft) {
-        await window.api.shell.openUrl(draft)
+        openAppHttpLink(draft, { destination: 'system' })
       }
     } catch (reason) {
       if (alive.current) {
@@ -60,41 +62,44 @@ export function AeroAutopilotControls({
     pending.current = true
     setBusy(true)
     setError(null)
-    try {
-      const request = {
-        recover: () =>
-          window.api.aeroKanban.recoverRun({
-            path,
-            board,
-            card: card.id,
-            id: card.autopilotRun?.id ?? ''
-          }),
-        stop: () => window.api.aeroKanban.stopRun({ path, board, card: card.id }),
-        run: () =>
-          window.api.aeroKanban.approveAndRun({
-            path,
-            board,
-            card: card.id,
-            fingerprint,
-            note,
-            maxMinutes: minutes,
-            maxBudgetUsd: budget
-          })
-      }
-      await request[action]()
-      if (alive.current) {
-        await onChanged()
-      }
-    } catch (reason) {
-      if (alive.current) {
-        setError(reason instanceof Error ? reason.message : String(reason))
-      }
-    } finally {
-      pending.current = false
-      if (alive.current) {
-        setBusy(false)
-      }
-    }
+    await Promise.resolve()
+      .then(async () => {
+        const request = {
+          recover: () =>
+            window.api.aeroKanban.recoverRun({
+              path,
+              board,
+              card: card.id,
+              id: card.autopilotRun?.id ?? ''
+            }),
+          stop: () => window.api.aeroKanban.stopRun({ path, board, card: card.id }),
+          run: () =>
+            window.api.aeroKanban.approveAndRun({
+              path,
+              board,
+              card: card.id,
+              fingerprint,
+              note,
+              maxMinutes: minutes,
+              maxBudgetUsd: budget
+            })
+        }
+        await request[action]()
+        if (alive.current) {
+          await onChanged()
+        }
+      })
+      .catch((reason: unknown) => {
+        if (alive.current) {
+          setError(reason instanceof Error ? reason.message : String(reason))
+        }
+      })
+      .finally(() => {
+        pending.current = false
+        if (alive.current) {
+          setBusy(false)
+        }
+      })
   }
   return (
     <section
@@ -111,7 +116,7 @@ export function AeroAutopilotControls({
           'Uses your Claude quota in a throwaway copy, rechecks the commit and opens a draft PR. Never merges.'
         )}
       </p>
-      {!active && (
+      {!active && !['merged', 'discarded'].includes(card.autopilotRun?.state ?? '') && (
         <form
           className="space-y-2"
           onSubmit={(event) => {
@@ -224,6 +229,13 @@ export function AeroAutopilotControls({
           {t('aero.autopilot.openDraft', 'Open draft PR')}
         </Button>
       )}
+      <AeroAutopilotEvaluation
+        key={`${card.autopilotRun?.id ?? ''}:${card.fingerprint}`}
+        path={path}
+        board={board}
+        card={card}
+        onChanged={onChanged}
+      />
       {error && (
         <p role="alert" className="break-words text-sm text-destructive">
           {error}
