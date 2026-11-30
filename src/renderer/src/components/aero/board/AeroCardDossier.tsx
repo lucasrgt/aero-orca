@@ -154,7 +154,20 @@ function AeroQuestionAnswer({
     >
       <Label htmlFor={field}>{question.question}</Label>
       {question.options.length > 0 && (
-        <p className="text-xs text-muted-foreground">{question.options.join(' · ')}</p>
+        <div className="flex flex-wrap gap-2">
+          {question.options.map((option) => (
+            <Button
+              key={option}
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onAnswer(option)}
+            >
+              {option}
+            </Button>
+          ))}
+        </div>
       )}
       <Input
         id={field}

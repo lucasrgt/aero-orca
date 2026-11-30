@@ -26,6 +26,11 @@ export function newAeroKanbanCardId(title: string): string {
   return `${base}-${randomUUID().replaceAll('-', '').slice(0, ID_SUFFIX_CHARS)}`
 }
 
+/** kanban.rs `new_clarification_id`: `q` and eight hex digits. */
+export function newAeroKanbanClarificationId(): string {
+  return `q${randomUUID().replaceAll('-', '').slice(0, 8)}`
+}
+
 export type AeroKanbanRef = { board: string; card: string }
 
 /** A `board/cardid` ref: the first `/` splits, both halves are trimmed and neither may be empty. */

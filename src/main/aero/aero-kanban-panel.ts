@@ -2,6 +2,8 @@ import { isAbsolute } from 'node:path'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { readString, readStrings, readTables } from '../../shared/aero/aero-kanban-tables'
+import { isAeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
+import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
 
 export async function readAeroKanbanPanel(
@@ -30,6 +32,51 @@ export async function readAeroKanbanPanel(
         desc: readString(card, 'desc'),
         column: readString(card, 'column'),
         priority: readString(card, 'priority'),
+        ...(isAeroTomlTable(card.readiness)
+          ? {
+              readiness: {
+                verdict: readString(card.readiness, 'verdict'),
+                score:
+                  typeof card.readiness.score === 'bigint'
+                    ? Number(card.readiness.score)
+                    : typeof card.readiness.score === 'number'
+                      ? card.readiness.score
+                      : 0,
+                checks: Array.isArray(card.readiness.checks)
+                  ? card.readiness.checks.filter(
+                      (value): value is boolean => typeof value === 'boolean'
+                    )
+                  : [],
+                missingQuestions: readStrings(card.readiness, 'missing_questions'),
+                risk: readString(card.readiness, 'risk'),
+                estimateMin:
+                  typeof card.readiness.estimate_min === 'bigint'
+                    ? Number(card.readiness.estimate_min)
+                    : typeof card.readiness.estimate_min === 'number'
+                      ? card.readiness.estimate_min
+                      : 0,
+                stale:
+                  readString(card.readiness, 'text_hash') === '' ||
+                  readString(card.readiness, 'text_hash') !== aeroKanbanCardTextHash(card)
+              }
+            }
+          : {}),
+        ...(isAeroTomlTable(card.spec)
+          ? {
+              spec: {
+                story: readString(card.spec, 'story'),
+                refinedAt: readString(card.spec, 'refined_at'),
+                edited: card.spec.edited === true,
+                assumptions: readStrings(card.spec, 'assumptions'),
+                acceptance: readTables(card.spec, 'acceptance').map((criterion) => ({
+                  given: readString(criterion, 'given'),
+                  when: readString(criterion, 'when'),
+                  // oxlint-disable-next-line unicorn/no-thenable -- SAFETY: Given/When/Then is the card specification schema.
+                  then: readString(criterion, 'then')
+                }))
+              }
+            }
+          : {}),
         blockedBy: readStrings(card, 'blocked_by'),
         blocks: readStrings(card, 'blocks'),
         clarifications: readTables(card, 'clarifications').map((question) => ({
