@@ -50,7 +50,7 @@ type Context = {
   store: AeroKanbanStore
   dataDirectory: string
   now: () => string
-  answerVia: 'user' | 'agent'
+  answerVia: 'app' | 'agent'
 }
 type Handler = (context: Context, args: AeroKanbanToolArgs) => Promise<string>
 
@@ -281,7 +281,7 @@ export function createAeroKanbanTools(
   options: {
     lock?: AeroKnowledgeLockOptions
     now?: () => Date
-    answerVia?: 'user' | 'agent'
+    answerVia?: 'app' | 'agent'
     authorizeRoot?: (path: string) => Promise<string>
   } = {}
 ): AeroKanbanTools {

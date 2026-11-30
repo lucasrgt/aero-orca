@@ -211,7 +211,7 @@ export function answerAeroKanbanClarifications(
   document: AeroKanbanDocument,
   cardId: string,
   answers: readonly { id: string; answer: string }[],
-  via: string,
+  via: 'app' | 'agent',
   stamp: string
 ): number {
   const card = findAeroKanbanCard(document, cardId)

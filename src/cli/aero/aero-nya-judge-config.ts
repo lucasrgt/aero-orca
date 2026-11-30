@@ -54,7 +54,7 @@ function parseJudgeConfig(raw: string, label: string): AeroNyaJudgeConfig {
 }
 
 /** The personal judge file: the user's own, so a symlinked dotfile is fine and absent is normal. */
-async function readUserJudgeConfig(): Promise<AeroNyaJudgeConfig | undefined> {
+export async function readAeroUserJudgeConfig(): Promise<AeroNyaJudgeConfig | undefined> {
   const path = userConfigPath()
   const entry = await stat(path).catch(() => null)
   return entry?.isFile() ? parseJudgeConfig(await readFile(path, 'utf8'), path) : undefined
@@ -108,7 +108,7 @@ export async function readAeroNyaJudgeSettings(root: string): Promise<AeroNyaJud
     )
   }
   const local = await readLocalJudgeConfig(root)
-  const user = await readUserJudgeConfig()
+  const user = await readAeroUserJudgeConfig()
   // A command of the user's own wins, so a clone cannot send the diff to a cloud judge instead.
   const judge = user !== undefined && user.command.length > 0 ? user : (local ?? user)
   if (judge === undefined) {

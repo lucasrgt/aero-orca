@@ -9,6 +9,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { AeroKanbanPanelBoard } from '../../../../../shared/aero/aero-kanban-panel'
 import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroCardDossier } from './AeroCardDossier'
+import { AeroCardReadiness } from './AeroCardReadiness'
+import { AeroCardSpecEditor } from './AeroCardSpecEditor'
 
 export function AeroBoardCards({
   board,
@@ -71,6 +73,24 @@ export function AeroBoardCards({
                               .map((task) => `${task.done ? '✓' : '○'} ${task.title}`)
                               .join('\n')}
                           </p>
+                        )}
+                        {path && onChanged && (
+                          <AeroCardSpecEditor
+                            key={`${path}:${board.stem}:${card.id}:spec`}
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
+                        )}
+                        {path && onChanged && (
+                          <AeroCardReadiness
+                            key={`${path}:${board.stem}:${card.id}:readiness`}
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
                         )}
                         {path && onChanged ? (
                           <AeroCardDossier
