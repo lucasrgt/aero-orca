@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { codexArgsHookKeys, codexArgsMcpServerNames } from './codex-structured-launch-args'
+import {
+  codexArgsHookKeys,
+  codexArgsHookStateTable,
+  codexArgsMcpServerNames
+} from './codex-structured-launch-args'
 
 describe('codexArgsMcpServerNames', () => {
   it('names each server a -c/--config override sets as Codex does, keys raw, and stops at --', () => {
@@ -51,5 +55,19 @@ describe('codexArgsHookKeys', () => {
         'hooks.Stop=[]'
       ])
     ).toEqual(['hooks.state', 'hooks.SessionStart', 'hooks'])
+  })
+})
+
+describe('codexArgsHookStateTable', () => {
+  it('is the last hooks.state table, as Codex keeps it, and empty without one', () => {
+    expect(
+      codexArgsHookStateTable([
+        '-c',
+        'hooks.state={"a:stop:0:0"={enabled=false}}',
+        '--config=hooks.state={"b:stop:0:0"={enabled=false}}'
+      ])
+    ).toEqual({ 'b:stop:0:0': { enabled: false } })
+    expect(codexArgsHookStateTable(['-c', 'model="x"'])).toEqual({})
+    expect(codexArgsHookStateTable(['-c', 'hooks.state=not toml'])).toEqual({})
   })
 })

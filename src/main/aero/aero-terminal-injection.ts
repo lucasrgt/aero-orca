@@ -37,6 +37,7 @@ import {
 } from '../mcp-servers/terminal/terminal-mcp-delivery'
 import { hasAeroAgentData } from './aero-agent-repo'
 import { prepareAeroAgentInjection, type PreparedAeroInjection } from './aero-agent-injection'
+import { codexRunsThroughBatchShim } from './aero-codex-batch-shim'
 import { aeroCodexHookArgs } from './aero-codex-hooks'
 import { AERO_KNOWLEDGE_SERVER_NAME } from './aero-injection-plugin'
 
@@ -86,6 +87,17 @@ async function takenServerNames(
   return [...own, ...host, ...(parsed?.ok ? codexArgsMcpServerNames(parsed.tokens) : [])]
 }
 
+/** The environment the agent's command is looked up in: Orca's, with the spawn's laid over it. */
+function spawnEnv(input: AeroTerminalInjectionInput): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries({ ...process.env, ...input.env })) {
+    if (value !== undefined) {
+      env[key] = value
+    }
+  }
+  return env
+}
+
 // Forward slashes spare a bash-flavoured Windows shell from quoting every backslash.
 const slashed = (path: string): string => path.replaceAll('\\', '/')
 
@@ -114,12 +126,7 @@ async function claudeInjectionArgs(
   if (!executable) {
     return []
   }
-  const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries({ ...process.env, ...input.env })) {
-    if (value !== undefined) {
-      env[key] = value
-    }
-  }
+  const env = spawnEnv(input)
   const resolved = await resolveCommandOnLocalPath(executable, { env, cwd }).catch(() => null)
   const takesPluginDirs =
     resolved !== null &&
@@ -140,8 +147,9 @@ async function claudeInjectionArgs(
 
 /**
  * The server, unless the name is taken (Codex dotted overrides merge into a user's same-named
- * server), and the hooks with their trust, unless the command sets hooks of its own: a later
- * `hooks.state` or same-event override would replace ours, and Codex would ask to review them.
+ * server), and the hooks with their trust, unless the command sets hooks of its own (a later
+ * `hooks.state` or same-event override would replace ours, and Codex would ask to review them)
+ * or runs Codex through a Windows batch shim, which would read the trust key as a redirect.
  */
 async function codexInjectionArgs(
   input: AeroTerminalInjectionInput,
@@ -150,8 +158,26 @@ async function codexInjectionArgs(
   cwd: string
 ): Promise<string[]> {
   const parsed = tokenizeStartupCommand(command, input.shell)
+  const adapter = terminalMcpAdapterFor('codex')
+  const executable =
+    adapter &&
+    terminalMcpExecutable(adapter, {
+      servers: [],
+      token: null,
+      command,
+      shell: input.shell,
+      env: input.env,
+      cwd
+    })
   const hookArgs =
-    parsed.ok && codexArgsHookKeys(parsed.tokens).length === 0
+    parsed.ok &&
+    codexArgsHookKeys(parsed.tokens).length === 0 &&
+    !(await codexRunsThroughBatchShim({
+      executable,
+      shell: input.shell,
+      env: spawnEnv(input),
+      cwd
+    }))
       ? (aeroCodexHookArgs(prepared.codexHooks, input.shell) ?? [])
       : []
   if ((await takenServerNames(input, 'codex', command, cwd)).includes(AERO_KNOWLEDGE_SERVER_NAME)) {

@@ -2,10 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Fact = 'supported' | 'unsupported' | 'unknown'
 const state = vi.hoisted(() => {
-  const initial: { pluginDirs: Fact; mcpConfigRefused: boolean; ownNames: string[] } = {
+  const initial: {
+    pluginDirs: Fact
+    mcpConfigRefused: boolean
+    ownNames: string[]
+    resolved: string
+  } = {
     pluginDirs: 'supported',
     mcpConfigRefused: false,
-    ownNames: []
+    ownNames: [],
+    resolved: '/bin/claude'
   }
   return initial
 })
@@ -28,7 +34,7 @@ vi.mock('../claude/cli-capabilities/claude-cli-flag-support', () => ({
   claudeCliFlagSupport: { check: async () => state.pluginDirs }
 }))
 vi.mock('../ipc/command-path/command-path-resolver', () => ({
-  resolveCommandOnLocalPath: async () => '/bin/claude'
+  resolveCommandOnLocalPath: async () => state.resolved
 }))
 vi.mock('../mcp-servers/agent-own-mcp-server-names', () => ({
   agentOwnMcpServerNames: async () => state.ownNames
@@ -61,6 +67,7 @@ describe('withAeroTerminalInjection', () => {
     state.pluginDirs = 'supported'
     state.mcpConfigRefused = false
     state.ownNames = []
+    state.resolved = '/bin/claude'
   })
 
   it('splices the plugin and server into a Claude that takes both', async () => {
@@ -126,6 +133,21 @@ describe('withAeroTerminalInjection', () => {
       expect(command).not.toContain('hooks.SessionStart=[{')
     }
   })
+
+  // The batch check only applies on Windows, where the shim's cmd.exe reads `<` as a redirect.
+  it.runIf(process.platform === 'win32')(
+    'adds the server but no hooks to a Codex that runs through a .cmd shim',
+    async () => {
+      const named = await run('codex', "& 'C:\\npm\\codex.cmd' --model x", {}, 'powershell')
+      expect(named).toContain('mcp_servers.knowledge.command')
+      expect(named).not.toContain('hooks.')
+      // A bare name that resolves to a .cmd with no .ps1 beside it (a yarn v1 global, say).
+      state.resolved = 'C:\\no-such-yarn-bin\\codex.cmd'
+      const bare = await run('codex', 'codex', {}, 'powershell')
+      expect(bare).toContain('mcp_servers.knowledge.command')
+      expect(bare).not.toContain('hooks.')
+    }
+  )
 
   it('adds the server but no hooks to a Codex in cmd, whose quoting keeps carets', async () => {
     const command = await run('codex', 'codex', {}, 'cmd')
