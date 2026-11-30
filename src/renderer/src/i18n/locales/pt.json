@@ -26877,7 +26877,12 @@
       "triageCheck5": "Os comandos de build e de teste são conhecidos.",
       "triageCheck6": "Há uma única interpretação, e não é uma decisão de arquitetura ou de produto.",
       "triageCheck7": "O alcance e o impacto do deploy são conhecidos.",
-      "triageCheck8": "Um bug pode ganhar teste de regressão; outros trabalhos passam."
+      "triageCheck8": "Um bug pode ganhar teste de regressão; outros trabalhos passam.",
+      "fileLimit": "Escolha um arquivo de até 16 MB.",
+      "attachmentFile": "Anexo · até 16 MB",
+      "attachFile": "Anexar arquivo",
+      "detachFile": "Desanexar",
+      "detachKeepsFile": "Desanexar remove a referência e mantém o arquivo armazenado."
     }
   }
 }

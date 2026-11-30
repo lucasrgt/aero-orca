@@ -75,7 +75,7 @@ function assertPlainFileName(fileName: string): void {
 }
 
 /** Creates `path` (never over a file) and flushes it to disk, so a crash cannot leave a renamed empty file. */
-async function writeDurableFile(path: string, text: string): Promise<void> {
+async function writeDurableFile(path: string, text: string | Uint8Array): Promise<void> {
   const handle = await open(path, 'wx')
   try {
     await handle.writeFile(text, 'utf8')
@@ -111,7 +111,7 @@ export async function writeAeroGuardedFile(
   base: readonly string[],
   folders: readonly string[],
   fileName: string,
-  text: string,
+  text: string | Uint8Array,
   mode: 'create' | 'replace',
   beforeRename?: () => Promise<boolean>
 ): Promise<string> {

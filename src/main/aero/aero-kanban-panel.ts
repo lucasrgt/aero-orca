@@ -77,6 +77,12 @@ export async function readAeroKanbanPanel(
               }
             }
           : {}),
+        attachments: readTables(card, 'attachments').map((item) => ({
+          name: readString(item, 'name'),
+          path: readString(item, 'path'),
+          kind: readString(item, 'kind'),
+          note: readString(item, 'note')
+        })),
         blockedBy: readStrings(card, 'blocked_by'),
         blocks: readStrings(card, 'blocks'),
         clarifications: readTables(card, 'clarifications').map((question) => ({
