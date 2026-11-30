@@ -161,10 +161,7 @@ export function AeroCardSpecEditor({
             />
             <div className="space-y-3">
               {draft.acceptance.map((criterion, index) => (
-                <fieldset
-                  key={criterion.id}
-                  className="space-y-2 rounded-md border border-border p-3"
-                >
+                <fieldset key={criterion.id} className="space-y-2 border border-border p-3">
                   <legend className="px-1 text-xs font-medium">
                     {t('aero.kanban.criterionNumber', 'Criterion {{number}}', {
                       number: index + 1
