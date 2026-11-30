@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codexArgsMcpServerNames } from './codex-structured-launch-args'
+import { codexArgsHookKeys, codexArgsMcpServerNames } from './codex-structured-launch-args'
 
 describe('codexArgsMcpServerNames', () => {
   it('names each server a -c/--config override sets as Codex does, keys raw, and stops at --', () => {
@@ -32,5 +32,24 @@ describe('codexArgsMcpServerNames', () => {
         'mcp_servers.db.command="y"'
       ])
     ).toEqual(['db'])
+  })
+})
+
+describe('codexArgsHookKeys', () => {
+  it('lists every hook override in order, in each spelling Codex takes, up to --', () => {
+    expect(
+      codexArgsHookKeys([
+        'codex',
+        '-c',
+        'hooks.state={}',
+        '--config=hooks.SessionStart=[]',
+        '-c=hooks={}',
+        '-c',
+        'model="x"',
+        '--',
+        '-c',
+        'hooks.Stop=[]'
+      ])
+    ).toEqual(['hooks.state', 'hooks.SessionStart', 'hooks'])
   })
 })

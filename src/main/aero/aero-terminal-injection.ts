@@ -18,7 +18,10 @@ import {
   CLAUDE_PLUGIN_DIR_FLAG,
   claudeCliFlagSupport
 } from '../claude/cli-capabilities/claude-cli-flag-support'
-import { codexArgsMcpServerNames } from '../codex/structured/launch/codex-structured-launch-args'
+import {
+  codexArgsHookKeys,
+  codexArgsMcpServerNames
+} from '../codex/structured/launch/codex-structured-launch-args'
 import { resolveCommandOnLocalPath } from '../ipc/command-path/command-path-resolver'
 import { agentOwnMcpServerNames } from '../mcp-servers/agent-own-mcp-server-names'
 import { mcpServerEntriesForLaunch } from '../mcp-servers/mcp-host-list-launch'
@@ -34,6 +37,7 @@ import {
 } from '../mcp-servers/terminal/terminal-mcp-delivery'
 import { hasAeroAgentData } from './aero-agent-repo'
 import { prepareAeroAgentInjection, type PreparedAeroInjection } from './aero-agent-injection'
+import { aeroCodexHookArgs } from './aero-codex-hooks'
 import { AERO_KNOWLEDGE_SERVER_NAME } from './aero-injection-plugin'
 
 export type AeroTerminalInjectionInput = {
@@ -134,15 +138,24 @@ async function claudeInjectionArgs(
   ]
 }
 
-/** Codex dotted overrides merge into a user's same-named server, so a taken name adds nothing. */
+/**
+ * The server, unless the name is taken (Codex dotted overrides merge into a user's same-named
+ * server), and the hooks with their trust, unless the command sets hooks of its own: a later
+ * `hooks.state` or same-event override would replace ours, and Codex would ask to review them.
+ */
 async function codexInjectionArgs(
   input: AeroTerminalInjectionInput,
   prepared: PreparedAeroInjection,
   command: string,
   cwd: string
 ): Promise<string[]> {
+  const parsed = tokenizeStartupCommand(command, input.shell)
+  const hookArgs =
+    parsed.ok && codexArgsHookKeys(parsed.tokens).length === 0
+      ? (aeroCodexHookArgs(prepared.codexHooks, input.shell) ?? [])
+      : []
   if ((await takenServerNames(input, 'codex', command, cwd)).includes(AERO_KNOWLEDGE_SERVER_NAME)) {
-    return []
+    return hookArgs
   }
   const { args, skipped } = codexTerminalMcpArgs(
     [
@@ -154,12 +167,12 @@ async function codexInjectionArgs(
     ],
     input.shell
   )
-  return skipped.length === 0 ? args : []
+  return [...(skipped.length === 0 ? args : []), ...hookArgs]
 }
 
 /**
- * The terminal command with the plugin and `knowledge` server passed as arguments of this run only,
- * never written into the user's own agent config. Unchanged for another agent, a remote or WSL pane,
+ * The terminal command with the plugin (Claude) or the hooks (Codex) and the `knowledge` server
+ * passed as arguments of this run only, never written into the user's own agent config. Unchanged for another agent, a remote or WSL pane,
  * a restored session, an agent CLI that can't take them, or a command that is not a plain call of it.
  */
 export async function withAeroTerminalInjection(
