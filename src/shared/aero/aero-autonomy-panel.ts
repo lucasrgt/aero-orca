@@ -13,6 +13,7 @@ export type AeroAutonomyChange =
   | { action: 'temporary'; cap: { pct: number; until: number } | null; note: string }
 export type AeroAutonomySnapshot = {
   pace?: { at: number; ceiling: number | null }[]
+  freeCeiling?: number
   control: AeroAutonomyControl
   grant: AeroAutonomyLevel
   reading: AeroAutonomyReading

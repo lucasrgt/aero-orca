@@ -46,6 +46,7 @@ export function AeroAutonomyForm({
   const [cap, setCap] = useState('100'),
     [until, setUntil] = useState(''),
     [note, setNote] = useState('')
+  const capInvalid = !Number.isFinite(Number(cap)) || Number(cap) < 0 || Number(cap) > 100
   return (
     <Accordion
       type="single"
@@ -171,7 +172,7 @@ export function AeroAutonomyForm({
                 </p>
               ))}
               <Label variant="settings" htmlFor={`${id}-cap`}>
-                {t('aero.autonomy.temporary', 'Temporary weekly ceiling (%)')}
+                {t('aero.autonomy.temporary', 'Ceiling (%)')}
               </Label>
               <Input
                 id={`${id}-cap`}
@@ -183,7 +184,7 @@ export function AeroAutonomyForm({
                 onChange={(event) => setCap(event.target.value)}
               />
               <Label variant="settings" htmlFor={`${id}-until`}>
-                {t('aero.autonomy.until', 'Revert to the normal budget at')}
+                {t('aero.autonomy.until', 'Until')}
               </Label>
               <Input
                 id={`${id}-until`}
@@ -202,13 +203,7 @@ export function AeroAutonomyForm({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={
-                    busy ||
-                    cap === '' ||
-                    !Number.isFinite(Number(cap)) ||
-                    Number(cap) < 0 ||
-                    Number(cap) > 100
-                  }
+                  disabled={busy || cap === '' || capInvalid}
                   onClick={() => {
                     void onChange({ action: 'free-budget', pct: Number(cap), note })
                   }}
@@ -250,14 +245,7 @@ export function AeroAutonomyForm({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={
-                    busy ||
-                    !until ||
-                    !Number.isFinite(Number(cap)) ||
-                    Number(cap) < 0 ||
-                    Number(cap) > 100 ||
-                    !Number.isFinite(Date.parse(until))
-                  }
+                  disabled={busy || !until || capInvalid || !Number.isFinite(Date.parse(until))}
                   onClick={() => {
                     void onChange({
                       action: 'temporary',

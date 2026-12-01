@@ -16,7 +16,8 @@ import {
 } from '../aero/autonomy/aero-autonomy-runtime'
 import {
   aeroClaudeWeeklyReading,
-  aeroAutonomyWindow,
+  aeroAutonomyFreeCeiling,
+  aeroAutonomyPace,
   decideAeroAutonomyStart
 } from '../../shared/aero/aero-autonomy-control'
 import { currentAeroClaudeBinding } from '../aero/autonomy/aero-claude-binding'
@@ -63,15 +64,9 @@ export function registerAeroAutonomyHandlers(store: Store): void {
         : 'off'
     const key = aeroAutonomyRepoKey(root)
     const now = Date.now()
-    const pace = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(now)
-      date.setDate(date.getDate() + index)
-      date.setHours(22, 0, 0, 0)
-      const at = date.getTime()
-      return { at, ceiling: aeroAutonomyWindow(control, reading, at).ceiling }
-    })
     return {
-      pace,
+      pace: aeroAutonomyPace(control, reading, now),
+      freeCeiling: aeroAutonomyFreeCeiling(control, now),
       control,
       reading,
       grant: control.grants[key] ?? 'off',
@@ -81,7 +76,7 @@ export function registerAeroAutonomyHandlers(store: Store): void {
         repoKey: key,
         policyLevel: level,
         cardCap: 'pr',
-        now: Date.now()
+        now
       })
     }
   }

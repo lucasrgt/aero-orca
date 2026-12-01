@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { aeroCreditWindow } from './aero-credit-window'
+import { AERO_WEEK_MS, aeroCreditWindow } from './aero-credit-window'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
 
 export const AeroAutonomyLevel = z.enum(['off', 'suggest', 'pr', 'merge', 'deploy'])
@@ -59,7 +59,15 @@ export const AERO_USAGE_STALE_MS = 15 * 60_000
 
 export type AeroAutonomyReading =
   | { known: false; reason: string }
-  | { known: true; usedPct: number; resetsAt: number; accountId: string; sessionExhausted: boolean }
+  | {
+      known: true
+      usedPct: number
+      resetsAt: number
+      /** Start of the newest weekly window: a quota week begins only once every window reset. */
+      weekStartsAt: number
+      accountId: string
+      sessionExhausted: boolean
+    }
 
 export function aeroClaudeWeeklyReading(
   limits: ProviderRateLimits | null,
@@ -116,6 +124,7 @@ export function aeroClaudeWeeklyReading(
     known: true,
     usedPct: Math.max(...windows.map((window) => window.usedPercent)),
     resetsAt: Math.min(...windows.map((window) => window.resetsAt ?? now)),
+    weekStartsAt: Math.max(...windows.map((window) => window.resetsAt ?? now)) - AERO_WEEK_MS,
     accountId: typeof expectedAccount === 'string' ? expectedAccount : expectedAccount.key,
     sessionExhausted: limits.session !== null && limits.session.usedPercent >= 100
   }
@@ -128,22 +137,25 @@ export function aeroAutonomyCeiling(
   return budget.temporary && budget.temporary.until > now ? budget.temporary.pct : budget.weeklyPct
 }
 
+/** The free window keeps its own ceiling, still bounded by an active temporary one. */
+export function aeroAutonomyFreeCeiling(control: AeroAutonomyControl, now: number): number {
+  const temporary = control.budget.temporary
+  return Math.min(
+    control.credit?.freePct ?? 100,
+    temporary && temporary.until > now ? temporary.pct : 100
+  )
+}
+
 export function aeroAutonomyWindow(
   control: AeroAutonomyControl,
   reading: AeroAutonomyReading,
   now: number
 ) {
-  const configuredCeiling = aeroAutonomyCeiling(control.budget, now)
   return aeroCreditWindow({
-    now: now,
-    reading: reading,
-    weeklyPct: configuredCeiling,
-    freePct: Math.min(
-      control.credit?.freePct ?? 100,
-      control.budget.temporary && control.budget.temporary.until > now
-        ? control.budget.temporary.pct
-        : 100
-    ),
+    now,
+    reading,
+    weeklyPct: aeroAutonomyCeiling(control.budget, now),
+    freePct: aeroAutonomyFreeCeiling(control, now),
     approvedUntil:
       reading.known &&
       control.credit?.approvedAccount === reading.accountId &&
@@ -154,6 +166,26 @@ export function aeroAutonomyWindow(
     ownerActivityAt: reading.known
       ? (control.credit?.ownerActivity[reading.accountId] ?? null)
       : null
+  })
+}
+
+/** Seven nights from the one in progress (it began yesterday before 08:00), each read at 22:00 or
+ *  now, whichever is later, so tonight never reads activity from earlier tonight as future. */
+export function aeroAutonomyPace(
+  control: AeroAutonomyControl,
+  reading: AeroAutonomyReading,
+  now: number
+): { at: number; ceiling: number | null }[] {
+  const first = new Date(now)
+  if (first.getHours() < 8) {
+    first.setDate(first.getDate() - 1)
+  }
+  return Array.from({ length: 7 }, (_, index) => {
+    const night = new Date(first)
+    night.setDate(night.getDate() + index)
+    night.setHours(22, 0, 0, 0)
+    const at = night.getTime()
+    return { at, ceiling: aeroAutonomyWindow(control, reading, Math.max(at, now)).ceiling }
   })
 }
 
@@ -220,7 +252,8 @@ export function decideAeroAutonomyStart(input: {
     authorized,
     level,
     ceiling,
-    reserve: ceiling === null ? null : 100 - ceiling,
+    // The reserve is what the configured weekly budget leaves the owner, whatever window is open.
+    reserve: configuredCeiling === null ? null : 100 - configuredCeiling,
     used: input.reading.known ? input.reading.usedPct : null,
     reasons
   }

@@ -64,20 +64,26 @@ const ownerActivityMutation = z.strictObject({
   accountId: z.string().min(1).max(4000),
   at: z.number().finite().nonnegative(),
   resetsAt: z.number().finite().positive(),
+  weekStartsAt: z.number().finite().nonnegative(),
   note: z.string().max(4000)
+})
+const emptyCredit = (): NonNullable<AeroAutonomyControl['credit']> => ({
+  freePct: 100,
+  approvedUntil: null,
+  ownerActivity: {}
 })
 
 export async function noteAeroOwnerActivity(
   dataDirectory: string,
   accountId: string,
   at: number,
-  resetsAt: number
+  week: { resetsAt: number; weekStartsAt: number }
 ): Promise<void> {
   await changeControl(dataDirectory, '', {
     action: 'owner-activity',
     accountId,
     at,
-    resetsAt,
+    ...week,
     note: ''
   })
 }
@@ -127,11 +133,11 @@ async function changeControl(
     switch (input.action) {
       case 'owner-activity': {
         const now = Date.now(),
-          weekStart = input.resetsAt - 7 * 24 * 60 * 60_000
+          weekStart = input.weekStartsAt
         if (input.at > now || input.at < weekStart || input.resetsAt <= now) {
           throw new Error('Owner activity is outside the current quota week')
         }
-        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        state.credit ??= emptyCredit()
         const previous = state.credit.ownerActivity[input.accountId]
         if (previous !== undefined && previous >= weekStart && previous <= input.at) {
           return state
@@ -142,7 +148,7 @@ async function changeControl(
         break
       }
       case 'free-budget':
-        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        state.credit ??= emptyCredit()
         before = String(state.credit.freePct)
         after = String(input.pct)
         state.credit.freePct = input.pct
@@ -151,7 +157,7 @@ async function changeControl(
         if (input.until !== null && input.until <= Date.now()) {
           throw new Error('An approved work block must end in the future')
         }
-        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        state.credit ??= emptyCredit()
         before = JSON.stringify(state.credit.approvedUntil)
         after = JSON.stringify(input.until)
         state.credit.approvedUntil = input.until

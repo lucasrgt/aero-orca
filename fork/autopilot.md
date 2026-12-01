@@ -118,12 +118,18 @@ Weekday nights run from 22:00 to 08:00 local time: Monday 20%, Tuesday 40%, then
 to Sunday 04:00, the free-window ceiling can be set separately, including 100%.
 An active temporary ceiling still restricts the free window.
 
-Outside those windows, approve a work block in Autonomy controls. Approval is bound
-to the verified account and quota reset; it cannot carry into a later week. Every
-running window ends at its admitted deadline or the quota reset, whichever comes first.
-A new quota week waits for a human message delivered from the local Orca window to
-Claude under the same account. Agent messages and automatic continuations do not
-unlock a week. Missing or unverifiable activity keeps the gate closed.
+Outside those windows, approve a work block in Autonomy controls. An active block
+lifts the ceiling to the configured weekly budget, which also overrides a weekday
+night's slower pace; it does not change the free window, which keeps its own ceiling.
+Approval is bound to the verified account and quota reset; it cannot carry into a later
+week. Every running window ends at its admitted deadline or the quota reset, whichever
+comes first. The reserve shown is what the configured weekly budget leaves you.
+
+A new quota week waits for a direct human message sent from the local Orca window to
+Claude under the same account, counted at the time it was submitted. The week starts
+only after every weekly window has reset. Queued messages do not count, because the host
+can recreate a queued card long after it was typed; agent messages and automatic
+continuations do not count either. Missing or unverifiable activity keeps the gate closed.
 
 The credit button stays visible in the Autonomy panel and opens the next seven
 nightly ceilings, calculated by the backend using the same allowance rules as admission.

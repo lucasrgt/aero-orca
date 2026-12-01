@@ -1,6 +1,6 @@
 import type { AeroAutonomyReading } from './aero-autonomy-control'
 
-const WEEK_MS = 7 * 24 * 60 * 60_000
+export const AERO_WEEK_MS = 7 * 24 * 60 * 60_000
 
 export type AeroCreditWindow = {
   kind: 'unknown' | 'waiting-for-week' | 'ask' | 'paced' | 'free' | 'approved'
@@ -28,7 +28,7 @@ export function aeroCreditWindow(input: {
     !reading.known ||
     !Number.isFinite(reading.resetsAt) ||
     reading.resetsAt <= now ||
-    reading.resetsAt > now + WEEK_MS ||
+    reading.resetsAt > now + AERO_WEEK_MS ||
     weeklyPct === null ||
     !Number.isFinite(weeklyPct) ||
     weeklyPct < 0 ||
@@ -42,7 +42,7 @@ export function aeroCreditWindow(input: {
   if (
     ownerActivityAt === null ||
     !Number.isFinite(ownerActivityAt) ||
-    ownerActivityAt < reading.resetsAt - WEEK_MS ||
+    ownerActivityAt < reading.weekStartsAt ||
     ownerActivityAt > now
   ) {
     return closed('waiting-for-week')

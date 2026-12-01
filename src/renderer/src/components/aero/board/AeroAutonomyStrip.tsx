@@ -139,8 +139,9 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
               </>
             ) : (
               <p role="status">
-                {(snapshot && !snapshot.reading.known ? snapshot.reading.reason : null) ??
-                  t('aero.autonomy.usageUnknown', 'Usage is unavailable')}
+                {snapshot && !snapshot.reading.known
+                  ? snapshot.reading.reason
+                  : t('aero.autonomy.usageUnknown', 'Usage is unavailable')}
               </p>
             )}
             {snapshot?.pace?.map(({ at, ceiling }) => {
@@ -152,15 +153,15 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
               return (
                 <div key={at} className="space-y-1">
                   <p>
-                    {label}: {ceiling ?? '—'}%
+                    {label}: {ceiling === null ? '—' : `${ceiling}%`}
                   </p>
                   <Progress value={ceiling ?? 0} aria-label={label} />
                 </div>
               )
-            })}{' '}
+            })}
             <p>
               {t('aero.autonomy.freePace', 'Friday 17:00 – Sunday 04:00')}:{' '}
-              {snapshot?.control.credit?.freePct ?? 100}%
+              {snapshot?.freeCeiling ?? snapshot?.control.credit?.freePct ?? 100}%
             </p>
             <p>
               {t(

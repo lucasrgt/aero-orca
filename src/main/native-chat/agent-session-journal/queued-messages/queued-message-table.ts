@@ -36,7 +36,6 @@ export type QueuedMessageRow = {
   /** Where the journal stood when it was queued: a Stop's pause holds only cards queued before
    *  it. Null on cards from builds before it was recorded, which read as queued before any Stop. */
   queuedAt: AgentJournalCursor | null
-  enqueuedAt?: number
   options?: AgentSessionExecutionOptions
   deliveryMode?: 'queue' | 'steer'
   /** Absent only on rows admitted before the single-list format. */

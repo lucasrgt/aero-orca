@@ -103,7 +103,7 @@ export async function beginStructuredAgentSessionInputHandover(
           await validate(signal)
           admission = enqueue(mode ?? 'own', retained === true, body)
           if (admission.kind === 'sent') {
-            await recordAeroDeliveredActivity(deps, session, sessionId, next)
+            void recordAeroDeliveredActivity(deps, session, sessionId, next)
           }
           return admission
         })

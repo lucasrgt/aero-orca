@@ -131,9 +131,6 @@ export function applyJournalDomainSubmission(
     providerItemId: null,
     reason: null,
     submittedAt: savedAt,
-    ...(selected?.card.enqueuedAt !== undefined
-      ? { ownerActivityAt: selected.card.enqueuedAt }
-      : {}),
     resolvedAt: null,
     submittedSequence: sequence,
     ...(input.handoverRecorded ? { handoverRecorded: true, acceptedSequence: sequence } : {}),
