@@ -14,6 +14,7 @@ import {
 import { claudeStartedUnechoedSend } from '../turns/claude-command-lifecycle'
 import { claudeExecutionObservations } from '../turns/claude-structured-execution-observations'
 import { dispatchClaudeTurn } from '../dispatch/claude-structured-dispatch'
+import { aeroClaudeMessageOptions } from '../../../aero/aero-claude-auto-effort'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import { AgentSessionOptionRejectedError } from '../../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
@@ -230,13 +231,16 @@ export async function dispatchClaudeMessage(
       }
       // Input joining a running turn, and Orca mail notices, run on the choices Claude already has;
       // new choices apply at the next new turn.
-      const messageOptions =
+      const messageOptions = await aeroClaudeMessageOptions(
+        input,
+        () => claudeTakesFlagSettings(session),
         session.translator?.openTurnHasInputWork ||
-        session.translator?.commandTurnId ||
-        claudeStartedUnechoedSend(session) ||
-        input.body.from?.orchestration?.message === 'mail-notice'
+          session.translator?.commandTurnId ||
+          claudeStartedUnechoedSend(session) ||
+          input.body.from?.orchestration?.message === 'mail-notice'
           ? undefined
           : input.executionOptions
+      )
       // Claude's refusal mode is no choice of the chat's, so any input moves it to the fallback.
       await (messageOptions !== undefined
         ? applyClaudeMessageOptions(session, messageOptions, timeoutMs, input.signal)

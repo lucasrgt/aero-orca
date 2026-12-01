@@ -2,6 +2,7 @@ import { isTuiAgent } from '../catalog/tui-agent-config'
 import { isAgentSessionOptions } from '../../agent-session/lifecycle/agent-session-record'
 import type { TuiAgent } from '../catalog/tui-agent'
 import type { AgentPermissionChoice } from '../permissions/tui-agent-permission-choice'
+import { isClaudeChatOnlyEffort } from '../../aero/aero-auto-effort'
 
 export type AgentModelOptionChoices = { model?: string; options?: Record<string, string> }
 export type AgentDedicatedChoices = AgentModelOptionChoices & {
@@ -16,7 +17,7 @@ export function terminalAgentChoices(
   agent: TuiAgent,
   choices: AgentDedicatedChoices
 ): AgentDedicatedChoices {
-  if (agent !== 'claude' || choices.options?.effort !== 'ultracode') {
+  if (agent !== 'claude' || !choices.options || !isClaudeChatOnlyEffort(choices.options.effort)) {
     return choices
   }
   const { effort: _chatEffort, ...options } = choices.options

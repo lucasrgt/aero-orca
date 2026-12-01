@@ -1,3 +1,4 @@
+import { forgetAeroClaudeAutoEffort } from '../../../aero/aero-claude-auto-effort'
 import {
   closeClaudeSession,
   claudeCloseReport,
@@ -27,6 +28,7 @@ export async function releaseClaudeAcquisition(
     settledExitErrors?: Map<string, Error>
   }
 ): Promise<boolean> {
+  forgetAeroClaudeAutoEffort(input.sessionId)
   const exit = input.exits.get(input.sessionId)
   if (!exit || input.sessions.has(input.sessionId) || input.acquisitions.get(input.sessionId)) {
     return closeClaudeSession(input)

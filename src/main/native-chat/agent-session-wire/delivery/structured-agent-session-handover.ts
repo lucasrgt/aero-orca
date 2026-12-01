@@ -144,7 +144,7 @@ export async function beginSubmissionHandover(
                   ? await dispatchSafely(
                       ctx,
                       clientMessageId,
-                      outgoing(),
+                      { body: outgoing(), typedBody: body },
                       requestedAt,
                       submission.options,
                       queued,
@@ -239,7 +239,7 @@ export async function beginSubmissionHandover(
 async function dispatchSafely(
   ctx: AgentSessionHandoverContext,
   clientMessageId: string,
-  body: AgentJournalMessageItem,
+  { body, typedBody }: Record<'body' | 'typedBody', AgentJournalMessageItem>,
   requestedAt: number,
   executionOptions: AgentSessionExecutionOptions | undefined,
   queued: boolean,
@@ -253,6 +253,7 @@ async function dispatchSafely(
       sessionId: ctx.sessionId,
       clientMessageId,
       body,
+      typedBody,
       ...(executionOptions ? { executionOptions } : {}),
       ...(signal ? { signal } : {}),
       ...(admitFreshInput

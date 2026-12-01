@@ -25,6 +25,7 @@ import {
   agentPermissionHasTerminalChoice
 } from '../../../agent-launch/permissions/tui-agent-permission-choice'
 import { isTuiAgent } from '../../../agent-launch/catalog/tui-agent-config'
+import { isClaudeChatOnlyEffort } from '../../../aero/aero-auto-effort'
 import {
   quoteStartupArg,
   tokenizeStartupCommand
@@ -207,7 +208,7 @@ function resolveModelOptionLaunch(
     const value = modelValues[option.id]
     if (
       value === undefined ||
-      (agent === 'claude' && option.id === 'effort' && value === 'ultracode')
+      (agent === 'claude' && option.id === 'effort' && isClaudeChatOnlyEffort(value))
     ) {
       continue
     }

@@ -6,6 +6,7 @@ import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/ag
 import { stopAgentSessionProviderRoot } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'
 import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
 import type { ClaudeStructuredLaunch } from './claude-structured-launch-resolution'
+import { aeroClaudeLaunchOptions } from '../../../aero/aero-claude-auto-effort'
 import {
   CLAUDE_APPLY_FLAG_SETTINGS_CONTROL,
   CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS,
@@ -103,9 +104,10 @@ export async function resolveClaudeAcquisitionLaunch(args: {
         throw launchPreparationFailure(error)
       })
     acquisitions.assertCurrent(sessionId, attempt)
+    const saved = aeroClaudeLaunchOptions(sessionId, launch, input.options)
     // Saved effort waits out the version probe: a guess fails an old CLI's launch or defers effort.
     const effortFlag =
-      input.options?.effort === undefined
+      saved?.effort === undefined
         ? 'unknown'
         : await launch.cliFlag(CLAUDE_EFFORT_FLAG, CLAUDE_CLI_FLAG_PROBE_KILL_AFTER_MS)
     const flagSettingsControl = await launch.cliFlag(
@@ -116,7 +118,7 @@ export async function resolveClaudeAcquisitionLaunch(args: {
     acquisitions.assertCurrent(sessionId, attempt)
     const { sdkOptions, ...savedOptions } = claudeStructuredSpawnOptions({
       launch,
-      saved: input.options,
+      saved,
       effortFlag,
       flagSettingsControl
     })

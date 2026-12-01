@@ -212,6 +212,8 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     sessionId: string
     clientMessageId: string
     body: AgentJournalMessageItem
+    /** What the person typed, before stopped history and ride-along context join `body`. */
+    typedBody?: AgentJournalMessageItem
     /** Apply immutable submission choices only to this dispatch. */
     executionOptions?: AgentSessionExecutionOptions
     /** Abort only before provider write, preserving the original signal reason so the host knows it was unwritten. */

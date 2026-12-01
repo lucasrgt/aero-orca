@@ -10,6 +10,7 @@
 1 src/main/acp/launch/acp-structured-launch-resolution.ts
 1 src/main/acp/process/acp-agent-connection.ts
 1 src/main/acp/text-task/acp-text-task.ts
+1 src/main/aero/aero-claude-auto-effort.ts # fork: the chat spawn's rejected-API-key scrub (one existsSync per judge run, as claude-stream-json-connection.ts)
 1 src/main/aero/aero-import-adoption.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
 1 src/main/aero/aero-import-history.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
 2 src/main/aero/autopilot/aero-autopilot-process.ts # phase shutdown: async native snapshots; cached addon capability inspection reads its binary once (independent reviewer approved)

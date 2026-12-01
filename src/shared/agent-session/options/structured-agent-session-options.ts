@@ -1,4 +1,5 @@
 import type { AgentSessionOptionCatalog } from './catalog-providers/agent-session-option-catalog-types'
+import { AERO_AUTO_EFFORT } from '../../aero/aero-auto-effort'
 import {
   discoveredModel,
   structuredAgentSessionOptionCatalog
@@ -208,7 +209,11 @@ export function applyStructuredAgentSessionOptions(
     optionsAnswerPresent: true,
     interactionModeSupported: current.interactionMode !== undefined,
     sessionNeverStarted: result.sessionNeverStarted,
-    reportedEffort: state.record.agent === 'pi' ? current.reportedEffort : undefined,
+    reportedEffort:
+      state.record.agent === 'pi' ||
+      (state.record.agent === 'claude' && current.effort === AERO_AUTO_EFFORT)
+        ? current.reportedEffort
+        : undefined,
     fallbackModel: current.fallbackModel,
     catalog: keepCatalog ? state.catalog : answeredCatalog,
     fastModeRestricted:

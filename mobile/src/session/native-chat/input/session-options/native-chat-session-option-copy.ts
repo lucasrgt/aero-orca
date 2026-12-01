@@ -35,6 +35,10 @@ export const sayMobileNativeChatSessionOption: NativeChatSessionOptionSay = (id,
       return translate('chat.sessionOptionCopy.ultracode', 'Ultracode')
     case 'ultra':
       return translate('chat.sessionOptionCopy.ultra', 'Ultra')
+    case 'auto':
+      return translate('chat.sessionOptionCopy.auto', 'Auto')
+    case 'autoPicked':
+      return translate('chat.sessionOptionCopy.autoPicked', 'Auto ({{value0}})', values)
     case 'minimalShort':
       return translate('chat.sessionOptionCopy.minimalShort', 'Min')
     case 'mediumShort':

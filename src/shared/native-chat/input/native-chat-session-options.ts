@@ -16,6 +16,8 @@ export type SessionOptionSelectChoice = {
   legacy?: true
   /** Listed only by a matching search; never set on the current choice. */
   hidden?: true
+  /** Auto effort only: the level it currently runs on; presentation only. */
+  picked?: string
 }
 
 /** default describes catalog display, never running-agent evidence. dispatched is sent but unread and may be corrected by reports.

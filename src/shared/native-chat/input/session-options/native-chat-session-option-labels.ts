@@ -23,6 +23,8 @@ export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   max: 'Max',
   ultra: 'Ultra',
   ultracode: 'Ultracode',
+  auto: 'Auto',
+  autoPicked: 'Auto ({{value0}})',
   minimalShort: 'Min',
   mediumShort: 'Med',
   xhighShort: 'XHigh',
@@ -118,6 +120,11 @@ export function nativeChatSessionChoiceLabel(
   // `default` is only Standard inside a speed choice; other selects may use the value.
   if (optionId === 'serviceTier' && choice.value === 'default') {
     return say('standard')
+  }
+  // Only effort's Auto: a permission mode may also be valued `auto` ("Approve for me").
+  if (optionId === 'effort' && choice.value === 'auto') {
+    const picked = choice.picked === undefined ? undefined : levelId(LEVEL_IDS, choice.picked)
+    return picked ? say('autoPicked', { value0: say(picked) }) : say('auto')
   }
   const id = levelId(LEVEL_IDS, choice.value)
   return id ? say(id) : choice.label
