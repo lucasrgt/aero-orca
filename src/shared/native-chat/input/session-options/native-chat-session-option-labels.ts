@@ -23,6 +23,8 @@ export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   max: 'Max',
   ultra: 'Ultra',
   ultracode: 'Ultracode',
+  auto: 'Auto',
+  autoPicked: 'Auto ({{value0}})',
   minimalShort: 'Min',
   mediumShort: 'Med',
   xhighShort: 'XHigh',
@@ -58,7 +60,8 @@ const LEVEL_IDS = {
   xhigh: 'xhigh',
   max: 'max',
   ultra: 'ultra',
-  ultracode: 'ultracode'
+  ultracode: 'ultracode',
+  auto: 'auto'
 } as const satisfies Record<string, NativeChatSessionOptionCopyId>
 
 const SHORT_LEVEL_IDS = {
@@ -120,6 +123,10 @@ export function nativeChatSessionChoiceLabel(
     return say('standard')
   }
   const id = levelId(LEVEL_IDS, choice.value)
+  const picked = choice.picked === undefined ? undefined : levelId(LEVEL_IDS, choice.picked)
+  if (id === 'auto' && picked) {
+    return say('autoPicked', { value0: say(picked) })
+  }
   return id ? say(id) : choice.label
 }
 

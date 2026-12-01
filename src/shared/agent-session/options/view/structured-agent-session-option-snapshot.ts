@@ -1,3 +1,4 @@
+import { withAeroAutoEffortPick } from '../../../aero/aero-auto-effort'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -268,7 +269,7 @@ export function structuredAgentSessionOptionSnapshot(
       ? { ...option, settable: false }
       : option.id === 'model' && state.fallbackModel
         ? withFallbackModel(option, state.fallbackModel, state.record.agent)
-        : option
+        : withAeroAutoEffortPick(option, state.record.agent, state.reportedEffort)
   )
   const interaction = structuredAgentSessionInteractionDescriptor(state)
   return [...options, ...(permission ? [permission] : []), ...(interaction ? [interaction] : [])]

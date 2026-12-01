@@ -1,4 +1,12 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
+import type { ClaudeStructuredLaunch } from '../../../claude/structured/launch/claude-structured-launch-resolution'
+import { AERO_AUTO_EFFORT_CHOICE } from '../../../../shared/aero/aero-auto-effort'
+import {
+  aeroClaudeLaunchOptions,
+  aeroClaudeMessageOptions,
+  forgetAeroClaudeAutoEffort
+} from '../../../aero/aero-claude-auto-effort'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../../../antigravity/antigravity-acp-launch-spec'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import { parseAgyModelListing } from '../../../antigravity/antigravity-model-listing'
@@ -10,6 +18,22 @@ import {
 import { structuredAgentSessionOptionSnapshot } from '../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
 import { structuredAgentSessionMessageSelection } from '../../../../shared/agent-session/options/view/structured-agent-session-option-view'
 import { optionRefreshHost } from '../host/testing/structured-agent-session-option-refresh.test-fixture'
+
+vi.mock('../../../text-generation/agent-generation-request', () => ({
+  runGenerationRequest: async () => ({ success: true, rawOutput: 'medium' })
+}))
+
+const CLAUDE_LAUNCH: ClaudeStructuredLaunch = {
+  pathToClaudeCodeExecutable: 'claude',
+  cwd: '/work/repo',
+  claudeConfigDir: '/accounts/work',
+  options: {},
+  providerSessionId: 'provider-session',
+  resumeLeafUuid: null,
+  resumesTranscript: false,
+  cliFlag: async () => 'supported',
+  continuesChain: false
+}
 
 // `agy models` 1.5.15 lists each level as its own id.
 const LISTED = parseAgyModelListing(
@@ -96,4 +120,44 @@ it("answers a live Antigravity chat's saved level id as the family row and level
     acceptedInputSources: { model: 'saved', effort: 'saved' }
   })
   expect(host.record.options).toEqual({ model: 'gemini-4-neon-high' })
+})
+
+it('names what Auto runs on while the saved Claude choice stays Auto', async () => {
+  const host = optionRefreshHost({
+    provider: 'claude',
+    options: { model: 'opus', effort: 'auto' },
+    definition: CLAUDE_STRUCTURED_AGENT
+  })
+  const opus = {
+    id: 'opus',
+    label: 'Opus',
+    isDefault: false,
+    efforts: ['low', 'medium', 'high', 'xhigh'].map((value) => ({ value, label: value })),
+    chatEfforts: [AERO_AUTO_EFFORT_CHOICE]
+  }
+  host.models = [opus]
+  aeroClaudeLaunchOptions('session-1', CLAUDE_LAUNCH, { effort: 'auto' })
+  const options = await aeroClaudeMessageOptions(
+    {
+      sessionId: 'session-1',
+      body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'fix the bug' }] }
+    },
+    async () => true,
+    { effort: 'auto' }
+  )
+  expect(options?.effort).toBe('medium')
+
+  const seed = getAgentSessionOptionCatalog('claude')!
+  const state = applyStructuredAgentSessionOptions(
+    createStructuredAgentSessionOptionState('claude', seed),
+    seed,
+    await host.read()
+  )
+  const effort = structuredAgentSessionOptionSnapshot(state).find((row) => row.id === 'effort')
+  expect(effort?.kind.type === 'select' && effort.kind.currentValue).toBe('auto')
+  expect(
+    effort?.kind.type === 'select' &&
+      effort.kind.choices.find((choice) => choice.value === 'auto')?.picked
+  ).toBe('medium')
+  forgetAeroClaudeAutoEffort('session-1')
 })

@@ -1,4 +1,5 @@
 import { readAcpForkSupport } from '../../../acp/capabilities/acp-fork-support'
+import { aeroClaudeAutoEffortShown } from '../../../aero/aero-claude-auto-effort'
 import { supportsSessionAccountUsage } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
 import { structuredAgentSessionCatalogScopeOwned } from './structured-agent-session-catalog-reads'
 import { withinAgentModelCatalogRead } from '../../agent-model-catalog/agent-model-catalog-operation'
@@ -167,7 +168,9 @@ export async function readStructuredAgentSessionOptions(
     agents.definition(agent)?.restingOptions.listedSelection?.(stored, options.models) ?? stored
   const model = saved.model ?? (options.current.model || selected.current.model || displayDefault)
   const projected = live?.projectCurrent?.({ ...saved, ...(model ? { model } : {}) })
-  const reportedEffort = projected?.confirmed?.includes('effort') ? projected.effort : undefined
+  const reportedEffort = projected?.confirmed?.includes('effort')
+    ? projected.effort
+    : aeroClaudeAutoEffortShown(sessionId, saved.effort)
   const current = {
     ...selected.current,
     ...options.current,

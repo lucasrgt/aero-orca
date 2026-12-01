@@ -21613,6 +21613,8 @@
           "none": "None",
           "off": "Off",
           "ultracode": "Ultracode",
+          "auto": "Auto",
+          "autoPicked": "Auto ({{value0}})",
           "fast": "Fast",
           "minimal": "Minimal",
           "low": "Low",

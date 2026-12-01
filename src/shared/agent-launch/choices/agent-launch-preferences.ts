@@ -10,6 +10,7 @@ import {
   composeAgentLaunchModel,
   hasIndependentAgentLaunchOptions
 } from '../../agent-session/options/launch/agent-session-option-launch'
+import { isClaudeChatOnlyEffort } from '../../aero/aero-auto-effort'
 
 /** Compose model/effort for this terminal; send permission mode only where the agent has a flag. */
 export function toAgentLaunchPreferences(
@@ -23,7 +24,7 @@ export function toAgentLaunchPreferences(
   const effort =
     typeof sessionOptions.effort === 'string' &&
     sessionOptions.effort.trim() &&
-    !(agent === 'claude' && sessionOptions.effort.trim() === 'ultracode')
+    !(agent === 'claude' && isClaudeChatOnlyEffort(sessionOptions.effort))
       ? sessionOptions.effort.trim()
       : undefined
   const mode = readLaunchPermissionChoice(sessionOptions)

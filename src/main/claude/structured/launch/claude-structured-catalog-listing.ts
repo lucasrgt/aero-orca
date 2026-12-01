@@ -1,6 +1,7 @@
 import type { AgentSessionFastModeSupport } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { ListedModel } from './claude-structured-model-catalog'
+import { AERO_AUTO_EFFORT_CHOICE } from '../../../../shared/aero/aero-auto-effort'
 
 export function claudeFastModeSupport(
   models: readonly ListedModel[]
@@ -25,7 +26,9 @@ function wireClaudeModel(entry: ListedModel): WireClaudeModel {
     isDefault: entry.isDefault,
     efforts: entry.efforts,
     ...(entry.efforts.some(({ value }) => value === 'xhigh')
-      ? { chatEfforts: [{ value: 'ultracode', label: 'Ultracode' }] }
+      ? {
+          chatEfforts: [{ value: 'ultracode', label: 'Ultracode' }, AERO_AUTO_EFFORT_CHOICE]
+        }
       : {}),
     ...(entry.declaredDefaultEffort !== undefined
       ? { declaredDefaultEffort: entry.declaredDefaultEffort }

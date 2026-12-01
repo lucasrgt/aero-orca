@@ -3474,6 +3474,8 @@
     "sessionOptionCopy": {
       "none": "None",
       "ultracode": "Ultracode",
+      "auto": "Auto",
+      "autoPicked": "Auto ({{value0}})",
       "on": "On",
       "off": "Off",
       "permissions": "Permissions",
@@ -4267,6 +4269,10 @@
         "sampleNote": "Starts a real run",
         "send": "Send",
         "copiedReceipt": "✓ URL copied"
+      },
+      "screen": {
+        "title": "PC screen",
+        "desktopOnly": "Open in desktop Orca"
       }
     },
     "eventRow": {
@@ -7992,6 +7998,15 @@
     },
     "memoryHistory": {
       "tidyUp": "Tidy-up"
+    },
+    "fleet": {
+      "admiral": "Admiral",
+      "captain": "Captain",
+      "label": "Fleet role"
+    },
+    "project": {
+      "label": "Project",
+      "general": "General"
     }
   },
   "mobileWebShell": {
@@ -8557,8 +8572,6 @@
       "failed": "Couldn’t update the agent list."
     }
   },
-  "chat.botCards.screen.title": "PC screen",
-  "chat.botCards.screen.desktopOnly": "Open in desktop Orca",
   "sidebar": {
     "cardSlot": {
       "working": "Working"
