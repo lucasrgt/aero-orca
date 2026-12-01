@@ -134,6 +134,7 @@ export function applyJournalDomainQueueCommand(
         returnedRejection: null,
         consumedAs: null,
         queuedAt: cursor,
+        enqueuedAt: savedAt,
         ...(options ? { options } : {}),
         ...(input.deliveryMode !== undefined ? { deliveryMode: input.deliveryMode } : {}),
         ...(input.unattended !== undefined ? { unattended: input.unattended } : {})

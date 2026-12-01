@@ -49,6 +49,13 @@ test('runs spend only below the ceiling of a fresh weekly reading from the bound
   expect(decide(control, limits(0))).toMatchObject({ allowed: false, authorized: false })
   control.grants.repo = 'deploy'
   control.budget.weeklyPct = 100
+  control.credit = {
+    freePct: 100,
+    approvedUntil: NOW + 60_000,
+    approvedAccount: 'bound',
+    approvedReset: NOW + 86_400_000,
+    ownerActivity: { bound: NOW - 60_000 }
+  }
   expect(decide(control, limits(99.9))).toMatchObject({ allowed: true, level: 'pr', reserve: 0 })
   expect(decide(control, limits(100))).toMatchObject({ allowed: false, authorized: true })
   expect(decide(control, limits(10), 'suggest')).toMatchObject({

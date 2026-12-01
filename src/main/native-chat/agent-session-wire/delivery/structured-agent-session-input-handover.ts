@@ -1,3 +1,4 @@
+import { recordAeroDeliveredActivity } from '../../../aero/autonomy/aero-owner-activity'
 import {
   StructuredAgentSessionInputNotAdmitted,
   type StructuredAgentSessionInputAdmission
@@ -101,6 +102,9 @@ export async function beginStructuredAgentSessionInputHandover(
           const retained = await deps.retainedWork?.(sessionId, next.clientMessageId)
           await validate(signal)
           admission = enqueue(mode ?? 'own', retained === true, body)
+          if (admission.kind === 'sent') {
+            await recordAeroDeliveredActivity(deps, session, sessionId, next)
+          }
           return admission
         })
         try {

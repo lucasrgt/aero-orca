@@ -165,7 +165,7 @@ export function foldJournalQueueRow(
 function applyQueueRow(state: JournalReducerState, row: JournalQueueRow, marker5: boolean): void {
   const { change } = row
   if (change.op === 'queued') {
-    const card = queuedCardFromChange(state, row.messageId, change)
+    const card = { ...queuedCardFromChange(state, row.messageId, change), enqueuedAt: row.ts }
     setCard(state, card)
     if (
       change.recovers &&

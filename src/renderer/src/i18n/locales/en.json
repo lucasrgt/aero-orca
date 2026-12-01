@@ -31526,7 +31526,18 @@
       "resume": "Resume Aero autonomy",
       "stop": "Stop Aero autonomy",
       "scope": "Stops Aero-owned work. Orca bots and automations are not affected. A PR already being published finishes safely.",
-      "refresh": "Refresh usage and controls"
+      "refresh": "Refresh usage and controls",
+      "creditWindows": "Weekday nights run from 22:00 to 08:00 with a 20% daily pace. The free window runs Friday 17:00 to Sunday 04:00. Every window ends at the quota reset.",
+      "freeBudget": "Set free-window ceiling",
+      "spendAll": "Allow 100% in the free window",
+      "approveBlock": "Approve work until this time",
+      "endBlock": "End approved work block",
+      "ceiling": "Current ceiling",
+      "paceTitle": "Weekly credit pace",
+      "paceDescription": "Scheduled ceilings, not a prediction of actual spending. Your reserve is the remainder of the weekly budget.",
+      "usageUnknown": "Usage is unavailable",
+      "freePace": "Friday 17:00 – Sunday 04:00",
+      "resetGuard": "Every window ends at the quota reset. A new week waits for your own Claude activity. Outside these windows, approve a work block."
     }
   }
 }

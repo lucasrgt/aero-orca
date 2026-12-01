@@ -68,6 +68,7 @@ const card = z.object({
   returnedRejection: storedFailureFact.nullable(),
   consumedAs: z.string().nullable(),
   queuedAt: cursor.nullable(),
+  enqueuedAt: z.number().finite().nonnegative().optional(),
   options: AgentSessionExecutionOptionsSchema.optional()
 })
 const receipt = z.object({

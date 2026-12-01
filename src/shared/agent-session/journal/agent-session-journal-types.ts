@@ -426,6 +426,7 @@ export type AgentJournalSubmission = {
   /** On `rejected`, why, typed; absent on rows from older hosts. */
   rejection?: UnreadAgentSessionFailureFact
   submittedAt: number
+  ownerActivityAt?: number
   resolvedAt: number | null
   /** Where the journal wrote this submission's row: its sequence, recomputed on every fold and
    *  never stored. Needed because a rejected send's own row moves to its rejection, which erases
@@ -489,12 +490,7 @@ export type AgentJournalSnapshot = {
   submissions: AgentJournalSubmission[]
 }
 
-/** Every cursor-resume failure forces a clean client snapshot reload. */
-export const AGENT_JOURNAL_RESET_REASONS = [
-  'epoch_changed',
-  'cursor_ahead',
-  'cursor_compacted',
-  'journal_gap',
-  'schema_unreadable'
-] as const
-export type AgentJournalResetReason = (typeof AGENT_JOURNAL_RESET_REASONS)[number]
+export {
+  AGENT_JOURNAL_RESET_REASONS,
+  type AgentJournalResetReason
+} from './agent-journal-reset-reasons'

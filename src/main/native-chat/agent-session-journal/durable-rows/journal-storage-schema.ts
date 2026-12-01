@@ -239,6 +239,7 @@ export const storedProviderHandle = z.discriminatedUnion('kind', [
 export const storedItem = AgentJournalRenderItemSchema.extend({ body: storedItemBody })
 
 export const storedSubmission = AgentJournalSubmissionSchema.extend({
+  ownerActivityAt: z.number().finite().nonnegative().optional(),
   rejection: storedFailureFact.optional(),
   acceptedSequence: count,
   origin: z.enum(['client', 'host']).optional()

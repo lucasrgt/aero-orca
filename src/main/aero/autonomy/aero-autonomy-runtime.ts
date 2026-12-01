@@ -103,6 +103,9 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
       )
     }
     const now = Date.now()
+    if (now >= decision.window.until) {
+      throw new AeroAutonomyPause('credit-paused', 'The admitted credit window has ended')
+    }
     if (current.claude?.status === 'ok') {
       lastGood = current.claude
     }
@@ -132,6 +135,13 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
       reading: quota,
       now
     })
+    const liveCap =
+      state.budget.temporary && state.budget.temporary.until > now
+        ? Math.min(ceiling, state.budget.temporary.pct)
+        : ceiling
+    if (result.ceiling !== null && quota.known && quota.usedPct >= liveCap) {
+      throw new AeroAutonomyPause('credit-paused', 'The admitted run ceiling has been reached')
+    }
     if (!result.allowed) {
       throw new AeroAutonomyPause(
         result.authorized ? 'credit-paused' : 'stopped',
@@ -141,6 +151,7 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
     return {
       resetsAt: quota.known ? quota.resetsAt : now,
       updatedAt: limits?.updatedAt ?? now,
+      windowUntil: Math.min(decision.window.until, result.window.until),
       temporaryUntil: state.budget.temporary?.until
     }
   }

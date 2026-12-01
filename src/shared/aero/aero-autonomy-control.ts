@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { aeroCreditWindow } from './aero-credit-window'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
 
 export const AeroAutonomyLevel = z.enum(['off', 'suggest', 'pr', 'merge', 'deploy'])
@@ -11,11 +12,28 @@ export const AeroAutonomyControl = z.strictObject({
     weeklyPct: percent.nullable(),
     temporary: z.strictObject({ pct: percent, until: z.number().finite().positive() }).nullable()
   }),
+  credit: z
+    .strictObject({
+      freePct: percent,
+      approvedUntil: z.number().finite().positive().nullable(),
+      approvedAccount: z.string().optional(),
+      approvedReset: z.number().finite().positive().optional(),
+      ownerActivity: z.record(z.string(), z.number().finite().nonnegative())
+    })
+    .optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
       at: z.string(),
-      action: z.enum(['grant', 'stop', 'budget', 'temporary']),
+      action: z.enum([
+        'grant',
+        'stop',
+        'budget',
+        'temporary',
+        'free-budget',
+        'work-block',
+        'owner-activity'
+      ]),
       repo: z.string(),
       note: z.string().max(4000),
       before: z.string(),
@@ -110,6 +128,35 @@ export function aeroAutonomyCeiling(
   return budget.temporary && budget.temporary.until > now ? budget.temporary.pct : budget.weeklyPct
 }
 
+export function aeroAutonomyWindow(
+  control: AeroAutonomyControl,
+  reading: AeroAutonomyReading,
+  now: number
+) {
+  const configuredCeiling = aeroAutonomyCeiling(control.budget, now)
+  return aeroCreditWindow({
+    now: now,
+    reading: reading,
+    weeklyPct: configuredCeiling,
+    freePct: Math.min(
+      control.credit?.freePct ?? 100,
+      control.budget.temporary && control.budget.temporary.until > now
+        ? control.budget.temporary.pct
+        : 100
+    ),
+    approvedUntil:
+      reading.known &&
+      control.credit?.approvedAccount === reading.accountId &&
+      control.credit?.approvedReset !== undefined &&
+      Math.abs(control.credit.approvedReset - reading.resetsAt) <= 60_000
+        ? control.credit.approvedUntil
+        : null,
+    ownerActivityAt: reading.known
+      ? (control.credit?.ownerActivity[reading.accountId] ?? null)
+      : null
+  })
+}
+
 export function decideAeroAutonomyStart(input: {
   control: AeroAutonomyControl
   policyLevel: string
@@ -129,7 +176,9 @@ export function decideAeroAutonomyStart(input: {
         levels.indexOf(policy.success ? policy.data : 'off')
       )
     ]
-  const ceiling = aeroAutonomyCeiling(input.control.budget, input.now)
+  const configuredCeiling = aeroAutonomyCeiling(input.control.budget, input.now)
+  const window = aeroAutonomyWindow(input.control, input.reading, input.now)
+  const ceiling = window.ceiling
   const reasons: string[] = []
   if (input.control.stop.engaged) {
     reasons.push('Aero autonomy is stopped')
@@ -140,11 +189,18 @@ export function decideAeroAutonomyStart(input: {
   if (levels.indexOf(level) < levels.indexOf('pr')) {
     reasons.push('The effective autonomy level does not allow a run')
   }
-  if (ceiling === null) {
+  if (configuredCeiling === null) {
     reasons.push('Set the weekly autonomy budget before running Autopilot')
   }
   // Credit reasons alone pause for credit; anything above withdraws the owner's authorization.
   const authorized = reasons.length === 0
+  if (window.kind === 'unknown') {
+    reasons.push('The credit window cannot be verified')
+  } else if (window.kind === 'waiting-for-week') {
+    reasons.push('Autonomy waits for your own activity in this quota week')
+  } else if (window.kind === 'ask') {
+    reasons.push('Approve a work block before autonomy runs outside its credit windows')
+  }
   if (!input.reading.known) {
     reasons.push(input.reading.reason)
   } else {
@@ -159,6 +215,7 @@ export function decideAeroAutonomyStart(input: {
     }
   }
   return {
+    window,
     allowed: reasons.length === 0,
     authorized,
     level,

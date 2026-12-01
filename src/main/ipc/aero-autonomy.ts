@@ -16,6 +16,7 @@ import {
 } from '../aero/autonomy/aero-autonomy-runtime'
 import {
   aeroClaudeWeeklyReading,
+  aeroAutonomyWindow,
   decideAeroAutonomyStart
 } from '../../shared/aero/aero-autonomy-control'
 import { currentAeroClaudeBinding } from '../aero/autonomy/aero-claude-binding'
@@ -61,7 +62,16 @@ export function registerAeroAutonomyHandlers(store: Store): void {
         ? parseAeroAutopilotPolicy(String(policy.text)).level
         : 'off'
     const key = aeroAutonomyRepoKey(root)
+    const now = Date.now()
+    const pace = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(now)
+      date.setDate(date.getDate() + index)
+      date.setHours(22, 0, 0, 0)
+      const at = date.getTime()
+      return { at, ceiling: aeroAutonomyWindow(control, reading, at).ceiling }
+    })
     return {
+      pace,
       control,
       reading,
       grant: control.grants[key] ?? 'off',
@@ -89,7 +99,19 @@ export function registerAeroAutonomyHandlers(store: Store): void {
       setAeroAutonomyEmergencyStop(true)
       stopAllAeroAutopilotRuns()
     }
-    await mutateAeroAutonomyControl(aeroAutonomyRuntime().dataDirectory, root, input.change)
+    const quota =
+      input.change.action === 'work-block' && input.change.until !== null
+        ? (await snapshot(root)).reading
+        : undefined
+    if (quota && !quota.known) {
+      throw new Error(quota.reason)
+    }
+    await mutateAeroAutonomyControl(
+      aeroAutonomyRuntime().dataDirectory,
+      root,
+      input.change,
+      quota?.known ? { accountId: quota.accountId, resetsAt: quota.resetsAt } : undefined
+    )
     if (input.change.action === 'stop' && !input.change.engaged) {
       setAeroAutonomyEmergencyStop(false)
     }

@@ -13,6 +13,12 @@ import {
 
 const percentage = z.number().finite().min(0).max(100)
 export const AeroAutonomyMutation = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('free-budget'), pct: percentage, note: z.string().max(4000) }),
+  z.strictObject({
+    action: z.literal('work-block'),
+    until: z.number().finite().positive().nullable(),
+    note: z.string().max(4000)
+  }),
   z.strictObject({
     action: z.literal('grant'),
     level: AeroAutonomyLevel,
@@ -53,12 +59,56 @@ export function aeroAutonomyRepoKey(root: string): string {
   return process.platform === 'win32' ? root.toLowerCase() : root
 }
 
+const ownerActivityMutation = z.strictObject({
+  action: z.literal('owner-activity'),
+  accountId: z.string().min(1).max(4000),
+  at: z.number().finite().nonnegative(),
+  resetsAt: z.number().finite().positive(),
+  note: z.string().max(4000)
+})
+
+export async function noteAeroOwnerActivity(
+  dataDirectory: string,
+  accountId: string,
+  at: number,
+  resetsAt: number
+): Promise<void> {
+  await changeControl(dataDirectory, '', {
+    action: 'owner-activity',
+    accountId,
+    at,
+    resetsAt,
+    note: ''
+  })
+}
+
 export async function mutateAeroAutonomyControl(
   dataDirectory: string,
   repo: string,
-  given: unknown
+  given: unknown,
+  quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
   const input = AeroAutonomyMutation.parse(given)
+  if (input.action === 'work-block' && input.until !== null) {
+    if (!quota || !Number.isFinite(quota.resetsAt) || quota.resetsAt <= Date.now()) {
+      throw new Error('A work block requires a verified current quota window')
+    }
+    return changeControl(
+      dataDirectory,
+      repo,
+      { ...input, until: Math.min(input.until, quota.resetsAt) },
+      quota
+    )
+  }
+  return changeControl(dataDirectory, repo, input)
+}
+async function changeControl(
+  dataDirectory: string,
+  repo: string,
+  given: unknown,
+  quota?: { accountId: string; resetsAt: number }
+): Promise<AeroAutonomyControl> {
+  const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
   const parent = await realpath(dataDirectory),
     root = join(parent, 'aero-autonomy')
   await mkdir(root, { recursive: true, mode: 0o700 })
@@ -75,6 +125,39 @@ export async function mutateAeroAutonomyControl(
       key = aeroAutonomyRepoKey(repo)
     let before: string, after: string
     switch (input.action) {
+      case 'owner-activity': {
+        const now = Date.now(),
+          weekStart = input.resetsAt - 7 * 24 * 60 * 60_000
+        if (input.at > now || input.at < weekStart || input.resetsAt <= now) {
+          throw new Error('Owner activity is outside the current quota week')
+        }
+        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        const previous = state.credit.ownerActivity[input.accountId]
+        if (previous !== undefined && previous >= weekStart && previous <= input.at) {
+          return state
+        }
+        before = JSON.stringify(previous ?? null)
+        after = String(input.at)
+        state.credit.ownerActivity[input.accountId] = input.at
+        break
+      }
+      case 'free-budget':
+        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        before = String(state.credit.freePct)
+        after = String(input.pct)
+        state.credit.freePct = input.pct
+        break
+      case 'work-block':
+        if (input.until !== null && input.until <= Date.now()) {
+          throw new Error('An approved work block must end in the future')
+        }
+        state.credit ??= { freePct: 100, approvedUntil: null, ownerActivity: {} }
+        before = JSON.stringify(state.credit.approvedUntil)
+        after = JSON.stringify(input.until)
+        state.credit.approvedUntil = input.until
+        state.credit.approvedAccount = quota?.accountId
+        state.credit.approvedReset = quota?.resetsAt
+        break
       case 'grant':
         before = state.grants[key] ?? 'off'
         after = input.level
