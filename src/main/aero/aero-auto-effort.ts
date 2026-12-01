@@ -80,7 +80,8 @@ export function createAeroAutoEffort(deps: {
       strikes.delete(account)
       return level
     }
-    const failures = (strike?.failures ?? 0) + 1
+    // Re-read after the await: concurrent judges on one account must each count.
+    const failures = (strikes.get(account)?.failures ?? 0) + 1
     strikes.set(
       account,
       failures >= JUDGE_STRIKES

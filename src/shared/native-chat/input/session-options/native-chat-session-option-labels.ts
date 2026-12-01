@@ -60,8 +60,7 @@ const LEVEL_IDS = {
   xhigh: 'xhigh',
   max: 'max',
   ultra: 'ultra',
-  ultracode: 'ultracode',
-  auto: 'auto'
+  ultracode: 'ultracode'
 } as const satisfies Record<string, NativeChatSessionOptionCopyId>
 
 const SHORT_LEVEL_IDS = {
@@ -122,11 +121,12 @@ export function nativeChatSessionChoiceLabel(
   if (optionId === 'serviceTier' && choice.value === 'default') {
     return say('standard')
   }
-  const id = levelId(LEVEL_IDS, choice.value)
-  const picked = choice.picked === undefined ? undefined : levelId(LEVEL_IDS, choice.picked)
-  if (id === 'auto' && picked) {
-    return say('autoPicked', { value0: say(picked) })
+  // Only effort's Auto: a permission mode may also be valued `auto` ("Approve for me").
+  if (optionId === 'effort' && choice.value === 'auto') {
+    const picked = choice.picked === undefined ? undefined : levelId(LEVEL_IDS, choice.picked)
+    return picked ? say('autoPicked', { value0: say(picked) }) : say('auto')
   }
+  const id = levelId(LEVEL_IDS, choice.value)
   return id ? say(id) : choice.label
 }
 
