@@ -175,7 +175,7 @@ export async function registerCoreHandlers(
     registerExportHandlers()
     registerStatsHandlers(stats)
     registerMemoryHandlers(store)
-    registerAeroKanbanHandlers(store)
+    registerAeroKanbanHandlers(store, rateLimits)
     registerNotificationHandlers(store, runtime)
     registerNotebookHandlers(store)
     registerOnboardingHandlers(store)

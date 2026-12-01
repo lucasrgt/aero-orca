@@ -83,6 +83,7 @@ export async function runAeroAutopilotAgent(input: {
   card: AeroTomlTable
   branch: string
   note: string
+  accountEnv?: NodeJS.ProcessEnv
   maxMinutes: number
   maxBudgetUsd: number
   signal: AbortSignal
@@ -163,7 +164,11 @@ export async function runAeroAutopilotAgent(input: {
       'Skill'
     ],
     cwd: input.worktree,
-    env: { ...aeroAutopilotGitEnvironment(), GH_PROMPT_DISABLED: '1', ORCA_BACKGROUND_LAUNCH: '1' },
+    env: {
+      ...(input.accountEnv ?? aeroAutopilotGitEnvironment()),
+      GH_PROMPT_DISABLED: '1',
+      ORCA_BACKGROUND_LAUNCH: '1'
+    },
     input: prompt,
     signal: input.signal,
     timeoutMs: input.maxMinutes * 60_000,

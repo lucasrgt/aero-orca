@@ -1,3 +1,5 @@
+import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
+import { watchAeroAutonomyRun } from '../autonomy/aero-autonomy-watch'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -14,48 +16,24 @@ import { resolveAeroAutopilotCommit, runAeroAutopilotGit } from './aero-autopilo
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { runAeroAutopilotAgent } from './aero-autopilot-agent'
 import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
-import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
+import {
+  activateAeroAutopilotRun,
+  reserveAeroAutopilotStart,
+  type AeroRunControl
+} from './aero-autopilot-run-control'
+export {
+  reserveAeroAutopilotStart,
+  isAeroAutopilotRunActive,
+  stopAeroAutopilotRun,
+  stopAllAeroAutopilotRuns
+} from './aero-autopilot-run-control'
 
 type RunContext = Awaited<ReturnType<typeof prepareAeroAutopilotRun>>
-type Control = { abort: AbortController; publishing: boolean }
-const active = new Map<string, Control>()
-let starting = false
-export function reserveAeroAutopilotStart(): () => void {
-  if (starting || active.size > 0) {
-    throw new Error('An Autopilot run is already starting or running')
-  }
-  starting = true
-  let released = false
-  return () => {
-    if (!released) {
-      starting = false
-      released = true
-    }
-  }
-}
-const keyOf = (source: string, board: string, card: string) =>
-  `${process.platform === 'win32' ? source.toLowerCase() : source}\0${slugifyAeroKanban(board)}\0${card}`
-export function isAeroAutopilotRunActive(source: string, board: string, card: string): boolean {
-  return active.has(keyOf(source, board, card))
-}
-
-async function execute(context: RunContext, launcher: string, control: Control) {
+async function execute(context: RunContext, launcher: string, control: AeroRunControl) {
   const { source, slot, input, base, branch, remote, policy } = context
   const seed = join(slot.directory, 'repository')
   const worktree = join(slot.directory, 'worktree')
-  const record: Record<string, unknown> = {
-    source,
-    board: context.stem,
-    card: input.card,
-    branch,
-    base_sha: base,
-    base_branch: policy.base_branch,
-    policy_text: context.policyText,
-    started_at: context.startedAt,
-    approval: input,
-    repository: remote.repository,
-    push_url: remote.pushUrl
-  }
+  const record: Record<string, unknown> = { ...context.initialReceipt }
   let assertHostIntegrity = async () => {
     await slot.assertOwned()
   }
@@ -65,6 +43,9 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     }
     await assertHostIntegrity()
     await context.assertPolicy()
+    if (!control.publishing) {
+      await context.autonomy.assertAllowed()
+    }
     await context.update(state)
     record.state = state
     await slot.write(record)
@@ -74,6 +55,7 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     input.maxMinutes * 60_000
   )
   try {
+    control.abort.signal.throwIfAborted()
     await access(launcher)
     const hostControls = await takeAeroAutopilotSnapshot(source, [
       userConfigPath(),
@@ -101,6 +83,7 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     ])
     await assertAeroAutopilotSnapshot(sourceBefore)
     await assertHostIntegrity()
+    control.abort.signal.throwIfAborted()
     await runAeroAutopilotGit(seed, ['remote', 'remove', 'origin'])
     await runAeroAutopilotGit(seed, [
       ...(await aeroAutopilotGitHubCredentialArgs()),
@@ -108,6 +91,7 @@ async function execute(context: RunContext, launcher: string, control: Control) 
       remote.pushUrl,
       base
     ])
+    control.abort.signal.throwIfAborted()
     await copyAeroAutopilotGitIdentity(source, seed)
     await runAeroAutopilotGit(seed, ['config', '--local', 'gc.auto', '0'])
     await runAeroAutopilotGit(seed, [
@@ -128,6 +112,7 @@ async function execute(context: RunContext, launcher: string, control: Control) 
       card: context.card,
       branch,
       note: input.note,
+      accountEnv: context.autonomy.env,
       maxMinutes: input.maxMinutes,
       maxBudgetUsd: input.maxBudgetUsd,
       signal: control.abort.signal,
@@ -140,6 +125,9 @@ async function execute(context: RunContext, launcher: string, control: Control) 
         record.attachments = attachments
         await slot.write(record)
         await context.assertPolicy()
+        if (!control.publishing) {
+          await context.autonomy.assertAllowed()
+        }
         const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
           context.store.boardPath(context.stem),
           ...paths,
@@ -168,7 +156,8 @@ async function execute(context: RunContext, launcher: string, control: Control) 
       branch: 'HEAD',
       base,
       bindings: result.criteria,
-      signal: control.abort.signal
+      signal: control.abort.signal,
+      judgeEnv: context.autonomy.env
     })
     record.verification = verification
     await assertHostIntegrity()
@@ -241,8 +230,12 @@ async function execute(context: RunContext, launcher: string, control: Control) 
     await context.update('review', '', pr, true, outcome)
     record.state = 'review'
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    const state = control.abort.signal.aborted ? 'stopped' : 'failed'
+    // Publishing ignores the signal, so an abort during it did not cause this failure.
+    const aborted = control.abort.signal.aborted && !control.publishing
+    const failure = aborted ? control.abort.signal.reason : error
+    const reason = failure instanceof Error ? failure.message : String(failure)
+    const state =
+      failure instanceof AeroAutonomyPause ? failure.state : aborted ? 'stopped' : 'failed'
     record.state = state
     record.reason = reason
     await context
@@ -276,25 +269,20 @@ export async function startAeroAutopilotRun(
   } finally {
     release()
   }
-  const key = keyOf(context.source, context.stem, context.input.card)
-  const control: Control = { abort: new AbortController(), publishing: false }
-  active.set(key, control)
+  const control: AeroRunControl = { abort: new AbortController(), publishing: false }
+  const releaseActive = activateAeroAutopilotRun(
+    context.source,
+    context.stem,
+    context.input.card,
+    control
+  )
+  const dispose = await watchAeroAutonomyRun(context.autonomy, control)
   const completed = execute(context, launcher, control).finally(() => {
-    active.delete(key)
+    dispose()
+    releaseActive()
   })
   void completed.catch((error: unknown) => {
     console.error('[aero] Autopilot run finalization failed', error)
   })
   return { id: context.slot.id, completed }
-}
-
-export function stopAeroAutopilotRun(source: string, board: string, card: string): void {
-  const control = active.get(keyOf(source, board, card))
-  if (!control) {
-    throw new Error('This run is not active in this app instance')
-  }
-  if (control.publishing) {
-    throw new Error('Draft delivery has started; wait for it to finish')
-  }
-  control.abort.abort(new Error('Stopped by the owner'))
 }

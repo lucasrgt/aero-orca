@@ -31502,6 +31502,31 @@
       "mergeVerified": "Merge verified commit",
       "requestChanges": "Request changes",
       "discard": "Discard delivery"
+    },
+    "autonomy": {
+      "configure": "Authorization and weekly budget",
+      "effective": "Effective run level",
+      "grant": "Personal authorization for this project",
+      "saveGrant": "Save personal authorization",
+      "cardApproval": "Runs still need your card approval. The repository policy can lower your authorization, never raise it.",
+      "weekly": "Autonomy may spend up to this weekly percentage",
+      "saveBudget": "Save weekly budget",
+      "weeklyUsed": "Weekly quota used",
+      "reserve": "Reserved for you",
+      "reset": "Quota resets",
+      "sampled": "Usage is sampled. A running task can spend credit between readings; unknown or expired quota blocks a new run.",
+      "temporary": "Temporary weekly ceiling (%)",
+      "until": "Revert to the normal budget at",
+      "saveTemporary": "Set temporary ceiling",
+      "clearTemporary": "Use normal budget now",
+      "note": "Decision note (optional)",
+      "history": "Decision history",
+      "retained": "All decisions are retained; showing the latest 20.",
+      "title": "Autonomy controls",
+      "resume": "Resume Aero autonomy",
+      "stop": "Stop Aero autonomy",
+      "scope": "Stops Aero-owned work. Orca bots and automations are not affected. A PR already being published finishes safely.",
+      "refresh": "Refresh usage and controls"
     }
   }
 }

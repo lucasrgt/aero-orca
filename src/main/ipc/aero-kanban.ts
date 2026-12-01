@@ -1,3 +1,6 @@
+import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
+import { configureAeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-runtime'
+import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { app, ipcMain } from 'electron'
 import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evaluation-record'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
@@ -14,7 +17,9 @@ import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { z } from 'zod'
 import { isAbsolute } from 'node:path'
 
-export function registerAeroKanbanHandlers(store: Store): void {
+export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
+  configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
+  registerAeroAutonomyHandlers(store)
   ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
     getAeroEvaluationIntent(
       args,

@@ -2,7 +2,8 @@ import { copyFile, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { resolveCliCommand } from '../../shared/shell/command-resolution/node-cli-command-resolution'
+import { runAeroAutopilotContainedProcess } from '../../main/aero/autopilot/aero-autopilot-process'
+import { resolveCliCommandAsync } from '../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
   resolveAeroNyaJudgeSetup,
   substituteAeroNyaJudgeArgs,
@@ -12,6 +13,7 @@ import type { AeroNyaJudgeConfig } from '../../shared/aero/aero-nya'
 
 /** One question to a judge CLI: the prompt goes in, its whole stdout comes back. */
 export type AeroJudge = (prompt: string) => Promise<string>
+export type AeroJudgeExecutionOptions = { signal?: AbortSignal; env?: NodeJS.ProcessEnv }
 
 const JUDGE_MAX_OUTPUT_BYTES = 16 * 1024 * 1024
 
@@ -30,8 +32,10 @@ async function runAeroJudgeProcess(
   setup: AeroNyaJudgeSetup,
   timeoutSeconds: number,
   schema: Record<string, unknown>,
-  prompt: string
+  prompt: string,
+  options: AeroJudgeExecutionOptions
 ): Promise<string> {
+  options.signal?.throwIfAborted()
   const scratch = await mkdtemp(join(tmpdir(), 'aero-judge-'))
   const working = await mkdtemp(join(tmpdir(), 'aero-judge-cwd-'))
   try {
@@ -39,13 +43,15 @@ async function runAeroJudgeProcess(
     const schemaJson = JSON.stringify(schema)
     await writeFile(schemaPath, schemaJson, 'utf8')
     const [program, ...args] = substituteAeroNyaJudgeArgs(setup.command, schemaPath, schemaJson)
-    const env: NodeJS.ProcessEnv = { ...process.env }
+    const env: NodeJS.ProcessEnv = { ...(options.env ?? process.env) }
     if (setup.isolateHome) {
       await copyCodexCredentials(working)
       env.CODEX_HOME = working
     }
-    const result = await runProcess({
-      program: resolveCliCommand(program),
+    const execute = options.signal ? runAeroAutopilotContainedProcess : runProcess
+    const result = await execute({
+      signal: options.signal,
+      program: await resolveCliCommandAsync(program),
       args,
       cwd: working,
       env,
@@ -78,7 +84,8 @@ async function runAeroJudgeProcess(
 export function createAeroJudge(
   config: AeroNyaJudgeConfig,
   timeoutSeconds: number,
-  schema: Record<string, unknown>
+  schema: Record<string, unknown>,
+  options: AeroJudgeExecutionOptions = {}
 ): AeroJudge {
   const setup = resolveAeroNyaJudgeSetup(config)
   if (setup.externalOnly && process.env.CODEX_SANDBOX_NETWORK_DISABLED === '1') {
@@ -86,5 +93,5 @@ export function createAeroJudge(
       'the built-in Codex judge cannot run inside a network-disabled agent sandbox; delegate it to the host, MCP server, or CI'
     )
   }
-  return (prompt) => runAeroJudgeProcess(setup, timeoutSeconds, schema, prompt)
+  return (prompt) => runAeroJudgeProcess(setup, timeoutSeconds, schema, prompt, options)
 }

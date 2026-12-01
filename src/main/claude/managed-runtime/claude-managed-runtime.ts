@@ -43,18 +43,25 @@ const channelSettingsSchema = z.object({
   autoUpdatesChannel: z.enum(['latest', 'stable']).optional()
 })
 
+/** The system folder holding Claude's admin-managed settings files. */
+export function claudeManagedSettingsDirectory(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform
+): string {
+  return platform === 'darwin'
+    ? '/Library/Application Support/ClaudeCode'
+    : platform === 'win32'
+      ? join(env.PROGRAMFILES || 'C:\\Program Files', 'ClaudeCode')
+      : '/etc/claude-code'
+}
+
 /** Claude's own `autoUpdatesChannel`; managed settings win over the user's, and Claude defaults to latest. */
 export async function claudeUpdateChannel(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): Promise<'latest' | 'stable'> {
   const configDir = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
-  const managed =
-    platform === 'darwin'
-      ? '/Library/Application Support/ClaudeCode'
-      : platform === 'win32'
-        ? join(env.PROGRAMFILES || 'C:\\Program Files', 'ClaudeCode')
-        : '/etc/claude-code'
+  const managed = claudeManagedSettingsDirectory(env, platform)
   const channels = await Promise.all(
     [join(configDir, 'settings.json'), join(managed, 'managed-settings.json')].map(async (path) => {
       try {

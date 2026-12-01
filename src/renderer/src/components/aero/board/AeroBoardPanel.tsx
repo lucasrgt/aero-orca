@@ -1,3 +1,4 @@
+import { AeroAutonomyStrip } from './AeroAutonomyStrip'
 import { useState } from 'react'
 import { useAppStore } from '@/store'
 import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
@@ -73,6 +74,7 @@ export default function AeroBoardPanel(): React.JSX.Element {
             'Changes are saved to your Aero boards and refresh automatically.'
           )}
         </p>
+        {snapshot && <AeroAutonomyStrip key={snapshot.root} path={snapshot.root} />}
         {snapshot && (
           <AeroBoardEditor
             key={`${snapshot.root}:${selected?.stem ?? ''}`}
