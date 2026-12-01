@@ -34,8 +34,27 @@ export const AeroAutonomyMutation = z.discriminatedUnion('action', [
     action: z.literal('temporary'),
     cap: z.strictObject({ pct: percentage, until: z.number().finite().positive() }).nullable(),
     note: z.string().max(4000)
+  }),
+  z.strictObject({
+    action: z.literal('report-only'),
+    enabled: z.boolean(),
+    note: z.string().max(4000)
   })
 ])
+
+/** The private autonomy directory, refused when it is a link or moved after it was opened. */
+export async function openAeroAutonomyDirectory(dataDirectory: string) {
+  const parent = await realpath(dataDirectory),
+    root = join(parent, 'aero-autonomy')
+  await mkdir(root, { recursive: true, mode: 0o700 })
+  const assertRoot = async () => {
+    if ((await lstat(root)).isSymbolicLink() || (await realpath(root)) !== root) {
+      throw new Error('Aero autonomy refused a changed private data directory')
+    }
+  }
+  await assertRoot()
+  return { parent, root, assertRoot }
+}
 
 export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
   const parent = await realpath(dataDirectory)
@@ -115,15 +134,7 @@ async function changeControl(
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
   const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
-  const parent = await realpath(dataDirectory),
-    root = join(parent, 'aero-autonomy')
-  await mkdir(root, { recursive: true, mode: 0o700 })
-  const assertRoot = async () => {
-    if ((await lstat(root)).isSymbolicLink() || (await realpath(root)) !== root) {
-      throw new Error('Aero autonomy refused a changed private data directory')
-    }
-  }
-  await assertRoot()
+  const { parent, root, assertRoot } = await openAeroAutonomyDirectory(dataDirectory)
   return withFileTransactionLock(join(root, 'control'), async () => {
     await assertRoot()
     const state = await readAeroAutonomyControl(parent)
@@ -186,6 +197,16 @@ async function changeControl(
         before = JSON.stringify(state.budget.temporary)
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
+        break
+      case 'report-only':
+        state.reportOnly ??= {}
+        before = String(state.reportOnly[key] === true)
+        after = String(input.enabled)
+        if (input.enabled) {
+          state.reportOnly[key] = true
+        } else {
+          delete state.reportOnly[key]
+        }
         break
     }
     state.history.push({

@@ -21,6 +21,8 @@ export const AeroAutonomyControl = z.strictObject({
       ownerActivity: z.record(z.string(), z.number().finite().nonnegative())
     })
     .optional(),
+  /** Projects whose decisions wait for the morning report instead of raising the inbox badge. */
+  reportOnly: z.record(z.string(), z.boolean()).optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -32,7 +34,8 @@ export const AeroAutonomyControl = z.strictObject({
         'temporary',
         'free-budget',
         'work-block',
-        'owner-activity'
+        'owner-activity',
+        'report-only'
       ]),
       repo: z.string(),
       note: z.string().max(4000),
