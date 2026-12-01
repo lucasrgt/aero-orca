@@ -5,11 +5,15 @@ import type {
 } from './aero-autonomy-control'
 
 export type AeroAutonomyChange =
+  | { action: 'free-budget'; pct: number; note: string }
+  | { action: 'work-block'; until: number | null; note: string }
   | { action: 'grant'; level: AeroAutonomyLevel; note: string }
   | { action: 'stop'; engaged: boolean; note: string }
   | { action: 'budget'; pct: number | null; note: string }
   | { action: 'temporary'; cap: { pct: number; until: number } | null; note: string }
 export type AeroAutonomySnapshot = {
+  pace?: { at: number; ceiling: number | null }[]
+  freeCeiling?: number
   control: AeroAutonomyControl
   grant: AeroAutonomyLevel
   reading: AeroAutonomyReading

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription
+} from '@/components/ui/sheet'
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutonomyForm } from './AeroAutonomyForm'
 import type {
@@ -12,6 +21,7 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
     alive = useRef(true),
     revision = useRef(0),
     pending = useRef(0)
+  const [paceOpen, setPaceOpen] = useState(false)
   const [snapshot, setSnapshot] = useState<AeroAutonomySnapshot | null>(null)
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -95,6 +105,73 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
           'Stops Aero-owned work. Orca bots and automations are not affected. A PR already being published finishes safely.'
         )}
       </p>
+      <Button size="sm" variant="outline" className="w-full" onClick={() => setPaceOpen(true)}>
+        {t('aero.autonomy.weeklyUsed', 'Weekly quota used')}:{' '}
+        {snapshot?.reading.known ? `${snapshot.reading.usedPct.toFixed(1)}%` : '—'}
+        {' · '}
+        {t('aero.autonomy.ceiling', 'Current ceiling')}: {snapshot?.decision.ceiling ?? '—'}%
+      </Button>
+      <Sheet open={paceOpen} onOpenChange={setPaceOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{t('aero.autonomy.paceTitle', 'Weekly credit pace')}</SheetTitle>
+            <SheetDescription>
+              {t(
+                'aero.autonomy.paceDescription',
+                'Scheduled ceilings, not a prediction of actual spending. Your reserve is the remainder of the weekly budget.'
+              )}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-3 p-4 text-xs">
+            {snapshot?.reading.known ? (
+              <>
+                <Progress
+                  value={snapshot.reading.usedPct}
+                  aria-label={t('aero.autonomy.weeklyUsed', 'Weekly quota used')}
+                />
+                <p>
+                  {snapshot.reading.usedPct.toFixed(1)}% ·{' '}
+                  {t('aero.autonomy.reset', 'Quota resets')}:{' '}
+                  {uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(
+                    snapshot.reading.resetsAt
+                  )}
+                </p>
+              </>
+            ) : (
+              <p role="status">
+                {snapshot && !snapshot.reading.known
+                  ? snapshot.reading.reason
+                  : t('aero.autonomy.usageUnknown', 'Usage is unavailable')}
+              </p>
+            )}
+            {snapshot?.pace?.map(({ at, ceiling }) => {
+              const label = uiDateTimeFormat({
+                weekday: 'short',
+                hour: 'numeric',
+                minute: '2-digit'
+              }).format(at)
+              return (
+                <div key={at} className="space-y-1">
+                  <p>
+                    {label}: {ceiling === null ? '—' : `${ceiling}%`}
+                  </p>
+                  <Progress value={ceiling ?? 0} aria-label={label} />
+                </div>
+              )
+            })}
+            <p>
+              {t('aero.autonomy.freePace', 'Friday 17:00 – Sunday 04:00')}:{' '}
+              {snapshot?.freeCeiling ?? snapshot?.control.credit?.freePct ?? 100}%
+            </p>
+            <p>
+              {t(
+                'aero.autonomy.resetGuard',
+                'Every window ends at the quota reset. A new week waits for your own Claude activity. Outside these windows, approve a work block.'
+              )}
+            </p>
+          </div>
+        </SheetContent>
+      </Sheet>
       {snapshot && (
         <AeroAutonomyForm
           key={snapshot.control.history.at(-1)?.id ?? 'initial'}

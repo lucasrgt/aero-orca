@@ -24,7 +24,7 @@ export type AeroUsageService = Pick<
   RateLimitService,
   'getState' | 'onStateChange' | 'requestUsageReading' | 'usageReadingAccount'
 >
-const pathKey = (path: string) =>
+export const pathKey = (path: string) =>
   process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)
 
 function describe(

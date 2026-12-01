@@ -48,6 +48,7 @@ export async function watchAeroAutonomyRun(
         )
         const deadline = Math.min(
           reading.resetsAt,
+          reading.windowUntil,
           reading.updatedAt + AERO_USAGE_STALE_MS,
           reading.temporaryUntil && reading.temporaryUntil > Date.now()
             ? reading.temporaryUntil

@@ -49,6 +49,13 @@ test('runs spend only below the ceiling of a fresh weekly reading from the bound
   expect(decide(control, limits(0))).toMatchObject({ allowed: false, authorized: false })
   control.grants.repo = 'deploy'
   control.budget.weeklyPct = 100
+  control.credit = {
+    freePct: 100,
+    approvedUntil: NOW + 60_000,
+    approvedAccount: 'bound',
+    approvedReset: NOW + 86_400_000,
+    ownerActivity: { bound: NOW - 60_000 }
+  }
   expect(decide(control, limits(99.9))).toMatchObject({ allowed: true, level: 'pr', reserve: 0 })
   expect(decide(control, limits(100))).toMatchObject({ allowed: false, authorized: true })
   expect(decide(control, limits(10), 'suggest')).toMatchObject({
@@ -56,7 +63,7 @@ test('runs spend only below the ceiling of a fresh weekly reading from the bound
     authorized: false
   })
   control.budget.weeklyPct = 50
-  expect(decide(control, limits(49.9)).allowed).toBe(true)
+  expect(decide(control, limits(49.9))).toMatchObject({ allowed: true, reserve: 50 })
   expect(decide(control, limits(50)).allowed).toBe(false)
   control.budget.temporary = { pct: 80, until: NOW + 1 }
   expect(decide(control, limits(70)).allowed).toBe(true)
@@ -84,4 +91,24 @@ test('runs spend only below the ceiling of a fresh weekly reading from the bound
   expect(aeroClaudeWeeklyReading(limits(1), NOW, { key: 'system-key', system: true }).known).toBe(
     false
   )
+})
+
+test('the week starts once every weekly window has reset', () => {
+  const reading = aeroClaudeWeeklyReading(
+    limits(1, {
+      fableWeekly: {
+        usedPercent: 1,
+        windowMinutes: 10080,
+        resetsAt: NOW + 3 * 86_400_000,
+        resetDescription: null
+      }
+    }),
+    NOW,
+    'bound'
+  )
+  expect(reading).toMatchObject({
+    known: true,
+    resetsAt: NOW + 86_400_000,
+    weekStartsAt: NOW + 3 * 86_400_000 - 7 * 86_400_000
+  })
 })
