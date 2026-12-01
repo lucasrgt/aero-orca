@@ -1,3 +1,4 @@
+import type { AeroAutonomyPanelApi } from '../shared/aero/aero-autonomy-panel'
 import type { AeroKanbanPanelApi } from '../shared/aero/aero-kanban-panel'
 import type {
   ClaudeAccountsApi,
@@ -99,6 +100,7 @@ type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
   aeroKanban: AeroKanbanPanelApi
+  aeroAutonomy: AeroAutonomyPanelApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

@@ -1,3 +1,4 @@
+import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
@@ -63,6 +64,7 @@ export async function prepareAeroAutopilotRun(
   if (stem !== slugifyAeroKanban(policy.board) || !policy.sources.includes('kanban')) {
     throw new Error('This board is not enabled by the repository Autopilot policy')
   }
+  const autonomy = await prepareAeroAutonomyAdmission(source, policy.level)
   for (const reference of readStrings(card, 'blocked_by')) {
     const dependency = parseAeroKanbanRef(reference)
     const upstream = dependency && (await store.read(dependency.board))
@@ -160,23 +162,30 @@ export async function prepareAeroAutopilotRun(
       return { changed: [stem], result: null }
     })
   }
+  const initialReceipt = {
+    source,
+    board: stem,
+    card: input.card,
+    state: 'starting',
+    branch,
+    base_sha: base,
+    base_branch: policy.base_branch,
+    policy_text: reading.text,
+    started_at: startedAt,
+    approval: input,
+    autonomy: {
+      account_key: autonomy.accountKey,
+      account: autonomy.binding,
+      ceiling_pct: autonomy.ceiling,
+      reset_at: autonomy.resetsAt
+    },
+    repository: remote.repository,
+    push_url: remote.pushUrl
+  }
   try {
     await update('starting')
     await slot.arm()
-    await slot.write({
-      source,
-      board: stem,
-      card: input.card,
-      state: 'starting',
-      branch,
-      base_sha: base,
-      base_branch: policy.base_branch,
-      policy_text: reading.text,
-      started_at: startedAt,
-      approval: input,
-      repository: remote.repository,
-      push_url: remote.pushUrl
-    })
+    await slot.write(initialReceipt)
   } catch (error) {
     await slot.release()
     throw error
@@ -189,6 +198,8 @@ export async function prepareAeroAutopilotRun(
   }
   return {
     input,
+    autonomy,
+    initialReceipt,
     source,
     store,
     stem,

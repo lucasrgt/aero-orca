@@ -36,6 +36,7 @@ export async function verifyAeroAutopilotCandidate(input: {
   base?: string
   bindings: AeroAutopilotBinding[]
   signal?: AbortSignal
+  judgeEnv?: NodeJS.ProcessEnv
 }) {
   const root = await realpath(input.path)
   const source = await realpath(input.sourcePath ?? input.path)
@@ -155,7 +156,14 @@ export async function verifyAeroAutopilotCandidate(input: {
         const result = await checkAeroNya(
           fresh,
           { base },
-          { resolveJudge: () => resolveAeroNyaJudge(source) }
+          {
+            resolveJudge: () =>
+              resolveAeroNyaJudge(source, {
+                signal: input.signal,
+                env: input.judgeEnv,
+                quotaBound: Boolean(input.judgeEnv)
+              })
+          }
         )
         nya = result.passed ? 'pass' : 'fail'
         nyaError = JSON.stringify(result)
