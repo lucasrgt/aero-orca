@@ -32,6 +32,7 @@ import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
 import { useBotNeedsYouCount, useBotNow } from '../../bots/use-bot-now'
 import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
+import { useAeroBoardBadge } from '../../aero/board/use-aero-board-badge'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -78,6 +79,7 @@ export function useRightSidebarActivityItems({
   // The same read as Activity's count, so connector reads aren't repeated for the tab.
   const connectorsNeedingOwner = needs.filter((need) => need.kind === 'connector').length
   const hasChatWorkers = useFocusedChatWorkers(rightSidebarOpen && !isBot).workers.length > 0
+  const aeroBoardBadge = useAeroBoardBadge(activeRepo)
   // Why the owner: a managed server's workspace names its server, not an SSH connection.
   const hasRemoteHost = useAppStore((s) =>
     portsPanelReachesRemoteHost(
@@ -114,7 +116,8 @@ export function useRightSidebarActivityItems({
       isBot,
       showsHomeTab,
       needsYou,
-      connectorsNeedingOwner
+      connectorsNeedingOwner,
+      aeroBoardBadge
     })
     return [
       ...builtInItems,
@@ -141,6 +144,7 @@ export function useRightSidebarActivityItems({
     showsHomeTab,
     needsYou,
     connectorsNeedingOwner,
+    aeroBoardBadge,
     languageRevision,
     t
   ])

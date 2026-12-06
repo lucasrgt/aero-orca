@@ -18,9 +18,13 @@ export const AeroAutonomyControl = z.strictObject({
       approvedUntil: z.number().finite().positive().nullable(),
       approvedAccount: z.string().optional(),
       approvedReset: z.number().finite().positive().optional(),
+      /** The history entry that set the running block; ending it can be bound to that entry. */
+      approvedEntry: z.uuid().optional(),
       ownerActivity: z.record(z.string(), z.number().finite().nonnegative())
     })
     .optional(),
+  /** Projects whose decisions wait for the morning report instead of raising the inbox badge. */
+  reportOnly: z.record(z.string(), z.boolean()).optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -32,7 +36,8 @@ export const AeroAutonomyControl = z.strictObject({
         'temporary',
         'free-budget',
         'work-block',
-        'owner-activity'
+        'owner-activity',
+        'report-only'
       ]),
       repo: z.string(),
       note: z.string().max(4000),
@@ -53,6 +58,9 @@ export function defaultAeroAutonomyControl(): AeroAutonomyControl {
     history: []
   }
 }
+
+/** Two readings of one quota window report its reset this far apart (`claude-usage-window.ts`). */
+export const AERO_RESET_TOLERANCE_MS = 60_000
 
 /** An older reading says nothing about what a running task has spent since. */
 export const AERO_USAGE_STALE_MS = 15 * 60_000
@@ -160,7 +168,7 @@ export function aeroAutonomyWindow(
       reading.known &&
       control.credit?.approvedAccount === reading.accountId &&
       control.credit?.approvedReset !== undefined &&
-      Math.abs(control.credit.approvedReset - reading.resetsAt) <= 60_000
+      Math.abs(control.credit.approvedReset - reading.resetsAt) <= AERO_RESET_TOLERANCE_MS
         ? control.credit.approvedUntil
         : null,
     ownerActivityAt: reading.known

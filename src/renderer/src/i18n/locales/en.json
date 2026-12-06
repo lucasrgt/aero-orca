@@ -31477,7 +31477,8 @@
       "attachmentFile": "Attachment · up to 16 MB",
       "attachFile": "Attach file",
       "detachFile": "Detach",
-      "detachKeepsFile": "Detaching removes the reference and keeps the stored file."
+      "detachKeepsFile": "Detaching removes the reference and keeps the stored file.",
+      "boardsTab": "Boards"
     },
     "autopilot": {
       "title": "Autopilot",
@@ -31540,6 +31541,47 @@
       "usageUnknown": "Usage is unavailable",
       "freePace": "Friday 17:00 – Sunday 04:00",
       "resetGuard": "Every window ends at the quota reset. A new week waits for your own Claude activity. Outside these windows, approve a work block."
+    },
+    "decisions": {
+      "tab": "Autonomy",
+      "badge_one": "{{count}} decision waits for you",
+      "badge_other": "{{count}} decisions wait for you",
+      "title": "Decisions",
+      "reportOnly": "Report only",
+      "reportOnlyHelp": "This project’s decisions wait for the morning report. They stay listed here and do not count toward the badge.",
+      "loading": "Loading decisions…",
+      "pending": "Pending",
+      "decided": "Decided",
+      "nonePending": "Nothing waits for your decision.",
+      "noneDecided": "No decisions recorded for this project yet.",
+      "waitsForReport": "Waits for the morning report",
+      "creditTitle": "Credit for all authorized projects",
+      "creditAsk": "Autonomy is outside its credit windows. A work block applies to every authorized project until the time below.",
+      "creditReset": "The block ends at the quota reset at the latest: {{time}}",
+      "creditUntil": "Work until",
+      "comment": "Comment (optional)",
+      "answerComment": "Comment logged with the answer (optional)",
+      "creditApprove": "Approve work block",
+      "creditDeny": "Deny for today",
+      "approvedUntil": "Work block approved until {{time}}",
+      "denied": "Work block denied for the day",
+      "answered": "Answered: {{answer}}",
+      "merged": "Merged the verified commit",
+      "changesRequested": "Requested changes",
+      "discarded": "Discarded the delivery",
+      "decidedAt": "Decided {{time}}",
+      "reopenedAt": "Reopened {{time}}",
+      "reopen": "Reopen decision",
+      "reopenEndsBlock": "Reopen decision and end the work block",
+      "alreadyReopened": "Already reopened.",
+      "cannotReopenMerge": "A merged delivery cannot be reopened.",
+      "cannotReopenDelivery": "The PR was closed. Triage the card again to deliver it anew.",
+      "cannotReopenAnswer": "The answer is stored on the card and cannot be withdrawn here.",
+      "cannotReopenCredit": "This credit request has passed. A new one appears when credit is needed.",
+      "cannotReopenUnapplied": "Not applied, so there is nothing to reopen.",
+      "interrupted": "Started but not confirmed. Check the card: the app may have stopped while applying it.",
+      "failed": "Not applied: {{error}}",
+      "attempted": "Chose: {{choice}}"
     }
   }
 }

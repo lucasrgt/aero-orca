@@ -22,7 +22,8 @@ export function getDefaultRightSidebarActivityItems({
   isBot = false,
   showsHomeTab = isBot,
   needsYou = 0,
-  connectorsNeedingOwner = 0
+  connectorsNeedingOwner = 0,
+  aeroBoardBadge = {}
 }: {
   t: Translate
   explorerShortcut: string
@@ -33,6 +34,7 @@ export function getDefaultRightSidebarActivityItems({
   showsHomeTab?: boolean
   needsYou?: number
   connectorsNeedingOwner?: number
+  aeroBoardBadge?: Pick<ActivityBarItem, 'count' | 'countLabel'>
 }): ActivityBarItem[] {
   return [
     {
@@ -97,7 +99,8 @@ export function getDefaultRightSidebarActivityItems({
       id: 'aero-board',
       icon: KanbanSquare,
       title: t('aero.kanban.title', 'Aero boards'),
-      shortcut: ''
+      shortcut: '',
+      ...aeroBoardBadge
     },
     {
       id: 'workspaces',

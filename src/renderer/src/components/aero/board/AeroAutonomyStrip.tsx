@@ -11,6 +11,7 @@ import {
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutonomyForm } from './AeroAutonomyForm'
+import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
 import type {
   AeroAutonomyChange,
   AeroAutonomySnapshot
@@ -43,6 +44,8 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
     },
     [path]
   )
+  // Decisions in the inbox change these controls, and these controls change what the inbox asks.
+  useAeroAutonomyChanges(load)
   useEffect(() => {
     alive.current = true
     void load()
@@ -63,7 +66,6 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
     setError(null)
     await window.api.aeroAutonomy
       .change({ path: value.action === 'grant' ? path : undefined, change: value })
-      .then(() => load())
       .catch((reason: unknown) => {
         if (alive.current) {
           setError(reason instanceof Error ? reason.message : String(reason))
@@ -74,6 +76,7 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
         if (alive.current) {
           setBusy(pending.current > 0)
         }
+        announceAeroAutonomyChange()
       })
   }
   return (
