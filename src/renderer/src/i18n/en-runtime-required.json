@@ -17,6 +17,12 @@
       }
     }
   },
+  "aero": {
+    "decisions": {
+      "badge_one": "{{count}} decision waits for you",
+      "badge_other": "{{count}} decisions wait for you"
+    }
+  },
   "agentCliUpdate": {
     "heading_one": "{{count}} CLI update available",
     "heading_other": "{{count}} CLI updates available",

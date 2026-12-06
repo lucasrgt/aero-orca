@@ -1,8 +1,4 @@
-import type {
-  AeroAutopilotEvaluationInput,
-  AeroAutopilotRunInput,
-  AeroAutopilotRunState
-} from './aero-autopilot-run'
+import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopilot-run'
 
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
@@ -71,7 +67,6 @@ export type AeroKanbanPanelApi = {
     waiveCi: boolean
     state: string
   } | null>
-  evaluateRun: (args: AeroAutopilotEvaluationInput) => Promise<AeroKanbanPanelSnapshot>
   approveAndRun: (args: AeroAutopilotRunInput) => Promise<AeroKanbanPanelSnapshot>
   stopRun: (args: { path: string; board: string; card: string }) => Promise<AeroKanbanPanelSnapshot>
   recoverRun: (args: {
@@ -107,7 +102,6 @@ export type AeroKanbanPanelApi = {
       | 'kanban_card_remove'
       | 'kanban_card_link'
       | 'kanban_card_unlink'
-      | 'kanban_card_answer'
     args: Record<string, unknown>
   }) => Promise<AeroKanbanPanelSnapshot>
 }

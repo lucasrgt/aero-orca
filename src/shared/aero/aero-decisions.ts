@@ -1,0 +1,130 @@
+import { z } from 'zod'
+import type { AeroAutonomyReading } from './aero-autonomy-control'
+import { AeroAutopilotEvaluationInput } from './aero-autopilot-run'
+import type { AeroCreditWindow } from './aero-credit-window'
+import type { AeroKanbanPanelCard } from './aero-kanban-panel'
+
+export const AERO_DECISION_NOTE_MAX = 4000
+/** Credit is one account-wide window, so its decisions belong to no single project. */
+export const AERO_GLOBAL_DECISION_REPO = ''
+const note = z.string().max(AERO_DECISION_NOTE_MAX)
+const comment = z.string().trim().max(AERO_DECISION_NOTE_MAX)
+const name = z.string().min(1).max(512)
+const localDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const reset = z.number().finite().positive()
+
+export const AeroDecisionEntry = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(['delivery', 'question', 'credit']),
+  /** The project key, or AERO_GLOBAL_DECISION_REPO for a credit decision. */
+  repo: note,
+  /** board/card/run for a delivery, board/card#question for an answer, credit/<day> otherwise. */
+  ref: z.string().min(1).max(AERO_DECISION_NOTE_MAX),
+  /** What the owner decided on, so the log reads without the board. */
+  label: note.optional(),
+  choice: z.string().min(1).max(AERO_DECISION_NOTE_MAX),
+  comment: note,
+  at: z.string(),
+  /** Absent once the effect was applied: `pending` while (or if interrupted while) applying it. */
+  status: z.enum(['pending', 'failed']).optional(),
+  error: note.optional(),
+  until: z.number().finite().positive().optional(),
+  /** The credit request: its quota reset and local day. */
+  reset: reset.optional(),
+  day: localDay.optional(),
+  /** The autonomy history entry of the work block this approval started. */
+  block: z.uuid().optional(),
+  reopenedAt: z.string().optional()
+})
+export const AeroDecisionLog = z.strictObject({
+  version: z.literal(1),
+  entries: z.array(AeroDecisionEntry)
+})
+export type AeroDecisionEntry = z.infer<typeof AeroDecisionEntry>
+
+/** One credit request per local day of a quota week. */
+export type AeroCreditRequest = { reset: number; day: string }
+
+/** What the renderer may ask for; everything else is read again on the main side. */
+export const AeroDecisionInput = z.discriminatedUnion('kind', [
+  AeroAutopilotEvaluationInput.omit({ path: true }).extend({ kind: z.literal('delivery') }),
+  z.strictObject({
+    kind: z.literal('question'),
+    board: name,
+    card: name,
+    question: name,
+    answer: z.string().trim().min(1).max(AERO_DECISION_NOTE_MAX),
+    comment
+  }),
+  z.strictObject({
+    kind: z.literal('credit'),
+    reset,
+    day: localDay,
+    choice: z.enum(['approve', 'deny']),
+    /** null: the default block, computed when the decision is applied. */
+    until: z.number().finite().positive().nullable(),
+    comment
+  })
+])
+export type AeroDecisionInput = z.input<typeof AeroDecisionInput>
+
+export type AeroPendingDecision =
+  | {
+      kind: 'delivery'
+      key: string
+      repo: string
+      board: string
+      boardName: string
+      card: AeroKanbanPanelCard
+    }
+  | {
+      kind: 'question'
+      key: string
+      repo: string
+      board: string
+      boardName: string
+      card: { id: string; title: string }
+      question: { id: string; question: string; options: string[]; answer: string }
+    }
+  | ({
+      kind: 'credit'
+      key: string
+      repo: string
+      defaultUntil: number
+    } & AeroCreditRequest)
+
+export type AeroDecisionReopen =
+  | { allowed: true; endsBlock: boolean }
+  | {
+      allowed: false
+      reason:
+        | 'reopened'
+        | 'not-applied'
+        | 'merged'
+        | 'delivery-closed'
+        | 'answered'
+        | 'request-passed'
+    }
+
+export type AeroDecidedItem = { entry: AeroDecisionEntry; reopen: AeroDecisionReopen }
+
+export type AeroDecisionInbox = {
+  repo: string
+  /** The Kanban root the inbox was read from. */
+  root: string
+  reportOnly: boolean
+  pending: AeroPendingDecision[]
+  decided: AeroDecidedItem[]
+  badge: number
+  /** Why credit requests could not be read; deliveries and questions are still listed. */
+  autonomyError?: string
+  /** Why earlier decisions could not be read; deciding stays refused until the file is repaired. */
+  logError?: string
+}
+
+export type AeroCreditSource = {
+  window: AeroCreditWindow
+  /** Only credit stands between the project and a run: the grant, budget and stop allow it. */
+  authorized: boolean
+  reading: AeroAutonomyReading
+}

@@ -5,6 +5,7 @@ import { bindAeroClaudeAccount, type AeroUsageService } from './aero-claude-bind
 import { aeroAutopilotGitEnvironment } from '../autopilot/aero-autopilot-git'
 import {
   type AeroAutonomyControl,
+  AERO_RESET_TOLERANCE_MS,
   aeroAutonomyCeiling,
   aeroClaudeWeeklyReading,
   decideAeroAutonomyStart
@@ -112,7 +113,7 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
     // A failed refresh is judged by the last good reading of this account until it goes stale.
     const limits = current.claude?.status === 'error' ? lastGood : current.claude
     const quota = aeroClaudeWeeklyReading(limits, now, expectedAccount)
-    if (quota.known && Math.abs(quota.resetsAt - reading.resetsAt) > 60_000) {
+    if (quota.known && Math.abs(quota.resetsAt - reading.resetsAt) > AERO_RESET_TOLERANCE_MS) {
       throw new AeroAutonomyPause(
         'credit-paused',
         'The quota week changed; a new owner approval is required'

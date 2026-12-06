@@ -1,3 +1,5 @@
+import type { AeroCreditWindow } from './aero-credit-window'
+import type { AeroDecisionInbox, AeroDecisionInput } from './aero-decisions'
 import type {
   AeroAutonomyControl,
   AeroAutonomyLevel,
@@ -11,6 +13,7 @@ export type AeroAutonomyChange =
   | { action: 'stop'; engaged: boolean; note: string }
   | { action: 'budget'; pct: number | null; note: string }
   | { action: 'temporary'; cap: { pct: number; until: number } | null; note: string }
+  | { action: 'report-only'; enabled: boolean; note: string }
 export type AeroAutonomySnapshot = {
   pace?: { at: number; ceiling: number | null }[]
   freeCeiling?: number
@@ -18,7 +21,9 @@ export type AeroAutonomySnapshot = {
   grant: AeroAutonomyLevel
   reading: AeroAutonomyReading
   decision: {
+    window: AeroCreditWindow
     allowed: boolean
+    authorized: boolean
     level: AeroAutonomyLevel
     ceiling: number | null
     reserve: number | null
@@ -29,4 +34,7 @@ export type AeroAutonomySnapshot = {
 export type AeroAutonomyPanelApi = {
   get: (args: { path?: string; refresh?: boolean }) => Promise<AeroAutonomySnapshot>
   change: (args: { path?: string; change: AeroAutonomyChange }) => Promise<AeroAutonomySnapshot>
+  decisions: (args: { path: string }) => Promise<AeroDecisionInbox>
+  decide: (args: { path: string; decision: AeroDecisionInput }) => Promise<AeroDecisionInbox>
+  reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }

@@ -17,6 +17,8 @@ export const AeroAutonomyMutation = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('work-block'),
     until: z.number().finite().positive().nullable(),
+    /** Change only the block this history entry started; otherwise leave the controls as they are. */
+    onlyIf: z.uuid().optional(),
     note: z.string().max(4000)
   }),
   z.strictObject({
@@ -34,8 +36,68 @@ export const AeroAutonomyMutation = z.discriminatedUnion('action', [
     action: z.literal('temporary'),
     cap: z.strictObject({ pct: percentage, until: z.number().finite().positive() }).nullable(),
     note: z.string().max(4000)
+  }),
+  z.strictObject({
+    action: z.literal('report-only'),
+    enabled: z.boolean(),
+    note: z.string().max(4000)
   })
 ])
+
+/** The private autonomy directory, refused when it is a link or moved after it was opened. */
+export async function openAeroAutonomyDirectory(dataDirectory: string) {
+  const parent = await realpath(dataDirectory),
+    root = join(parent, 'aero-autonomy')
+  await mkdir(root, { recursive: true, mode: 0o700 })
+  const assertRoot = async () => {
+    if ((await lstat(root)).isSymbolicLink() || (await realpath(root)) !== root) {
+      throw new Error('Aero autonomy refused a changed private data directory')
+    }
+  }
+  await assertRoot()
+  return { parent, root, assertRoot }
+}
+
+/**
+ * Writes `<name>.json` atomically. Past half the guarded-read cap, the oldest items of `list` (part
+ * of what `serialize` writes) first move to `<archive>-<time>-<uuid>.json`, never away: all but the
+ * newest `keep`, then more until the file is under a quarter of the cap, so it is not archived again
+ * on the next write.
+ */
+export async function writeAeroArchivedJson(
+  directory: { root: string; assertRoot: () => Promise<void> },
+  name: string,
+  archive: string,
+  list: unknown[],
+  keep: number,
+  serialize: () => string
+): Promise<void> {
+  let text = serialize()
+  if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES / 2) {
+    const archived = list.splice(0, Math.max(0, list.length - keep))
+    text = serialize()
+    let excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
+    while (excess > 0 && list.length > 0) {
+      let count = 0
+      for (let freed = 0; count < list.length && freed < excess; count++) {
+        freed += Buffer.byteLength(JSON.stringify(list[count]))
+      }
+      archived.push(...list.splice(0, Math.max(1, count)))
+      text = serialize()
+      excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
+    }
+    if (archived.length > 0) {
+      await directory.assertRoot()
+      await writePluginFileAtomically(
+        join(directory.root, `${archive}-${Date.now()}-${randomUUID()}.json`),
+        JSON.stringify(archived, null, 2),
+        { mode: 0o600 }
+      )
+    }
+  }
+  await directory.assertRoot()
+  await writePluginFileAtomically(join(directory.root, `${name}.json`), text, { mode: 0o600 })
+}
 
 export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
   const parent = await realpath(dataDirectory)
@@ -115,20 +177,14 @@ async function changeControl(
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
   const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
-  const parent = await realpath(dataDirectory),
-    root = join(parent, 'aero-autonomy')
-  await mkdir(root, { recursive: true, mode: 0o700 })
-  const assertRoot = async () => {
-    if ((await lstat(root)).isSymbolicLink() || (await realpath(root)) !== root) {
-      throw new Error('Aero autonomy refused a changed private data directory')
-    }
-  }
-  await assertRoot()
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  const { parent, root, assertRoot } = directory
   return withFileTransactionLock(join(root, 'control'), async () => {
     await assertRoot()
     const state = await readAeroAutonomyControl(parent)
     const at = new Date().toISOString(),
-      key = aeroAutonomyRepoKey(repo)
+      key = aeroAutonomyRepoKey(repo),
+      id = randomUUID()
     let before: string, after: string
     switch (input.action) {
       case 'owner-activity': {
@@ -157,12 +213,20 @@ async function changeControl(
         if (input.until !== null && input.until <= Date.now()) {
           throw new Error('An approved work block must end in the future')
         }
+        if (input.onlyIf !== undefined && state.credit?.approvedEntry !== input.onlyIf) {
+          return state
+        }
         state.credit ??= emptyCredit()
         before = JSON.stringify(state.credit.approvedUntil)
         after = JSON.stringify(input.until)
         state.credit.approvedUntil = input.until
         state.credit.approvedAccount = quota?.accountId
         state.credit.approvedReset = quota?.resetsAt
+        if (input.until === null) {
+          delete state.credit.approvedEntry
+        } else {
+          state.credit.approvedEntry = id
+        }
         break
       case 'grant':
         before = state.grants[key] ?? 'off'
@@ -187,9 +251,19 @@ async function changeControl(
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
         break
+      case 'report-only':
+        state.reportOnly ??= {}
+        before = String(state.reportOnly[key] === true)
+        after = String(input.enabled)
+        if (input.enabled) {
+          state.reportOnly[key] = true
+        } else {
+          delete state.reportOnly[key]
+        }
+        break
     }
     state.history.push({
-      id: randomUUID(),
+      id,
       at,
       action: input.action,
       repo: key,
@@ -197,20 +271,9 @@ async function changeControl(
       before,
       after
     })
-    let text = JSON.stringify(AeroAutonomyControl.parse(state), null, 2)
-    // Stay readable under the guarded-read cap: older decisions move to an archive, never away.
-    if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES / 2) {
-      const archived = state.history.splice(0, Math.max(0, state.history.length - 100))
-      await assertRoot()
-      await writePluginFileAtomically(
-        join(root, `history-${Date.now()}-${randomUUID()}.json`),
-        JSON.stringify(archived, null, 2),
-        { mode: 0o600 }
-      )
-      text = JSON.stringify(AeroAutonomyControl.parse(state), null, 2)
-    }
-    await assertRoot()
-    await writePluginFileAtomically(join(root, 'control.json'), text, { mode: 0o600 })
+    await writeAeroArchivedJson(directory, 'control', 'history', state.history, 100, () =>
+      JSON.stringify(AeroAutonomyControl.parse(state), null, 2)
+    )
     return state
   })
 }

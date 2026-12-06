@@ -78,6 +78,8 @@ budget/stop center and automatic dispatch are subsequent slices.
 ## Evaluate a delivery
 
 A card in Review offers **Merge verified commit**, **Request changes** and **Discard delivery**.
+The same choices appear in the decisions inbox, and every evaluation is logged there
+(see [decisions-inbox.md](./decisions-inbox.md)).
 Merging requires complete host proof in the private run receipt, agreement with the current card
 and the original approval, matching GitHub repository/branch/head/base, and a clean merge verdict.
 A private repository constructs a merge commit whose tree equals the verified candidate and

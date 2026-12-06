@@ -17,6 +17,7 @@ import { takeAeroAutopilotSnapshot, assertAeroAutopilotSnapshot } from './aero-a
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
 import { homedir } from 'node:os'
+import { AeroAutopilotEvaluationInput } from '../../../shared/aero/aero-autopilot-run'
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/)
 const Receipt = z.object({
@@ -43,18 +44,10 @@ export async function prepareAeroAutopilotEvaluation(
   authorize: (path: string) => Promise<string>,
   dataDirectory: string
 ) {
-  const requested = z
-    .strictObject({
-      path: z.string().refine(isAbsolute),
-      board: z.string(),
-      card: z.string(),
-      id: z.uuid(),
-      fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-      action: z.enum(['merge', 'request_changes', 'discard', 'resume']),
-      comment: z.string().trim().max(4000),
-      waiveCi: z.boolean()
-    })
-    .parse(given)
+  const requested = AeroAutopilotEvaluationInput.parse(given)
+  if (!isAbsolute(requested.path)) {
+    throw new Error('Evaluation requires an absolute project path')
+  }
   const source = await authorize(await resolveAeroKanbanRoot(await authorize(requested.path)))
   const store = createAeroKanbanStore(source),
     stem = slugifyAeroKanban(requested.board)

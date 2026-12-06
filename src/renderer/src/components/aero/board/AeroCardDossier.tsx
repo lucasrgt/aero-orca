@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AeroQuestionAnswer } from './AeroQuestionAnswer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,7 +35,7 @@ export function AeroCardDossier({
       alive.current = false
     }
   }, [])
-  async function run(tool: Mutation['tool'], args: Mutation['args']) {
+  async function run(change: () => Promise<unknown>) {
     if (pending.current) {
       return
     }
@@ -42,7 +43,7 @@ export function AeroCardDossier({
     setBusy(true)
     setError(null)
     try {
-      await window.api.aeroKanban.mutate({ path, tool, args: { board, card: card.id, ...args } })
+      await change()
       if (alive.current) {
         setReference('')
         await onChanged()
@@ -57,6 +58,8 @@ export function AeroCardDossier({
       setBusy(false)
     }
   }
+  const mutate = (tool: Mutation['tool'], args: Mutation['args']) =>
+    run(() => window.api.aeroKanban.mutate({ path, tool, args: { board, card: card.id, ...args } }))
   return (
     <div className="space-y-3 border-t border-border pt-3">
       <p className="break-all font-mono text-xs text-muted-foreground">
@@ -67,7 +70,7 @@ export function AeroCardDossier({
         onSubmit={(event) => {
           event.preventDefault()
           if (reference.trim()) {
-            void run('kanban_card_link', { blocked_by: reference.trim() })
+            void mutate('kanban_card_link', { blocked_by: reference.trim() })
           }
         }}
       >
@@ -91,7 +94,7 @@ export function AeroCardDossier({
             variant="ghost"
             disabled={busy}
             onClick={() => {
-              void run('kanban_card_unlink', { blocked_by: upstream })
+              void mutate('kanban_card_unlink', { blocked_by: upstream })
             }}
           >
             {t('aero.kanban.unlink', 'Unlink')}
@@ -109,7 +112,20 @@ export function AeroCardDossier({
           question={question}
           busy={busy}
           onAnswer={(answer) => {
-            void run('kanban_card_answer', { answers: [{ id: question.id, answer }] })
+            // Through the decisions inbox, so an answer given here is logged like one given there.
+            void run(() =>
+              window.api.aeroAutonomy.decide({
+                path,
+                decision: {
+                  kind: 'question',
+                  board,
+                  card: card.id,
+                  question: question.id,
+                  answer,
+                  comment: ''
+                }
+              })
+            )
           }}
         />
       ))}
@@ -119,66 +135,5 @@ export function AeroCardDossier({
         </p>
       )}
     </div>
-  )
-}
-
-function AeroQuestionAnswer({
-  question,
-  busy,
-  onAnswer
-}: {
-  question: NonNullable<AeroKanbanPanelCard['clarifications']>[number]
-  busy: boolean
-  onAnswer: (answer: string) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const field = useId()
-  const [answer, setAnswer] = useState('')
-  if (question.answer) {
-    return (
-      <div className="space-y-1 text-sm">
-        <p>{question.question}</p>
-        <p className="whitespace-pre-wrap break-words">{question.answer}</p>
-      </div>
-    )
-  }
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (answer.trim()) {
-          onAnswer(answer.trim())
-        }
-      }}
-    >
-      <Label htmlFor={field}>{question.question}</Label>
-      {question.options.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {question.options.map((option) => (
-            <Button
-              key={option}
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onAnswer(option)}
-            >
-              {option}
-            </Button>
-          ))}
-        </div>
-      )}
-      <Input
-        id={field}
-        value={answer}
-        onChange={(event) => setAnswer(event.target.value)}
-        disabled={busy}
-        required
-      />
-      <Button type="submit" size="sm" disabled={busy || !answer.trim()}>
-        {t('aero.kanban.answer', 'Answer')}
-      </Button>
-    </form>
   )
 }
