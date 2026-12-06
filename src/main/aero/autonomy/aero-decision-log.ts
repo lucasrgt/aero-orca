@@ -36,28 +36,41 @@ export async function readAeroDecisionLog(dataDirectory: string): Promise<AeroDe
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/** Reverses an applied effect; `stopRuns` stops every autopilot run when reversing fails too. */
+export type AeroDecisionRollback<T> = {
+  undo: (result: T) => Promise<void>
+  stopRuns: () => void
+}
+
 /**
  * Reverses an effect whose decision could not be logged. When that fails too, the effect (a work
- * block) may still run with no record, so Aero autonomy stops: at once in memory, then on disk.
+ * block) may still run with no record, so Aero autonomy stops like the controls' stop: in memory and
+ * every run at once, then on disk. The error says when the stop could not be saved and so only lasts
+ * until the app restarts.
  */
-async function undoUnlogged(
+async function undoUnlogged<T>(
   dataDirectory: string,
   failure: unknown,
-  rollback: () => Promise<void>
+  rollback: AeroDecisionRollback<T>,
+  result: T
 ): Promise<void> {
   try {
-    await rollback()
-  } catch (rollbackFailure) {
+    await rollback.undo(result)
+  } catch (undoFailure) {
     setAeroAutonomyEmergencyStop(true)
-    const note = 'Stopped: a decision could not be logged or undone'
-    await mutateAeroAutonomyControl(dataDirectory, '', {
+    rollback.stopRuns()
+    const saved = await mutateAeroAutonomyControl(dataDirectory, '', {
       action: 'stop',
       engaged: true,
-      note
-    }).catch(() => undefined)
+      note: 'Stopped: a decision could not be logged or undone'
+    }).then(
+      () => '',
+      (stopFailure: unknown) =>
+        ` Saving the stop to the controls failed too (${messageOf(stopFailure)}), so it lasts only until the app restarts; engage the stop again from the Autonomy controls.`
+    )
     throw new AggregateError(
-      [failure, rollbackFailure],
-      `A work block may still be running without a logged decision, so Aero autonomy was stopped. Logging failed: ${messageOf(failure)}. Undoing failed: ${messageOf(rollbackFailure)}`
+      [failure, undoFailure],
+      `A work block may still be running without a logged decision, so Aero autonomy and every autopilot run were stopped.${saved} Logging failed: ${messageOf(failure)}. Undoing failed: ${messageOf(undoFailure)}`
     )
   }
 }
@@ -69,7 +82,7 @@ async function undoUnlogged(
 async function changeLog<T>(
   dataDirectory: string,
   change: (log: DecisionLog) => Promise<T>,
-  rollback?: (result: T) => Promise<void>
+  rollback?: AeroDecisionRollback<T>
 ): Promise<T> {
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   return withFileTransactionLock(join(directory.root, 'decisions'), async () => {
@@ -89,7 +102,7 @@ async function changeLog<T>(
       if (!rollback) {
         throw error
       }
-      await undoUnlogged(dataDirectory, error, () => rollback(result))
+      await undoUnlogged(dataDirectory, error, rollback, result)
       throw new Error(
         `The decision was undone because it could not be logged: ${messageOf(error)}`,
         { cause: error }
@@ -101,13 +114,14 @@ async function changeLog<T>(
 
 /**
  * Appends the decision `act` returns. `act` runs under the log's lock after the log was read, so a
- * damaged log refuses the decision before its effect, and two decisions on one request serialize.
+ * damaged log refuses the decision before its effect, and two decisions on one request serialize as
+ * long as `act` reads what it judges (the log it is given, the controls) inside this lock.
  * If the entry cannot be saved, `rollback` reverses the effect `act` applied.
  */
 export function recordAeroDecision(
   dataDirectory: string,
   act: (entries: readonly AeroDecisionEntry[]) => Promise<AeroDecisionRecord>,
-  rollback?: (record: AeroDecisionRecord) => Promise<void>,
+  rollback?: AeroDecisionRollback<AeroDecisionRecord>,
   at = new Date()
 ): Promise<AeroDecisionEntry> {
   return changeLog(
@@ -121,7 +135,7 @@ export function recordAeroDecision(
       })
       if (!entry.success) {
         if (rollback) {
-          await undoUnlogged(dataDirectory, entry.error, () => rollback(record))
+          await undoUnlogged(dataDirectory, entry.error, rollback, record)
         }
         throw entry.error
       }

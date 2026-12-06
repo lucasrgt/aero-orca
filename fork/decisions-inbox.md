@@ -44,9 +44,13 @@ No effect lands without a record:
 
 - A delivery or answer is logged as `pending` before its effect, then settled, or marked `failed`
   with the reason. An entry still `pending` means the app stopped while applying it.
+- A credit decision rereads the controls and the quota reading under the log lock, so two windows
+  deciding one request serialize: the second sees the first and is refused as no longer pending.
 - A credit approval is applied under the log lock; when its entry cannot be written, the block it
-  started is ended again and the error is shown. If ending it fails too, Aero autonomy is stopped
-  (at once in memory, then in `control.json`) and the error names both failures.
+  started is ended again and the error is shown. If ending it fails too, Aero autonomy stops like the
+  controls' stop (in memory, every autopilot run, then in `control.json`) and the error names both
+  failures. When saving that stop fails as well, the error says the stop lasts only until the app
+  restarts.
 
 Past 2 MB, the oldest entries move to `decisions-<time>-<uuid>.json` beside it until the file is
 under 1 MB (at most the newest 200 stay); nothing is deleted. The controls history archives the same

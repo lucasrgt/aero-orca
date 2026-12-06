@@ -48,11 +48,13 @@ export async function decideAeroCredit(
   input: CreditInput
 ): Promise<AeroDecisionEntry> {
   const now = () => services.now?.() ?? Date.now()
-  const snapshot = await services.readSnapshot(root)
-  const credit = aeroCreditSource(snapshot)
   return recordAeroDecision(
     services.dataDirectory,
     async (log) => {
+      // Read under the log lock: a decision another window just logged has already changed the
+      // controls, so a request it settled is no longer pending here.
+      const snapshot = await services.readSnapshot(root)
+      const credit = aeroCreditSource(snapshot)
       const current = deriveAeroPendingDecisions({
         repo: aeroAutonomyRepoKey(root),
         panel: { root, boards: [], skipped: [] },
@@ -92,15 +94,18 @@ export async function decideAeroCredit(
       }
       return { ...decision, choice: 'approve', until, block }
     },
-    async (record) => {
-      if (record.block !== undefined) {
-        await endAeroCreditBlock(
-          services,
-          root,
-          record.block,
-          'Withdrawn: the decision could not be logged'
-        )
-      }
+    {
+      undo: async (record) => {
+        if (record.block !== undefined) {
+          await endAeroCreditBlock(
+            services,
+            root,
+            record.block,
+            'Withdrawn: the decision could not be logged'
+          )
+        }
+      },
+      stopRuns: services.stopRuns
     }
   )
 }

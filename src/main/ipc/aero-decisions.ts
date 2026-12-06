@@ -6,6 +6,7 @@ import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
+import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
 import {
   readAeroDecisionInbox,
   type AeroDecisionServices
@@ -27,7 +28,10 @@ export function registerAeroDecisionHandlers(store: Store): void {
       dataDirectory,
       authorize,
       readSnapshot: (root) => readAeroAutonomySnapshot(root),
-      evaluate: (input) => evaluateAeroAutopilotDelivery(input, authorize, dataDirectory)
+      evaluate: (input) => evaluateAeroAutopilotDelivery(input, authorize, dataDirectory),
+      stopRuns: () => {
+        stopAllAeroAutopilotRuns()
+      }
     }
   }
   ipcMain.handle('aeroAutonomy:decisions', async (_event, given: unknown) => {

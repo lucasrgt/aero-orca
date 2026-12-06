@@ -92,13 +92,12 @@ test('a decision that cannot be recorded is rolled back, and pending entries set
   try {
     let rolledBack: unknown
     await expect(
-      recordAeroDecision(
-        data,
-        async () => ({ ...record('x'), label: 'x'.repeat(5000) }),
-        async (applied) => {
+      recordAeroDecision(data, async () => ({ ...record('x'), label: 'x'.repeat(5000) }), {
+        undo: async (applied) => {
           rolledBack = applied.label?.length
-        }
-      )
+        },
+        stopRuns: () => {}
+      })
     ).rejects.toThrow()
     expect(rolledBack).toBe(5000)
     expect(await readAeroDecisionLog(data)).toEqual([])
@@ -113,19 +112,30 @@ test('a decision that cannot be recorded is rolled back, and pending entries set
   }
 })
 
-test('a rollback that fails stops autonomy and reports both failures', async () => {
+test('a rollback that fails stops autonomy and every run, and says when the stop was not saved', async () => {
   const data = await mkdtemp(join(tmpdir(), 'aero-decision-log-'))
+  let stops = 0
+  const failing = () =>
+    recordAeroDecision(data, async () => ({ ...record('x'), label: 'x'.repeat(5000) }), {
+      undo: async () => {
+        throw new Error('controls unwritable')
+      },
+      stopRuns: () => {
+        stops += 1
+      }
+    })
   try {
-    await expect(
-      recordAeroDecision(
-        data,
-        async () => ({ ...record('x'), label: 'x'.repeat(5000) }),
-        async () => {
-          throw new Error('controls unwritable')
-        }
-      )
-    ).rejects.toThrow(/stopped[\s\S]*controls unwritable/)
+    const saved = failing()
+    await expect(saved).rejects.toThrow(/stopped[\s\S]*controls unwritable/)
+    await expect(saved).rejects.not.toThrow('until the app restarts')
     expect((await readAeroAutonomyControl(data)).stop.engaged).toBe(true)
+    expect(stops).toBe(1)
+
+    await writeFile(join(data, 'aero-autonomy', 'control.json'), 'not json')
+    await expect(failing()).rejects.toThrow(
+      /stop to the controls failed too[\s\S]*until the app restarts/
+    )
+    expect(stops).toBe(2)
   } finally {
     setAeroAutonomyEmergencyStop(false)
     await rm(data, { recursive: true, force: true })

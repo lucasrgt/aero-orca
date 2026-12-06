@@ -18,6 +18,8 @@ export type AeroDecisionServices = {
   readSnapshot: (root: string) => Promise<AeroAutonomySnapshot>
   /** The audited delivery evaluation (`evaluateAeroAutopilotDelivery`). */
   evaluate: (input: AeroAutopilotEvaluationInput) => Promise<unknown>
+  /** Stops every autopilot run (`stopAllAeroAutopilotRuns`), as the controls' stop does. */
+  stopRuns: () => void
   now?: () => number
 }
 

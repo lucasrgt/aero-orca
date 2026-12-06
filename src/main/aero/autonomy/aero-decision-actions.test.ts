@@ -35,6 +35,7 @@ function services(
     dataDirectory: data,
     authorize: async (path) => path,
     evaluate,
+    stopRuns: () => {},
     readSnapshot: async (project) => {
       const control = await readAeroAutonomyControl(data)
       return {
@@ -120,6 +121,24 @@ test('a credit approval is the work-block mutation bound to the account and rese
     ['approve', true],
     ['deny', false]
   ])
+})
+
+test('two windows deciding one credit request at once serialize: the second sees the first and is refused', async () => {
+  // Both start together, so the second's snapshot would predate the first's block if it were
+  // read before the log lock.
+  const results = await Promise.allSettled([
+    decideAeroInboxItem(services(), root, approve()),
+    decideAeroInboxItem(services(), root, approve())
+  ])
+  const [applied, refused] = results[0].status === 'fulfilled' ? results : [results[1], results[0]]
+  expect(applied.status).toBe('fulfilled')
+  expect(refused).toMatchObject({
+    status: 'rejected',
+    reason: expect.objectContaining({ message: expect.stringContaining('no longer pending') })
+  })
+  const log = await readAeroDecisionLog(data)
+  expect(log).toHaveLength(1)
+  expect((await readAeroAutonomyControl(data)).credit?.approvedEntry).toBe(log[0].block)
 })
 
 test('reopening an approval leaves a block another approval started intact, even with the same end', async () => {
