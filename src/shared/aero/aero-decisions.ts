@@ -110,6 +110,8 @@ export type AeroDecidedItem = { entry: AeroDecisionEntry; reopen: AeroDecisionRe
 
 export type AeroDecisionInbox = {
   repo: string
+  /** The Kanban root the inbox was read from. */
+  root: string
   reportOnly: boolean
   pending: AeroPendingDecision[]
   decided: AeroDecidedItem[]

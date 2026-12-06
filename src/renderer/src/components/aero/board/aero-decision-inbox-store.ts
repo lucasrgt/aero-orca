@@ -3,6 +3,7 @@
 // surfaces show it.
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { AeroDecisionInbox } from '../../../../../shared/aero/aero-decisions'
+import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
 
 export type AeroDecisionInboxLoad = {
   inbox?: AeroDecisionInbox
@@ -106,13 +107,40 @@ function watch(path: string): () => void {
     }
     changeListeners.add(reload)
     const stopUsage = window.api.rateLimits.onUpdate(reload)
+    // Deliveries and questions arrive as board edits, with or without the panel open.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stopFiles = window.api.fs.onFsChanged((event) => {
+      const roots = [path, loads.get(path)?.inbox?.root].flatMap((root) =>
+        root ? [normalizeRuntimePathForComparison(root)] : []
+      )
+      if (
+        event.connectionId ||
+        !roots.includes(normalizeRuntimePathForComparison(event.worktreePath)) ||
+        (!event.resync &&
+          !event.events.some(
+            (change) =>
+              change.kind === 'overflow' ||
+              [change.absolutePath, change.oldAbsolutePath].some((value) =>
+                value?.replaceAll('\\', '/').includes('/.aerofortress/kanban')
+              )
+          ))
+      ) {
+        return
+      }
+      clearTimeout(timer)
+      timer = setTimeout(reload, 100)
+    })
     watchers.set(path, {
       count: 1,
       dispose: () => {
+        clearTimeout(timer)
         changeListeners.delete(reload)
         stopUsage()
+        stopFiles()
       }
     })
+    // A first watcher always reads, so a badge never shows what an earlier visit left behind.
+    reload()
   }
   return () => {
     const current = watchers.get(path)
@@ -123,7 +151,10 @@ function watch(path: string): () => void {
   }
 }
 
-/** The inbox of `path` (a local project): read when first shown, then after usage updates and changes. */
+/**
+ * The inbox of `path` (a local project): read when first watched, then after usage updates, board
+ * file changes and announced autonomy changes.
+ */
 export function useAeroDecisionInbox(path: string | null): AeroDecisionInboxLoad {
   const load = useSyncExternalStore(
     subscribe,
@@ -132,9 +163,6 @@ export function useAeroDecisionInbox(path: string | null): AeroDecisionInboxLoad
   useEffect(() => {
     if (!path) {
       return undefined
-    }
-    if (!loads.has(path)) {
-      void loadAeroDecisionInbox(path)
     }
     return watch(path)
   }, [path])

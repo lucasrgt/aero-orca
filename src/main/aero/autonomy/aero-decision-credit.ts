@@ -48,7 +48,8 @@ export async function decideAeroCredit(
   input: CreditInput
 ): Promise<AeroDecisionEntry> {
   const now = () => services.now?.() ?? Date.now()
-  const credit = aeroCreditSource(await services.readSnapshot(root))
+  const snapshot = await services.readSnapshot(root)
+  const credit = aeroCreditSource(snapshot)
   return recordAeroDecision(
     services.dataDirectory,
     async (log) => {
@@ -56,6 +57,7 @@ export async function decideAeroCredit(
         repo: aeroAutonomyRepoKey(root),
         panel: { root, boards: [], skipped: [] },
         credit,
+        control: snapshot.control,
         log,
         now: now()
       }).find((item) => item.kind === 'credit')

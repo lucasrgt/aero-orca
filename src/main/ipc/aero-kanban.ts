@@ -72,9 +72,18 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   ipcMain.handle('aeroKanban:attachment', (_event, args: unknown) =>
     mutateAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
   )
-  ipcMain.handle('aeroKanban:mutate', (_event, args: unknown) =>
-    mutateAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
-  )
+  ipcMain.handle('aeroKanban:mutate', (_event, args: unknown) => {
+    // Answers are decisions: the renderer sends them to `aeroAutonomy:decide`, which logs them.
+    if (
+      args !== null &&
+      typeof args === 'object' &&
+      'tool' in args &&
+      args.tool === 'kanban_card_answer'
+    ) {
+      throw new Error('Answer card questions through the decisions inbox')
+    }
+    return mutateAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
+  })
   ipcMain.handle('aeroKanban:list', (_event, args: unknown) =>
     readAeroKanbanPanel(
       args !== null && typeof args === 'object' && 'path' in args ? args.path : undefined,

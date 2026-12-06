@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import { readGuardedFile } from '../aero-workspace-files'
-import { openAeroAutonomyDirectory, writeAeroArchivedJson } from './aero-autonomy-store'
+import {
+  mutateAeroAutonomyControl,
+  openAeroAutonomyDirectory,
+  writeAeroArchivedJson
+} from './aero-autonomy-store'
+import { setAeroAutonomyEmergencyStop } from './aero-autonomy-runtime'
 import { AeroDecisionEntry, AeroDecisionLog } from '../../../shared/aero/aero-decisions'
 
 type DecisionLog = { version: 1; entries: AeroDecisionEntry[] }
@@ -27,6 +32,34 @@ async function readLog(parent: string): Promise<DecisionLog> {
 export async function readAeroDecisionLog(dataDirectory: string): Promise<AeroDecisionEntry[]> {
   const { parent } = await openAeroAutonomyDirectory(dataDirectory)
   return (await readLog(parent)).entries
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * Reverses an effect whose decision could not be logged. When that fails too, the effect (a work
+ * block) may still run with no record, so Aero autonomy stops: at once in memory, then on disk.
+ */
+async function undoUnlogged(
+  dataDirectory: string,
+  failure: unknown,
+  rollback: () => Promise<void>
+): Promise<void> {
+  try {
+    await rollback()
+  } catch (rollbackFailure) {
+    setAeroAutonomyEmergencyStop(true)
+    const note = 'Stopped: a decision could not be logged or undone'
+    await mutateAeroAutonomyControl(dataDirectory, '', {
+      action: 'stop',
+      engaged: true,
+      note
+    }).catch(() => undefined)
+    throw new AggregateError(
+      [failure, rollbackFailure],
+      `A work block may still be running without a logged decision, so Aero autonomy was stopped. Logging failed: ${messageOf(failure)}. Undoing failed: ${messageOf(rollbackFailure)}`
+    )
+  }
 }
 
 /**
@@ -56,9 +89,9 @@ async function changeLog<T>(
       if (!rollback) {
         throw error
       }
-      await rollback(result)
+      await undoUnlogged(dataDirectory, error, () => rollback(result))
       throw new Error(
-        `The decision was undone because it could not be logged: ${error instanceof Error ? error.message : String(error)}`,
+        `The decision was undone because it could not be logged: ${messageOf(error)}`,
         { cause: error }
       )
     }
@@ -87,7 +120,9 @@ export function recordAeroDecision(
         at: at.toISOString()
       })
       if (!entry.success) {
-        await rollback?.(record)
+        if (rollback) {
+          await undoUnlogged(dataDirectory, entry.error, () => rollback(record))
+        }
         throw entry.error
       }
       log.entries.push(entry.data)

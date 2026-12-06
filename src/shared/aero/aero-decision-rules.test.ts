@@ -189,3 +189,24 @@ test('an approved work block must end in the future', () => {
   expect(() => aeroCreditApprovalUntil(now, now)).toThrow('future')
   expect(() => aeroCreditApprovalUntil(now, resetsAt, Number.NaN)).toThrow('future')
 })
+
+test('credit is asked for only below the budget, and an approval settles it only while its block runs', () => {
+  const pendingKinds = (log: AeroDecisionEntry[], given: AeroAutonomyControl, source = credit) =>
+    buildAeroDecisionInbox({
+      repo: 'repo',
+      panel: { root: '/repo', skipped: [], boards: [] },
+      credit: source,
+      control: given,
+      log,
+      now
+    }).pending.map((item) => item.kind)
+  const spent: AeroCreditSource = { ...credit, reading: { ...readingAt(resetsAt), usedPct: 60 } }
+  expect(pendingKinds([], control(), spent)).toEqual([])
+  const block = randomUUID()
+  const approved = entry({ choice: 'approve', until: resetsAt, block })
+  const running = (approvedEntry: string, approvedUntil: number) =>
+    control({ credit: { freePct: 100, approvedUntil, approvedEntry, ownerActivity: {} } })
+  expect(pendingKinds([approved], running(block, resetsAt))).toEqual([])
+  expect(pendingKinds([approved], running(block, now - 1))).toEqual(['credit'])
+  expect(pendingKinds([approved], running(randomUUID(), resetsAt))).toEqual(['credit'])
+})

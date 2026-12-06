@@ -59,8 +59,10 @@ export async function openAeroAutonomyDirectory(dataDirectory: string) {
 }
 
 /**
- * Writes `<name>.json` atomically. Past half the guarded-read cap, all but the newest `keep` items of
- * `list` (part of what `serialize` writes) first move to `<archive>-<time>-<uuid>.json`, never away.
+ * Writes `<name>.json` atomically. Past half the guarded-read cap, the oldest items of `list` (part
+ * of what `serialize` writes) first move to `<archive>-<time>-<uuid>.json`, never away: all but the
+ * newest `keep`, then more until the file is under a quarter of the cap, so it is not archived again
+ * on the next write.
  */
 export async function writeAeroArchivedJson(
   directory: { root: string; assertRoot: () => Promise<void> },
@@ -73,13 +75,25 @@ export async function writeAeroArchivedJson(
   let text = serialize()
   if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES / 2) {
     const archived = list.splice(0, Math.max(0, list.length - keep))
-    await directory.assertRoot()
-    await writePluginFileAtomically(
-      join(directory.root, `${archive}-${Date.now()}-${randomUUID()}.json`),
-      JSON.stringify(archived, null, 2),
-      { mode: 0o600 }
-    )
     text = serialize()
+    let excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
+    while (excess > 0 && list.length > 0) {
+      let count = 0
+      for (let freed = 0; count < list.length && freed < excess; count++) {
+        freed += Buffer.byteLength(JSON.stringify(list[count]))
+      }
+      archived.push(...list.splice(0, Math.max(1, count)))
+      text = serialize()
+      excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
+    }
+    if (archived.length > 0) {
+      await directory.assertRoot()
+      await writePluginFileAtomically(
+        join(directory.root, `${archive}-${Date.now()}-${randomUUID()}.json`),
+        JSON.stringify(archived, null, 2),
+        { mode: 0o600 }
+      )
+    }
   }
   await directory.assertRoot()
   await writePluginFileAtomically(join(directory.root, `${name}.json`), text, { mode: 0o600 })

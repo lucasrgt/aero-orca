@@ -102,7 +102,6 @@ export type AeroKanbanPanelApi = {
       | 'kanban_card_remove'
       | 'kanban_card_link'
       | 'kanban_card_unlink'
-      | 'kanban_card_answer'
     args: Record<string, unknown>
   }) => Promise<AeroKanbanPanelSnapshot>
 }

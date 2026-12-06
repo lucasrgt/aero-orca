@@ -1,4 +1,8 @@
-import { AERO_RESET_TOLERANCE_MS, type AeroAutonomyControl } from './aero-autonomy-control'
+import {
+  AERO_RESET_TOLERANCE_MS,
+  aeroAutonomyCeiling,
+  type AeroAutonomyControl
+} from './aero-autonomy-control'
 import type { AeroKanbanPanelSnapshot } from './aero-kanban-panel'
 import type {
   AeroCreditRequest,
@@ -54,15 +58,35 @@ export function currentAeroCreditRequest(
   return credit?.reading.known ? aeroCreditRequest(credit.reading.resetsAt, now) : null
 }
 
-/** Pending items come from live board and credit state; the log only settles credit requests. */
+/** An approval settles its request only while the block it started is still the running one. */
+function isRunningAeroApproval(
+  entry: AeroDecisionEntry,
+  control: AeroAutonomyControl | null,
+  now: number
+): boolean {
+  const credit = control?.credit
+  return (
+    entry.choice === 'approve' &&
+    entry.block !== undefined &&
+    credit?.approvedEntry === entry.block &&
+    credit.approvedUntil !== null &&
+    credit.approvedUntil > now
+  )
+}
+
+/**
+ * Pending items come from live board and credit state; the log only settles credit requests: a
+ * denial for its day, an approval while its block runs.
+ */
 export function deriveAeroPendingDecisions(input: {
   repo: string
   panel: AeroKanbanPanelSnapshot
   credit: AeroCreditSource | null
+  control: AeroAutonomyControl | null
   log: readonly AeroDecisionEntry[]
   now: number
 }): AeroPendingDecision[] {
-  const { repo, panel, credit, log, now } = input
+  const { repo, panel, credit, control, log, now } = input
   const pending: AeroPendingDecision[] = []
   for (const board of panel.boards) {
     for (const card of board.cards) {
@@ -93,16 +117,21 @@ export function deriveAeroPendingDecisions(input: {
     }
   }
   const request = currentAeroCreditRequest(credit, now)
+  // In `ask` the start decision has no ceiling to check usage against; approving only helps below it.
+  const ceiling = control ? aeroAutonomyCeiling(control.budget, now) : null
   if (
     credit?.reading.known &&
     request !== null &&
     credit.window.kind === 'ask' &&
     credit.authorized &&
+    ceiling !== null &&
+    credit.reading.usedPct < ceiling &&
     !log.some(
       (entry) =>
         entry.kind === 'credit' &&
         entry.reopenedAt === undefined &&
-        isSameAeroCreditRequest(entry, request)
+        isSameAeroCreditRequest(entry, request) &&
+        (entry.choice === 'deny' || isRunningAeroApproval(entry, control, now))
     )
   ) {
     pending.push({
@@ -175,6 +204,7 @@ export function buildAeroDecisionInbox(input: {
   }
   return {
     repo,
+    root: input.panel.root,
     reportOnly,
     pending,
     // Report-only projects wait for the morning report, so their items never raise the badge.

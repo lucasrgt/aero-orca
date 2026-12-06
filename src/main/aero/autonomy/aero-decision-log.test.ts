@@ -10,6 +10,9 @@ import {
   reopenAeroDecision,
   settleAeroDecision
 } from './aero-decision-log'
+import { readAeroAutonomyControl } from './aero-autonomy-store'
+import { setAeroAutonomyEmergencyStop } from './aero-autonomy-runtime'
+import { AERO_MAX_FILE_BYTES } from '../aero-workspace-files'
 
 const record = (comment: string) => ({
   kind: 'credit' as const,
@@ -105,6 +108,58 @@ test('a decision that cannot be recorded is rolled back, and pending entries set
     await expect(settleAeroDecision(data, pending.id, { failed: 'late' })).rejects.toThrow(
       'not waiting'
     )
+  } finally {
+    await rm(data, { recursive: true, force: true })
+  }
+})
+
+test('a rollback that fails stops autonomy and reports both failures', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'aero-decision-log-'))
+  try {
+    await expect(
+      recordAeroDecision(
+        data,
+        async () => ({ ...record('x'), label: 'x'.repeat(5000) }),
+        async () => {
+          throw new Error('controls unwritable')
+        }
+      )
+    ).rejects.toThrow(/stopped[\s\S]*controls unwritable/)
+    expect((await readAeroAutonomyControl(data)).stop.engaged).toBe(true)
+  } finally {
+    setAeroAutonomyEmergencyStop(false)
+    await rm(data, { recursive: true, force: true })
+  }
+})
+
+test('the log archives by size, so large decisions never keep it past the read cap', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'aero-decision-log-'))
+  try {
+    const wide = (index: number) => ({
+      ...record(`${index}`.padEnd(4000, '.')),
+      id: randomUUID(),
+      at: '2026-12-02T12:00:00.000Z',
+      label: 'l'.repeat(4000),
+      choice: 'c'.repeat(4000)
+    })
+    const many = Array.from({ length: 199 }, (_, index) => wide(index))
+    await appendAeroDecision(data, record('first'))
+    const file = join(data, 'aero-autonomy', 'decisions.json')
+    await writeFile(file, JSON.stringify({ version: 1, entries: many }))
+    await appendAeroDecision(data, record('last'))
+    const kept = await readAeroDecisionLog(data)
+    expect(Buffer.byteLength(await readFile(file, 'utf8'))).toBeLessThan(AERO_MAX_FILE_BYTES / 2)
+    const archived = (
+      await Promise.all(
+        (await readdir(join(data, 'aero-autonomy')))
+          .filter((name) => /^decisions-.+\.json$/.test(name))
+          .map(async (name) =>
+            JSON.parse(await readFile(join(data, 'aero-autonomy', name), 'utf8'))
+          )
+      )
+    ).flat()
+    expect(kept.at(-1)?.comment).toBe('last')
+    expect(kept.length + archived.length).toBe(200)
   } finally {
     await rm(data, { recursive: true, force: true })
   }
