@@ -11,6 +11,7 @@ import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
 import { resolveGitMetadataPath } from '../../shared/git/metadata/git-metadata-path'
 import { parseGitdirMarkerPayload } from '../../shared/git/metadata/gitdir-marker-payload'
 import { inspectAeroProfile } from './aero-profile-inspection'
+import { reportStagedAeroDefinitions } from './import-apply/aero-import-definitions-plan'
 import { readGuardedFile } from './aero-workspace-files'
 import {
   aeroImportHash,
@@ -255,6 +256,7 @@ export async function stageAeroImport(source: string, parent: string) {
       projects,
       preservedFiles: snapshot.files.map(({ destination: path, sha256 }) => ({ path, sha256 })),
       skipped: snapshot.skipped,
+      definitions: await reportStagedAeroDefinitions(destination, projects),
       coverage: inspection.artifacts.map((artifact) => ({
         ...artifact,
         disposition:

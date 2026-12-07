@@ -1,11 +1,45 @@
 import { readdir, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { inspectAeroSession } from '../../shared/aero/aero-session-continuity'
 import { reconstructAeroTranscript } from '../../shared/aero/aero-session-transcript'
 import { probeDirectory, readGuardedFile } from './aero-workspace-files'
+import { readAeroRepoDefinitions } from './import-apply/aero-import-definitions'
+import { reportAeroRepoDefinitions } from './import-apply/aero-import-definitions-plan'
 
-const workspaceSchema = z.array(z.object({ id: z.string().min(1), root: z.string().min(1) }))
+const workspaceSchema = z.array(
+  z.object({ id: z.string().min(1), root: z.string().min(1), store: z.string().nullish() })
+)
+
+type InspectedWorkspace = z.infer<typeof workspaceSchema>[number]
+
+/** One workspace that cannot be read is an issue on its own entry, never the end of the inspection. */
+async function inspectWorkspaceDefinitions(workspace: InspectedWorkspace) {
+  try {
+    return reportAeroRepoDefinitions(
+      await readAeroRepoDefinitions({
+        sourceId: workspace.id,
+        name: basename(workspace.root),
+        folder: workspace.root,
+        base: workspace.store ?? join(workspace.root, '.aerofortress'),
+        confidential: Boolean(workspace.store)
+      })
+    )
+  } catch {
+    // The error text can carry the workspace root, which an inspection never prints.
+    return reportAeroRepoDefinitions({
+      sourceId: workspace.id,
+      name: basename(workspace.root),
+      folder: workspace.root,
+      base: workspace.store ?? join(workspace.root, '.aerofortress'),
+      confidential: Boolean(workspace.store),
+      routines: [],
+      loops: [],
+      agents: [],
+      issues: [{ path: 'definitions', reason: 'The definitions could not be read' }]
+    })
+  }
+}
 
 type SessionInspection =
   | { file: string; error: string }
@@ -96,6 +130,7 @@ export async function inspectAeroProfile(source: string) {
     workspaceCount: workspaces.length,
     artifacts,
     sessions: await inspectSessions(root, new Set(workspaces.map((workspace) => workspace.id))),
+    definitions: await Promise.all(workspaces.map(inspectWorkspaceDefinitions)),
     limitations: [
       'Inspection only: no native Orca records have been imported',
       'Provider IDs are candidates, not proof of successful provider continuation',

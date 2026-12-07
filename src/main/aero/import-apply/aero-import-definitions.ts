@@ -1,0 +1,91 @@
+import { basename, join } from 'node:path'
+import {
+  parseAeroAgent,
+  parseAeroLoop,
+  parseAeroRoutine,
+  type AeroAgent,
+  type AeroRoutine
+} from '../../../shared/aero/aero-prompt-definitions'
+import type { AeroIssue } from '../../../shared/aero/aero-workspace-snapshot'
+import {
+  listFiles,
+  readGuardedFile,
+  resolveAeroRepoRoot,
+  toRepoRelativePath
+} from '../aero-workspace-files'
+
+/** Where one Aero workspace keeps its routines, loops and specialists. */
+export type AeroDefinitionSource = {
+  sourceId: string
+  /** The project's name as Orca shows it; the first half of a specialist's bot name. */
+  name: string
+  /** The workspace folder; null when it was unavailable. */
+  folder: string | null
+  /** The directory holding `routines/`, `loops/` and `agents/`: `.aerofortress`, or a confidential store. */
+  base: string
+  confidential: boolean
+}
+
+export type AeroRepoDefinitions = AeroDefinitionSource & {
+  routines: AeroRoutine[]
+  loops: string[]
+  agents: AeroAgent[]
+  issues: AeroIssue[]
+}
+
+const byName = <T extends { name: string }>(list: T[]): T[] =>
+  list.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+
+/** Read-only: one workspace's definitions, each file read through the guarded reader. */
+export async function readAeroRepoDefinitions(
+  source: AeroDefinitionSource
+): Promise<AeroRepoDefinitions> {
+  const root = await resolveAeroRepoRoot(source.base)
+  const issues: AeroIssue[] = []
+  const parseAll = async <T>(
+    directory: string,
+    parse: (raw: string, stem: string) => T
+  ): Promise<T[]> => {
+    const parsed: T[] = []
+    for (const file of await listFiles(root, join(root, directory), '.md', false, issues)) {
+      const read = await readGuardedFile(root, file)
+      if (read.status === 'read') {
+        parsed.push(parse(read.text, basename(file, '.md')))
+      } else if (read.status === 'skipped') {
+        issues.push({ path: toRepoRelativePath(root, file), reason: read.reason })
+      }
+    }
+    return parsed
+  }
+  return {
+    ...source,
+    routines: byName(await parseAll('routines', parseAeroRoutine)),
+    loops: byName(await parseAll('loops', parseAeroLoop)).map((loop) => loop.name),
+    agents: byName(await parseAll('agents', parseAeroAgent)),
+    issues
+  }
+}
+
+type StagedProject = {
+  id: string
+  sourceId: string
+  name?: string
+  externalStore?: boolean
+  folder?: string
+}
+
+/** Where a stage keeps each project's definitions: its `.aerofortress` mirror, or its confidential store. */
+export function stagedDefinitionSources(
+  stage: string,
+  projects: readonly StagedProject[]
+): AeroDefinitionSource[] {
+  return projects.map((project) => ({
+    sourceId: project.sourceId,
+    name: project.name ?? project.sourceId,
+    folder: project.folder ?? null,
+    base: project.externalStore
+      ? join(stage, 'private-stores', project.id)
+      : join(stage, 'projects', project.id, '.aerofortress'),
+    confidential: project.externalStore === true
+  }))
+}

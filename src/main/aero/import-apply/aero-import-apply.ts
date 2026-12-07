@@ -22,6 +22,9 @@ import {
   type GrantPlan,
   type ImportedProject
 } from './aero-import-apply-mapping'
+import { readAeroRepoDefinitions, stagedDefinitionSources } from './aero-import-definitions'
+import { planAeroDefinitions } from './aero-import-definitions-plan'
+import { DEFINITIONS_PLAN_FILE } from './aero-import-definitions-plan-file'
 
 export const AERO_APPLY_RECEIPT = 'aero-migration-apply-receipt.json'
 
@@ -31,7 +34,8 @@ const STAYS_IN_AEROFORTRESS = [
   'Run, decision, budget and credit history is archival only, preserved under source-profile',
   'SOUL.md is a snapshot only under source-profile; nothing reads it in Orca',
   'AeroFortress built-in skills: not imported (they rely on AeroFortress tools); personal Claude skills in ~/.claude/skills are already shared',
-  'The weekly autonomy budget and stop state start fresh; set the budget in Orca before any Autopilot run'
+  'The weekly autonomy budget and stop state start fresh; set the budget in Orca before any Autopilot run',
+  'Routines and specialists become DISABLED automations and bots when Aero Orca first opens (see aero-definitions-receipt.json): enable the automations you want in Orca (enabling may run the most recent missed occurrence). Loops, confidential routines and specialists, and the skills or agents a routine names are not imported'
 ]
 
 const stageReceipt = z.object({
@@ -42,6 +46,8 @@ const stageReceipt = z.object({
     z.object({
       id: z.string(),
       sourceId: z.string(),
+      name: z.string().optional(),
+      externalStore: z.boolean().optional(),
       repoId: z.string().optional(),
       folder: z.string().optional()
     })
@@ -132,7 +138,13 @@ async function readStage(stage: string) {
     if (repo && project.folder) {
       // Orca looks a grant up by the folder holding the project's autopilot policy, not by the git top level.
       const path = await realpath(project.folder).catch(() => resolve(project.folder ?? ''))
-      projects.push({ sourceId: project.sourceId, repoId: repo.id, path })
+      projects.push({
+        sourceId: project.sourceId,
+        repoId: repo.id,
+        path,
+        name: project.name,
+        repoPath: repo.path
+      })
     }
   }
   return { receipt, projects }
@@ -156,6 +168,12 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     await readText(join(stage, 'source-profile', 'autopilot.json')),
     projects
   )
+  const definitions = planAeroDefinitions(
+    await Promise.all(
+      stagedDefinitionSources(stage, receipt.projects).map(readAeroRepoDefinitions)
+    ),
+    projects
+  )
   const report = {
     schema: 1,
     dryRun: options.dryRun,
@@ -164,6 +182,14 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     profile,
     language,
     grants: grants.map((grant) => ({ ...grant })),
+    automations: definitions.automations.map(({ name, sourceId, schedule }) => ({
+      name,
+      project: sourceId,
+      schedule,
+      enabled: false
+    })),
+    bots: definitions.bots.map(({ name, project }) => ({ name, project })),
+    definitions: definitions.report,
     staysInAeroFortress: STAYS_IN_AEROFORTRESS,
     rollback: ['Close Aero Orca, then delete or rename the profile folder']
   }
@@ -188,6 +214,22 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
           note: `Imported from AeroFortress autopilot.json (${grant.sourceId})`
         })
       }
+    }
+    if (definitions.automations.length > 0 || definitions.bots.length > 0) {
+      await writeFile(
+        join(temporary, DEFINITIONS_PLAN_FILE),
+        JSON.stringify(
+          {
+            schema: 1,
+            plannedAt: new Date().toISOString(),
+            automations: definitions.automations,
+            bots: definitions.bots
+          },
+          null,
+          2
+        ),
+        { flag: 'wx', mode: 0o600 }
+      )
     }
     await writeFile(
       join(temporary, AERO_APPLY_RECEIPT),
