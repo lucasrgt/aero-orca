@@ -39,11 +39,7 @@ import { revealBotUpNext } from './bot-up-next-reveal'
 import { setBotPurpose } from './bot-purpose-cache'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { BotFleetRoleBadge } from './BotFleetRolePicker'
-import {
-  botSplitDragPayload,
-  clearBotSplitDragData,
-  writeBotSplitDragData
-} from './bot-split-drag'
+import { botSplitDragPayload, clearBotSplitDragData, writeBotSplitDragData } from './bot-split-drag'
 import { BotShareMark, useBotShareLine } from './sharing/BotShareMark'
 import {
   sharedBotHostOf,
@@ -114,7 +110,9 @@ export function BotRow({
       <BotSidebarRow
         avatar={<BotAvatar bot={bot} className="size-8 rounded-md text-sm" />}
         name={bot.name}
-        nameBadge={bot.role ? <BotFleetRoleBadge role={bot.role} territory={bot.territory} /> : null}
+        nameBadge={
+          bot.role ? <BotFleetRoleBadge role={bot.role} territory={bot.territory} /> : null
+        }
         nameMark={shareLine ? <BotShareMark line={shareLine} /> : null}
         workspaceId={workspaceId}
         hostId={bot.hostId}

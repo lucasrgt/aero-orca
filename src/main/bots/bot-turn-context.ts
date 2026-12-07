@@ -20,12 +20,7 @@ import {
   NO_BOT_TURN_LINKED_SKILLS,
   relinkedSkills
 } from './bot-turn-linked-skills'
-import type {
-  BotTurnContext,
-  BotFirstRun,
-  BotTurnWorkNote,
-  Held
-} from './bot-turn-context-types'
+import type { BotTurnContext, BotFirstRun, BotTurnWorkNote, Held } from './bot-turn-context-types'
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { botLaunchedInstructions, withBotRulesUpdate } from './bot-turn-rules-update'
 import { type BotTurnGiven as Given, launchedBotTurnGiven } from './bot-turn-given'

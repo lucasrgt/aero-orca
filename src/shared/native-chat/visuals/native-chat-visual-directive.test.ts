@@ -72,7 +72,6 @@ describe('native-chat screen directive', () => {
   })
 })
 
-
 describe('native chat visual file names', () => {
   it('accepts Unicode letters and marks but not full-width separators or format chars', () => {
     expect(isNativeChatVisualFileName('行程地图.html')).toBe(true)

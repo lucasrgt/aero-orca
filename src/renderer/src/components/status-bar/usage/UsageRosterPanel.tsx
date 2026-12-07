@@ -86,9 +86,7 @@ export function UsageRow({
         >
           <span className="truncate">
             {name}
-            {plan ? (
-              <span className="ml-1.5 font-normal text-muted-foreground">{plan}</span>
-            ) : null}
+            {plan ? <span className="ml-1.5 font-normal text-muted-foreground">{plan}</span> : null}
           </span>
           {onRefresh ? (
             <UsageRefreshButton

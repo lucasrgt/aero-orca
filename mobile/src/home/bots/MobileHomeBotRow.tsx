@@ -9,7 +9,11 @@ import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import { MobileBotFaceStack } from '../../bots/MobileBotFaceStack'
 import { MobileBotFleetBadge } from '../../bots/MobileBotFleetBadge'
 import { MobileBotRowView } from '../../bots/MobileBotHomeRow'
-import { MobileBotNeedsYouCount, MobileBotRowAvatar, MobileBotRowStatus } from '../../bots/MobileBotRowBadges'
+import {
+  MobileBotNeedsYouCount,
+  MobileBotRowAvatar,
+  MobileBotRowStatus
+} from '../../bots/MobileBotRowBadges'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'

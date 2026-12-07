@@ -102,7 +102,8 @@ export const MobileHomeBotProjectRows = memo(function MobileHomeBotProjectRows(p
           pointerEvents="none"
           style={[
             styles.fleetChildRail,
-            (item.fleetChild === 'first' || item.fleetChild === 'only') && styles.fleetChildRailStart,
+            (item.fleetChild === 'first' || item.fleetChild === 'only') &&
+              styles.fleetChildRailStart,
             (item.fleetChild === 'last' || item.fleetChild === 'only') && styles.fleetChildRailEnd
           ]}
         />
