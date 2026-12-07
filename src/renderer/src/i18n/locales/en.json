@@ -1723,7 +1723,12 @@
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "author",
-      "inlineBlameKeywordAnnotation": "annotation"
+      "inlineBlameKeywordAnnotation": "annotation",
+      "aero": {
+        "about": {
+          "title": "About"
+        }
+      }
     },
     "openInApp": {
       "preset": {

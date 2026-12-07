@@ -14,7 +14,7 @@ export function AeroGeneralUpdateSettingsSection({
   return (
     <SettingsGroup
       key="updates"
-      title={t('settings.general.about.title', 'About')}
+      title={t('settings.general.aero.about.title', 'About')}
       action={headerAction ? <div className="pe-2">{headerAction}</div> : undefined}
     >
       {/* A web client has no desktop main process to build or restart. */}
