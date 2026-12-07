@@ -6,7 +6,15 @@ const LEVEL_ORDER = ['off', 'suggest', 'pr', 'merge', 'deploy'] as const
 // Chinese needs a script choice the source language file does not carry, so it stays on the default.
 const MAPPED_LANGUAGES = new Set(['en', 'es', 'fr', 'pt', 'ru', 'tr', 'de', 'ja', 'ko'])
 
-export type ImportedProject = { sourceId: string; repoId: string; path: string }
+export type ImportedProject = {
+  sourceId: string
+  repoId: string
+  /** The workspace folder, where grants are keyed. */
+  path: string
+  /** The Orca project's name and checkout, which routines and specialists attach to. */
+  name?: string
+  repoPath?: string
+}
 export type GrantPlan = {
   sourceId: string
   repo?: string

@@ -5,6 +5,7 @@ import { initTccPromptNotice } from '../../macos-permissions/macos-tcc-prompt-no
 import { resolveUpdateInstallMode } from '../../updater/updater-service'
 import { fenceMainProcessCloudOnQuit } from '../cloud-startup/main-process-connector-startup'
 import { mainProcessState as state } from '../main-process-state'
+import { startAeroDefinitionsAdoption } from '../../aero/import-apply/aero-import-definitions-startup'
 import { prepareCodexAiVaultSessionResume } from '../../codex/history/resume/codex-ai-vault-session-resume'
 import { resolveHostCodexSessionSourceHome } from '../../codex/history/rollouts/codex-session-source-home'
 import { preserveAgentAuthBeforeRestart } from '../../providers/accounts/agent-auth-restart-preservation'
@@ -135,6 +136,7 @@ async function installMainWindowCoreServices(
   if (window.isDestroyed() || state.mainWindow !== window || state.isQuitting) {
     throw new Error('Main window closed while preparing services')
   }
+  startAeroDefinitionsAdoption(store, runtime)
   automations.start()
   await attachMainWindowServices(
     window,

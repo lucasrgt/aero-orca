@@ -21,8 +21,41 @@ into the profile the packaged Aero Orca opens. Run it locally with Aero Orca clo
     with a history entry noting the import. Orca looks a grant up by the workspace folder, so each grant is
     keyed by that folder, not the git top level. When several workspaces share a folder, a missing or `off`
     entry on any of them wins, else the lowest level does. Unknown ids and levels are skipped and listed.
+- **Plans routines and specialists** (roadmap 3.3, below) and leaves the plan in the profile as
+  `aero-definitions-plan.json`. Aero Orca turns it into records on its first open.
 - **Writes `aero-migration-apply-receipt.json`** into the profile: language, grants (applied and skipped with
-  reasons), the rollback step, and what stays in AeroFortress.
+  reasons), the routines, loops and specialists found per repository (imported or skipped, with the reason),
+  the rollback step, and what stays in AeroFortress.
+
+## Routines and specialists
+
+Every repository keeps its own definitions: a routine of a child repository becomes an automation of that
+repository, never of the aggregate. `orca aero inspect --profile <source>` and the stage receipt
+(`definitions`) list, per repository, what is found and what would be skipped, so a dry run shows it all.
+
+| Aero                                                                                                                | Orca                                                                                                                                                          | Notes                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routine (`.aerofortress/routines/<name>.md`)                                                                        | Automation named `<name>`, **disabled**, in the routine's project, running in its existing checkout, provider Claude (Codex for a `gpt-*` or `*codex*` model) | The prompt is the routine body, plus a `Context slugs: ...` line when it has `slugs`. `model` becomes `--model <id>` when Orca accepts it, else the default model is used and the receipt says so. A model of another provider (Gemini, Kimi, Copilot...) is skipped: "provider not supported in Orca yet". |
+| `schedule: daily HH:MM`, `weekly <day> HH:MM` (the day is any word starting with a day name, for example `segunda`) | RRULE in the computer's time zone                                                                                                                             |                                                                                                                                                                                                                                                                                                             |
+| `schedule: every 30m`, `every 3h`, `every 1d`                                                                       | Cron `*/30 * * * *`, `0 */3 * * *`, daily at 00:00                                                                                                            | Orca fires on the clock from midnight; Aero counts from the last run. Intervals that do not divide an hour or a day evenly (`every 7m`, `every 5h`, `every 2d`) are skipped with that reason.                                                                                                               |
+| Specialist (`.aerofortress/agents/<name>.md`)                                                                       | Bot `<project>/<name>` (64 characters at most), Claude (Codex for a `gpt-*` or `*codex*` model), project label = the repository                               | SOUL.md is the persona text, MEMORY.md starts empty, the specialist's `model` is the bot's model, the runtime history stays in AeroFortress. The `slugs` are dropped and the receipt notes it.                                                                                                              |
+
+Not imported, always reported with the reason: routines with `loops` (loops are not ported, roadmap 2.10),
+routines with no schedule (manual-only has no automation equivalent), routines with a schedule Orca cannot
+express, every loop, and everything in a confidential store (a workspace with an external `store`, for
+example Clickfy): those are listed in the receipt and never written into Orca. A routine's `skills` and
+`agents` frontmatter is not mapped and is noted. Two workspaces on one folder carry the definitions once.
+
+Aero Orca creates them **on its first open**, through its own automation store and bot controller (the
+`apply` command cannot, because the command line must not load the app). The result is in
+`aero-definitions-receipt.json`: created (with the Orca id), already there, skipped, or failed with the
+reason; `created` is written only once the automation is on disk. A failure is retried on the next open,
+three attempts in total, and what an earlier attempt created is never made again, even if you deleted it.
+Bots are skipped, and retried, while bots are turned off on the host. Nothing runs: every automation is
+disabled, so **enable the automations you want in Orca** (Automations page). Check the model and schedule
+of each one first. Enabling an automation can run its most recent missed occurrence at once (Orca runs
+the latest occurrence it missed within its 720-minute grace window, upstream behaviour), so enable one
+when you want it to run, and not before.
 
 ## Stays in AeroFortress for now
 

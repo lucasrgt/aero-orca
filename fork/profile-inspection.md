@@ -4,7 +4,7 @@ For the end-to-end trial (copy, open, check, use, roll back), follow [rehearsal.
 
 Run `orca aero inspect --profile <constellation-directory> --json` locally before planning a personal-data import. It works without a running Orca app and performs no writes. `--profile` cannot be combined with `--path` or remote execution flags.
 
-The report inventories every top-level personal artifact, validates workspace identities, and checks session metadata plus the associated event sidecar. It does not output message bodies, credential contents, workspace roots or provider IDs. Keep reports private: file names and workspace/session identities still describe personal activity.
+The report lists, per workspace, the routines, loops and specialists it finds and whether an import would carry them (`definitions`: names and skip reasons only, see [import-apply.md](./import-apply.md)). It inventories every top-level personal artifact, validates workspace identities, and checks session metadata plus the associated event sidecar. It does not output message bodies, credential contents, workspace roots or provider IDs. Keep reports private: file names and workspace/session identities still describe personal activity.
 
 `candidate` means that a recognized provider has an established identity and a registered workspace. It does **not** prove the provider can resume the conversation. Codex records whose provider ID is the UI ID require recovery. Unknown providers and unregistered workspaces are blockers. Every session has `verified: false` until a separate continuation check exists.
 
