@@ -20,7 +20,8 @@ afterEach(async () => {
 function systemUsage(home: string): AeroUsageService {
   let limits: ProviderRateLimits | null = null
   let source: { home: string; provenance: string } | null = null
-  const listeners = new Set<(state: ReturnType<typeof createEmptyRateLimitState>) => void>()
+  type Listener = Parameters<AeroUsageService['onStateChange']>[0]
+  const listeners = new Set<Listener>()
   return {
     getState: async () => createEmptyRateLimitState({ claude: limits }),
     onStateChange: (listener) => {
@@ -46,7 +47,8 @@ function systemUsage(home: string): AeroUsageService {
           error: null,
           usageMetadata: { authProvenance: 'system' }
         }
-        listeners.forEach((listener) => listener(createEmptyRateLimitState({ claude: limits })))
+        const rateLimits = createEmptyRateLimitState({ claude: limits })
+        listeners.forEach((listener) => listener({ rateLimits, usageRevision: 1 }))
       })
       return true
     }

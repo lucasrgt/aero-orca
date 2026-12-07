@@ -87,9 +87,9 @@ profile's own `source-profile/mcp-servers.json` keeps the environment names with
 `(not copied)`; arguments are kept as they are, so a token passed as an argument is in the plan and the list too.
 A stage made before this file was staged has none to import: the receipt says so, and staging again fixes it.
 
-Upstream turned MCP servers on after this fork's last sync, so the fork switches them on itself, see
-[local-updates.md](./local-updates.md#mcp-servers-switch). A chat already open picks the list up on its next turn;
-a terminal agent keeps the servers it started with.
+MCP servers are on in upstream with no switch (the host list ships ungated), so the imported list is live as
+soon as it is adopted. A chat already open picks the list up on its next turn; a terminal agent keeps the servers
+it started with.
 
 ## Stays in AeroFortress for now
 

@@ -117,7 +117,8 @@ it('adopts a staged chat once as a released native record with its history', asy
     stateDirectory: destination,
     hostId: 'local',
     logger,
-    legacySessionTabIds: []
+    legacySessionTabIds: [],
+    teammateHomeBots: () => []
   })
 
   expect(logger.error).not.toHaveBeenCalled()
@@ -164,7 +165,8 @@ it('retries a failed adoption on the next open and refills the committed record'
     stateDirectory: destination,
     hostId: 'local',
     logger,
-    legacySessionTabIds: []
+    legacySessionTabIds: [],
+    teammateHomeBots: () => []
   })
 
   expect(logger.error).toHaveBeenCalledTimes(1)
@@ -201,7 +203,8 @@ it('opens the store and skips adoption when the receipt is unreadable', async ()
     stateDirectory: destination,
     hostId: 'local',
     logger,
-    legacySessionTabIds: []
+    legacySessionTabIds: [],
+    teammateHomeBots: () => []
   })
 
   expect(store.readOnly).toBe(false)
@@ -216,7 +219,8 @@ it('stops retrying after three failed attempts', async () => {
     stateDirectory: destination,
     hostId: 'local',
     logger,
-    legacySessionTabIds: []
+    legacySessionTabIds: [],
+    teammateHomeBots: () => []
   })
   for (let run = 0; run < 3; run++) {
     await adoptStagedAeroConversations({

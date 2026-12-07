@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { BotSend, BotShow } from '../../../../shared/rpc-contract/bots-params'
 import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { defineMethod, InvalidArgumentError, notShared } from '../core'
 
 export const BOT_MANAGE_METHODS = [
   defineMethod({
     name: 'bots.show',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotShow,
     handler: async (params, { runtime }) => {
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
@@ -25,7 +25,7 @@ export const BOT_MANAGE_METHODS = [
   }),
   defineMethod({
     name: 'bots.send',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSend,
     handler: async (params, { runtime }) => {
       runtime.bots.assertEnabled()
@@ -36,7 +36,7 @@ export const BOT_MANAGE_METHODS = [
       const chats = runtimeBotChats(runtime)
       const delivered = params.sessionId
         ? await chats.sendToSession(bot.id, params.sessionId, params.message)
-        : await chats.sendToChat(bot.id, params.message)
+        : await chats.sendToChat(bot.id, 'owner', params.message)
       return {
         botId: bot.id,
         sessionId: delivered.sessionId,

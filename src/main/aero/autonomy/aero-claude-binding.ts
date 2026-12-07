@@ -103,9 +103,10 @@ async function freshReading(service: AeroUsageService): Promise<ProviderRateLimi
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await new Promise<ProviderRateLimits | null>((resolveReading, reject) => {
-      unsubscribe = service.onStateChange((state) => {
-        if (state.claude && state.claude.updatedAt >= after && state.claude.status !== 'fetching') {
-          resolveReading(state.claude)
+      unsubscribe = service.onStateChange(({ rateLimits }) => {
+        const claude = rateLimits.claude
+        if (claude && claude.updatedAt >= after && claude.status !== 'fetching') {
+          resolveReading(claude)
         }
       })
       timer = setTimeout(

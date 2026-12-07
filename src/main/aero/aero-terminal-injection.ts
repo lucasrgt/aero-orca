@@ -25,7 +25,6 @@ import {
 import { resolveCommandOnLocalPath } from '../ipc/command-path/command-path-resolver'
 import { agentOwnMcpServerNames } from '../mcp-servers/agent-own-mcp-server-names'
 import { mcpServerEntriesForLaunch } from '../mcp-servers/mcp-host-list-launch'
-import { isMcpServersFeatureEnabled } from '../mcp-servers/mcp-servers-feature'
 import { codexTerminalMcpArgs } from '../mcp-servers/terminal/codex-terminal-mcp-args'
 import {
   terminalMcpAdapterFor,
@@ -58,9 +57,6 @@ async function hostListServerNames(
   agent: string,
   worktreeId: string | undefined
 ): Promise<string[]> {
-  if (!isMcpServersFeatureEnabled()) {
-    return []
-  }
   const key = worktreeId ? mcpServerWorkspaceKeyOf(worktreeId) : null
   const { entries } = await mcpServerEntriesForLaunch(agent, { key }).catch(() => ({
     entries: []

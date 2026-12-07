@@ -1,7 +1,6 @@
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
-import { applyAeroMcpServersSwitch } from '../aero/aero-mcp-servers-switch'
 import os from 'node:os'
 import { join } from 'node:path'
 import { maybeRedirectCliLaunch } from './cli-launch/cli-launch-redirect'
@@ -195,8 +194,6 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   // Register before spawning so CLI/relay-shared tree killing can reach main's gate and breadcrumbs.
   installMainProcessTreeKillGate()
   configureDevUserDataPath(isDev)
-  // Fork: MCP servers are on for every Aero run (upstream #48972 removed the switch; this fork predates it).
-  applyAeroMcpServersSwitch(process.env, { e2e: Boolean(process.env.ORCA_E2E_USER_DATA_DIR) })
   configureOrcaUserDataPathEnv()
   // #16761: install the lazy environment accessor immediately after userData selection or early resolves can throw/memoize the wrong profile.
   setAppEnvironment(new ElectronAppEnvironment())
