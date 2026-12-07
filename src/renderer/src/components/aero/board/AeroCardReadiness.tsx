@@ -135,7 +135,12 @@ export function AeroCardReadiness({
             </Badge>
           )}
         </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void triage()}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || card.suggested === true}
+          onClick={() => void triage()}
+        >
           {busy
             ? t('aero.kanban.triaging', 'Triaging…')
             : readiness
@@ -143,7 +148,15 @@ export function AeroCardReadiness({
               : t('aero.kanban.triage', 'Triage')}
         </Button>
       </div>
-      {!readiness && !busy && (
+      {card.suggested === true && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'aero.kanban.suggestedNotTriaged',
+            'A suggestion: accept it from the Autonomy tab to triage and run it.'
+          )}
+        </p>
+      )}
+      {!readiness && !busy && card.suggested !== true && (
         <p className="text-xs text-muted-foreground">
           {t(
             'aero.kanban.notTriaged',

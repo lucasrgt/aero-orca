@@ -39,6 +39,7 @@ it('preserves every byte, never overwrites a same-name upload and keeps detached
     if (!stored) {
       throw new Error('Missing attachment')
     }
+    expect(stored.path).toMatch(new RegExp(`^kanban/attachments/${card}/[^/]+$`))
     expect(await readFile(join(root, '.aerofortress', stored.path))).toEqual(Buffer.from(bytes))
     await expect(
       mutateAeroKanbanAttachment(

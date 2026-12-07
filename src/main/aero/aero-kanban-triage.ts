@@ -113,6 +113,11 @@ export async function triageAeroKanbanPanel(
     if (document === undefined || card === undefined) {
       throw new AeroKanbanError(`card '${cardId}' not found on board '${given.board}'`)
     }
+    if (card.suggested === true) {
+      throw new AeroKanbanError(
+        'this card is a suggestion: accept or dismiss it first, it is not triaged until then'
+      )
+    }
     const context = aeroKanbanTriageContext(document.tree, cardId, await readCommitSubjects(root))
     const prompt = buildAeroKanbanTriagePrompt(card, await readProofCommands(root), context)
     const textHash = aeroKanbanCardTextHash(card)

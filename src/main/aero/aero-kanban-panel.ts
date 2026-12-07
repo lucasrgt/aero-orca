@@ -40,6 +40,15 @@ export async function readAeroKanbanPanel(
           card,
           isAeroAutopilotRunActive(root, stem, readString(card, 'id'))
         ),
+        ...(card.suggested === true
+          ? {
+              suggested: true,
+              suggestion: {
+                reason: readString(card, 'suggestion_reason'),
+                source: readString(card, 'suggestion_source')
+              }
+            }
+          : {}),
         ...(isAeroTomlTable(card.readiness)
           ? {
               readiness: {
@@ -76,6 +85,14 @@ export async function readAeroKanbanPanel(
                 refinedAt: readString(card.spec, 'refined_at'),
                 edited: card.spec.edited === true,
                 assumptions: readStrings(card.spec, 'assumptions'),
+                ...(isAeroTomlTable(card.spec.assumptions_tr)
+                  ? {
+                      assumptionsTr: {
+                        lang: readString(card.spec.assumptions_tr, 'lang'),
+                        items: readStrings(card.spec.assumptions_tr, 'items')
+                      }
+                    }
+                  : {}),
                 acceptance: readTables(card.spec, 'acceptance').map((criterion) => ({
                   given: readString(criterion, 'given'),
                   when: readString(criterion, 'when'),

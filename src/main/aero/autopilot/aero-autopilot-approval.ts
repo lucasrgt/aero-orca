@@ -71,6 +71,8 @@ export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = fals
           outcome: {
             summary: outcome.summary,
             pr: outcome.pr,
+            status: outcome.status,
+            branch: outcome.branch,
             fullyProven: outcome.fully_proven,
             verifiedSha: outcome.verified_sha,
             evaluation: outcome.evaluation,
@@ -84,6 +86,9 @@ export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = fals
 }
 
 export function assertAeroAutopilotRunnable(card: AeroTomlTable, policyText: string) {
+  if (card.suggested === true) {
+    throw new Error('Accept this suggested card before running Autopilot')
+  }
   const reading = parseAeroAutopilotPolicy(policyText)
   if (!reading.valid || !['pr', 'merge', 'deploy'].includes(reading.level)) {
     throw new Error('Autopilot requires a valid repository policy at level pr or above')
