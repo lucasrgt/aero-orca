@@ -16,7 +16,7 @@ import { compileAeroNyaGlob, matchesAeroNyaScope } from '../../../shared/aero/ae
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
-import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { runAeroAutopilotCheck, type AeroAutopilotCheck } from './aero-autopilot-check'
 import {
   readAeroAutopilotGitFacts,
@@ -49,7 +49,7 @@ export async function verifyAeroAutopilotCandidate(input: {
   const boardRoot = await resolveAeroKanbanRoot(source)
   const store = createAeroKanbanStore(boardRoot)
   const snapshot = await takeAeroAutopilotSnapshot(source, [
-    store.boardPath(input.board),
+    await store.boardPath(input.board),
     userConfigPath(),
     join(homedir(), '.gitconfig'),
     ...(input.controlPaths ?? [])

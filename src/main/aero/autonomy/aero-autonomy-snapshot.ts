@@ -8,7 +8,7 @@ import {
 } from '../../../shared/aero/aero-autonomy-control'
 import { currentAeroClaudeBinding } from './aero-claude-binding'
 import type { AeroAutonomyReading } from '../../../shared/aero/aero-autonomy-control'
-import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 

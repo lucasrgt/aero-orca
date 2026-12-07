@@ -12,7 +12,7 @@ import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
 import { readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 import { readAeroAutopilotRemote } from './aero-autopilot-delivery'
-import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { takeAeroAutopilotSnapshot, assertAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
@@ -57,7 +57,7 @@ export async function prepareAeroAutopilotEvaluation(
     throw new Error('Evaluation refused changed private run data')
   }
   const snapshot = await takeAeroAutopilotSnapshot(source, [
-    store.boardPath(stem),
+    await store.boardPath(stem),
     join(directory, 'run.json'),
     userConfigPath(),
     join(homedir(), '.gitconfig')

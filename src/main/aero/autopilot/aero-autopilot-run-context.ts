@@ -13,7 +13,7 @@ import {
 import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
-import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import {
   assertAeroAutopilotRunnable,
   aeroAutopilotCardFingerprint,

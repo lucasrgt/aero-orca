@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { validateAeroDataStore } from '../data-store/aero-data-store-mapping'
-import type { AeroDataStoreEntry } from '../../../cli/aero/aero-data-store-file'
+import type { AeroDataStoreEntry } from '../data-store/aero-data-store-file'
 
 const workspaces = z.array(
   z.object({ id: z.string(), store: z.string().nullable().optional() }).loose()

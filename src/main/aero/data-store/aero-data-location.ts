@@ -1,12 +1,12 @@
-import { lstatSync, readFileSync, statSync } from 'node:fs'
+import { lstat, readFile, stat } from 'node:fs/promises'
 import { dirname, join, posix, relative, sep } from 'node:path'
-import { parseGitdirMarkerPayload } from '../../shared/git/metadata/gitdir-marker-payload'
-import { resolveGitMetadataPath } from '../../shared/git/metadata/git-metadata-path'
-import { readGuardedFile, type AeroGuardedRead } from '../../main/aero/aero-workspace-files'
+import { parseGitdirMarkerPayload } from '../../../shared/git/metadata/gitdir-marker-payload'
+import { resolveGitMetadataPath } from '../../../shared/git/metadata/git-metadata-path'
+import { readGuardedFile, type AeroGuardedRead } from '../aero-workspace-files'
 import {
   AeroDataStoreError,
   aeroPathKey,
-  aeroRealpathSync,
+  aeroRealpath,
   readAeroDataStoreEntries,
   type AeroDataStoreEntry
 } from './aero-data-store-file'
@@ -26,9 +26,9 @@ export type AeroDataLocation = {
   external: boolean
 }
 
-function realOrSame(path: string): string {
+async function realOrSame(path: string): Promise<string> {
   try {
-    return aeroRealpathSync(path)
+    return await aeroRealpath(path)
   } catch {
     return path
   }
@@ -39,36 +39,40 @@ function realOrSame(path: string): string {
  * As git does, the pointer is believed only when the worktree's admin folder points back at this
  * folder: a copied or forged `.git` file cannot borrow another repo's store.
  */
-function linkedWorktreePrimary(root: string): string | null {
+async function linkedWorktreePrimary(root: string): Promise<string | null> {
   try {
     const marker = join(root, '.git')
-    if (!lstatSync(marker).isFile()) {
+    if (!(await lstat(marker)).isFile()) {
       return null
     }
-    const payload = parseGitdirMarkerPayload(readFileSync(marker, 'utf8'))
+    const payload = parseGitdirMarkerPayload(await readFile(marker, 'utf8'))
     const gitDir = payload === null ? null : resolveGitMetadataPath(root, payload)
     if (gitDir === null) {
       return null
     }
-    const common = resolveGitMetadataPath(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8'))
-    const backPointer = resolveGitMetadataPath(gitDir, readFileSync(join(gitDir, 'gitdir'), 'utf8'))
+    const common = resolveGitMetadataPath(gitDir, await readFile(join(gitDir, 'commondir'), 'utf8'))
+    const backPointer = resolveGitMetadataPath(
+      gitDir,
+      await readFile(join(gitDir, 'gitdir'), 'utf8')
+    )
     if (
       common === null ||
       backPointer === null ||
-      aeroPathKey(realOrSame(backPointer)) !== aeroPathKey(realOrSame(marker)) ||
-      aeroPathKey(realOrSame(dirname(dirname(gitDir)))) !== aeroPathKey(realOrSame(common))
+      aeroPathKey(await realOrSame(backPointer)) !== aeroPathKey(await realOrSame(marker)) ||
+      aeroPathKey(await realOrSame(dirname(dirname(gitDir)))) !==
+        aeroPathKey(await realOrSame(common))
     ) {
       return null
     }
-    return realOrSame(dirname(common))
+    return await realOrSame(dirname(common))
   } catch {
     return null
   }
 }
 
 /** The external store mapped to this project, or to the primary checkout it is a worktree of. */
-export function findAeroDataStore(root: string): AeroDataStoreEntry | null {
-  const entries = readAeroDataStoreEntries()
+export async function findAeroDataStore(root: string): Promise<AeroDataStoreEntry | null> {
+  const entries = await readAeroDataStoreEntries()
   if (entries.length === 0) {
     return null
   }
@@ -78,21 +82,21 @@ export function findAeroDataStore(root: string): AeroDataStoreEntry | null {
   if (direct) {
     return direct
   }
-  const primary = linkedWorktreePrimary(root)
+  const primary = await linkedWorktreePrimary(root)
   return primary === null ? null : (find(primary) ?? null)
 }
 
 /** Refuses a mapped store that vanished, moved or turned into a link: never a silent fallback to the repo. */
-function assertStoreIntact(entry: AeroDataStoreEntry): void {
-  const reason = (() => {
+async function assertStoreIntact(entry: AeroDataStoreEntry): Promise<void> {
+  const reason = await (async () => {
     try {
-      if (lstatSync(entry.store).isSymbolicLink()) {
+      if ((await lstat(entry.store)).isSymbolicLink()) {
         return 'is a symbolic link'
       }
-      if (!statSync(entry.store).isDirectory()) {
+      if (!(await stat(entry.store)).isDirectory()) {
         return 'is not a folder'
       }
-      return aeroPathKey(aeroRealpathSync(entry.store)) === aeroPathKey(entry.store)
+      return aeroPathKey(await aeroRealpath(entry.store)) === aeroPathKey(entry.store)
         ? null
         : 'moved since it was mapped'
     } catch {
@@ -109,15 +113,16 @@ function assertStoreIntact(entry: AeroDataStoreEntry): void {
 /**
  * The one resolver every Aero reader and writer uses: the mapped external store when the project has
  * one (a confidential workspace), else `<repo>/.aerofortress`. Throws `AeroDataStoreError` for a mapped
- * store that cannot be used, so a confidential project never writes into its repo.
+ * store that cannot be used, so a confidential project never writes into its repo. Async, so it never
+ * blocks the Electron main thread; the CLI process shares it.
  */
-export function resolveAeroDataLocation(projectRoot: string): AeroDataLocation {
-  const repo = realOrSame(projectRoot)
-  const entry = findAeroDataStore(repo)
+export async function resolveAeroDataLocation(projectRoot: string): Promise<AeroDataLocation> {
+  const repo = await realOrSame(projectRoot)
+  const entry = await findAeroDataStore(repo)
   if (entry === null) {
     return { repo, guard: repo, base: [AERO_DIR], dataDir: join(repo, AERO_DIR), external: false }
   }
-  assertStoreIntact(entry)
+  await assertStoreIntact(entry)
   return { repo, guard: entry.store, base: [], dataDir: entry.store, external: true }
 }
 
@@ -125,19 +130,41 @@ export function resolveAeroDataLocation(projectRoot: string): AeroDataLocation {
 export type PinnedAeroDataLocation = AeroDataLocation & { readonly pinned: true }
 export type AeroDataRoot = string | PinnedAeroDataLocation
 
-export function pinAeroDataLocation(root: AeroDataRoot): PinnedAeroDataLocation {
-  return typeof root === 'string' ? { ...resolveAeroDataLocation(root), pinned: true } : root
+export async function pinAeroDataLocation(root: AeroDataRoot): Promise<PinnedAeroDataLocation> {
+  return typeof root === 'string'
+    ? { ...(await resolveAeroDataLocation(root)), pinned: true }
+    : root
+}
+
+/**
+ * A factory cannot await, so a store or reader built from a path pins its location on first use. The
+ * pin is kept for the object's life; a refusal is not kept, so a repaired store works on the next call.
+ */
+export type AeroDataLocator = () => Promise<PinnedAeroDataLocation>
+
+export function lazyAeroDataLocation(root: AeroDataRoot | AeroDataLocator): AeroDataLocator {
+  if (typeof root === 'function') {
+    return root
+  }
+  let pinned: Promise<PinnedAeroDataLocation> | undefined
+  return () => {
+    pinned ??= pinAeroDataLocation(root)
+    pinned.catch(() => {
+      pinned = undefined
+    })
+    return pinned
+  }
 }
 
 /**
  * The location to use for one operation: a path is resolved afresh; a pinned location is re-checked
  * against the mapping and refused when it moved, so a running server never writes somewhere new.
  */
-export function currentAeroDataLocation(root: AeroDataRoot): AeroDataLocation {
+export async function currentAeroDataLocation(root: AeroDataRoot): Promise<AeroDataLocation> {
   if (typeof root === 'string') {
     return resolveAeroDataLocation(root)
   }
-  const now = resolveAeroDataLocation(root.repo)
+  const now = await resolveAeroDataLocation(root.repo)
   if (now.external !== root.external || aeroPathKey(now.dataDir) !== aeroPathKey(root.dataDir)) {
     throw new AeroDataStoreError(
       'the AeroFortress data location of this project changed while this process was running; restart it. Nothing was read or written'
@@ -146,17 +173,17 @@ export function currentAeroDataLocation(root: AeroDataRoot): AeroDataLocation {
   return root
 }
 
-export function resolveAeroDataDir(projectRoot: string): string {
-  return resolveAeroDataLocation(projectRoot).dataDir
+export async function resolveAeroDataDir(projectRoot: string): Promise<string> {
+  return (await resolveAeroDataLocation(projectRoot)).dataDir
 }
 
 /** Whether `directory` carries AeroFortress data: a mapped external store, or a `.aerofortress` folder. */
-export function hasAeroData(directory: string): boolean {
-  if (findAeroDataStore(realOrSame(directory)) !== null) {
+export async function hasAeroData(directory: string): Promise<boolean> {
+  if ((await findAeroDataStore(await realOrSame(directory))) !== null) {
     return true
   }
   try {
-    return lstatSync(join(directory, AERO_DIR)).isDirectory()
+    return (await lstat(join(directory, AERO_DIR))).isDirectory()
   } catch {
     return false
   }
@@ -179,12 +206,12 @@ export function aeroDataFile(location: AeroDataLocation, virtualPath: string): s
 }
 
 /** The Autopilot policy file; for a confidential workspace it lives in the external store, never the repo. */
-export function aeroAutopilotPolicyPath(projectRoot: string): string {
-  return join(resolveAeroDataDir(projectRoot), 'autopilot.toml')
+export async function aeroAutopilotPolicyPath(projectRoot: string): Promise<string> {
+  return join(await resolveAeroDataDir(projectRoot), 'autopilot.toml')
 }
 
-export function readAeroAutopilotPolicyFile(projectRoot: string): Promise<AeroGuardedRead> {
-  const { guard, dataDir } = resolveAeroDataLocation(projectRoot)
+export async function readAeroAutopilotPolicyFile(projectRoot: string): Promise<AeroGuardedRead> {
+  const { guard, dataDir } = await resolveAeroDataLocation(projectRoot)
   return readGuardedFile(guard, join(dataDir, 'autopilot.toml'))
 }
 
@@ -192,21 +219,37 @@ function escapeForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** `text` with the external store's real path spelled `.aerofortress`, as every report shows it. */
-export function redactAeroStoreText(location: AeroDataLocation, text: string): string {
-  if (!location.external) {
-    return text
-  }
-  const slashed = location.dataDir.replaceAll('\\', '/')
-  const spellings = [...new Set([location.dataDir, slashed])].map(escapeForRegExp)
+/** `text` with a store's real path spelled `.aerofortress`, as every report shows it. */
+export function redactAeroStorePath(storeDir: string, text: string): string {
+  const slashed = storeDir.replaceAll('\\', '/')
+  const spellings = [...new Set([storeDir, slashed])].map(escapeForRegExp)
   const pattern = new RegExp(spellings.join('|'), process.platform === 'win32' ? 'gi' : 'g')
   return text.replace(pattern, AERO_DIR)
 }
 
+/** `text` with the external store's real path spelled `.aerofortress`, as every report shows it. */
+export function redactAeroStoreText(location: AeroDataLocation, text: string): string {
+  return location.external ? redactAeroStorePath(location.dataDir, text) : text
+}
+
+/** Rewrites, in place so its class survives, the store path out of an error's message, stack and path. */
+export function redactAeroStoreError(storeDir: string, error: unknown): void {
+  if (!(error instanceof Error)) {
+    return
+  }
+  error.message = redactAeroStorePath(storeDir, error.message)
+  if (error.stack) {
+    error.stack = redactAeroStorePath(storeDir, error.stack)
+  }
+  if ('path' in error && typeof error.path === 'string') {
+    error.path = redactAeroStorePath(storeDir, error.path)
+  }
+}
+
 /** Same, for a project that may have no usable mapping (then the text is returned as it is). */
-export function redactAeroStoreTextFor(projectRoot: string, text: string): string {
+export async function redactAeroStoreTextFor(projectRoot: string, text: string): Promise<string> {
   try {
-    return redactAeroStoreText(resolveAeroDataLocation(projectRoot), text)
+    return redactAeroStoreText(await resolveAeroDataLocation(projectRoot), text)
   } catch {
     return text
   }
@@ -220,14 +263,8 @@ export async function guardAeroStoreIo<T>(
   try {
     return await task()
   } catch (error) {
-    if (location.external && error instanceof Error) {
-      error.message = redactAeroStoreText(location, error.message)
-      if (error.stack) {
-        error.stack = redactAeroStoreText(location, error.stack)
-      }
-      if ('path' in error && typeof error.path === 'string') {
-        error.path = redactAeroStoreText(location, error.path)
-      }
+    if (location.external) {
+      redactAeroStoreError(location.dataDir, error)
     }
     throw error
   }

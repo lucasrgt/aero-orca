@@ -1,11 +1,10 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import type { FsChangedPayload } from '../../../shared/file-watch/filesystem-change-event'
-import { aeroPathKey } from '../../../cli/aero/aero-data-store-file'
-import { resolveAeroDataLocation } from '../../../cli/aero/aero-data-location'
+import { aeroPathKey } from './aero-data-store-file'
+import { resolveAeroDataLocation } from './aero-data-location'
 
 const DEBOUNCE_MS = 150
-const SWEEP_MS = 10_000
 /** A watch whose project is not (yet) open survives this long, so a board that is still mounting keeps it. */
 const OPEN_GRACE_MS = 30_000
 
@@ -17,6 +16,7 @@ export type AeroStoreWatchHost = {
 }
 
 type Entry = {
+  key: string
   root: string
   dataDir: string
   watcher: FSWatcher
@@ -27,7 +27,6 @@ type Entry = {
 
 const entries = new Map<string, Entry>()
 let host: AeroStoreWatchHost | null = null
-let sweeper: ReturnType<typeof setInterval> | undefined
 
 export function configureAeroStoreWatch(given: AeroStoreWatchHost | null): void {
   disposeAeroStoreWatches()
@@ -42,10 +41,6 @@ function dispose(key: string): void {
   clearTimeout(entry.timer)
   entry.watcher.close()
   entries.delete(key)
-  if (entries.size === 0 && sweeper) {
-    clearInterval(sweeper)
-    sweeper = undefined
-  }
 }
 
 /** How many store watches are alive; exported so tests can assert a sweep without waiting on real time. */
@@ -59,8 +54,15 @@ export function disposeAeroStoreWatches(): void {
   }
 }
 
-function flush(entry: Entry): void {
+async function flush(entry: Entry): Promise<void> {
   entry.timer = undefined
+  // Push-driven sweep: a watch is re-checked only when its store actually changes, never on a timer.
+  if (await stale(entry, Date.now())) {
+    if (entries.get(entry.key) === entry) {
+      dispose(entry.key)
+    }
+    return
+  }
   const names = [...entry.changed]
   entry.changed.clear()
   if (names.length === 0) {
@@ -76,18 +78,25 @@ function flush(entry: Entry): void {
   })
 }
 
-/** Drops watches whose project closed or whose mapping moved; exported for the sweep timer and tests. */
-export function sweepAeroStoreWatches(now = Date.now()): void {
+async function stale(entry: Entry, now: number): Promise<boolean> {
+  let current: string | null = null
+  try {
+    const location = await resolveAeroDataLocation(entry.root)
+    current = location.external ? location.dataDir : null
+  } catch {
+    current = null
+  }
+  const closed = !host?.isOpen(entry.root) && now - entry.createdAt > OPEN_GRACE_MS
+  return current === null || aeroPathKey(current) !== aeroPathKey(entry.dataDir) || closed
+}
+
+/**
+ * Drops watches whose project closed or whose mapping moved. Runs when a store changes (flush) and when a
+ * board asks for a watch (ensure); exported for tests.
+ */
+export async function sweepAeroStoreWatches(now = Date.now()): Promise<void> {
   for (const [key, entry] of entries) {
-    let current: string | null = null
-    try {
-      const location = resolveAeroDataLocation(entry.root)
-      current = location.external ? location.dataDir : null
-    } catch {
-      current = null
-    }
-    const closed = !host?.isOpen(entry.root) && now - entry.createdAt > OPEN_GRACE_MS
-    if (current === null || aeroPathKey(current) !== aeroPathKey(entry.dataDir) || closed) {
+    if ((await stale(entry, now)) && entries.get(key) === entry) {
       dispose(key)
     }
   }
@@ -98,12 +107,13 @@ export function sweepAeroStoreWatches(now = Date.now()): void {
  * outside Orca refresh the board and the decision inbox. A repo's own `.aerofortress` is covered by the
  * project watcher already. Best effort: a store that cannot be watched is simply not live.
  */
-export function ensureAeroStoreWatch(root: string): void {
+export async function ensureAeroStoreWatch(root: string): Promise<void> {
   if (!host) {
     return
   }
+  await sweepAeroStoreWatches()
   try {
-    const location = resolveAeroDataLocation(root)
+    const location = await resolveAeroDataLocation(root)
     const key = aeroPathKey(location.repo)
     const existing = entries.get(key)
     if (
@@ -116,6 +126,7 @@ export function ensureAeroStoreWatch(root: string): void {
       return
     }
     const entry: Entry = {
+      key,
       root,
       dataDir: location.dataDir,
       watcher: watch(location.dataDir, { recursive: true, persistent: false }, (_event, name) => {
@@ -124,7 +135,7 @@ export function ensureAeroStoreWatch(root: string): void {
           return
         }
         entry.changed.add(name.toString())
-        entry.timer ??= setTimeout(() => flush(entry), DEBOUNCE_MS)
+        entry.timer ??= setTimeout(() => void flush(entry), DEBOUNCE_MS)
       }),
       timer: undefined,
       changed: new Set(),
@@ -132,8 +143,6 @@ export function ensureAeroStoreWatch(root: string): void {
     }
     entry.watcher.on('error', () => dispose(key))
     entries.set(key, entry)
-    sweeper ??= setInterval(() => sweepAeroStoreWatches(), SWEEP_MS)
-    sweeper.unref()
   } catch {
     // never let a watch failure break reading the board
   }

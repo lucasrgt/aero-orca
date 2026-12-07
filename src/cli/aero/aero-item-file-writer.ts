@@ -3,7 +3,10 @@ import { realpath as realpathCallback } from 'node:fs'
 import { lstat, mkdir, open, rename, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { probeDirectory, probeFile } from '../../main/aero/aero-workspace-files'
-import { currentAeroDataLocation, type AeroDataRoot } from './aero-data-location'
+import {
+  currentAeroDataLocation,
+  type AeroDataRoot
+} from '../../main/aero/data-store/aero-data-location'
 
 const RETRY_TRIES = 3
 const RETRY_DELAY_MS = 50
@@ -138,14 +141,14 @@ export async function writeAeroGuardedFile(
 }
 
 /** One item file under `.aerofortress/items/<folders>`; see `writeAeroGuardedFile`. */
-export function writeAeroItemFile(
+export async function writeAeroItemFile(
   root: AeroDataRoot,
   folders: readonly string[],
   fileName: string,
   text: string,
   mode: 'create' | 'replace'
 ): Promise<string> {
-  const { guard, base } = currentAeroDataLocation(root)
+  const { guard, base } = await currentAeroDataLocation(root)
   return writeAeroGuardedFile(guard, [...base, ITEMS_FOLDER], folders, fileName, text, mode)
 }
 
@@ -196,7 +199,7 @@ export async function removeOtherAeroItemFiles(
   files: readonly string[],
   keep: string
 ): Promise<string[]> {
-  const { guard } = currentAeroDataLocation(root)
+  const { guard } = await currentAeroDataLocation(root)
   const keepStat = await lstat(keep, { bigint: true }).catch(() => null)
   if (keepStat === null) {
     return [`could not examine the written file ${keep}; left every other copy in place`]

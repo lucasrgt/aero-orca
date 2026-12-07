@@ -1,7 +1,7 @@
 import { lstat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { aeroRealpath } from '../../cli/aero/aero-data-store-file'
-import { hasAeroData } from '../../cli/aero/aero-data-location'
+import { aeroRealpath } from './data-store/aero-data-store-file'
+import { hasAeroData } from './data-store/aero-data-location'
 
 async function isDirectory(path: string): Promise<boolean> {
   return (await lstat(path).catch(() => null))?.isDirectory() ?? false
@@ -20,7 +20,7 @@ export async function hasAeroAgentData(cwd: string): Promise<boolean> {
       ;
       directory = dirname(directory)
     ) {
-      if (hasAeroData(directory) || (await isDirectory(join(directory, '.nya')))) {
+      if ((await hasAeroData(directory)) || (await isDirectory(join(directory, '.nya')))) {
         return true
       }
       if (dirname(directory) === directory) {

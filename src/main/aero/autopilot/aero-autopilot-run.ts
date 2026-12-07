@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAgentOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { readString } from '../../../shared/aero/aero-kanban-tables'
-import { redactAeroStoreTextFor } from '../../../cli/aero/aero-data-location'
+import { redactAeroStoreTextFor } from '../data-store/aero-data-location'
 import { prepareAeroAutopilotRun, copyAeroAutopilotGitIdentity } from './aero-autopilot-run-context'
 import {
   aeroAutopilotGitHubCredentialArgs,
@@ -69,7 +69,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       await assertAeroAutopilotSnapshot(hostControls)
     }
     const sourceBefore = await takeAeroAutopilotSnapshot(source, [
-      context.store.boardPath(context.stem),
+      await context.store.boardPath(context.stem),
       userConfigPath(),
       join(homedir(), '.gitconfig')
     ])
@@ -130,7 +130,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
           await context.autonomy.assertAllowed()
         }
         const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
-          context.store.boardPath(context.stem),
+          await context.store.boardPath(context.stem),
           ...paths,
           userConfigPath(),
           join(homedir(), '.gitconfig'),
@@ -187,7 +187,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       slot.lockPath,
       userConfigPath(),
       join(homedir(), '.gitconfig'),
-      context.store.boardPath(context.stem)
+      await context.store.boardPath(context.stem)
     ])
     const pr = await publishAeroAutopilotDraft({
       root: seed,
@@ -234,7 +234,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
     // Publishing ignores the signal, so an abort during it did not cause this failure.
     const aborted = control.abort.signal.aborted && !control.publishing
     const failure = aborted ? control.abort.signal.reason : error
-    const reason = redactAeroStoreTextFor(
+    const reason = await redactAeroStoreTextFor(
       source,
       failure instanceof Error ? failure.message : String(failure)
     )

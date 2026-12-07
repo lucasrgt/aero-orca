@@ -4,7 +4,7 @@ import {
   listAeroDataStores,
   setAeroDataStore
 } from '../../main/aero/data-store/aero-data-store-mapping'
-import { aeroDataStoresPath } from './aero-data-store-file'
+import { aeroDataStoresPath } from '../../main/aero/data-store/aero-data-store-file'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { assertAeroLocalExecution, readAeroPathFlag } from './aero-local-only'
 

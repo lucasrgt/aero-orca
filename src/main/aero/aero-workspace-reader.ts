@@ -27,7 +27,12 @@ import {
   parseAeroRoutine
 } from '../../shared/aero/aero-prompt-definitions'
 import type { AeroParseResult } from '../../shared/aero/aero-parse-result'
-import { resolveAeroDataLocation, type AeroDataLocation } from '../../cli/aero/aero-data-location'
+import {
+  guardAeroStoreIo,
+  redactAeroStoreText,
+  resolveAeroDataLocation,
+  type AeroDataLocation
+} from './data-store/aero-data-location'
 import { parseAeroSpecFile } from '../../shared/aero/aero-spec-file'
 import type {
   AeroIssue,
@@ -56,21 +61,24 @@ type Area = {
   present: boolean
   walkable: boolean
   skippedReason: string | null
+  /** Rewrites a failure's text before it is reported, so a confidential store's path never leaves. */
+  redact: (text: string) => string
 }
 
-function failureReason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+function failureReason(error: unknown, redact: (text: string) => string = (text) => text): string {
+  return redact(error instanceof Error ? error.message : String(error))
 }
 
 /** A skipped or unreadable file exists but cannot be trusted: the policy fails closed to `off`. */
 async function readAutopilotPolicy(
   read: AeroGuardedRead | Error,
-  issues: AeroIssue[]
+  issues: AeroIssue[],
+  redact: (text: string) => string
 ): Promise<AeroAutopilotReading> {
   const path = `${AEROFORTRESS_DIR}/autopilot.toml`
   let reading: AeroAutopilotReading
   if (read instanceof Error) {
-    reading = unusableAeroAutopilotReading(`could not be read: ${read.message}`)
+    reading = unusableAeroAutopilotReading(`could not be read: ${redact(read.message)}`)
   } else if (read.status === 'skipped') {
     reading = unusableAeroAutopilotReading(read.reason)
   } else {
@@ -100,7 +108,7 @@ async function readOptionalFile<T>(
         ? { ok: false, issues: [read.reason] }
         : parse(read.text, path, basename(file, extname(file)))
   } catch (error) {
-    result = { ok: false, issues: [`could not be read: ${failureReason(error)}`] }
+    result = { ok: false, issues: [`could not be read: ${failureReason(error, area.redact)}`] }
   }
   if (!result.ok) {
     issues.push(...result.issues.map((reason) => ({ path, reason })))
@@ -125,16 +133,17 @@ async function openRootFolder(
   guard: string,
   folder: string,
   issues: AeroIssue[],
-  prefix = ''
+  prefix = '',
+  redact: (text: string) => string = (text) => text
 ): Promise<Area> {
   const probed = await probeDirectory(guard, folder)
   if (probed.status === 'skipped') {
     const path = toRepoRelativePath(guard, folder, prefix) || prefix.replace(/\/$/, '')
     issues.push({ path, reason: probed.reason })
-    return { guard, prefix, present: false, walkable: false, skippedReason: probed.reason }
+    return { guard, prefix, present: false, walkable: false, skippedReason: probed.reason, redact }
   }
   const present = probed.status === 'ok'
-  return { guard, prefix, present, walkable: present, skippedReason: null }
+  return { guard, prefix, present, walkable: present, skippedReason: null, redact }
 }
 
 /** The AeroFortress folder: a confidential workspace's external store, or `.aerofortress`. An unusable store is reported without its path and fails closed. */
@@ -144,12 +153,19 @@ async function openAeroArea(
 ): Promise<{ area: Area; location: AeroDataLocation | null }> {
   let location: AeroDataLocation
   try {
-    location = resolveAeroDataLocation(root)
+    location = await resolveAeroDataLocation(root)
   } catch (error) {
     const reason = failureReason(error)
     issues.push({ path: AEROFORTRESS_DIR, reason })
     return {
-      area: { guard: root, prefix: '', present: false, walkable: false, skippedReason: reason },
+      area: {
+        guard: root,
+        prefix: '',
+        present: false,
+        walkable: false,
+        skippedReason: reason,
+        redact: (text) => text
+      },
       location: null
     }
   }
@@ -157,7 +173,8 @@ async function openAeroArea(
     location.guard,
     location.dataDir,
     issues,
-    location.external ? `${AEROFORTRESS_DIR}/` : ''
+    location.external ? `${AEROFORTRESS_DIR}/` : '',
+    (text) => redactAeroStoreText(location, text)
   )
   return { area, location }
 }
@@ -177,6 +194,9 @@ export async function readAeroWorkspace(
   const { area: aero, location } = await openAeroArea(root, issues)
   const aeroDir = location?.dataDir ?? join(root, AEROFORTRESS_DIR)
   const nya = await openRootFolder(root, nyaDir, issues)
+  // An IO error from the store leaves with its path rewritten, as `guardAeroStoreIo` does for every other reader.
+  const guardedIn = <T>(folder: Area, task: () => Promise<T>): Promise<T> =>
+    location === null || folder !== aero ? task() : guardAeroStoreIo(location, task)
   const filesIn = async (
     folder: Area,
     directory: string,
@@ -184,7 +204,9 @@ export async function readAeroWorkspace(
     recursive = false
   ): Promise<string[]> =>
     folder.walkable
-      ? listFiles(folder.guard, directory, extension, recursive, issues, folder.prefix)
+      ? guardedIn(folder, () =>
+          listFiles(folder.guard, directory, extension, recursive, issues, folder.prefix)
+        )
       : []
   const optionalIn = async <T>(
     folder: Area,
@@ -196,7 +218,8 @@ export async function readAeroWorkspace(
     folder: Area,
     files: string[],
     parse: AeroParseFile<T>
-  ): Promise<AeroLocated<T>[]> => parseFiles(folder.guard, files, parse, issues, folder.prefix)
+  ): Promise<AeroLocated<T>[]> =>
+    parseFiles(folder.guard, files, parse, issues, folder.prefix, folder.redact)
 
   const hasReadme =
     aero.walkable && (await probeFile(aero.guard, join(aeroDir, 'README.md'))).status === 'ok'
@@ -268,7 +291,7 @@ export async function readAeroWorkspace(
     digests: items.filter((item) => item.isDigest),
     constitution: items.filter((item) => item.isConstitution),
     boards,
-    autopilot: await readAutopilotPolicy(autopilotRead, issues),
+    autopilot: await readAutopilotPolicy(autopilotRead, issues, aero.redact),
     routines,
     loops,
     agents,

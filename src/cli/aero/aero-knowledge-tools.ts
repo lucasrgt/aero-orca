@@ -24,9 +24,10 @@ import {
   guardAeroStoreIo,
   redactAeroStoreText,
   currentAeroDataLocation,
-  pinAeroDataLocation,
+  lazyAeroDataLocation,
+  type AeroDataLocator,
   type AeroDataRoot
-} from './aero-data-location'
+} from '../../main/aero/data-store/aero-data-location'
 import { removeOtherAeroItemFiles, writeAeroItemFile } from './aero-item-file-writer'
 import { createAeroKnowledgeCorpusReader } from './aero-knowledge-corpus'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
@@ -98,15 +99,16 @@ function missingItem(id: string): Error {
 }
 
 export function createAeroKnowledgeTools(
-  given: AeroDataRoot,
+  given: AeroDataRoot | AeroDataLocator,
   lockOptions: AeroKnowledgeLockOptions = {}
 ): AeroKnowledgeTools {
-  const root = pinAeroDataLocation(given)
-  const corpus = createAeroKnowledgeCorpusReader(root)
+  // One location for this server's life: pinned on first use, shared by the reader, the lock and the writes.
+  const locate = lazyAeroDataLocation(given)
+  const corpus = createAeroKnowledgeCorpusReader(locate)
   let writes: Promise<unknown> = Promise.resolve()
   // One write at a time in this process, and one process at a time on the repo (the lock file).
   const exclusive = <T>(task: () => Promise<T>): Promise<T> => {
-    const locked = () => withAeroKnowledgeLock(root, task, lockOptions)
+    const locked = async () => withAeroKnowledgeLock(await locate(), task, lockOptions)
     const run = writes.then(locked, locked)
     writes = run.catch(() => {})
     return run
@@ -118,7 +120,13 @@ export function createAeroKnowledgeTools(
   }
   const rewrite = async (item: AeroKnowledgeItem, record: AeroItemRecord): Promise<void> => {
     const { folders, fileName } = locateStoredItem(item)
-    await writeAeroItemFile(root, folders, fileName, renderAeroKnowledgeItem(record), 'replace')
+    await writeAeroItemFile(
+      await locate(),
+      folders,
+      fileName,
+      renderAeroKnowledgeItem(record),
+      'replace'
+    )
     corpus.invalidate()
   }
 
@@ -135,7 +143,8 @@ export function createAeroKnowledgeTools(
       ? updateAeroItemRecord(toAeroItemRecord(existing), input, now)
       : createAeroItemRecord(input, randomUUID(), now)
     const { folders, fileName } = aeroItemStoragePath(record)
-    const location = currentAeroDataLocation(root)
+    const root = await locate()
+    const location = await currentAeroDataLocation(root)
     const written = await writeAeroItemFile(
       root,
       folders,
@@ -250,7 +259,7 @@ export function createAeroKnowledgeTools(
     call: (name, args) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined
       return handler
-        ? guardAeroStoreIo(root, () => handler(args))
+        ? locate().then((location) => guardAeroStoreIo(location, () => handler(args)))
         : Promise.reject(new Error(`unknown tool: ${name}`))
     }
   }

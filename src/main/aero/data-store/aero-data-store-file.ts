@@ -1,9 +1,10 @@
-import { readFileSync, realpath as realpathCallback, realpathSync } from 'node:fs'
+import { realpath as realpathCallback } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { cliPlatformProfileDirName } from './aero-install-layout'
-import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { getPlatformProfileDirName } from '../../../shared/aero/profile/aero-profile-dir-name'
+import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 
 export const AERO_DATA_STORES_FILE = 'aero-data-stores.json'
 const MAX_FILE_BYTES = 256 * 1024
@@ -19,8 +20,6 @@ const fileSchema = z.object({
 })
 
 /** The OS's own spelling of a path (case and 8.3 names on Windows): lookup keys must equal the stored ones. */
-export const aeroRealpathSync = (path: string): string => realpathSync.native(path)
-
 export function aeroRealpath(path: string): Promise<string> {
   return new Promise((resolve, reject) => {
     realpathCallback.native(path, (error, value) => (error ? reject(error) : resolve(value)))
@@ -31,15 +30,18 @@ export function aeroPathKey(path: string): string {
   return process.platform === 'win32' ? path.toLowerCase() : path
 }
 
-/** The profile folder: the app's own, the CLI's `ORCA_USER_DATA_PATH`, else the platform default. */
+/**
+ * The profile folder: inside the app its own `userData` (what injection hands to agents), in the CLI
+ * `ORCA_USER_DATA_PATH`, else the platform default.
+ */
 export function aeroUserDataPath(): string {
-  if (process.env.ORCA_USER_DATA_PATH) {
-    return process.env.ORCA_USER_DATA_PATH
-  }
   if (hasAppEnvironment()) {
     return getAppEnvironment().getPath('userData')
   }
-  const name = cliPlatformProfileDirName()
+  if (process.env.ORCA_USER_DATA_PATH) {
+    return process.env.ORCA_USER_DATA_PATH
+  }
+  const name = getPlatformProfileDirName()
   if (process.platform === 'darwin') {
     return join(homedir(), 'Library', 'Application Support', name)
   }
@@ -53,11 +55,11 @@ export function aeroDataStoresPath(userData: string = aeroUserDataPath()): strin
   return join(userData, AERO_DATA_STORES_FILE)
 }
 
-/** Synchronous on purpose: every Aero reader resolves its data folder through this, in one tick. */
-export function readAeroDataStoreEntries(userData?: string): AeroDataStoreEntry[] {
+/** The mapping, read without blocking; a mapping that cannot be trusted refuses instead of falling back to a repo. */
+export async function readAeroDataStoreEntries(userData?: string): Promise<AeroDataStoreEntry[]> {
   let text: string
   try {
-    text = readFileSync(aeroDataStoresPath(userData), 'utf8')
+    text = await readFile(aeroDataStoresPath(userData), 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return []

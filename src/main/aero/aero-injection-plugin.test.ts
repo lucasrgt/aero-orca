@@ -2,9 +2,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { hasAeroAgentData } from './aero-agent-repo'
 import { aeroInjectionPluginFiles, aeroKnowledgeServer } from './aero-injection-plugin'
-import { AERO_DATA_STORES_FILE } from '../../cli/aero/aero-data-store-file'
+import { AERO_DATA_STORES_FILE } from './data-store/aero-data-store-file'
 
 type HooksFile = { hooks: Record<string, { hooks: { type: string; command: string }[] }[]> }
 
@@ -91,7 +92,7 @@ describe('hasAeroAgentData', () => {
   it('still reports data, so injection runs, when the store mapping is corrupt', async () => {
     root = await mkdtemp(join(tmpdir(), 'aero-agent-repo-'))
     await writeFile(join(root, AERO_DATA_STORES_FILE), '{broken')
-    vi.stubEnv('ORCA_USER_DATA_PATH', root)
+    installFakeAppEnvironment({ getPath: () => root })
     expect(await hasAeroAgentData(join(root, 'anywhere'))).toBe(true)
   })
 

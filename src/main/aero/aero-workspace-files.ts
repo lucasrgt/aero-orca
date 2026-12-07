@@ -207,7 +207,9 @@ export async function parseFiles<T>(
   files: string[],
   parse: AeroParseFile<T>,
   issues: AeroIssue[],
-  prefix = ''
+  prefix = '',
+  /** Rewrites a failure's text before it is reported; a confidential store's path must not leave. */
+  redact: (text: string) => string = (text) => text
 ): Promise<AeroLocated<T>[]> {
   const parsedFiles: AeroLocated<T>[] = []
   for (let start = 0; start < files.length; start += READ_BATCH_SIZE) {
@@ -225,7 +227,7 @@ export async function parseFiles<T>(
           }
           return { path, result: parse(read.text, path, basename(file, extname(file))) }
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error)
+          const reason = redact(error instanceof Error ? error.message : String(error))
           return { path, result: { ok: false as const, issues: [`could not be read: ${reason}`] } }
         }
       })

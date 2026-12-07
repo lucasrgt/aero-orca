@@ -18,7 +18,7 @@ export async function readAeroKanbanPanel(
   }
   const requested = await authorize(given)
   const root = await authorize(await resolveAeroKanbanRoot(requested))
-  ensureAeroStoreWatch(root)
+  await ensureAeroStoreWatch(root)
   const { boards, skipped } = await createAeroKanbanStore(root).readAll()
   return {
     root,

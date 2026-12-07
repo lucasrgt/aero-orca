@@ -23,7 +23,7 @@ import {
 import { withAeroNyaOutputSchema } from '../../shared/aero/aero-nya-judge'
 import type { AeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
 import { readAeroKanbanPanel } from './aero-kanban-panel'
-import { resolveAeroDataLocation } from '../../cli/aero/aero-data-location'
+import { resolveAeroDataLocation } from './data-store/aero-data-location'
 import { readGuardedFile } from './aero-workspace-files'
 
 type Authorize = (path: string) => Promise<string>
@@ -58,7 +58,7 @@ async function resolveUserTriageJudge(): Promise<AeroJudge> {
 
 /** The repo's proof commands, context for the judge; an absent or unusable policy has none. */
 async function readProofCommands(root: string): Promise<AeroKanbanProofCommands> {
-  const location = resolveAeroDataLocation(root)
+  const location = await resolveAeroDataLocation(root)
   const read = await readGuardedFile(
     location.guard,
     join(location.dataDir, 'autopilot.toml')

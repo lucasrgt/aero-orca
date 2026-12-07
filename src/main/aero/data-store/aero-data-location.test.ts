@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import {
   currentAeroDataLocation,
   guardAeroStoreIo,
@@ -19,7 +20,7 @@ import {
   pinAeroDataLocation,
   redactAeroStoreText,
   resolveAeroDataLocation
-} from '../../../cli/aero/aero-data-location'
+} from './aero-data-location'
 import {
   configureAeroStoreWatch,
   ensureAeroStoreWatch,
@@ -32,7 +33,7 @@ import {
   setAeroDataStore,
   validateAeroDataStore
 } from './aero-data-store-mapping'
-import { AERO_DATA_STORES_FILE } from '../../../cli/aero/aero-data-store-file'
+import { AERO_DATA_STORES_FILE } from './aero-data-store-file'
 
 let base: string
 let profile: string
@@ -45,7 +46,7 @@ beforeEach(async () => {
   repo = join(base, 'repo')
   store = join(base, 'vault', 'secret')
   await Promise.all([mkdir(profile), mkdir(repo), mkdir(store, { recursive: true })])
-  vi.stubEnv('ORCA_USER_DATA_PATH', profile)
+  installFakeAppEnvironment({ getPath: () => profile })
 })
 
 afterEach(async () => {
@@ -54,22 +55,22 @@ afterEach(async () => {
 })
 
 describe('resolving the data folder', () => {
-  it('uses <repo>/.aerofortress when nothing is mapped', () => {
-    const location = resolveAeroDataLocation(repo)
+  it('uses <repo>/.aerofortress when nothing is mapped', async () => {
+    const location = await resolveAeroDataLocation(repo)
     expect(location).toMatchObject({ external: false, guard: repo, base: ['.aerofortress'] })
     expect(location.dataDir).toBe(join(repo, '.aerofortress'))
-    expect(hasAeroData(repo)).toBe(false)
+    expect(await hasAeroData(repo)).toBe(false)
   })
 
   it('uses the mapped store in place, with the store as the guard', async () => {
     await setAeroDataStore(repo, store)
-    expect(resolveAeroDataLocation(repo)).toMatchObject({
+    expect(await resolveAeroDataLocation(repo)).toMatchObject({
       external: true,
       guard: store,
       base: [],
       dataDir: store
     })
-    expect(hasAeroData(repo)).toBe(true)
+    expect(await hasAeroData(repo)).toBe(true)
     expect(await readdir(repo)).toEqual([])
   })
 
@@ -91,7 +92,7 @@ describe('resolving the data folder', () => {
     const worktree = join(base, 'wt')
     execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', worktree])
     await setAeroDataStore(repo, store)
-    expect(resolveAeroDataLocation(await realpath(worktree))).toMatchObject({
+    expect(await resolveAeroDataLocation(await realpath(worktree))).toMatchObject({
       external: true,
       dataDir: store
     })
@@ -100,10 +101,10 @@ describe('resolving the data folder', () => {
   it('refuses, and never falls back to the repo, when the mapped store is gone or the mapping is corrupt', async () => {
     await setAeroDataStore(repo, store)
     await rm(store, { recursive: true })
-    expect(() => resolveAeroDataLocation(repo)).toThrow(/external AeroFortress store/)
-    expect(() => resolveAeroDataLocation(repo)).not.toThrow(store)
+    await expect(resolveAeroDataLocation(repo)).rejects.toThrow(/external AeroFortress store/)
+    await expect(resolveAeroDataLocation(repo)).rejects.not.toThrow(store)
     await writeFile(join(profile, AERO_DATA_STORES_FILE), '{not json')
-    expect(() => resolveAeroDataLocation(repo)).toThrow(/mapping is invalid/)
+    await expect(resolveAeroDataLocation(repo)).rejects.toThrow(/mapping is invalid/)
   })
 })
 
@@ -150,7 +151,7 @@ describe('managing the mapping', () => {
     })
     expect(await clearAeroDataStore(repo)).toBe(true)
     expect(await clearAeroDataStore(repo)).toBe(false)
-    expect(resolveAeroDataLocation(repo).external).toBe(false)
+    expect((await resolveAeroDataLocation(repo)).external).toBe(false)
   })
 })
 
@@ -176,8 +177,8 @@ describe('the worktree pointer', () => {
     const forged = join(base, 'forged')
     await mkdir(forged)
     await writeFile(join(forged, '.git'), await readFile(join(worktree, '.git'), 'utf8'))
-    expect(resolveAeroDataLocation(await realpath(worktree)).external).toBe(true)
-    expect(resolveAeroDataLocation(await realpath(forged)).external).toBe(false)
+    expect((await resolveAeroDataLocation(await realpath(worktree))).external).toBe(true)
+    expect((await resolveAeroDataLocation(await realpath(forged))).external).toBe(false)
   })
 })
 
@@ -186,8 +187,8 @@ describe('keys', () => {
     'finds a mapping through another spelling of the path',
     async () => {
       await setAeroDataStore(repo, store)
-      expect(resolveAeroDataLocation(repo.toUpperCase()).external).toBe(true)
-      expect(resolveAeroDataLocation(repo.toLowerCase()).dataDir).toBe(store)
+      expect((await resolveAeroDataLocation(repo.toUpperCase())).external).toBe(true)
+      expect((await resolveAeroDataLocation(repo.toLowerCase())).dataDir).toBe(store)
     }
   )
 })
@@ -207,21 +208,25 @@ describe('git and the store', () => {
 describe('one location per server', () => {
   it('refuses to read or write once the mapping moved under a pinned location', async () => {
     await setAeroDataStore(repo, store)
-    const pinned = pinAeroDataLocation(repo)
-    expect(currentAeroDataLocation(pinned).dataDir).toBe(store)
+    const pinned = await pinAeroDataLocation(repo)
+    expect((await currentAeroDataLocation(pinned)).dataDir).toBe(store)
     await clearAeroDataStore(repo)
-    expect(() => currentAeroDataLocation(pinned)).toThrow(/changed while this process was running/)
+    await expect(currentAeroDataLocation(pinned)).rejects.toThrow(
+      /changed while this process was running/
+    )
     const other = join(base, 'vault', 'other')
     await mkdir(other)
     await setAeroDataStore(repo, other)
-    expect(() => currentAeroDataLocation(pinned)).toThrow(/changed while this process was running/)
+    await expect(currentAeroDataLocation(pinned)).rejects.toThrow(
+      /changed while this process was running/
+    )
   })
 })
 
 describe('no store path leaves', () => {
   it('rewrites the store prefix of an IO error to .aerofortress, keeping its class', async () => {
     await setAeroDataStore(repo, store)
-    const location = resolveAeroDataLocation(repo)
+    const location = await resolveAeroDataLocation(repo)
     class Marker extends Error {}
     const failing = guardAeroStoreIo(location, async () => {
       throw Object.assign(new Marker(`EACCES: denied, open '${join(store, 'kanban', 'a.toml')}'`), {
@@ -247,7 +252,7 @@ describe('live refresh of a mapped store', () => {
       isOpen: () => open
     })
     try {
-      ensureAeroStoreWatch(repo)
+      await ensureAeroStoreWatch(repo)
       await writeFile(join(store, 'kanban', 'work.toml'), 'name = "work"')
       await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0), { timeout: 5000 })
       expect(sent[0].worktreePath).toBe(repo)
@@ -256,7 +261,7 @@ describe('live refresh of a mapped store', () => {
       )
       expect(JSON.stringify(sent)).not.toContain(JSON.stringify(store).slice(1, -1))
       open = false
-      sweepAeroStoreWatches(Number.MAX_SAFE_INTEGER)
+      await sweepAeroStoreWatches(Number.MAX_SAFE_INTEGER)
       expect(aeroStoreWatchCount()).toBe(0)
     } finally {
       configureAeroStoreWatch(null)

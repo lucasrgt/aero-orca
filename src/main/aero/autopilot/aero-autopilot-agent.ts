@@ -9,7 +9,7 @@ import {
 import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { aeroKnowledgeServer } from '../aero-injection-plugin'
-import { aeroUserDataPath } from '../../../cli/aero/aero-data-store-file'
+import { aeroUserDataPath } from '../data-store/aero-data-store-file'
 import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
 import { runAeroAutopilotContainedProcess } from './aero-autopilot-process'
 import { copyAeroAutopilotAttachments } from './aero-autopilot-attachments'

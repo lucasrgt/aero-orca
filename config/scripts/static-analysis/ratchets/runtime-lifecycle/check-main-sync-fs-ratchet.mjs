@@ -1,14 +1,18 @@
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { createGatedCallCollector } from '../../process-boundaries/gated-call-use-collector.mjs'
-import { runCountRatchet } from '../../ratchet-baseline/ratchet-baseline.mjs'
+import { readTrackedSources, runCountRatchet } from '../../ratchet-baseline/ratchet-baseline.mjs'
 import { readEventLoopSources } from '../../process-boundaries/main-blocking-import-graph.mjs'
+import { isMainBlockingSource } from '../../process-boundaries/main-blocking-source-paths.mjs'
 
 // Sync fs on Electron main stalls every window (and in the daemon/orcad, every terminal); per-spawn/RPC/focus stat and read sweeps were a recurring lag source (#39805, #35967, #38481).
 
 const BASELINE_PATH = 'config/main-sync-fs-baseline.txt'
 // src/shared runs on main too; leaving it out would let a helper move bypass the gate.
 const SCAN_ROOTS = ['src/main', 'src/shared']
+// The Aero CLI modules (kanban store, knowledge tools, item writer) are imported by main, so they run on its
+// thread too: they stay async, and moving a sync helper there would sidestep this gate.
+const SHARED_WITH_MAIN_ROOTS = ['src/cli/aero']
 const ADVICE =
   'move CPU or SQL work to a worker, utility process or backend; async is right only for real I/O waits (node:fs/promises for filesystem waits)'
 // Every *Sync export of node:fs (descriptor and copy APIs included), listed so the baseline doesn't depend on the runtime.
@@ -74,8 +78,18 @@ export function countSyncFsCalls(rel, source) {
 
 export async function collectMainSyncFsCounts(root = process.cwd(), sources = undefined) {
   const counts = new Map()
-  for (const [rel, source] of sources ?? (await readEventLoopSources(root))) {
-    if (!SCAN_ROOTS.some((scope) => rel.startsWith(`${scope}/`))) {
+  const all = new Map(sources ?? (await readEventLoopSources(root)))
+  if (sources === undefined) {
+    for (const [rel, source] of readTrackedSources(
+      root,
+      SHARED_WITH_MAIN_ROOTS,
+      isMainBlockingSource
+    )) {
+      all.set(rel, source)
+    }
+  }
+  for (const [rel, source] of all) {
+    if (![...SCAN_ROOTS, ...SHARED_WITH_MAIN_ROOTS].some((scope) => rel.startsWith(`${scope}/`))) {
       continue
     }
     const count = countSyncFsCalls(rel, source)
@@ -93,7 +107,7 @@ export async function main(root = process.cwd(), arg = undefined, sources = unde
       name: 'main-sync-fs',
       baselinePath: BASELINE_PATH,
       header: [
-        '# Synchronous node:fs calls (every *Sync export) in production src/main and src/shared, per file;',
+        '# Synchronous node:fs calls (every *Sync export) in production src/main, src/shared and the src/cli/aero modules main imports, per file;',
         '# modules imported only by worker/utility entries are excluded.',
         '# Startup-only or one-shot uses are fine to keep; per-RPC, per-spawn, per-focus or per-poll uses are the target.',
         '# This is a RATCHET: counts may only go DOWN.',

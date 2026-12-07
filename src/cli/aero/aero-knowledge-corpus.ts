@@ -15,9 +15,10 @@ import {
 import {
   currentAeroDataLocation,
   guardAeroStoreIo,
-  pinAeroDataLocation,
+  lazyAeroDataLocation,
+  type AeroDataLocator,
   type AeroDataRoot
-} from './aero-data-location'
+} from '../../main/aero/data-store/aero-data-location'
 
 export type AeroKnowledgeCorpus = { index: AeroKnowledgeIndex; issues: AeroIssue[]; readAt: Date }
 
@@ -42,19 +43,22 @@ async function itemsFingerprint(
 }
 
 /** Parses `.aerofortress/items` into an index, re-reading only when a file's size or mtime changed. */
-export function createAeroKnowledgeCorpusReader(root: AeroDataRoot): AeroKnowledgeCorpusReader {
-  const location = pinAeroDataLocation(root)
-  const guard = location.guard
-  const prefix = location.external ? '.aerofortress/' : ''
-  const itemsDirectory = join(location.dataDir, 'items')
+export function createAeroKnowledgeCorpusReader(
+  root: AeroDataRoot | AeroDataLocator
+): AeroKnowledgeCorpusReader {
+  const locate = lazyAeroDataLocation(root)
   let cached: { fingerprint: string; corpus: AeroKnowledgeCorpus } | null = null
   return {
     invalidate: () => {
       cached = null
     },
-    read: () =>
-      guardAeroStoreIo(location, async () => {
-        currentAeroDataLocation(location)
+    read: async () => {
+      const location = await locate()
+      const guard = location.guard
+      const prefix = location.external ? '.aerofortress/' : ''
+      const itemsDirectory = join(location.dataDir, 'items')
+      return guardAeroStoreIo(location, async () => {
+        await currentAeroDataLocation(location)
         const issues: AeroIssue[] = []
         const files =
           (await probeDirectory(guard, location.dataDir)).status === 'ok'
@@ -76,5 +80,6 @@ export function createAeroKnowledgeCorpusReader(root: AeroDataRoot): AeroKnowled
         cached = { fingerprint, corpus }
         return corpus
       })
+    }
   }
 }

@@ -6,12 +6,16 @@ import {
   guardAeroStoreIo,
   resolveAeroDataDir,
   resolveAeroDataLocation
-} from '../../../cli/aero/aero-data-location'
+} from '../data-store/aero-data-location'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 
 /** Copies a card's attachments out of the data folder; a failure never names a confidential store's path. */
-export function copyAeroAutopilotAttachments(source: string, scratch: string, card: AeroTomlTable) {
-  return guardAeroStoreIo(resolveAeroDataLocation(source), () =>
+export async function copyAeroAutopilotAttachments(
+  source: string,
+  scratch: string,
+  card: AeroTomlTable
+) {
+  return guardAeroStoreIo(await resolveAeroDataLocation(source), () =>
     copyAttachments(source, scratch, card)
   )
 }
@@ -21,7 +25,7 @@ async function copyAttachments(source: string, scratch: string, card: AeroTomlTa
   if (files.length > 32) {
     throw new Error('Autopilot accepts at most 32 attachments per run')
   }
-  const data = await realpath(resolveAeroDataDir(source))
+  const data = await realpath(await resolveAeroDataDir(source))
   const target = join(scratch, 'attachments')
   await mkdir(target, { mode: 0o700 })
   let total = 0

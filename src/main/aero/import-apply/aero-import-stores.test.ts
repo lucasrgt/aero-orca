@@ -2,8 +2,9 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AERO_DATA_STORES_FILE } from '../../../cli/aero/aero-data-store-file'
-import { resolveAeroDataLocation } from '../../../cli/aero/aero-data-location'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { AERO_DATA_STORES_FILE } from '../data-store/aero-data-store-file'
+import { resolveAeroDataLocation } from '../data-store/aero-data-location'
 import { applyAeroImport } from './aero-import-apply'
 
 let base: string
@@ -80,8 +81,8 @@ it('writes the store mapping into the new profile, in place, reporting no path',
   expect(mapping.stores).toEqual([{ project: folder, store }])
   expect(await readdir(store)).toEqual(['secret.md'])
   expect(await readdir(options.profile)).not.toContain('private-stores')
-  vi.stubEnv('ORCA_USER_DATA_PATH', options.profile)
-  expect(resolveAeroDataLocation(folder).dataDir).toBe(store)
+  installFakeAppEnvironment({ getPath: () => options.profile })
+  expect((await resolveAeroDataLocation(folder)).dataDir).toBe(store)
 })
 
 it('refuses the whole apply, writing no profile, when a store cannot be mapped', async () => {

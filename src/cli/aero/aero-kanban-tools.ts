@@ -36,14 +36,16 @@ import {
   requiredString,
   type AeroKanbanToolArgs
 } from './aero-kanban-tool-arguments'
-import { pinAeroDataLocation, type AeroDataRoot } from './aero-data-location'
-import { resolveAeroKanbanRoot } from './aero-kanban-root'
+import type { AeroDataLocator, AeroDataRoot } from '../../main/aero/data-store/aero-data-location'
+import { locateAeroKanbanData } from './aero-kanban-primary-location'
 import { createAeroKanbanStore, type AeroKanbanStore } from './aero-kanban-store'
 import type { AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 export type AeroKanbanTools = {
   handles: (name: string) => boolean
   call: (name: string, args: AeroKanbanToolArgs) => Promise<string>
+  /** Pins the locations now (a server's start) instead of at the first call; rejects when they disagree. */
+  ready: () => Promise<void>
 }
 
 type Context = {
@@ -57,14 +59,14 @@ type Handler = (context: Context, args: AeroKanbanToolArgs) => Promise<string>
 const CARD_NOT_FOUND = 'board or card not found'
 
 /** The board as Aero prints it, plus the file it lives in (the primary checkout's, from a worktree). */
-function render(
+async function render(
   context: Context,
   document: AeroKanbanDocument,
   extra: Record<string, unknown> = {}
-): string {
+): Promise<string> {
   return JSON.stringify({
     ...viewAeroKanbanBoard(document.tree, context.dataDirectory),
-    board_path: context.store.boardReportPath(document.stem),
+    board_path: await context.store.boardReportPath(document.stem),
     ...extra
   })
 }
@@ -96,7 +98,7 @@ const boardHandlers: Record<string, Handler> = {
     const name = requiredBoardName(args)
     const document = await context.store.read(slugifyAeroKanban(name))
     if (document === undefined) {
-      const board_path = context.store.boardReportPath(slugifyAeroKanban(name))
+      const board_path = await context.store.boardReportPath(slugifyAeroKanban(name))
       return JSON.stringify({ board: name, exists: false, cards: [], board_path })
     }
     return render(context, document)
@@ -264,7 +266,7 @@ const cardHandlers: Record<string, Handler> = {
     return JSON.stringify({
       stored: value,
       via: context.answerVia,
-      board_path: context.store.boardReportPath(stem)
+      board_path: await context.store.boardReportPath(stem)
     })
   }
 }
@@ -277,7 +279,7 @@ const handlers: Record<string, Handler> = { ...boardHandlers, ...cardHandlers }
  * primary checkout (see `resolveAeroKanbanRoot`). `workspace` is accepted and ignored: one repo.
  */
 export function createAeroKanbanTools(
-  root: AeroDataRoot,
+  root: AeroDataRoot | AeroDataLocator,
   options: {
     lock?: AeroKnowledgeLockOptions
     now?: () => Date
@@ -287,24 +289,22 @@ export function createAeroKanbanTools(
 ): AeroKanbanTools {
   let context: Promise<Context> | undefined
   const contextOf = (): Promise<Context> => {
-    context ??= resolveAeroKanbanRoot(typeof root === 'string' ? root : root.repo).then(
-      async (resolved) => {
-        const primary = options.authorizeRoot ? await options.authorizeRoot(resolved) : resolved
-        // One location for this server's life: the pinned one when the checkout is the one it named.
-        const location =
-          typeof root !== 'string' && primary === root.repo ? root : pinAeroDataLocation(primary)
-        return {
-          store: createAeroKanbanStore(location, options.lock),
-          dataDirectory: location.dataDir,
-          answerVia: options.answerVia ?? 'agent',
-          now: () => aeroKanbanTimestamp((options.now ?? (() => new Date()))())
-        }
+    context ??= (async () => {
+      const location = await locateAeroKanbanData(root, options.authorizeRoot)
+      return {
+        store: createAeroKanbanStore(location, options.lock),
+        dataDirectory: location.dataDir,
+        answerVia: options.answerVia ?? 'agent',
+        now: () => aeroKanbanTimestamp((options.now ?? (() => new Date()))())
       }
-    )
+    })()
     return context
   }
   return {
     handles: (name) => Object.hasOwn(handlers, name),
+    ready: async () => {
+      await contextOf()
+    },
     call: async (name, args) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined
       if (!handler) {

@@ -12,7 +12,7 @@ import {
   readAeroDataStoreEntries,
   renderAeroDataStores,
   type AeroDataStoreEntry
-} from '../../../cli/aero/aero-data-store-file'
+} from './aero-data-store-file'
 
 const GIT_TIMEOUT_MS = 30_000
 
@@ -27,7 +27,11 @@ async function git(folder: string, args: string[]): Promise<GitRun> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     GIT_OPTIONAL_LOCKS: '0',
-    GIT_TERMINAL_PROMPT: '0'
+    GIT_TERMINAL_PROMPT: '0',
+    // The stderr text is matched below, so git must not translate it.
+    LC_ALL: 'C',
+    LANG: 'C',
+    LANGUAGE: ''
   }
   delete env.GIT_DIR
   delete env.GIT_WORK_TREE
@@ -131,7 +135,7 @@ async function changeEntries(
   const file = aeroDataStoresPath(userData)
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
   await withFileTransactionLock(file, async () => {
-    const next = change(readAeroDataStoreEntries(userData))
+    const next = change(await readAeroDataStoreEntries(userData))
     await writePluginFileAtomically(file, renderAeroDataStores(next), { mode: 0o600 })
   })
 }
@@ -182,7 +186,7 @@ export type AeroDataStoreStatus = { project: string; store: string; status: 'ok'
 
 export async function listAeroDataStores(userData?: string): Promise<AeroDataStoreStatus[]> {
   return Promise.all(
-    readAeroDataStoreEntries(userData).map(async (entry) => ({
+    (await readAeroDataStoreEntries(userData)).map(async (entry) => ({
       ...entry,
       status: (await stat(entry.store).then(
         (found) => found.isDirectory(),

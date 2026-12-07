@@ -1,8 +1,11 @@
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { getAppEnvironment, setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { readAeroWorkspace } from '../../main/aero/aero-workspace-reader'
+import { pinAeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { setAeroDataStore } from '../../main/aero/data-store/aero-data-store-mapping'
 import { aeroSessionStartContext } from './aero-agent-context'
 import { createAeroKanbanTools } from './aero-kanban-tools'
@@ -18,7 +21,11 @@ beforeEach(async () => {
   repo = join(base, 'repo')
   store = join(base, 'vault', 'confidential')
   await Promise.all([mkdir(repo), mkdir(join(base, 'profile')), mkdir(store, { recursive: true })])
-  vi.stubEnv('ORCA_USER_DATA_PATH', join(base, 'profile'))
+  const host = getAppEnvironment()
+  setAppEnvironment({
+    ...host,
+    getPath: (name) => (name === 'userData' ? join(base, 'profile') : host.getPath(name))
+  })
   await setAeroDataStore(repo, store)
 })
 
@@ -93,7 +100,9 @@ it('updates an item in place in the store and refuses, without writing, once the
   expect(await readFile(join(store, 'items', 'arch', files[0]), 'utf8')).toContain('second')
 
   await rm(store, { recursive: true })
-  expect(() => createAeroKnowledgeTools(repo)).toThrow(/external AeroFortress store/)
+  await expect(createAeroKnowledgeTools(repo).call('explore', {})).rejects.toThrow(
+    /external AeroFortress store/
+  )
   await expect(
     knowledge.call('store', {
       slug: 'arch',
@@ -108,4 +117,49 @@ it('updates an item in place in the store and refuses, without writing, once the
   expect(snapshot.hasAerofortressDir).toBe(false)
   expect(snapshot.autopilot.valid).toBe(false)
   expect(snapshot.issues.map((issue) => issue.reason).join()).not.toContain(store)
+})
+
+async function linkedWorktree(): Promise<string> {
+  execFileSync('git', ['init', '-q', repo])
+  execFileSync('git', [
+    '-C',
+    repo,
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'x'
+  ])
+  const worktree = join(base, 'wt')
+  execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', worktree])
+  return realpath(worktree)
+}
+
+it('writes a linked worktree boards to the store its pinned location names, from the primary checkout', async () => {
+  const worktree = await linkedWorktree()
+  const kanban = createAeroKanbanTools(await pinAeroDataLocation(worktree))
+  await kanban.ready()
+  const added = JSON.parse(await kanban.call('kanban_card_add', { board: 'work', title: 'a card' }))
+  expect(added.board_path).toBe('.aerofortress/kanban/work.toml')
+  expect(await readFile(join(store, 'kanban', 'work.toml'), 'utf8')).toContain('a card')
+  expect(await readdir(worktree)).not.toContain('.aerofortress')
+})
+
+it('refuses when the primary checkout keeps its data somewhere else than the location a server pinned', async () => {
+  const worktree = await linkedWorktree()
+  const elsewhere = join(base, 'vault', 'other')
+  await mkdir(elsewhere)
+  await setAeroDataStore(worktree, elsewhere)
+  const kanban = createAeroKanbanTools(await pinAeroDataLocation(worktree))
+
+  await expect(kanban.ready()).rejects.toThrow(/different place than this server pinned/)
+  await expect(kanban.call('kanban_card_add', { board: 'work', title: 'x' })).rejects.toThrow(
+    /different place/
+  )
+  expect(await readdir(store)).toEqual([])
+  expect(await readdir(elsewhere)).toEqual([])
 })

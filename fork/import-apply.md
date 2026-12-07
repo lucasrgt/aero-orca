@@ -91,6 +91,14 @@ Upstream turned MCP servers on after this fork's last sync, so the fork switches
 [local-updates.md](./local-updates.md#mcp-servers-switch). A chat already open picks the list up on its next turn;
 a terminal agent keeps the servers it started with.
 
+## Confidential stores: what never names the store path
+
+A workspace with an external `store` is read and written in place, and Aero Orca reports it under the
+`.aerofortress/...` spelling: board paths, item paths, issues, errors and run reasons never carry the real
+folder. One exception is deliberate and the same as in AeroFortress: a card's `attachments[].abs` in the
+`kanban_board` tool output is the absolute path of the attachment file, because the agent has to open it.
+That result goes to the agent working on the project, not to a log, an issue or the UI; keep it that way.
+
 ## Stays in AeroFortress for now
 
 Telegram pairing and the GitHub token (never imported); the Autopilot dispatcher, suggest level, morning

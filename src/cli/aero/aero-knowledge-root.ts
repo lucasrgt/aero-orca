@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { resolveAeroRepoRoot } from '../../main/aero/aero-workspace-files'
-import { hasAeroData } from './aero-data-location'
+import { hasAeroData } from '../../main/aero/data-store/aero-data-location'
 
 /** A folder holds AeroFortress data when it has `.aerofortress` or an external store is mapped to it. */
 export async function hasAerofortressDir(directory: string): Promise<boolean> {

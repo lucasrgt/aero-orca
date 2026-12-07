@@ -3,7 +3,10 @@ import { lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { probeDirectory } from '../../main/aero/aero-workspace-files'
-import { currentAeroDataLocation, type AeroDataRoot } from './aero-data-location'
+import {
+  currentAeroDataLocation,
+  type AeroDataRoot
+} from '../../main/aero/data-store/aero-data-location'
 import { prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
 
 const ACQUIRE_TIMEOUT_MS = 5000
@@ -117,7 +120,7 @@ async function isStale(
 }
 
 async function ensureKnowledgeLockDirectory(root: AeroDataRoot): Promise<string> {
-  const { guard, dataDir: directory } = currentAeroDataLocation(root)
+  const { guard, dataDir: directory } = await currentAeroDataLocation(root)
   let probed = await probeDirectory(guard, directory)
   if (probed.status === 'missing') {
     await mkdir(directory).catch((error: unknown) => {
