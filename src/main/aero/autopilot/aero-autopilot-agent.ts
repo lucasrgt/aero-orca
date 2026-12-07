@@ -9,6 +9,7 @@ import {
 import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { aeroKnowledgeServer } from '../aero-injection-plugin'
+import { aeroUserDataPath } from '../data-store/aero-data-store-file'
 import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
 import { runAeroAutopilotContainedProcess } from './aero-autopilot-process'
 import { copyAeroAutopilotAttachments } from './aero-autopilot-attachments'
@@ -93,11 +94,12 @@ export async function runAeroAutopilotAgent(input: {
   ) => Promise<void>
   onUsage?: (usage: { cost_usd?: number; tokens?: number }) => void
 }) {
-  const server = aeroKnowledgeServer(input.launcher, process.platform, [
-    '--path',
-    input.source,
-    '--read-only'
-  ])
+  const server = aeroKnowledgeServer(
+    input.launcher,
+    process.platform,
+    ['--path', input.source, '--read-only'],
+    aeroUserDataPath()
+  )
   const attachments = await copyAeroAutopilotAttachments(input.source, input.scratch, input.card)
   const mcp = join(input.scratch, 'mcp.json')
   await writeFile(

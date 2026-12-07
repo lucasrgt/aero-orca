@@ -58,7 +58,8 @@ export async function aeroCodexThreadConfig(
       ? {}
       : {
           [`${KNOWLEDGE_KEY}.command`]: prepared.server.command,
-          [`${KNOWLEDGE_KEY}.args`]: prepared.server.args
+          [`${KNOWLEDGE_KEY}.args`]: prepared.server.args,
+          ...(prepared.server.env ? { [`${KNOWLEDGE_KEY}.env`]: prepared.server.env } : {})
         }),
     ...(hooks
       ? {

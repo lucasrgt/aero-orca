@@ -32,8 +32,33 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'stage', 'profile', 'dry-run'],
     notes: [
       'Copies the stage into a fresh profile (default: the Aero Orca user data folder) beside it and renames it into place. Refuses a running Aero Orca, a non-empty target, the upstream Orca profile and a stage that an app already opened (stage again). The stage is never changed.',
-      'Applies the UI language and the per-project autonomy grants from the staged Autopilot settings. AeroFortress built-in skills are not imported. Writes aero-migration-apply-receipt.json. --dry-run prints the plan and writes nothing.'
+      'Applies the UI language and the per-project autonomy grants from the staged Autopilot settings, and maps each confidential workspace to its external store in place (aero-data-stores.json; a store that cannot be mapped refuses the apply, and stores are never copied). AeroFortress built-in skills are not imported. Writes aero-migration-apply-receipt.json. --dry-run prints the plan and writes nothing.'
     ]
+  },
+  {
+    path: ['aero', 'store', 'set'],
+    summary:
+      'Map a project folder to the external store AeroFortress keeps its data in (a confidential workspace)',
+    usage: 'orca aero store set --store <folder> [--path <project>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'store'],
+    notes: [
+      'Writes aero-data-stores.json in the Aero Orca profile; the store is read and written in place, the same files AeroFortress uses, and never copied. Every Aero reader and writer (boards, items, the knowledge MCP server, the hooks, the Autopilot policy) then uses it instead of <project>/.aerofortress, and never creates .aerofortress in the repo.',
+      'The store must be an existing absolute folder, not a link, outside the project, and outside every git repository unless that repository ignores it. A mapped store that later goes missing makes Aero refuse (never fall back to the repo).'
+    ]
+  },
+  {
+    path: ['aero', 'store', 'clear'],
+    summary: "Forget a project's external store mapping (the store is not touched)",
+    usage: 'orca aero store clear [--path <project>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path']
+  },
+  {
+    path: ['aero', 'store', 'list'],
+    summary: 'List the projects mapped to an external store',
+    usage: 'orca aero store list [--show-paths] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'show-paths'],
+    booleanFlags: ['show-paths'],
+    notes: ['Store paths are confidential and printed only with --show-paths.']
   },
   {
     path: ['aero', 'inspect'],
@@ -43,7 +68,7 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'profile'],
     notes: [
       '--profile inspects a personal constellation directory without writing: lists all top-level artifacts, unmapped data and session-continuity candidates. Outputs JSON without message bodies, credential contents or provider IDs. This is not a native import or verified resume.',
-      'Read-only: reads .aerofortress/ and .nya/ and never writes. Works without a running Orca app.',
+      'Read-only: reads .aerofortress/ (or the mapped external store of the project) and .nya/ and never writes. Works without a running Orca app.',
       '--path defaults to the current directory. Files that do not parse are listed as issues; one bad file never fails the whole read.'
     ],
     examples: ['orca aero inspect', 'orca aero inspect --path ../my-repo --json']
@@ -56,7 +81,7 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
     booleanFlags: ['read-only'],
     notes: [
       'Speaks the same tools as the AeroFortress `knowledge` server: query, explore, read, store, link, validate, pack; the Kanban tools kanban_board, kanban_board_create, kanban_board_mode, kanban_board_pipeline, kanban_column_pipeline, kanban_card_add, kanban_card_update, kanban_card_move, kanban_card_remove, kanban_card_link, kanban_card_unlink, kanban_card_answer; and the Not You Again tools nya_recall, nya_remember, nya_check. Works without a running Orca app.',
-      '--path defaults to the current directory; the server is rooted at the nearest directory at or above it that holds .aerofortress. store, link and validate write only under .aerofortress/items.',
+      '--path defaults to the current directory; the server is rooted at the nearest directory at or above it that holds .aerofortress or is mapped to an external store (`orca aero store`). store, link and validate write only under the items folder of that data directory.',
       'The Kanban tools write .aerofortress/kanban/<board>.toml. From a linked git worktree they use the boards of the primary checkout, so every worktree shares one board; each result names the file in board_path. A board is rewritten only when it is in the exact form AeroFortress writes (anything else, or a file that does not parse, is refused untouched), and only the fields an edit touches change. Moving a card to done returns what it unblocks in unblocked, instead of an inbox note.',
       'Boards are read with CRLF line endings turned into LF (as AeroFortress reads them) and written with LF; an unchanged board is never rewritten. An edit that spans boards checks every one before it writes any, so a refusal writes nothing. A board larger than 4 MB is not read: kanban_card_remove leaves any link on it in place and names it in skipped_boards.',
       "Orca locks the repo across processes, but the AeroFortress app locks only within its own process: in a tiny window the app and Orca can still lose each other's update, and the app drops the keys it does not know whenever it writes a board.",

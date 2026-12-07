@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
+import { aeroAutopilotPolicyPath } from '../data-store/aero-data-location'
 import { readGuardedFile } from '../aero-workspace-files'
 
 type ControlSnapshot = { paths: string[]; entries: Map<string, string> }
@@ -85,7 +86,7 @@ export async function takeAeroAutopilotSnapshot(
   const snapshot = await capture(
     [
       join(root, '.git'),
-      join(root, '.aerofortress', 'autopilot.toml'),
+      await aeroAutopilotPolicyPath(root),
       join(root, '.nya'),
       ...(options.includeWorktreeState === false ? [] : ['index', 'HEAD']).map((path) =>
         join(gitDirectory, path)

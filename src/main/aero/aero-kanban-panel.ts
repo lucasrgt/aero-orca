@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
+import { ensureAeroStoreWatch } from './data-store/aero-data-store-watch'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { readString, readStrings, readTables } from '../../shared/aero/aero-kanban-tables'
 import { isAeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
@@ -17,6 +18,7 @@ export async function readAeroKanbanPanel(
   }
   const requested = await authorize(given)
   const root = await authorize(await resolveAeroKanbanRoot(requested))
+  await ensureAeroStoreWatch(root)
   const { boards, skipped } = await createAeroKanbanStore(root).readAll()
   return {
     root,

@@ -12,7 +12,7 @@ import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
 import { readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 import { readAeroAutopilotRemote } from './aero-autopilot-delivery'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { takeAeroAutopilotSnapshot, assertAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
@@ -57,7 +57,7 @@ export async function prepareAeroAutopilotEvaluation(
     throw new Error('Evaluation refused changed private run data')
   }
   const snapshot = await takeAeroAutopilotSnapshot(source, [
-    store.boardPath(stem),
+    await store.boardPath(stem),
     join(directory, 'run.json'),
     userConfigPath(),
     join(homedir(), '.gitconfig')
@@ -132,7 +132,7 @@ export async function prepareAeroAutopilotEvaluation(
   if (!/^[1-9][0-9]*$/.test(number)) {
     throw new Error('The delivery has an invalid pull request URL')
   }
-  const current = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
+  const current = await readAeroAutopilotPolicyFile(source)
   const policy = parseAeroAutopilotPolicy(receipt.policy_text)
   if (
     !resuming &&

@@ -84,7 +84,12 @@ function viewTable(name: string, source: AeroTomlTable | undefined): AeroKanbanJ
   return view
 }
 
-/** An attachment's absolute path under the data directory, only while it stays inside it. */
+/** An attachment's absolute path under the data directory, only while it stays inside it.
+ *
+ * This is the one place a confidential store's real path leaves on purpose, exactly as in AeroFortress:
+ * the agent needs the absolute path to read an attachment, and the `kanban_board` result goes to it only.
+ * Every other report spells the store `.aerofortress` (see `fork/import-apply.md`).
+ */
 function attachmentLocation(dataDirectory: string, path: string): string | undefined {
   const target = resolve(dataDirectory, path)
   const outside = relative(dataDirectory, target)
