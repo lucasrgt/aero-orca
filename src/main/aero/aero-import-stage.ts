@@ -22,7 +22,13 @@ import {
   AERO_IMPORT_MAX_BYTES
 } from './aero-import-snapshot'
 
-const PERSONAL_FILES = ['workspaces.json', 'SOUL.md', 'ui-language.json', 'autopilot.json']
+const PERSONAL_FILES = [
+  'workspaces.json',
+  'SOUL.md',
+  'ui-language.json',
+  'autopilot.json',
+  'mcp-servers.json'
+]
 const SESSION_DIRECTORIES = ['sessions', 'sessions-archive', 'session-backups']
 const workspaceSchema = z.array(
   z.object({

@@ -21,10 +21,13 @@ into the profile the packaged Aero Orca opens. Run it locally with Aero Orca clo
     with a history entry noting the import. Orca looks a grant up by the workspace folder, so each grant is
     keyed by that folder, not the git top level. When several workspaces share a folder, a missing or `off`
     entry on any of them wins, else the lowest level does. Unknown ids and levels are skipped and listed.
+- **Plans the personal MCP servers** (roadmap 3.4, below) and leaves the plan in the profile as
+  `aero-mcp-plan.json`. Aero Orca adds them to its MCP servers list on its first open.
 - **Plans routines and specialists** (roadmap 3.3, below) and leaves the plan in the profile as
   `aero-definitions-plan.json`. Aero Orca turns it into records on its first open.
 - **Writes `aero-migration-apply-receipt.json`** into the profile: language, grants (applied and skipped with
-  reasons), the routines, loops and specialists found per repository (imported or skipped, with the reason),
+  reasons), the MCP servers (imported or skipped, names only), the routines, loops and specialists found per
+  repository (imported or skipped, with the reason),
   the rollback step, and what stays in AeroFortress.
 
 ## Routines and specialists
@@ -56,6 +59,37 @@ disabled, so **enable the automations you want in Orca** (Automations page). Che
 of each one first. Enabling an automation can run its most recent missed occurrence at once (Orca runs
 the latest occurrence it missed within its 720-minute grace window, upstream behaviour), so enable one
 when you want it to run, and not before.
+
+## Personal MCP servers
+
+`constellation/mcp-servers.json` (`{servers, overrides}`) is staged with the other personal files. `apply` plans it
+(`aero-mcp-plan.json`) and Aero Orca writes it on its first open, through Orca's own host list writer (the command line
+cannot load that writer), into `<profile>/mcp-servers/.orca/bot-tools.json`, the list Settings > MCP servers
+edits. The result is `aero-mcp-receipt.json` (added, already there, or failed, names only); a failure is retried on the
+next open, three attempts in all, a server the list already has under that name is left as it is, and the plan is
+removed once adopted, so a server you delete later is never brought back. Every agent Orca launches in a workspace where a server is on gets it (native chat and terminals, Claude and
+Codex alike); AeroFortress only injected them into its own sessions. Servers in `~/.claude.json` and `~/.codex` are
+not touched: they keep working beside this list, and a server of the same name there wins.
+
+| Aero                                    | Orca                                             | Notes                                                                                                                                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server `{name, command, args, env}`     | Command server with the same fields              | Skipped with the reason: a name Orca refuses (it must start with a letter or digit, at most 64 characters: letters, digits, `-` and `_`), a duplicate name, `knowledge` (Aero Orca has its own) and any definition Orca's schema rejects. |
+| `enabled: true`                         | On in every workspace, ones added later included |                                                                                                                                                                                                                                           |
+| `enabled: false`                        | Present, on in no workspace                      | Turn it on per workspace in Settings > MCP servers.                                                                                                                                                                                       |
+| `overrides[workspace][server]` on / off | The project's own on / off choice                | Per imported project. A project several Aero workspaces share is on only when all of them agree. An override for a workspace that is not an imported project, or naming no imported server, is skipped and listed.                        |
+
+The `env` values are copied as they are (it is your own machine's configuration; the plan and then the list file hold
+them, written owner-only). They are never printed: the receipt and the dry run list, per server, the executable's file name,
+the number of arguments, the environment variable names and where it is on, nothing else. Where values remain: the host list itself
+(owner-only), the plan until the first open, and the stage folder you made with `import stage` (its
+`source-profile/mcp-servers.json` is a verbatim copy; treat that folder as private, and delete it when done). The
+profile's own `source-profile/mcp-servers.json` keeps the environment names with every value replaced by
+`(not copied)`; arguments are kept as they are, so a token passed as an argument is in the plan and the list too.
+A stage made before this file was staged has none to import: the receipt says so, and staging again fixes it.
+
+Upstream turned MCP servers on after this fork's last sync, so the fork switches them on itself, see
+[local-updates.md](./local-updates.md#mcp-servers-switch). A chat already open picks the list up on its next turn;
+a terminal agent keeps the servers it started with.
 
 ## Stays in AeroFortress for now
 

@@ -114,6 +114,17 @@ modules need to build on Windows.
 Close Aero Orca, then rename `%LOCALAPPDATA%\Programs\aero-orca` to anything else and
 `aero-orca.prev` to `aero-orca`. Only one previous build is kept.
 
+## MCP servers switch
+
+Upstream shipped MCP servers (Settings > MCP servers, the host list every agent session reads) in #48972 and removed
+its `ORCA_MCP_SERVERS` switch; this fork predates that sync, where the feature is still off unless the variable is `1`.
+So every run of the fork (a packaged Aero Orca and `pnpm dev`) sets it itself at startup
+(`src/main/aero/aero-mcp-servers-switch.ts`, one call in `main-process-preflight.ts`). `ORCA_MCP_SERVERS=0` keeps
+it off, and upstream e2e runs are left alone. The variable is set in the app's own environment, so terminals and
+agents started from Aero Orca inherit `ORCA_MCP_SERVERS=1`: an upstream e2e or dev run started from such a terminal
+has MCP servers on too (set it to `0` there to avoid that). There is no change to the terminal environment. The
+upstream sync that brings #48972 makes the module dead: delete it and its call then.
+
 ## Upstream touch points
 
 Kept small so upstream syncs stay cheap; resolve conflicts by re-applying these:
@@ -128,3 +139,7 @@ Kept small so upstream syncs stay cheap; resolve conflicts by re-applying these:
 - `src/cli/runtime/profile/metadata.ts` and `src/main/codex/configuration/homes/codex-home-paths.ts`: the
   profile folder name comes from the Aero helpers instead of the literal `orca`.
 - `package.json`: `build:aero`, `aero:install`.
+- `src/main/startup/main-process-preflight.ts`: one call, `applyAeroMcpServersSwitch`, until the sync that carries
+  upstream #48972 (see [MCP servers switch](#mcp-servers-switch)).
+- `src/main/startup/main-window/main-window-core-services.ts`: one call, `startAeroMcpAdoption(runtime)`, next to the
+  routines and specialists adoption (it stays: it adopts the servers of an `import apply` profile).

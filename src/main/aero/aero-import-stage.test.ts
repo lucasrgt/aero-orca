@@ -44,6 +44,7 @@ it('stages a private separate profile and preserves data without enabling creden
   await writeFile(join(source, 'sessions', 'one.json'), '{"id":"one","workspace":"../../unsafe"}')
   await writeFile(join(source, 'github_token.json'), 'DO_NOT_COPY')
   await writeFile(join(source, 'autopilot.json'), '{"repos":{"../../unsafe":"pr"}}')
+  await writeFile(join(source, 'mcp-servers.json'), '{"servers":[],"overrides":{}}')
   await writeFile(join(project, '.aerofortress', 'README.md'), 'Project knowledge')
   const result = await stageAeroImport(source, parent)
   const receipt = JSON.parse(await readFile(result.receipt, 'utf8'))
@@ -63,6 +64,8 @@ it('stages a private separate profile and preserves data without enabling creden
   expect(await readFile(join(result.destination, 'source-profile', 'autopilot.json'), 'utf8')).toBe(
     '{"repos":{"../../unsafe":"pr"}}'
   )
+  // The personal MCP servers ride in the snapshot for `import apply`.
+  expect(await readdir(join(result.destination, 'source-profile'))).toContain('mcp-servers.json')
   expect(receipt.coverage).toContainEqual(
     expect.objectContaining({ name: 'github_token.json', disposition: 'unmapped', imported: false })
   )
