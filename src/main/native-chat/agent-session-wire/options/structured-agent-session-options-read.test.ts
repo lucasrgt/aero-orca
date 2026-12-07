@@ -8,6 +8,7 @@ import {
   forgetAeroClaudeAutoEffort
 } from '../../../aero/aero-claude-auto-effort'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../../../antigravity/antigravity-acp-launch-spec'
+import { OMP_ACP_DIALECT } from '../../../acp/acp-dialects/omp-dialect'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import { parseAgyModelListing } from '../../../antigravity/antigravity-model-listing'
 import { getAgentSessionOptionCatalog } from '../../../../shared/agent-session/options/agent-session-option-catalog'
@@ -160,4 +161,35 @@ it('names what Auto runs on while the saved Claude choice stays Auto', async () 
       effort.kind.choices.find((choice) => choice.value === 'auto')?.picked
   ).toBe('medium')
   forgetAeroClaudeAutoEffort('session-1')
+})
+
+it('narrows live steering from declared capability and never widens it', async () => {
+  const queueOnly = optionRefreshHost({
+    provider: 'antigravity',
+    options: {},
+    definition: acpStructuredAgentDefinition({ ...ANTIGRAVITY_LAUNCH_SPEC, dialect: {} })
+  })
+  queueOnly.live = { models: [], current: {}, steering: 'inject' }
+  expect((await queueOnly.read()).steering).toBe('queue')
+
+  // Antigravity steers with a concurrent session/prompt.
+  const agy = antigravityHost({})
+  agy.live = { models: [], current: {}, steering: 'inject' }
+  expect((await agy.read()).steering).toBe('inject')
+  agy.live = { models: [], current: {}, steering: 'queue' }
+  expect((await agy.read()).steering).toBe('queue')
+
+  const omp = optionRefreshHost({
+    provider: 'omp',
+    options: {},
+    definition: acpStructuredAgentDefinition({
+      ...ANTIGRAVITY_LAUNCH_SPEC,
+      agent: 'omp',
+      dialect: OMP_ACP_DIALECT
+    })
+  })
+  omp.live = { models: [], current: {}, steering: 'inject' }
+  expect((await omp.read()).steering).toBe('inject')
+  omp.live = { models: [], current: {}, steering: 'queue' }
+  expect((await omp.read()).steering).toBe('queue')
 })

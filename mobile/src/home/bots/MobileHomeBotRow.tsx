@@ -1,10 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { ChevronDown, ChevronRight, Folder } from 'lucide-react-native'
-import {
-  botProjectCollapseKey,
-  buildBotSidebarRows
-} from '../../../../src/shared/bots/bot-project-groups'
+import { Users } from 'lucide-react-native'
 import { botHomeWorktreeId } from '../../bots/host-bots-read'
 import { mobileBotRowLimitText } from '../../bots/mobile-bot-row-line'
 import { useMobileBotUsageLimitStop } from '../../bots/use-mobile-bot-usage-limit-stop'
@@ -12,16 +7,12 @@ import { useSharedNowSnapshot } from '../../hooks/use-now'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import { MobileBotFaceStack } from '../../bots/MobileBotFaceStack'
-import {
-  MobileBotRowAvatar,
-  MobileBotRowStatus,
-  MobileBotRowView
-} from '../../bots/MobileBotHomeRow'
-import { MobileBotFleetBadge, MobileBotNeedsYouCount } from '../../bots/MobileBotRowTitleMarks'
-import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { colors, feedback, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
-import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
+import { MobileBotFleetBadge } from '../../bots/MobileBotFleetBadge'
+import { MobileBotRowView } from '../../bots/MobileBotHomeRow'
+import { MobileBotNeedsYouCount, MobileBotRowAvatar, MobileBotRowStatus } from '../../bots/MobileBotRowBadges'
+import { intlLocaleFor } from '../../i18n/ui-intl-locale'
+import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-rows'
 
 const keepNow = (now: number): number => now
@@ -37,9 +28,11 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
   nameComputer?: boolean
   onOpen: (row: HomeBotRow) => void
 }) {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const intlLocale = intlLocaleFor(useMobileUiLocale())
   const { row } = props
-  const surface = props.grouped ? colors.bgPanel : undefined
+  const surface = props.grouped ? colors.sheetGroup : undefined
   // A kept row (no dot) isn't live, and a server's sessions aren't on its paired computer's feed.
   const live =
     row.kind === 'bot' && row.dot !== null && row.executionHost === LOCAL_EXECUTION_HOST_ID
@@ -54,13 +47,17 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
           stop,
           row.line,
           { dot: row.dot, chatSessionId: row.bot.chatSessionId },
-          now
+          now,
+          t,
+          intlLocale
         )
       : null
   return (
     <MobileBotRowView
       avatar={
-        row.kind === 'bot' ? (
+        row.kind === 'shared' ? (
+          <MobileBotRowAvatar avatar={row.avatar} dot={row.dot} surface={surface} />
+        ) : row.kind === 'bot' ? (
           <MobileBotRowAvatar
             avatar={mobileBotAvatarSource(row.bot)}
             dot={row.dot}
@@ -75,12 +72,10 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
         )
       }
       title={row.title}
-      titleBadge={
-        row.kind === 'bot' && row.bot.role ? <MobileBotFleetBadge role={row.bot.role} /> : null
-      }
       unread={row.unread}
       preview={
-        props.nameComputer
+        // A shared agent's row names no computer: it runs on its owner's.
+        props.nameComputer && row.kind !== 'shared'
           ? [row.hostLabel, limitText ?? row.preview].filter(Boolean).join(' · ')
           : (limitText ?? row.preview)
       }
@@ -89,6 +84,13 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       dimmed={row.offline === true || (row.kind === 'bot' && row.bot.paused)}
       divider={props.divider}
       onPress={() => props.onOpen(row)}
+      titleMark={
+        row.kind === 'shared' ? (
+          <Users size={14} color={colors.textSecondary} accessibilityLabel={row.preview} />
+        ) : row.kind === 'bot' && row.bot.role ? (
+          <MobileBotFleetBadge role={row.bot.role} />
+        ) : null
+      }
       titleTrailing={row.needsYou > 0 ? <MobileBotNeedsYouCount count={row.needsYou} /> : null}
     />
   )
@@ -102,7 +104,6 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   nameComputer?: ReadonlySet<string>
   onOpen: (row: HomeBotRow) => void
 }) {
-  useMobileColorScheme()
   return props.rows.map((row, index) => (
     <MobileHomeBotRow
       key={row.key}
@@ -115,137 +116,11 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   ))
 })
 
-/** Project-grouped Bots list for Mobile Home: global Admirals pinned on top, then collapsible projects. */
-export const MobileHomeBotProjectRows = memo(function MobileHomeBotProjectRows(props: {
-  rows: readonly HomeBotRow[]
-  collapsedProjects: ReadonlySet<string>
-  onToggleProject: (collapseKey: string) => void
-  onOpen: (row: HomeBotRow) => void
-}) {
-  useMobileColorScheme()
-  const t = useMobileTranslation()
-  const virtualRows = useMemo(
-    () =>
-      buildBotSidebarRows(
-        props.rows.map((row) =>
-          row.kind === 'bot'
-            ? { id: row.key, kind: 'bot' as const, bot: row.bot, row }
-            : { id: row.key, kind: 'group' as const, row }
-        ),
-        'project',
-        props.collapsedProjects
-      ).rows,
-    [props.rows, props.collapsedProjects]
-  )
-
-  return virtualRows.map((item, index) => {
-    if (item.kind === 'project-header') {
-      const Chevron = item.collapsed ? ChevronRight : ChevronDown
-      const title = item.label ?? t('bots.project.general', 'General')
-      return (
-        <Pressable
-          key={item.id}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !item.collapsed }}
-          onPress={() => props.onToggleProject(botProjectCollapseKey(item.projectKey))}
-          style={({ pressed }) => [
-            projectHeaderStyles.header,
-            index > 0 && projectHeaderStyles.headerGap,
-            item.afterGlobalAdmiral && projectHeaderStyles.afterGlobalAdmiral,
-            pressed && projectHeaderStyles.pressed
-          ]}
-        >
-          <Folder size={13} color={colors.textMuted} />
-          <Text numberOfLines={1} style={projectHeaderStyles.title}>
-            {title}
-          </Text>
-          <Chevron size={13} color={colors.textMuted} />
-          <Text style={projectHeaderStyles.count}>{item.count}</Text>
-        </Pressable>
-      )
-    }
-    const prev = virtualRows[index - 1]
-    const showDivider =
-      prev?.kind === 'entry' && !(item.fleetChild === 'first' || item.fleetChild === 'only')
-    const rowEl = (
-      <MobileHomeBotRow
-        key={item.id}
-        row={item.entry.row}
-        divider={showDivider}
-        onOpen={props.onOpen}
-      />
-    )
-    if (!item.fleetChild) {
-      return rowEl
-    }
-    return (
-      <View key={item.id} style={projectHeaderStyles.fleetChildWrap}>
-        <View
-          pointerEvents="none"
-          style={[
-            projectHeaderStyles.fleetChildRail,
-            (item.fleetChild === 'first' || item.fleetChild === 'only') &&
-              projectHeaderStyles.fleetChildRailStart,
-            (item.fleetChild === 'last' || item.fleetChild === 'only') &&
-              projectHeaderStyles.fleetChildRailEnd
-          ]}
-        />
-        {rowEl}
-      </View>
-    )
-  })
-})
-
-const projectHeaderStyles = themedStyleSheet(() => ({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderSubtle
-  },
-  headerGap: {
-    marginTop: spacing.sm
-  },
-  afterGlobalAdmiral: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle
-  },
-  title: {
-    flexShrink: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted
-  },
-  count: {
-    marginLeft: 'auto',
-    fontSize: 11,
-    color: colors.textMuted
-  },
-  fleetChildWrap: {
-    position: 'relative',
-    paddingLeft: 16
-  },
-  fleetChildRail: {
-    position: 'absolute',
-    left: 20,
-    top: 0,
-    bottom: 0,
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderSubtle
-  },
-  fleetChildRailStart: {
-    top: 4
-  },
-  fleetChildRailEnd: {
-    bottom: 10
-  },
-  pressed: { opacity: feedback.pressedOpacity }
-}))
+/** More than one computer's rows: stops at the second computer it meets. */
+export function spansComputers(rows: readonly HomeBotRow[]): boolean {
+  const first = rows[0]?.placeKey
+  return rows.some((row) => row.placeKey !== first)
+}
 
 /** The rows' computers, in the order their first rows come. */
 export function homeBotRowsByComputer(

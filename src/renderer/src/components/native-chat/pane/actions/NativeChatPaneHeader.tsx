@@ -11,9 +11,13 @@ import type { NativeChatTabSession } from '../../../tab-bar/session-actions/tab-
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
 import { NativeChatResumeInCliButton } from './NativeChatResumeInCliButton'
-import { useBotById, useBotForWorkspace } from '../../../bots/bot-workspace'
+import { useBotById, useBotForChatTab } from '../../../bots/bot-workspace'
 import { BotHomeBanner } from '../../../bots/home-chat/BotHomeBanner'
+import { botHomeOfSession, botSharePersonName } from '../../../../../../shared/bots/bot-home-of'
+import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { isHostedBotChatTab } from '../../../../../../shared/bots/bot-home-tab'
+import { hostlessChatsAreLocal } from '@/lib/workspace/ownership/recorded-workspace-owner'
 import { useBotHomeRuleApplies } from '@/lib/bot-host-status'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
@@ -47,8 +51,10 @@ export function NativeChatPaneHeader({
   const tab = useAppStore((state) =>
     state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)
   )
-  const workspaceBot = useBotForWorkspace(worktreeId, tab?.executionHostId)
-  const embeddedBot = useBotById(tab?.embeddedBotId ?? null, tab?.executionHostId)
+  const tabHostId = tab?.executionHostId
+  const workspaceBot = useBotForChatTab(worktreeId, tabHostId)
+  // Fork: a bot dragged into a split pane of another workspace carries its identity on the tab.
+  const embeddedBot = useBotById(tab?.embeddedBotId ?? null, tabHostId)
   const bot = workspaceBot ?? embeddedBot
   // A bot's chats stay native chats.
   const onBotPage = bot !== null
@@ -59,7 +65,7 @@ export function NativeChatPaneHeader({
       state.workspaceSessionReady &&
       current &&
       current.entityId === nativeChat.sessionId &&
-      isHostedBotChatTab(current, workspaceBot)
+      isHostedBotChatTab(current, workspaceBot, hostlessChatsAreLocal(state, worktreeId))
     )
   })
   const documentDark = useDocumentDarkTheme()
@@ -70,11 +76,24 @@ export function NativeChatPaneHeader({
     'components.agentSessionContinuation.handOffToAnotherAgent',
     'Hand off to agent'
   )
-  const homeBot =
-    embeddedBot ??
-    (hostedChat && homeRule && workspaceBot?.chatSessionId === nativeChat.sessionId
-      ? workspaceBot
-      : null)
+  // Whose Home this chat is: on a shared agent the Home slot is the viewer's own.
+  const homeBot = embeddedBot ?? bot
+  const homeOf = embeddedBot
+    ? (botHomeOfSession(embeddedBot, nativeChat.sessionId) ?? 'owner')
+    : hostedChat && homeRule && bot
+      ? botHomeOfSession(bot, nativeChat.sessionId)
+      : null
+  const sharedHost = useSharedBotHostOf(homeBot?.hostId ?? LOCAL_EXECUTION_HOST_ID)
+  const homeNote =
+    homeOf === null || !homeBot
+      ? undefined
+      : homeOf !== 'owner'
+        ? t('bots.chats.personHome', '{{name}}’s Home', {
+            name: botSharePersonName(homeBot, homeOf.accountId)
+          })
+        : sharedHost
+          ? t('bots.share.sharedBy', 'Shared by {{name}}', { name: sharedHost.ownerName })
+          : undefined
   return (
     <div
       className="pane-title-bar z-20"
@@ -83,7 +102,14 @@ export function NativeChatPaneHeader({
       data-pane-title-surface={light ? 'light' : 'dark'}
       style={HEADER_STYLE}
     >
-      {homeBot ? <BotHomeBanner bot={homeBot} navigateToBotHome={embeddedBot !== null} /> : null}
+      {homeOf !== null && homeBot ? (
+        <BotHomeBanner
+          bot={homeBot}
+          note={homeNote}
+          opensPage={sharedHost === null}
+          navigateToBotHome={embeddedBot !== null}
+        />
+      ) : null}
       <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
         {handOff && focused ? (
           <Tooltip>

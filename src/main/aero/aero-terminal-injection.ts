@@ -35,6 +35,7 @@ import {
   claudeRefusesMcpConfig,
   type TerminalMcpLaunch
 } from '../mcp-servers/terminal/terminal-mcp-delivery'
+import { withSpawnTerminalMcpServers as withHostListMcpServers } from '../mcp-servers/terminal/terminal-mcp-spawn-step'
 import { hasAeroAgentData } from './aero-agent-repo'
 import { prepareAeroAgentInjection, type PreparedAeroInjection } from './aero-agent-injection'
 import { codexRunsThroughBatchShim } from './aero-codex-batch-shim'
@@ -254,4 +255,29 @@ export async function withAeroTerminalInjection(
     input.env[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV] = rewritten
   }
   return command
+}
+
+/**
+ * The spawn assembly's MCP step (the host list's servers), then this fork's Aero injection on the
+ * resulting command: one call in the assembly keeps that upstream file at its line limit.
+ */
+export async function withSpawnTerminalMcpServers(
+  ...[spawn, launch]: Parameters<typeof withHostListMcpServers>
+): ReturnType<typeof withHostListMcpServers> {
+  const mcp = await withHostListMcpServers(spawn, launch)
+  mcp.command = await withAeroTerminalInjection({
+    command: mcp.command,
+    launchAgent: launch.launchAgent,
+    shell: launch.shell,
+    cwd: spawn.cwd,
+    env: launch.env,
+    worktreeId: spawn.args.worktreeId,
+    codexHome: spawn.selectedCodexHomePath,
+    isLocalFreshLaunch:
+      !launch.connectionId &&
+      spawn.codexRuntime !== 'wsl' &&
+      !spawn.preAdoptedStablePane &&
+      spawn.launchCommand !== undefined
+  })
+  return mcp
 }

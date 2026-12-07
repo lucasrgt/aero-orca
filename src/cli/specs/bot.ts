@@ -6,37 +6,24 @@ import {
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { BOT_IMPORT_COMMAND_SPECS } from './bot-import'
+import { BOT_CONFIG_FLAGS, BOT_MANAGE_COMMAND_SPECS, BOT_NOTES } from './bot-manage'
 import { SLACK_MARKDOWN, SLACK_MENTION, TEXT_FILE } from './slack'
-
-const BOT_NOTES = ['A bot lives on the computer that runs the command, in ~/.orca/bots/<name>.']
-const BOT_CONFIG_FLAGS = [
-  'name',
-  'project',
-  'role',
-  'territory',
-  'agent',
-  'model',
-  'effort',
-  'permission-mode',
-  'avatar',
-  'avatar-color',
-  'soul',
-  'soul-file'
-] as const
 
 export const BOT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'create'],
     summary: 'Create a new bot on this computer (or --environment), or propose one with --offer',
     usage:
-      'orca bot create [--name <name>] [--project <name>] [--role admiral|captain] [--territory <scope>] [--agent <agent>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--purpose <one sentence>] [--soul <markdown> | --soul-file <path>] [--template <id>] [--watches <text>] [--does <text>] [--reports <text>] [--avatar <emoji|mascot>] [--avatar-color <color>] [--worktree <selector>]... [--no-kickoff] [--offer] [--json]',
+      'orca bot create [--name <name>] [--project <name>] [--role admiral|captain] [--territory <scope>] [--agent <agent>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--purpose <one sentence>] [--soul <markdown> | --soul-file <path>] [--template <id>] [--watches <text>] [--does <text>] [--reports <text>] [--avatar <emoji|mascot>] [--avatar-color <color>] [--worktree <selector>]... [--no-kickoff] [--offer [--on <saved Orca server>]] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       ...BOT_CONFIG_FLAGS,
       'no-kickoff',
       'offer',
+      'on',
       'purpose',
       'template',
+      'agent',
       'watches',
       'does',
       'reports',
@@ -48,73 +35,21 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Without --offer, creates the bot immediately on this host (or on a paired server / Local Sandbox with --environment <name>). Use `orca bot agents` to check installed agents first.',
       'With --offer (from a bot’s chat), proposes the bot as a card for the owner to accept before anything is created.',
       '--soul / --soul-file writes the full SOUL.md directly; otherwise --purpose seeds the first line of SOUL.md. --template takes a built-in template id (pr-review, release, support…).',
-      "--worktree takes id:<id> or name:<workspace name>, as `orca worktree ps` shows them; the new bot's first turn takes each over. Repeat it for several."
+      "--worktree takes id:<id> or name:<workspace name>, as `orca worktree ps` shows them; the new bot's first turn takes each over. Repeat it for several.",
+      '--on names the saved Orca server where the bot would live. Omit it to propose a bot on this chat’s computer. --environment still selects the runtime receiving the command. A remote offer requires remote creation support to accept and cannot include --worktree.',
+      '--agent: the agent the new bot runs on (claude, codex…; a wrong id lists them all). Your owner sees it on the card and can change it. Default: the agent you run on.'
     ]
   },
-  {
-    path: ['bot', 'show'],
-    summary: 'Show a bot’s configuration, tools (MCP servers), SOUL.md and MEMORY.md',
-    usage: 'orca bot show <bot> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
-    positionalArgs: ['bot'],
-    notes: BOT_NOTES
-  },
-  {
-    path: ['bot', 'update'],
-    summary:
-      'Update a bot’s name, project, role, territory, agent, model, permissions, avatar, pause or SOUL.md',
-    usage:
-      'orca bot update <bot> [--name <name>] [--project <name> | --clear-project] [--role admiral|captain | --clear-role] [--territory <scope> | --clear-territory] [--skill-project <repoId>]... [--clear-skill-projects] [--agent <agent>] [--model <model> | --clear-model] [--effort <level>] [--permission-mode <mode>] [--avatar <emoji|mascot>] [--avatar-color <color>] [--pause | --resume] [--soul <markdown> | --soul-file <path>] [--tidy-up on|off] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'bot',
-      ...BOT_CONFIG_FLAGS,
-      'skill-project',
-      'clear-skill-projects',
-      'clear-project',
-      'clear-role',
-      'clear-territory',
-      'clear-model',
-      'pause',
-      'resume',
-      'tidy-up'
-    ],
-    repeatableFlags: ['skill-project'],
-    positionalArgs: ['bot'],
-    notes: BOT_NOTES
-  },
-  {
-    path: ['bot', 'delete'],
-    destructive: true,
-    summary: 'Delete a bot (pass --yes; add --delete-folder to also remove its home folder)',
-    usage: 'orca bot delete <bot> --yes [--delete-folder] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'yes', 'delete-folder'],
-    positionalArgs: ['bot'],
-    notes: BOT_NOTES
-  },
-  {
-    path: ['bot', 'agents'],
-    summary: 'List chat agents available for bots on this host (or --environment)',
-    usage: 'orca bot agents [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
-    notes: BOT_NOTES
-  },
-  {
-    path: ['bot', 'send'],
-    summary: 'Send a message directly to a bot’s Home Chat (or a specific --chat session)',
-    usage: 'orca bot send <bot> (--message <text> | --message-file <path>) [--chat <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'message', 'message-file', 'chat'],
-    positionalArgs: ['bot'],
-    notes: BOT_NOTES
-  },
+  ...BOT_MANAGE_COMMAND_SPECS,
   {
     path: ['bot', 'list'],
-    summary: 'List the bots on this computer, what each is for, and the address that reaches it',
+    summary: 'List the bots you can reach, what each is for, and the address that reaches it',
     usage: 'orca bot list [--json]',
     allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       ...BOT_NOTES,
-      "What each is for is the first paragraph of its SOUL.md. `orca orchestration send --to bot:<name>` mails that bot's Chat."
+      "What each is for is the first paragraph of its SOUL.md. `orca orchestration send --to bot:<name>` mails that bot's Chat.",
+      "It also lists paired servers' bots (`--on <server>`) and, on a paired server, its connected paired computers with the bots each lets this Orca ask (`--on-client <computer>`)."
     ]
   },
   {
@@ -129,6 +64,19 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Earlier Home Chats, closed when a new one started, take no mail and are hidden; --all shows them too.',
       '`orca orchestration send --to bot:<name> --chat <id> --type question|handoff` mails that chat instead of the Home Chat, and its answer comes back to you the same way. Your own other chats take mail too, --chat new starts a new one titled from --subject, and with no --chat it lands in the Home Chat; only the chat you send from is refused.'
     ]
+  },
+  {
+    path: ['bot', 'chats', 'open'],
+    summary: "Open one of a bot's chats in its tab bar, by the id `orca bot chats` prints",
+    usage: 'orca bot chats open <chat-id> [--bot <name>] [--focus] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'chat', 'focus'],
+    positionalArgs: ['chat'],
+    notes: [
+      ...BOT_NOTES,
+      "Gives the chat its tab in the bot's home again, for a chat that is still running but not shown (an Orca restart can drop its tab). --focus also makes it the active tab in the host's Orca window.",
+      'The id may carry its chat: prefix. Closed chats (orca bot chats --all) are not reopened.'
+    ],
+    examples: ['orca bot chats open chat:orca_session_id:2f9e... --bot ranger --focus']
   },
   {
     path: ['bot', 'new-chat'],
@@ -166,7 +114,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'reply'],
     summary: 'Answer, as this bot, in the issue, pull request or thread that woke this run',
     usage:
-      'orca bot reply [--text <text> | --text-file <path|->] [--note <path:line:text>]... [--file <path>]... [--choice <label>]... [--react <emoji>] [--json]\n       orca bot reply --leave-thread [--json]',
+      'orca bot reply [--text <text> | --text-file <path|->] [--note <path:line:text>]... [--file <path>]... [--choice <label>]... [--react <emoji>] [--json]\n       orca bot reply --card-file <path|-> [--json]\n       orca bot reply --leave-thread [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'text',
@@ -174,17 +122,19 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'note',
       'file',
       'choice',
+      'card-file',
       'react',
       'leave-thread'
     ],
     booleanFlags: ['leave-thread'],
     repeatableFlags: ['note', 'file', 'choice'],
     notes: [
-      'For a progress note, a question, line notes or an emoji before your final message, which Orca posts there for you. Anywhere else, use `gh`, `orca linear` or `orca slack`.',
+      'For a progress note, a question or line notes before your final message, which Orca posts there for you. Anywhere else, use `gh`, `orca linear` or `orca slack`.',
       'On a pull request, each --note posts as an inline review note (up to 30) with --text as the review, and your final message is then not posted; elsewhere notes follow the text as path:line lines.',
       `--file attaches a file (up to ${CONNECTOR_REPLY_MAX_FILES} files, each up to what Slack takes) in the Slack thread that woke you. Repeat it to send several, and put their words in the same call's --text: they post together as one message. GitHub and Linear take no files: link to it instead.`,
       `--choice puts a button under your --text in the Slack thread that woke you (up to ${CONNECTOR_REPLY_MAX_CHOICES}, each up to ${CONNECTOR_REPLY_CHOICE_MAX_CHARS} characters). Repeat it for each option. When someone who can ask you presses one, it comes back to you as their next message in the thread, with the label as its text; the first press is the answer and the buttons close. GitHub and Linear take no buttons.`,
-      '--react puts an emoji (👀 ✅, or :shortcode:) on the message that woke you.',
+      '--card-file <path|-> posts a JSON card (fields, table, charts, image, links) alone in the Slack thread that woke you; - reads stdin. GitHub and Linear take no cards: reply with --text.',
+      'In a Slack thread, Orca manages the reactions on the message that woke you, so never add 👀 or ✅ yourself. Use `--react` only when a reaction such as 👍 is your whole response, and then make your final message only NO_REPLY.',
       '--leave-thread stops Orca waking you in the Slack thread that woke you, until someone @mentions you there. Only you and only that thread; Orca posts the confirmation. Use it alone, when the person asking wants you to leave.',
       TEXT_FILE,
       `In Slack: ${SLACK_MENTION} ${SLACK_MARKDOWN}`
@@ -200,7 +150,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       "Run it from a bot's chat. GitHub and Linear act as the bot's owner (gh, orca linear); Slack is the bot itself (orca slack). A service that isn't signed in prints the one line to tell its owner.",
       "Lists each workspace the bot is in (and each Linear workspace's teams) as refs for automations.",
-      '--offer shows the owner a Connect card in this chat; --workspace names a workspace or org they asked for that is not listed. Already connected: it says so and shows no card. Signed out of Orca: a connector the bot has, or webhook, shows a Sign in line instead.'
+      '--offer shows the owner a Connect card in this chat; when the turn answers a Slack, Linear or GitHub thread, the answer says what to tell the owner there (on Slack, a line that gets an Open in Orca link). --workspace names a workspace or org they asked for that is not listed. Already connected: it says so and shows no card. Signed out of Orca: a connector the bot has, or webhook, shows a Sign in line instead.'
     ]
   },
   ...BOT_IMPORT_COMMAND_SPECS,
@@ -278,6 +228,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'every-day',
       'focus'
     ],
+    booleanFlags: ['on', 'off', 'weekdays-only', 'every-day'],
     // Global --focus is a boolean; here it takes text, so `--focus "a b"` and `--focus ""` work.
     valueFlags: ['focus'],
     notes: [

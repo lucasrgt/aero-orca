@@ -7,6 +7,7 @@ import {
   KanbanSquare,
   MessagesSquare,
   Plug,
+  Users,
   Workflow
 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
@@ -23,7 +24,8 @@ export function getDefaultRightSidebarActivityItems({
   showsHomeTab = isBot,
   needsYou = 0,
   connectorsNeedingOwner = 0,
-  aeroBoardBadge = {}
+  aeroBoardBadge = {},
+  showsPeopleTab = false
 }: {
   t: Translate
   explorerShortcut: string
@@ -35,6 +37,8 @@ export function getDefaultRightSidebarActivityItems({
   needsYou?: number
   connectorsNeedingOwner?: number
   aeroBoardBadge?: Pick<ActivityBarItem, 'count' | 'countLabel'>
+  /** The owner's window on the host of a shared-capable agent: who has access, and their workspaces. */
+  showsPeopleTab?: boolean
 }): ActivityBarItem[] {
   return [
     {
@@ -89,6 +93,18 @@ export function getDefaultRightSidebarActivityItems({
       botPageOnly: true,
       labeledTab: isBot
     },
+    ...(showsPeopleTab
+      ? [
+          {
+            id: 'bot-people' as const,
+            icon: Users,
+            title: t('bots.people.tab', 'People'),
+            shortcut: '',
+            botPageOnly: true,
+            labeledTab: isBot
+          }
+        ]
+      : []),
     {
       id: 'vault',
       icon: AgentSessionHistoryIcon,

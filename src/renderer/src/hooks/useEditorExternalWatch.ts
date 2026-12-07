@@ -17,15 +17,14 @@ import { buildEditorExternalWatchEventHandler } from '../components/editor/exter
 import { verifyLatchedEditorMoveDestinations } from '../components/editor/external-changes/watching/editor-external-watch-disk-verification'
 import {
   acquireWatchRoot,
-  isWatchRootFailed,
+  refreshDeferredWatchRoot,
   releaseAllWatchRoots,
   releaseWatchRoot,
+  watchRootStatus,
   type HeldWatchRoots
 } from '../components/editor/external-changes/watching/editor-external-watch-local-roots'
-import {
-  selectLocalTabFoldersKey,
-  SymlinkedTabFolderWatches
-} from '../components/editor/external-changes/watching/editor-external-watch-symlink-folders'
+import { SymlinkedTabFolderWatches } from '../components/editor/external-changes/watching/editor-external-watch-symlink-folders'
+import { selectLocalTabFoldersKey } from '../components/editor/external-changes/watching/editor-external-watch-tab-folders-key'
 
 type FsChangedHandler = (
   payload: FsChangedPayload,
@@ -104,8 +103,13 @@ export function useEditorExternalWatch(): void {
         // Provider disappearance must report watch failure without uncaught renderer rejection.
         warnExternalWatchFailure(target, err)
       })
+      // Why: this request may be a retry of a root a symlinked tab folder shares; its outcome can free an outer watch.
+      void installed.then(() =>
+        symlinkedFolders.noteSettled(target.worktreePath, heldWatchRootsRef.current)
+      )
+      // Fork: a source-control consumer (the Aero board panel) refreshes once its root is watched.
       void installed.then(() => {
-        if (!isWatchRootFailed(heldWatchRootsRef.current, target)) {
+        if (watchRootStatus(heldWatchRootsRef.current, target) !== 'failed') {
           notifySourceControlWatchReady(target)
         }
       })
@@ -126,7 +130,7 @@ export function useEditorExternalWatch(): void {
     }
     // Why: final unmount cleanup owns teardown so target changes remain differential.
     // Why: the selector keeps the snapshot identity until a target or unwatched key changes.
-  }, [snapshot])
+  }, [snapshot, symlinkedFolders])
 
   // Why: runs after the target diff so targetsRef holds the targets these folders belong to.
   useEffect(() => {
@@ -149,17 +153,29 @@ export function useEditorExternalWatch(): void {
         ),
         // Why: a watched tab folder reports under its own path; its workspaces reconcile the events.
         ...(runtimeEnvironmentId === null
-          ? symlinkedFolders.targetsFor(worktreePath, connectionId)
+          ? symlinkedFolders.targetsFor(worktreePath, connectionId, heldWatchRoots)
           : [])
       ]
     )
-    const unsubscribe = window.api.fs.onFsChanged((payload) => handleFsChanged(payload, null))
+    const unsubscribe = window.api.fs.onFsChanged((payload) => {
+      if (payload.resync && !payload.watchStillDown && !payload.connectionId) {
+        // Why every local resync: main sends one after a deferred install lands, whoever holds that root.
+        void refreshDeferredWatchRoot(
+          heldWatchRoots,
+          { worktreePath: payload.worktreePath, connectionId: undefined },
+          (error) => console.warn('[filesystem-watch] failed to rewatch deferred root', error)
+        )?.then(() => symlinkedFolders.noteSettled(payload.worktreePath, heldWatchRoots))
+      }
+      handleFsChanged(payload, null)
+    })
     fsChangedHandlerRef.current = handleFsChanged
+    symlinkedFolders.routeHandOversTo((payload) => handleFsChanged(payload, null))
 
     return () => {
       unsubscribe()
       dispose()
       fsChangedHandlerRef.current = null
+      symlinkedFolders.routeHandOversTo(undefined)
       for (const remoteUnsubscribe of remoteWatchUnsubs.values()) {
         remoteUnsubscribe()
       }

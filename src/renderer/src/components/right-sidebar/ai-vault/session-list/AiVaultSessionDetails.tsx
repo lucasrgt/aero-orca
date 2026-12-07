@@ -41,19 +41,15 @@ import { useAiVaultSessionAccount } from '../accounts/ai-vault-session-account'
 import { SessionAccountSection } from '../accounts/AiVaultSessionAccount'
 import { SessionReceiptSection } from './AiVaultSessionReceiptSection'
 import { ResumeInNewChatButton } from './AiVaultResumeInNewChatButton'
+import { WorktreeMetadataLines } from './AiVaultSessionWorktreeLines'
 import './ai-vault-session-worktree'
 import {
   aiVaultResumeInSessionWorkspaceLabel,
   aiVaultSessionWorkspaceHeading,
   isAiVaultFolderWorkspaceId,
-  aiVaultWorktreeStatusLabel,
-  shouldShowAiVaultWorktreeStatusBadge,
   shouldShowAiVaultSessionWorktreeLine
 } from './ai-vault-session-worktree-affordances'
-import {
-  aiVaultWorktreeCompactPath,
-  type AiVaultSessionWorktreeInfo
-} from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
+import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 
 export function SessionInlineDetails({
   id,
@@ -93,9 +89,14 @@ export function SessionInlineDetails({
   const referenceSession = isAntigravityReferenceSession(session)
   const hasResumableContent = isAiVaultSessionResumableContent(session)
   const showResumeInWorktree = hasResumableContent && Boolean(resumeActions.worktree.worktreeId)
+  // Native resume ignores the target and opens the chat in its owning workspace.
   const showResumeInNewTab =
     hasResumableContent &&
-    (!resumeActions.worktree.worktreeId || Boolean(resumeActions.newTab.worktreeId))
+    (!resumeActions.worktree.worktreeId ||
+      (!session.structuredSession && Boolean(resumeActions.newTab.worktreeId)))
+  // Native activation ignores terminal target eligibility, so either resumable target is enough.
+  const resumeInWorktreeDisabled =
+    resumeActions.worktree.disabled && (!session.structuredSession || resumeActions.newTab.disabled)
   const promptPreview = sessionPromptPreview(session)
   const detailTurns = sessionDetailConversationTurns(session, 3)
   const accountLabel = useAiVaultSessionAccount(session)
@@ -138,7 +139,7 @@ export function SessionInlineDetails({
               type="button"
               variant={chatFirst ? 'secondary' : 'default'}
               size="xs"
-              disabled={resumeActions.worktree.disabled}
+              disabled={resumeInWorktreeDisabled}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
@@ -325,67 +326,6 @@ function ConversationTurnCard({
         {text}
       </p>
     </div>
-  )
-}
-
-function WorktreeMetadataLines({
-  worktreeInfo,
-  vaultScope
-}: {
-  worktreeInfo: AiVaultSessionWorktreeInfo
-  vaultScope: AiVaultScope
-}): React.JSX.Element {
-  const t = useTranslate()
-  const compactPath = aiVaultWorktreeCompactPath(worktreeInfo.path)
-  const pathLine =
-    compactPath && compactPath !== worktreeInfo.label ? compactPath : worktreeInfo.path
-  const showPathLine = Boolean(pathLine) && pathLine !== worktreeInfo.label
-
-  return (
-    <div className="grid min-w-0 gap-1 text-[11px] leading-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        {shouldShowAiVaultWorktreeStatusBadge(worktreeInfo.status, {
-          vaultScope
-        }) ? (
-          <>
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-              {aiVaultWorktreeStatusLabel(worktreeInfo.status, worktreeInfo.worktreeId, t)}
-            </span>
-            <span
-              aria-hidden="true"
-              className="inline-block h-2.5 w-px shrink-0 bg-border/80 align-middle"
-            />
-          </>
-        ) : null}
-        <span className="min-w-0 text-[12px] font-medium leading-4 text-foreground">
-          {worktreeInfo.label}
-        </span>
-      </div>
-      {showPathLine ? (
-        <WorktreePathHint compactPath={pathLine} fullPath={worktreeInfo.path} />
-      ) : null}
-    </div>
-  )
-}
-
-function WorktreePathHint({
-  compactPath,
-  fullPath
-}: {
-  compactPath: string
-  fullPath: string
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="min-w-0 truncate font-mono text-[11px] leading-4 text-muted-foreground">
-          {compactPath}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} className="max-w-sm break-all font-mono text-xs">
-        {fullPath}
-      </TooltipContent>
-    </Tooltip>
   )
 }
 

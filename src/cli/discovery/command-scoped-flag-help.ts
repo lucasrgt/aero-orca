@@ -1,4 +1,5 @@
 import { COMPUTER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/computer/computer-wait-timeout'
+import { BOT_COMMAND_FLAG_HELP } from './command-scoped-flag-help-bot'
 
 // File focus differs from terminal create's shared --focus help.
 const FILE_OPEN_FOCUS_HELP =
@@ -13,66 +14,15 @@ const SKILLS_FORCE_FLAG_HELP =
   '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
 
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
-  'bot create': {
-    project: '--project <name>       Group this bot under a project name in the sidebar',
-    role: '--role <role>          Fleet role: admiral (project/fleet orchestrator) or captain (territory owner)',
-    territory: '--territory <scope>    Territory scope/paths owned by a captain bot',
-    agent: '--agent <id>           Agent backend (run `orca bot agents` to list available ones)',
-    model: '--model <id>           Default model id for the bot’s chats',
-    effort:
-      '--effort <level>       Reasoning effort option for the bot’s chats (e.g. low, medium, high)',
-    'permission-mode':
-      '--permission-mode <m>  Permission mode (default, acceptEdits, bypassPermissions, plan, full-access)',
-    soul: '--soul <markdown>      Full SOUL.md contents for the bot',
-    'soul-file': '--soul-file <path>     Read SOUL.md contents from a local file',
-    'no-kickoff': '--no-kickoff           Skip the automatic first-run greeting turn',
-    offer:
-      '--offer                Propose the bot as an acceptance card instead of creating it directly'
-  },
-  'bot show': {
-    bot: '--bot <name|id>        Bot name or id (also accepted positionally)'
-  },
-  'bot update': {
-    bot: '--bot <name|id>        Bot name or id (also accepted positionally)',
-    project: '--project <name>       Assign this bot to a project group in the sidebar',
-    'clear-project': '--clear-project        Remove this bot from its project group',
-    role: '--role <role>          Set fleet role (admiral or captain)',
-    'clear-role': '--clear-role           Clear fleet role (revert to standard bot)',
-    territory: '--territory <scope>    Set territory scope/paths for a captain bot',
-    'clear-territory': '--clear-territory      Clear territory scope',
-    'skill-project':
-      '--skill-project <id>   Link a registered repo ID so the bot loads its project skills (repeatable)',
-    'clear-skill-projects': '--clear-skill-projects Unlink all project skills from this bot',
-    agent: '--agent <id>           Switch the bot’s agent backend',
-    model: '--model <id>           Set the default model id for the bot’s chats',
-    effort:
-      '--effort <level>       Set reasoning effort option for the bot’s chats (e.g. low, medium, high)',
-    'clear-model': '--clear-model          Reset launch model/options back to native chat defaults',
-    'permission-mode': '--permission-mode <m>  Set permission mode',
-    pause: '--pause                Pause the bot',
-    resume: '--resume               Resume a paused bot',
-    soul: '--soul <markdown>      Replace SOUL.md contents',
-    'soul-file': '--soul-file <path>     Replace SOUL.md from a local file',
-    'tidy-up': '--tidy-up <on|off>     Enable or disable periodic tidy-up'
-  },
-  'bot delete': {
-    bot: '--bot <name|id>        Bot name or id (also accepted positionally)',
-    yes: '--yes                  Confirm deleting the bot',
-    'delete-folder': '--delete-folder        Also delete the bot’s home folder on disk'
-  },
-  'bot send': {
-    bot: '--bot <name|id>        Bot name or id (also accepted positionally)',
-    message: '--message <text>       Message text to send to the bot',
-    'message-file': '--message-file <path>  Read message text from a local file',
-    chat: '--chat <id>            Target a specific chat session id instead of the Home Chat'
-  },
+  ...BOT_COMMAND_FLAG_HELP,
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'
   },
   'bot item set': {
     title: BOT_ITEM_TITLE_HELP,
-    comment: '--comment <text>       Add a comment with this change'
+    comment: '--comment <text>       Add a comment with this change',
+    'expected-version': '--expected-version <n> Only write if the item is still at this version'
   },
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
@@ -84,6 +34,17 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'agent read': {
     id: AGENT_ID_FLAG_HELP,
     limit: '--limit <n>            Newest entries to return (default 20, at most 100)'
+  },
+  'agent send': {
+    id: AGENT_ID_FLAG_HELP,
+    text: '--text <text>          The message to send',
+    now: '--now                  Steer the running turn instead of queueing behind it',
+    'retry-request':
+      '--retry-request <id>   Replay the send with this request ID; never sends twice'
+  },
+  'agent wait': {
+    'request-id': '--request-id <id>      The request ID `orca agent send` printed',
+    timeout: '--timeout <seconds>    How long to wait (default 60, at most 600)'
   },
   'extension reload': {
     'extension-id':
@@ -177,12 +138,53 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'skills update': {
     force: SKILLS_FORCE_FLAG_HELP
   },
+  'terminal wait': {
+    for: '--for exit|tui-idle    Wait condition to satisfy'
+  },
+  'automations watch-pr': {
+    for: '--for <length>         Deadline this long from now, like 45m, 2h or 1h30m, up to a year (default 2h; not with --by)'
+  },
   'orchestration check': {
     format: '--format               Also render the returned rows as local text'
+  },
+  'orchestration send': {
+    to: '--to <address>         Recipient: run:<id>, dispatch:<id>, bot:<name>, @group, term_..., or orca_session_id:... (workers default to coordinator)',
+    chat: '--chat <id|new>        With --to bot:<name>, land in that chat, or new to start one, which needs --type handoff or --type question (default: Home Chat)',
+    item: '--item <n>             With --to bot:<name>, target the chat owning item <n>; with a finished dispatch, start a follow-up for it',
+    for: '--for <message_id>     With --to dispatch:<id>, link the worker to a question you are directing it to answer',
+    file: '--file <path>          With --to bot:<name> --item <n>, send this file too (repeatable; not with --type status)',
+    on: '--on <server>          Mail a terminal or chat agent on a paired Orca server (do not use --environment)',
+    'on-client': '--on-client <computer> Mail a bot on a paired computer',
+    run: '--run <run_id>         Run ID when not inferred from caller or recipient',
+    subject: '--subject <text>       Message subject (required)',
+    body: '--body <text>          Message body text',
+    'body-file':
+      '--body-file <path|->   Read message body from a file or stdin (avoids shell quoting)',
+    type: '--type <type>          status (default), dispatch, worker_done, merge_ready, escalation, handoff, decision_gate, or question',
+    priority: '--priority <level>     Message priority: normal, high, or urgent',
+    delivery:
+      '--delivery <queue|immediate> Default: queue; immediate refuses busy, held, or settled local workers',
+    'thread-id': '--thread-id <id>       Thread or parent message ID',
+    payload:
+      '--payload <json>       Raw structured payload JSON (prefer --task-id/--dispatch-id/--outcome)',
+    'dispatch-capability': '--dispatch-capability <token> Dispatch capability token (legacy hosts)',
+    outcome: '--outcome <result>     Required with --type worker_done: succeeded or failed'
+  },
+  'orchestration dispatch-show': {
+    from: '--from <handle>        Coordinator handle the --preamble preview names (defaults to this chat or terminal)'
+  },
+  'orchestration worker-start': {
+    for: '--for <message_id>     Link the worker to a question you are starting it to answer',
+    'retry-of':
+      '--retry-of <dispatch_id> Retry a failed Dispatch in its workspace unless --worktree or --terminal is set'
   },
   'orchestration run-show': {
     removed: '--removed              List the Tasks, Dispatches and workers removed from this Run',
     cursor: '--cursor <cursor>      Cursor printed by the previous page of removed work'
+  },
+  'worktree rm': {
+    force:
+      '--force                Remove anyway: discards uncommitted and untracked files and unpushed submodule work, deletes a folder Git no longer tracks, and skips proof that terminals and agent sessions stopped; does not force branch deletion'
   },
   'worktree set': {
     unread: '--unread               Mark the workspace unread in the sidebar',
@@ -234,6 +236,28 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   download: {
     selector: '--selector <ref>       Element ref or CSS selector of the download link',
     path: '--path <path>          File path to save the download to'
+  },
+  highlight: {
+    selector: '--selector <ref|css>   Element ref or CSS selector to highlight'
+  },
+  'mouse click': {
+    x: '--x <n>                Viewport CSS pixel x coordinate (matches getBoundingClientRect())',
+    y: '--y <n>                Viewport CSS pixel y coordinate (matches getBoundingClientRect())',
+    button: '--button <btn>         Mouse button: left (default), right, or middle'
+  },
+  'mouse move': {
+    x: '--x <n>                Viewport CSS pixel x coordinate (matches getBoundingClientRect())',
+    y: '--y <n>                Viewport CSS pixel y coordinate (matches getBoundingClientRect())'
+  },
+  'mouse down': {
+    x: '--x <n>                Optional viewport CSS pixel x coordinate (requires --y)',
+    y: '--y <n>                Optional viewport CSS pixel y coordinate (requires --x)',
+    button: '--button <btn>         Mouse button: left (default), right, middle, back, or forward'
+  },
+  'mouse up': {
+    x: '--x <n>                Optional viewport CSS pixel x coordinate (requires --y)',
+    y: '--y <n>                Optional viewport CSS pixel y coordinate (requires --x)',
+    button: '--button <btn>         Mouse button: left (default), right, middle, back, or forward'
   }
 }
 
