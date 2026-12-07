@@ -10,9 +10,14 @@ export type AeroKanbanPanelCard = {
   priority: string
   fingerprint?: string
   autopilotRun?: AeroAutopilotRunState
+  /** AeroFortress's suggested card: it waits for Accept or Dismiss before any triage or run. */
+  suggested?: boolean
+  suggestion?: { reason: string; source: string }
   outcome?: {
     summary: string
     pr: string
+    status?: string
+    branch?: string
     fullyProven: boolean
     verifiedSha: string
     evaluation?: { action: string; comment?: string }
@@ -33,6 +38,8 @@ export type AeroKanbanPanelCard = {
     edited: boolean
     /** The technical decisions the triage made itself; a run follows them. */
     assumptions: string[]
+    /** AeroFortress's translation of the assumptions, in the language `lang` names. */
+    assumptionsTr?: { lang: string; items: string[] }
     acceptance: { given: string; when: string; then: string }[]
   }
   attachments?: { name: string; path: string; kind: string; note: string }[]

@@ -15,10 +15,10 @@ const reset = z.number().finite().positive()
 
 export const AeroDecisionEntry = z.strictObject({
   id: z.uuid(),
-  kind: z.enum(['delivery', 'question', 'credit']),
+  kind: z.enum(['delivery', 'question', 'credit', 'suggestion']),
   /** The project key, or AERO_GLOBAL_DECISION_REPO for a credit decision. */
   repo: note,
-  /** board/card/run for a delivery, board/card#question for an answer, credit/<day> otherwise. */
+  /** board/card/run (or board/card/external) for a delivery, board/card#question for an answer, board/card for a suggestion, credit/<day> otherwise. */
   ref: z.string().min(1).max(AERO_DECISION_NOTE_MAX),
   /** What the owner decided on, so the log reads without the board. */
   label: note.optional(),
@@ -57,6 +57,22 @@ export const AeroDecisionInput = z.discriminatedUnion('kind', [
     comment
   }),
   z.strictObject({
+    kind: z.literal('external_delivery'),
+    board: name,
+    card: name,
+    /** The PR the owner saw; a card delivered again since is refused. */
+    pr: z.string().min(1).max(2048),
+    action: z.enum(['request_changes', 'discard']),
+    comment
+  }),
+  z.strictObject({
+    kind: z.literal('suggestion'),
+    board: name,
+    card: name,
+    action: z.enum(['accept', 'dismiss']),
+    comment
+  }),
+  z.strictObject({
     kind: z.literal('credit'),
     reset,
     day: localDay,
@@ -71,6 +87,23 @@ export type AeroDecisionInput = z.input<typeof AeroDecisionInput>
 export type AeroPendingDecision =
   | {
       kind: 'delivery'
+      key: string
+      repo: string
+      board: string
+      boardName: string
+      card: AeroKanbanPanelCard
+    }
+  | {
+      /** A PR AeroFortress delivered: there is no Orca run, so it can be returned or discarded only. */
+      kind: 'external_delivery'
+      key: string
+      repo: string
+      board: string
+      boardName: string
+      card: AeroKanbanPanelCard
+    }
+  | {
+      kind: 'suggestion'
       key: string
       repo: string
       board: string
@@ -103,6 +136,7 @@ export type AeroDecisionReopen =
         | 'merged'
         | 'delivery-closed'
         | 'answered'
+        | 'suggestion-settled'
         | 'request-passed'
     }
 

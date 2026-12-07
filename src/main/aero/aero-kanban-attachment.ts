@@ -93,14 +93,14 @@ export async function mutateAeroKanbanAttachment(
     written = await writeAeroGuardedFile(
       root,
       ['.aerofortress'],
-      ['kanban', 'attachments'],
+      ['kanban', 'attachments', cardId],
       fileName,
       given.bytes,
       'create'
     )
     attachment = {
       name: given.name,
-      path: `kanban/attachments/${fileName}`,
+      path: `kanban/attachments/${cardId}/${fileName}`,
       kind: attachmentKind(extension),
       note: typeof given.note === 'string' ? given.note : ''
     }

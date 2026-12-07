@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutopilotEvaluation } from './AeroAutopilotEvaluation'
+import { AeroExternalDeliveryDecision, AeroSuggestionDecision } from './AeroCardDecisions'
 import { AeroCreditDecision } from './AeroCreditDecision'
 import { AeroQuestionAnswer } from './AeroQuestionAnswer'
 import {
@@ -54,6 +55,19 @@ export function AeroDecisionPending({
             onChanged={onChanged}
           />
         </>
+      )}
+      {item.kind === 'external_delivery' && (
+        <>
+          {item.card.outcome?.pr && (
+            <p className="break-all font-mono text-xs text-muted-foreground">
+              {item.card.outcome.pr}
+            </p>
+          )}
+          <AeroExternalDeliveryDecision item={item} busy={busy} onDecide={onDecide} />
+        </>
+      )}
+      {item.kind === 'suggestion' && (
+        <AeroSuggestionDecision item={item} busy={busy} onDecide={onDecide} />
       )}
       {item.kind === 'question' && (
         <AeroQuestionDecision item={item} busy={busy} onDecide={onDecide} />

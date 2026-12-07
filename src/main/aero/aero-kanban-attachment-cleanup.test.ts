@@ -50,7 +50,7 @@ it('removes the stored bytes when the board cannot take the reference', async ()
         allow
       )
     ).rejects.toThrow('keeps changing')
-    expect(await readdir(join(root, '.aerofortress', 'kanban', 'attachments'))).toEqual([])
+    expect(await readdir(join(root, '.aerofortress', 'kanban', 'attachments', card))).toEqual([])
     expect(await readFile(boardPath, 'utf8')).toBe(before)
 
     // a detach of a reference that is already gone writes nothing
