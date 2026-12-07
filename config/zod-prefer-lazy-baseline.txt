@@ -14,13 +14,16 @@
 2 src/main/aero/autopilot/aero-autopilot-evaluation-record.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/autopilot/aero-autopilot-external-delivery.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/autopilot/aero-autopilot-run-store.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
-2 src/main/aero/import-apply/aero-import-apply-mapping.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+1 src/main/aero/data-store/aero-data-store-file.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+1 src/main/aero/import-apply/aero-import-apply-mapping.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 3 src/main/aero/import-apply/aero-import-apply.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+4 src/main/aero/import-apply/aero-import-autopilot-schema.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/aero/import-apply/aero-import-definitions-adoption.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 4 src/main/aero/import-apply/aero-import-definitions-plan-file.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/import-apply/aero-import-mcp-adoption.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 4 src/main/aero/import-apply/aero-import-mcp-mapping.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/import-apply/aero-import-mcp-plan-file.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+1 src/main/aero/import-apply/aero-import-stores.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 4 src/main/bots/sharing/bot-share-client.ts
 1 src/main/browser/extensions/api/tabs-page-methods.ts
 3 src/main/google/google-sheets.ts

@@ -1,4 +1,4 @@
-# Synchronous node:fs calls (every *Sync export) in production src/main and src/shared, per file;
+# Synchronous node:fs calls (every *Sync export) in production src/main, src/shared and the src/cli/aero modules main imports, per file;
 # modules imported only by worker/utility entries are excluded.
 # Startup-only or one-shot uses are fine to keep; per-RPC, per-spawn, per-focus or per-poll uses are the target.
 # This is a RATCHET: counts may only go DOWN.
