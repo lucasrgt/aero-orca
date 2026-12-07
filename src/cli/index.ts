@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import './runtime/app-launch/packaged-cli-interpreter'
+import { cliPlatformProfileDirName } from './aero/aero-cli-profile'
 import {
   findCommandSpec,
   isCommandGroup,
@@ -54,6 +55,8 @@ export async function main(
   cwd = resolveInvocationCwd(),
   configureExecutable?: (commandPath: readonly string[]) => void
 ): Promise<void> {
+  // Fork: an Aero install resolves its own profile before any code reads a profile path.
+  cliPlatformProfileDirName()
   // Why: version audits use the bundled launcher; Electron intercepts direct binary version flags.
   if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v')) {
     const version = readOrcaCliVersion()

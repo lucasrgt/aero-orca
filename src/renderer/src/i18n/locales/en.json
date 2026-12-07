@@ -31582,6 +31582,26 @@
       "interrupted": "Started but not confirmed. Check the card: the app may have stopped while applying it.",
       "failed": "Not applied: {{error}}",
       "attempted": "Chose: {{choice}}"
+    },
+    "updates": {
+      "title": "Aero Orca updates",
+      "description": "Builds the latest fork commit on this machine and swaps it in on restart.",
+      "version": "Aero Orca {{version}}",
+      "check": "Check now",
+      "build": "Build now",
+      "apply": "Restart to apply",
+      "development": "Development build: local updates are off.",
+      "unsupported": "Local updates are Windows-only for now.",
+      "idle": "The fork’s main branch is checked shortly after launch and every 6 hours.",
+      "checking": "Checking the fork’s main branch…",
+      "upToDate": "Up to date with main ({{commit}}).",
+      "available": "New commit {{commit}} is on main.",
+      "building": "Building the update… Log: {{path}}",
+      "staged": "Update {{commit}} is built. Restart to apply it.",
+      "applying": "Restarting to apply the update…",
+      "failed": "Update failed: {{reason}} Log: {{path}}",
+      "lastChecked": "Last checked {{time}}.",
+      "automaticDescription": "Builds new commits from the fork in the background and asks you to restart to apply them. It never restarts by itself."
     }
   }
 }

@@ -177,6 +177,8 @@
     "reclaim-space": "node config/scripts/worktree-storage/reclaim-worktree-space.mjs",
     "rebuild:node": "node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node --force",
     "build:unpack": "pnpm run build && pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.config.cjs --dir",
+    "build:aero": "pnpm run build:desktop:assets && pnpm run build:native && pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.aero.cjs --dir",
+    "aero:install": "node config/scripts/aero/aero-local-update.mjs --install",
     "build:win": "pnpm run build:desktop && pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.config.cjs --win",
     "build:icons": "bash resources/icon-source/generate.sh",
     "build:mac": "pnpm run build:desktop && pnpm run build:computer-macos && pnpm run build:keyboard-layout-macos && pnpm run build:process-footprint-macos && pnpm run build:notification-status-macos && pnpm run ensure:electron-runtime && node config/scripts/desktop-distribution/macos/build-mac-local.mjs",

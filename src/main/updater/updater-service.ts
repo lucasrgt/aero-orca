@@ -11,11 +11,20 @@ import type {
 } from '../../shared/remote-runtime/host-catalog/remote-server-update'
 import type { ReleaseBuild, ReleaseChannel } from '../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
-import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
+import type { UpdaterSetupOptions } from './lifecycle/updater-setup'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
+import { AeroGuardedUpdater } from '../aero/updates/aero-guarded-updater'
+import {
+  aeroApplyUpdate,
+  aeroCheckForUpdates,
+  aeroCheckFromMenu,
+  aeroIsApplyingUpdate,
+  startAeroUpdates
+} from '../aero/updates/aero-update-routing'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
 
-const updater = new UpdaterSetup()
+// Fork: AeroGuardedUpdater disables electron-updater; every update entry point below goes to the Aero updater.
+const updater = new AeroGuardedUpdater()
 setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
@@ -50,25 +59,23 @@ export function installRemoteServerUpdate(runtimeId: string): RemoteServerUpdate
 }
 
 export function checkForUpdates(): void {
-  updater.checkForUpdates()
+  aeroCheckForUpdates()
 }
 
-export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
-  updater.checkForUpdatesFromMenu(options)
+export function checkForUpdatesFromMenu(_options?: UpdateCheckOptions): void {
+  aeroCheckFromMenu()
 }
 
-export function applyAutomaticUpdatesSetting(enabled: boolean | undefined): void {
-  if (enabled === true) {
-    updater.applyAutomaticUpdatesSetting()
-  }
+export function applyAutomaticUpdatesSetting(_enabled: boolean | undefined): void {
+  // Fork: the setting is read when the Aero updater checks, so there is nothing to apply.
 }
 
 export function downloadUpdate(): void {
-  updater.downloadUpdate()
+  // Fork: updates are built locally, never downloaded.
 }
 
 export function quitAndInstall(): void {
-  updater.quitAndInstall()
+  aeroApplyUpdate()
 }
 
 export function snoozeRequiredUpdate(): Promise<void> {
@@ -76,7 +83,7 @@ export function snoozeRequiredUpdate(): Promise<void> {
 }
 
 export function isQuittingForUpdate(): boolean {
-  return updater.isQuittingForUpdate()
+  return updater.isQuittingForUpdate() || aeroIsApplyingUpdate()
 }
 
 export function isNativeUpdateInstallUnderWay(): boolean {
@@ -96,10 +103,11 @@ export async function showLinuxPackage(): Promise<void> {
 }
 
 export async function listAvailableReleaseBuilds(
-  channel: ReleaseChannel,
-  options?: ReleaseBuildListOptions
+  _channel: ReleaseChannel,
+  _options?: ReleaseBuildListOptions
 ): Promise<ReleaseBuild[]> {
-  return updater.listAvailableReleaseBuilds(channel, options)
+  // Fork: there are no upstream release channels to list.
+  return []
 }
 
 export function dismissNudge(): void {
@@ -111,8 +119,9 @@ export function dismissAvailableUpdate(): void {
 }
 
 export function setupAutoUpdater(
-  mainWindow: BrowserWindow | null,
+  _mainWindow: BrowserWindow | null,
   opts?: UpdaterSetupOptions
 ): void {
-  updater.setupAutoUpdater(mainWindow, opts)
+  // The stock setup would point electron-updater at the upstream feed.
+  startAeroUpdates(opts)
 }

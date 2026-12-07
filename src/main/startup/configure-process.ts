@@ -12,6 +12,7 @@ import { DISABLED_CHROMIUM_FEATURES } from './chromium-policy/disabled-chromium-
 import { readHttp1CompatibilityMarker } from './network-compatibility/http1-compatibility-marker'
 import { checkServeUserDataPath } from './serve-launch/serve-user-data-path-guard'
 import { stampRuntimeSourceEnv } from '../../shared/remote-runtime/host-catalog/runtime-source-env'
+import { applyAeroPackagedUserData } from '../aero/updates/aero-packaged-identity'
 import { isLinuxWaylandSession } from '../../shared/app-lifecycle/launch/linux-wayland-session'
 import {
   hasMissingProfileStateDatabaseWithRetainedAuthority,
@@ -218,6 +219,8 @@ export function configureDevUserDataPath(isDev: boolean): void {
   }
 
   if (!isDev) {
+    // Fork: a packaged build must never share upstream Orca's profile.
+    applyAeroPackagedUserData(app)
     return
   }
   const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH

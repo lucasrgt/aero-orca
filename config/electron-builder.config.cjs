@@ -367,6 +367,8 @@ module.exports = {
     'out/shared/**',
     'out/main/worker-threads/{worker-thread-entry-path,worker-thread-spawn,worker-send-ledger}.js',
     'out/main/agent-hooks/**',
+    // The fork's Aero CLI commands load these main modules in Node.
+    'out/main/aero/**',
     'out/main/antigravity/**',
     'out/main/claude/**',
     'out/main/codex/**',

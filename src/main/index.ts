@@ -198,10 +198,8 @@ if (preflightReady) {
       requestDesktopActivation()
     }
   })
-  registerOrcaProtocolClient(app, {
-    platform: process.platform,
-    desktopLaunch: !state.isServeMode && !isBackgroundLaunch() && !isOrcadSidecarLaunch()
-  })
+  // Fork: the orca:// scheme stays with an installed upstream Orca, so a packaged fork never claims it.
+  registerOrcaProtocolClient(app, { platform: process.platform, desktopLaunch: false })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
   // The first renderer pulls on mount; nothing listens this early.

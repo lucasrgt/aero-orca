@@ -36,5 +36,13 @@ export const CLI_MAIN_ENTRY_NAMES = [
   // The CLI's own app environment, so main-process hook removers can resolve profile paths.
   'backend/node-service-environment',
   // `orca mcp connect` gets the MCP SDK (a devDependency) bundled in; the packaged CLI can't resolve it.
-  'mcp-servers/agent-files/mcp-connect-bridge'
+  'mcp-servers/agent-files/mcp-connect-bridge',
+  // The Aero CLI commands read the harness workspace and run autopilot checks in the CLI process.
+  'aero/aero-knowledge-mcp-sdk',
+  'aero/aero-workspace-files',
+  'aero/aero-import-stage',
+  'aero/aero-profile-inspection',
+  'aero/aero-workspace-reader',
+  'aero/autopilot/aero-autopilot-process',
+  'aero/autopilot/aero-autopilot-verify'
 ] as const
