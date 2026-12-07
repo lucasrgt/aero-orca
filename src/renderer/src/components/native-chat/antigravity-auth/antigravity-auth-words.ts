@@ -12,7 +12,7 @@ export function antigravityProgramLabel(
   t: Translate = translate
 ): string | null {
   return version
-    ? t('components.native-chat.antigravityAuth.yourAgyVersion', 'Your agy v{{version}}', {
+    ? t('components.native-chat.antigravityAuth.yourAgyVersion', 'Your agy · v{{version}}', {
         version
       })
     : null

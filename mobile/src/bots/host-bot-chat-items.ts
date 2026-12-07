@@ -68,8 +68,12 @@ export function hostBotChatItems(args: {
       }
     }))
   const items: WorkspaceListItem[] = []
+  // Fork: a lone Home Chat draws no row of its own, unless it folds behind a summary
+  // (upstream's "N needs you" fold), whose row the person opens and closes.
   const onlyHomeChat =
-    view.chats.length === 1 && view.chats[0]!.chat.origin === 'home' ? view.chats[0]! : null
+    view.chats.length === 1 && view.chats[0]!.chat.origin === 'home' && !view.chats[0]!.foldable
+      ? view.chats[0]!
+      : null
   if (onlyHomeChat) {
     for (const branch of onlyHomeChat.lines) {
       items.push(...lineItems(branch, view.notes.get(branch.id)))

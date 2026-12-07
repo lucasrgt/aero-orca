@@ -12,6 +12,7 @@
 2 src/main/aero/autopilot/aero-autopilot-evaluation-context.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/autopilot/aero-autopilot-evaluation-github.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/aero/autopilot/aero-autopilot-evaluation-record.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+1 src/main/aero/autopilot/aero-autopilot-external-delivery.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/autopilot/aero-autopilot-run-store.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/aero/import-apply/aero-import-apply-mapping.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 3 src/main/aero/import-apply/aero-import-apply.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
@@ -37,7 +38,7 @@
 1 src/shared/aero/aero-autopilot-policy.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/shared/aero/aero-autopilot-run.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 8 src/shared/aero/aero-decisions.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
-18 src/shared/aero/aero-kanban-board.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
+19 src/shared/aero/aero-kanban-board.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 9 src/shared/aero/aero-kanban-outcome.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/shared/aero/aero-knowledge-item.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/shared/aero/aero-nya-judge.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary

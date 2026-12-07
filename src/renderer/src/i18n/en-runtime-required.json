@@ -1951,8 +1951,7 @@
     },
     "options": {
       "activeFilters_one": "Bot options ({{count}} filter active)",
-      "activeFilters_other": "Bot options ({{count}} filters active)",
-      "allHidden": "All bots are paused and hidden."
+      "activeFilters_other": "Bot options ({{count}} filters active)"
     },
     "palette": {
       "scopedStatus_one": "Showing only bots. {{count}} result found.",
@@ -2605,9 +2604,6 @@
       "agentMessage": {
         "foldedCount_one": "{{count}} messages",
         "foldedCount_other": "{{count}} messages"
-      },
-      "antigravityAuth": {
-        "yourAgyVersion": "Your agy · v{{version}}"
       },
       "approval": {
         "allow": "Allow",

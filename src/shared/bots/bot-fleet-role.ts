@@ -98,7 +98,7 @@ export function buildBotFleetSection(
         '### Territory Captains in this project',
         list,
         '',
-        `Delegate territory work with \`${orcaCli} orchestration send --to bot:<name> --type handoff --subject "<task>" --body "<goal, bounds, and how to verify>"\`. Use \`--type question\` when you only need input from a Captain, and keep your owner briefed on cross-territory progress, decisions, and risks.`
+        `Delegate territory work with \`${orcaCli} orchestration send --to bot:<name> --type handoff --subject '<task>' --body '<goal, bounds, and how to verify>'\`. Use \`--type question\` when you only need input from a Captain, and keep your owner briefed on cross-territory progress, decisions, and risks.`
       ].join('\n')
     }
 
@@ -131,7 +131,7 @@ export function buildBotFleetSection(
       '### Active Fleet',
       fleetLines.length > 0 ? fleetLines.join('\n') : '- (No Admirals or Captains registered yet.)',
       '',
-      `Route project work with \`${orcaCli} orchestration send --to bot:<name> --type handoff --subject "<task>" --body "<owner's request and done criteria>"\`.`
+      `Route project work with \`${orcaCli} orchestration send --to bot:<name> --type handoff --subject '<task>' --body '<owner request and done criteria>'\`.`
     ].join('\n')
   }
 
@@ -151,7 +151,7 @@ export function buildBotFleetSection(
     'Own work inside your territory end-to-end: keep `MEMORY.md` warm with key files, pitfalls, and verification commands, and verify results before reporting done.',
     '',
     '### Warm worker slot policy',
-    `- Maintain **one primary warm worker slot** in your territory so prompt cache stays hot even for small tasks. When Orca reports a warm idle slot (\`[Orca warm slot: ...]\`), **reuse it** via \`${orcaCli} orchestration send --to dispatch:<id> --body "..."\` instead of opening a fresh worktree.`,
+    `- Maintain **one primary warm worker slot** in your territory so prompt cache stays hot even for small tasks. When Orca reports a warm idle slot (\`[Orca warm slot: ...]\`), **reuse it** via \`${orcaCli} orchestration send --to dispatch:<id> --body '...'\` instead of opening a fresh worktree.`,
     '- Open a **second parallel worker slot** (`--worktree new-child`) only when the primary slot is busy with an independent task or when a separate branch/PR is explicitly needed.',
     '- When Orca flags **RECYCLE RECOMMENDED** (context nearing saturation), ask the worker for a brief handoff summary, save durable territory learnings into `MEMORY.md`, and start a fresh slot for the next task.'
   ]

@@ -17,6 +17,8 @@ const CLI_ROOTS = ['src/cli', 'src/shared']
 // reach the packaged CLI. Broader "test-only" path heuristics would skip shipped helpers such as
 // src/cli/plugins/authoring/plugin-test-runner.ts.
 const NOT_SHIPPED_DIRECTORIES = new Set(['bot-automation-eval', 'bot-orchestration-eval'])
+// Unit-test-only fixtures excluded from config/tsconfig.build.cli.json by exact directory.
+const NOT_SHIPPED_PATH_PREFIXES = ['src/cli/runtime/serve/updates/testing/']
 const NOT_SHIPPED_FILE = /\.(?:test|spec)\.tsx?$/
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx)$/
 const RESOLVE_SUFFIXES = [
@@ -73,6 +75,7 @@ function collectCliSources(root) {
         }
       } else if (
         entry.isFile() &&
+        !NOT_SHIPPED_PATH_PREFIXES.some((prefix) => relative.startsWith(prefix)) &&
         SOURCE_FILE.test(entry.name) &&
         !entry.name.endsWith('.d.ts') &&
         !NOT_SHIPPED_FILE.test(entry.name)
