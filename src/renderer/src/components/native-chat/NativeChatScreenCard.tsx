@@ -15,7 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useWebviewDragPassthroughActive } from '@/components/browser-pane/host-guest/drag/use-webview-drag-passthrough-active'
 import type { LocalScreenEntry } from '../../../../shared/local-sandbox/local-sandbox-types'
-import { pickMatchingLocalScreen } from '../../../../shared/local-sandbox/local-screen-discovery-utils'
+import { pickMatchingLocalScreen } from '../../../../shared/local-sandbox/local-screen-novnc-parsing'
 import {
   isLocalScreenUrl,
   type NativeChatScreenDirective

@@ -4,7 +4,7 @@ import {
   parseDockerPsNovncRows,
   parseNovncTokenList,
   pickMatchingLocalScreen
-} from './local-screen-discovery-utils'
+} from './local-screen-novnc-parsing'
 import type { LocalScreenEntry } from './local-sandbox-types'
 
 describe('local screen discovery utils', () => {

@@ -1,6 +1,7 @@
 // An agent's page is its home folder workspace; these resolve the agent behind a workspace or tab.
 import { readBots, readBotsEnabled, useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
+import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import {
   hostlessChatsAreLocal,
   workspaceIsProvenLocal
@@ -133,7 +134,7 @@ export function useBotById(botId: string | null | undefined, hostId?: ExecutionH
 /** If `tabId` is an embedded/split bot tab opened inside another workspace, returns that bot. */
 export function useEmbeddedBotForTab(tabId: string): Bot | null {
   const ref = useAppStore((state) => {
-    for (const tabs of Object.values(state.unifiedTabsByWorktree)) {
+    for (const tabs of ownWorkspaceValues(state.unifiedTabsByWorktree)) {
       const match = tabs.find((entry) => entry.id === tabId)
       if (match?.embeddedBotId) {
         return `${match.embeddedBotId}\0${match.executionHostId ?? ''}`

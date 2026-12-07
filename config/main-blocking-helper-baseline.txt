@@ -11,7 +11,6 @@
 1 src/main/acp/process/acp-agent-connection.ts
 1 src/main/acp/shared-server/acp-shared-server-process.ts # one-shot: spawns one shared ACP server per account/launch key via spawnManagedProviderProcess (sync existsSync runs only on ENOENT spawn failure)
 1 src/main/acp/text-task/acp-text-task.ts
-1 src/main/aero/aero-claude-auto-effort.ts # fork: the chat spawn's rejected-API-key scrub (one existsSync per judge run, as claude-stream-json-connection.ts)
 1 src/main/aero/aero-import-adoption.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
 1 src/main/aero/aero-import-history.ts # one-shot Aero rehearsal import: Claude/Codex transcripts only; the SQLite branch reads Pi history, never reached
 2 src/main/aero/autopilot/aero-autopilot-process.ts # phase shutdown: async native snapshots; cached addon capability inspection reads its binary once (independent reviewer approved)
@@ -558,8 +557,7 @@
 7 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
 7 src/main/ipc/ephemeral-vm/ephemeral-vm.ts
 2 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # one-shot startup reconcile (only when VM state files exist) and first-invoke handler load; nothing blocks an empty boot
-15 src/main/ipc/filesystem/access/filesystem-auth.ts
-20 src/main/ipc/filesystem/access/local-file-access-resolution.ts
+18 src/main/ipc/filesystem/access/local-file-access-resolution.ts
 3 src/main/ipc/filesystem/filesystem.ts
 6 src/main/ipc/filesystem/mutations/filesystem-mutations.ts
 3 src/main/ipc/filesystem/mutations/filesystem-write-handlers.ts
@@ -1093,7 +1091,7 @@
 3 src/main/runtime/browser/commands/browser-profiles.ts
 1 src/main/runtime/client/settings/runtime-client-settings.ts
 3 src/main/runtime/construction/desktop-workspace-services.ts
-2 src/main/runtime/files/chat-scratch-file-root.ts
+1 src/main/runtime/files/chat-scratch-file-root.ts
 4 src/main/runtime/files/file-mutations.ts
 4 src/main/runtime/files/file-reads.ts
 1 src/main/runtime/files/file-target.ts
