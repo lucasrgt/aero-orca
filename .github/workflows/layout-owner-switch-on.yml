@@ -4,12 +4,8 @@ name: Layout owner switch-on (advisory)
 # No path filter: switch-reading code is spread too widely for one. Advisory: not a required check.
 # Known switch-on failures are marked expected-fail with their census row; a fix turns them red so the mark is dropped.
 
+# fork: dispatch-only. GitHub Actions stay off in this fork (fork/upstream-sync.md step 8).
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [layout-owner-v2]
-  push:
-    branches: [layout-owner-v2]
   workflow_dispatch:
 
 permissions:
