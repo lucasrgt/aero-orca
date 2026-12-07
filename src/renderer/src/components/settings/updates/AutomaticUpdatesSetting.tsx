@@ -10,14 +10,18 @@ import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { getAutomaticUpdatesSettingCopy } from './automatic-updates-copy'
 
-export function AutomaticUpdatesSetting(): React.JSX.Element {
+export function AutomaticUpdatesSetting({
+  descriptionOverride
+}: { descriptionOverride?: string } = {}): React.JSX.Element {
   const t = useTranslate()
   const enabled = useAppStore((state) => state.settings?.automaticUpdates === true)
   const settingsLoaded = useAppStore((state) => state.settings !== null)
   const updateSettings = useAppStore((state) => state.updateSettingsOrThrow)
   const switchId = useId()
   const [saving, setSaving] = useState(false)
-  const { title, description } = getAutomaticUpdatesSettingCopy(t)
+  const copy = getAutomaticUpdatesSettingCopy(t)
+  const { title } = copy
+  const description = descriptionOverride ?? copy.description
 
   function toggleAutomaticUpdates(): void {
     setSaving(true)

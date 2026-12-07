@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { registerAeroKanbanHandlers } from '../aero-kanban'
+import { registerAeroUpdateHandlers } from '../aero-updates'
 import { registerAppHandlers } from '../app'
 import { registerWslMoveWiring } from '../wsl/wsl-move-driver-wiring'
 import { registerWslDriveProjectHandlers } from '../wsl/wsl-drive-project-handlers'
@@ -176,6 +177,7 @@ export async function registerCoreHandlers(
     registerStatsHandlers(stats)
     registerMemoryHandlers(store)
     registerAeroKanbanHandlers(store, rateLimits)
+    registerAeroUpdateHandlers()
     registerNotificationHandlers(store, runtime)
     registerNotebookHandlers(store)
     registerOnboardingHandlers(store)

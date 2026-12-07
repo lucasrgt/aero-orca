@@ -1,6 +1,9 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js'
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  Server,
+  StdioServerTransport
+} from '../../main/aero/aero-knowledge-mcp-sdk'
 import { AERO_KANBAN_BOARD_TOOLS } from './aero-kanban-board-tool-schemas'
 import { AERO_KANBAN_CARD_TOOLS } from './aero-kanban-card-tool-schemas'
 import { createAeroKanbanTools } from './aero-kanban-tools'

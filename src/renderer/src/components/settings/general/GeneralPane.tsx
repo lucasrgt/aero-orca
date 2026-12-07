@@ -6,7 +6,8 @@ import { CliSection } from '../cli/install/CliSection'
 import { GeneralEditorSettingsSection } from '../editor/GeneralEditorSettingsSection'
 import { GeneralAutoSaveSetting } from '../editor/GeneralAutoSaveSetting'
 import { GeneralSupportSection } from './GeneralSupportSection'
-import { GeneralUpdateSettingsSection } from '../updates/GeneralUpdateSettingsSection'
+// Fork: local build updates replace the upstream release UI.
+import { AeroGeneralUpdateSettingsSection as GeneralUpdateSettingsSection } from '../../aero/updates/AeroGeneralUpdateSettingsSection'
 import {
   GeneralWorkspaceSettingsSection,
   useNestWorkspacesSetting

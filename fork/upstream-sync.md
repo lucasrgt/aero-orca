@@ -38,6 +38,7 @@ git config rerere.enabled true        # replay conflict resolutions you already 
      ```
    - Then cancel anything they already started: `gh run list --status queued` and `--status in_progress`, followed by `gh run cancel <id>`.
    - Verification stays local, through steps 4–6 and the gate in [local-ci.md](./local-ci.md). Let the pre-commit hook run, and never `--no-verify`.
+   - The updater and user-data touch points the fork changes in upstream files are listed in [local-updates.md](./local-updates.md#upstream-touch-points); re-apply them after a conflict there.
 
 ## Taking an upstream PR before it merges
 

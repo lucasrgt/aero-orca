@@ -1,4 +1,5 @@
 import { aeroAutonomyApi } from './api/aero/aero-autonomy-bridge'
+import { aeroUpdatesApi } from './api/aero/aero-updates-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -117,6 +118,7 @@ const telemetryGetConsentStateApi: PreloadApi['telemetryGetConsentState'] = () =
 const api = {
   aeroKanban: aeroKanbanApi,
   aeroAutonomy: aeroAutonomyApi,
+  aeroUpdates: aeroUpdatesApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,
