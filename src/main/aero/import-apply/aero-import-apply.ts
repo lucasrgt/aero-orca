@@ -22,9 +22,13 @@ import {
   type GrantPlan,
   type ImportedProject
 } from './aero-import-apply-mapping'
+import { replaceAeroDataStoreEntries } from '../data-store/aero-data-store-mapping'
 import { readAeroRepoDefinitions, stagedDefinitionSources } from './aero-import-definitions'
 import { planAeroDefinitions } from './aero-import-definitions-plan'
 import { DEFINITIONS_PLAN_FILE } from './aero-import-definitions-plan-file'
+import { planAeroAutonomySettings } from './aero-import-autonomy-settings'
+import { writeAeroAutonomySettings } from './aero-import-autonomy-write'
+import { planAeroDataStores } from './aero-import-stores'
 import { maskAeroMcpEnv, planAeroMcpServers } from './aero-import-mcp-mapping'
 import { MCP_PLAN_FILE } from './aero-import-mcp-plan-file'
 
@@ -32,11 +36,11 @@ export const AERO_APPLY_RECEIPT = 'aero-migration-apply-receipt.json'
 
 const STAYS_IN_AEROFORTRESS = [
   'Telegram pairing and the GitHub token are never imported; keep them in AeroFortress',
-  'The Autopilot dispatcher, suggest level, morning digest, merge queue, approvals and the night-window scheduler are not ported yet',
+  'The Autopilot dispatcher, suggest level, morning digest, merge queue, approvals and the night-window scheduler are not ported yet; the autonomySettings list says, setting by setting, what was carried, converted or skipped',
   'Run, decision, budget and credit history is archival only, preserved under source-profile',
   'SOUL.md is a snapshot only under source-profile; nothing reads it in Orca',
   'AeroFortress built-in skills: not imported (they rely on AeroFortress tools); personal Claude skills in ~/.claude/skills are already shared',
-  'The weekly autonomy budget and stop state start fresh; set the budget in Orca before any Autopilot run',
+  'The stop state and the temporary cap start fresh; the weekly and free-window budgets come from the credit reserve (see autonomySettings)',
   'Routines and specialists become DISABLED automations and bots when Aero Orca first opens (see aero-definitions-receipt.json): enable the automations you want in Orca (enabling may run the most recent missed occurrence). Loops, confidential routines and specialists, and the skills or agents a routine names are not imported'
 ]
 
@@ -55,8 +59,12 @@ const stageReceipt = z.object({
     })
   )
 })
-const dataFile = z.looseObject({ settings: z.record(z.string(), z.unknown()).optional() })
-const catalog = z.object({ repos: z.array(z.object({ id: z.string(), path: z.string() })) })
+const dataFile = z.looseObject({
+  settings: z.record(z.string(), z.unknown()).optional()
+})
+const catalog = z.object({
+  repos: z.array(z.object({ id: z.string(), path: z.string() }))
+})
 
 export type AeroImportApplyOptions = {
   stage: string
@@ -166,13 +174,21 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
   const language = mapAeroUiLanguage(
     await readText(join(stage, 'source-profile', 'ui-language.json'))
   )
-  const grants: GrantPlan[] = mapAeroAutonomyGrants(
-    await readText(join(stage, 'source-profile', 'autopilot.json')),
-    projects
+  const autopilotText = await readText(join(stage, 'source-profile', 'autopilot.json'))
+  const autonomy = planAeroAutonomySettings(
+    autopilotText,
+    await readText(join(stage, 'source-profile', 'quota-alerts.json'))
   )
+  const grants: GrantPlan[] = mapAeroAutonomyGrants(autopilotText, projects, autonomy.approvalRepos)
+  // A confidential workspace's store is read where it lives; the stage's registry names it.
+  const stores = await planAeroDataStores(
+    await readText(join(stage, 'source-profile', 'workspaces.json')),
+    receipt.projects
+  )
+  const storePaths = new Map(stores.entries.map((entry) => [entry.id, entry.store]))
   const definitions = planAeroDefinitions(
     await Promise.all(
-      stagedDefinitionSources(stage, receipt.projects).map(readAeroRepoDefinitions)
+      stagedDefinitionSources(stage, receipt.projects, storePaths).map(readAeroRepoDefinitions)
     ),
     projects
   )
@@ -187,6 +203,7 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     profile,
     language,
     grants: grants.map((grant) => ({ ...grant })),
+    autonomySettings: autonomy.report,
     automations: definitions.automations.map(({ name, sourceId, schedule }) => ({
       name,
       project: sourceId,
@@ -195,12 +212,19 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     })),
     bots: definitions.bots.map(({ name, project }) => ({ name, project })),
     definitions: definitions.report,
+    stores: stores.report,
     mcpServers: mcp.report,
     staysInAeroFortress: STAYS_IN_AEROFORTRESS,
     rollback: ['Close Aero Orca, then delete or rename the profile folder']
   }
   if (options.dryRun) {
     return report
+  }
+  const refused = stores.report.find((entry) => entry.status === 'refused')
+  if (refused) {
+    throw new Error(
+      `The external store of workspace "${refused.project}" cannot be mapped: ${refused.reason}. Fix it (or remove the store from AeroFortress) and apply again; no profile was written`
+    )
   }
   await mkdir(dirname(profile), { recursive: true })
   const temporary = await mkdtemp(join(dirname(profile), `${basename(profile)}.apply-`))
@@ -216,7 +240,16 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
       const path = join(temporary, 'orca-data.json')
       const data = dataFile.parse(JSON.parse((await readText(path)) ?? '{}'))
       const settings = { ...data.settings, uiLanguage: language.applied }
-      await writeFile(path, JSON.stringify({ ...data, settings }, null, 2), { mode: 0o600 })
+      await writeFile(path, JSON.stringify({ ...data, settings }, null, 2), {
+        mode: 0o600
+      })
+    }
+    // The mapping is written into the new profile; the stores themselves are never touched.
+    if (stores.entries.length > 0) {
+      await replaceAeroDataStoreEntries(
+        stores.entries.map(({ project, store }) => ({ project, store })),
+        temporary
+      )
     }
     for (const grant of grants) {
       if (grant.status === 'grant' && grant.repo && grant.level) {
@@ -227,11 +260,16 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
         })
       }
     }
+    await writeAeroAutonomySettings(temporary, autonomy)
     if (mcp.servers.length > 0) {
       await writeFile(
         join(temporary, MCP_PLAN_FILE),
         JSON.stringify(
-          { schema: 1, plannedAt: new Date().toISOString(), servers: mcp.servers },
+          {
+            schema: 1,
+            plannedAt: new Date().toISOString(),
+            servers: mcp.servers
+          },
           null,
           2
         ),
@@ -265,9 +303,12 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     await rename(temporary, profile)
   } catch (error) {
     // Best effort: a locked file must not hide the failure that got us here.
-    await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(
-      () => undefined
-    )
+    await rm(temporary, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100
+    }).catch(() => undefined)
     throw error
   }
   return report

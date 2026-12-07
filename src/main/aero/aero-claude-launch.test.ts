@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 type LaunchOptions = Record<string, unknown>
 
 const state = vi.hoisted(() => {
-  const initial: { options: LaunchOptions; isAeroRepo: boolean } = {
+  const initial: { options: LaunchOptions; isAeroRepo: boolean; throws: boolean } = {
     options: {},
-    isAeroRepo: true
+    isAeroRepo: true,
+    throws: false
   }
   return initial
 })
@@ -18,7 +19,14 @@ vi.mock('../runtime/agent-session/launch/structured-agent-launch-composition', (
     options: state.options
   })
 }))
-vi.mock('./aero-agent-repo', () => ({ hasAeroAgentData: async () => state.isAeroRepo }))
+vi.mock('./aero-agent-repo', () => ({
+  hasAeroAgentData: async () => {
+    if (state.throws) {
+      throw new Error('broken store mapping')
+    }
+    return state.isAeroRepo
+  }
+}))
 vi.mock('../mcp-servers/agent-own-mcp-server-names', () => ({
   agentOwnMcpServerNames: async () => []
 }))
@@ -59,6 +67,15 @@ describe('composeAeroClaudeLaunch', () => {
       { type: 'local', path: '/ud/aero-agent-injection' }
     ])
     expect(options.mcpServers).toEqual({ knowledge: expect.objectContaining({ type: 'stdio' }) })
+  })
+
+  it('starts the agent unchanged when the injection throws', async () => {
+    const given = { plugins: [{ type: 'local', path: '/visuals' }] }
+    state.throws = true
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await launchWith(given)).toEqual(given)
+    state.throws = false
+    warn.mockRestore()
   })
 
   it('leaves a launch alone outside an aero repo', async () => {

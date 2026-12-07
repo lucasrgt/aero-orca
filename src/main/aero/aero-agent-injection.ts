@@ -55,8 +55,8 @@ export async function prepareAeroAgentInjection(): Promise<PreparedAeroInjection
     const plugin = await writeAeroInjectionPlugin(userDataPath, launcher)
     return {
       ...plugin,
-      server: aeroKnowledgeServer(launcher, process.platform),
-      codexHooks: aeroCodexHooks(launcher, process.platform)
+      server: aeroKnowledgeServer(launcher, process.platform, [], userDataPath),
+      codexHooks: aeroCodexHooks(launcher, process.platform, userDataPath)
     }
   } catch (error) {
     console.warn('[aero] agent injection could not be prepared; the agent starts without it', error)
@@ -130,9 +130,11 @@ export function composeAeroClaudeLaunch(
   const resolveLaunch = composeStructuredLaunch(...args)
   return async (request) => {
     const launch = await resolveLaunch(request)
-    return {
-      ...launch,
-      options: { ...launch.options, ...(await aeroClaudeLaunchOptions(launch)) }
-    }
+    // Whatever the injection meets (a broken store mapping included), the agent still starts.
+    const added = await aeroClaudeLaunchOptions(launch).catch((error: unknown) => {
+      console.warn('[aero] Claude chat injection skipped; the agent starts without it', error)
+      return {}
+    })
+    return { ...launch, options: { ...launch.options, ...added } }
   }
 }

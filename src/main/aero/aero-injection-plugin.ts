@@ -14,18 +14,36 @@ const PLUGIN_NAME = 'aero-agent-injection'
 export const AERO_HOOK_TIMEOUT_SECONDS = 20
 const MCP_FILE = 'mcp.json'
 
-export type AeroStdioServer = { type: 'stdio'; command: string; args: string[] }
+export type AeroStdioServer = {
+  type: 'stdio'
+  command: string
+  args: string[]
+  env?: Record<string, string>
+}
 
-/** The `orca aero mcp` server, started the way each platform's launcher needs (a .cmd runs through cmd). */
+const USER_DATA_ENV = 'ORCA_USER_DATA_PATH'
+
+/**
+ * The `orca aero mcp` server, started the way each platform's launcher needs (a .cmd runs through cmd).
+ * `userDataPath` names this app's profile in the server's env, so it finds the external-store mapping
+ * whatever environment the agent runs it in.
+ */
 export function aeroKnowledgeServer(
   launcher: string,
   platform: NodeJS.Platform,
-  extraArgs: readonly string[] = []
+  extraArgs: readonly string[] = [],
+  userDataPath?: string
 ): AeroStdioServer {
   const args = ['aero', 'mcp', ...extraArgs]
+  const env = userDataPath ? { env: { [USER_DATA_ENV]: userDataPath } } : {}
   return platform === 'win32' && /\.(cmd|bat)$/i.test(launcher)
-    ? { type: 'stdio', command: 'cmd', args: ['/c', launcher, ...args.map(cmdShimArgument)] }
-    : { type: 'stdio', command: launcher, args }
+    ? {
+        type: 'stdio',
+        command: 'cmd',
+        args: ['/c', launcher, ...args.map(cmdShimArgument)],
+        ...env
+      }
+    : { type: 'stdio', command: launcher, args, ...env }
 }
 
 // Windows hooks run in Git Bash or, without it, PowerShell (Claude Code), or in PowerShell or cmd
@@ -35,30 +53,39 @@ export function aeroKnowledgeServer(
 export function aeroHookCommand(
   launcher: string,
   platform: NodeJS.Platform,
-  subcommand: string
+  subcommand: string,
+  userDataPath?: string
 ): string {
   if (platform !== 'win32') {
-    return `${quoteStartupArg(launcher, 'posix')} aero hook ${subcommand}`
+    const profile = userDataPath
+      ? `${USER_DATA_ENV}=${quoteStartupArg(userDataPath, 'posix')} `
+      : ''
+    return `${profile}${quoteStartupArg(launcher, 'posix')} aero hook ${subcommand}`
   }
-  const direct = wrapWindowsDirectCmdHookCommand(launcher)
+  // A bare path cannot carry an environment, so a hook that names the profile uses the encoded launcher.
+  const direct = userDataPath ? null : wrapWindowsDirectCmdHookCommand(launcher)
+  const profile = userDataPath
+    ? `$env:${USER_DATA_ENV} = ${quotePowerShellLiteral(userDataPath)}; `
+    : ''
   return direct
     ? `${direct} aero hook ${subcommand}`
     : wrapWindowsPowerShellEncodedCommand(
-        `& ${quotePowerShellLiteral(launcher)} aero hook ${subcommand}; exit $LASTEXITCODE`
+        `${profile}& ${quotePowerShellLiteral(launcher)} aero hook ${subcommand}; exit $LASTEXITCODE`
       )
 }
 
 /** The plugin's files by relative path: two hooks and the MCP config a terminal passes by path. */
 export function aeroInjectionPluginFiles(
   launcher: string,
-  platform: NodeJS.Platform
+  platform: NodeJS.Platform,
+  userDataPath?: string
 ): Record<string, string> {
   const hook = (subcommand: string): unknown => [
     {
       hooks: [
         {
           type: 'command',
-          command: aeroHookCommand(launcher, platform, subcommand),
+          command: aeroHookCommand(launcher, platform, subcommand, userDataPath),
           timeout: AERO_HOOK_TIMEOUT_SECONDS
         }
       ]
@@ -79,7 +106,9 @@ export function aeroInjectionPluginFiles(
       }
     }),
     [MCP_FILE]: json({
-      mcpServers: { [AERO_KNOWLEDGE_SERVER_NAME]: aeroKnowledgeServer(launcher, platform) }
+      mcpServers: {
+        [AERO_KNOWLEDGE_SERVER_NAME]: aeroKnowledgeServer(launcher, platform, [], userDataPath)
+      }
     })
   }
 }
@@ -93,7 +122,9 @@ export async function writeAeroInjectionPlugin(
   platform: NodeJS.Platform = process.platform
 ): Promise<AeroInjectionPlugin> {
   const pluginDir = join(userDataPath, PLUGIN_NAME)
-  for (const [relative, contents] of Object.entries(aeroInjectionPluginFiles(launcher, platform))) {
+  for (const [relative, contents] of Object.entries(
+    aeroInjectionPluginFiles(launcher, platform, userDataPath)
+  )) {
     const target = join(pluginDir, ...relative.split('/'))
     if ((await readFile(target, 'utf8').catch(() => null)) === contents) {
       continue

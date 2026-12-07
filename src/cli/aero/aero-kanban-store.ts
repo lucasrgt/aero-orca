@@ -3,6 +3,15 @@ import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { listFiles, probeDirectory, readGuardedFile } from '../../main/aero/aero-workspace-files'
 import {
+  aeroDataReportPath,
+  currentAeroDataLocation,
+  guardAeroStoreIo,
+  lazyAeroDataLocation,
+  type AeroDataLocator,
+  type AeroDataRoot,
+  type PinnedAeroDataLocation
+} from '../../main/aero/data-store/aero-data-location'
+import {
   applyAeroKanbanLoadDefaults,
   assertAeroKanbanRewriteSafe,
   normalizeAeroKanbanText,
@@ -17,7 +26,6 @@ import { sweepStaleAeroKanbanTemps } from './aero-kanban-temp-sweep'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 const MAX_ATTEMPTS = 5
-const BASE_FOLDERS = ['.aerofortress']
 const KANBAN_FOLDERS = ['kanban']
 const READ_TRIES = 3
 
@@ -40,7 +48,9 @@ export type AeroKanbanEdit<T> = {
 
 export type AeroKanbanStore = {
   /** Absolute path of a board's file. */
-  boardPath: (stem: string) => string
+  boardPath: (stem: string) => Promise<string>
+  /** What a result reports: `.aerofortress/kanban/<stem>.toml` for a confidential store, else `boardPath`. */
+  boardReportPath: (stem: string) => Promise<string>
   /** The board, or undefined when it does not exist; one that does not parse is an error. */
   read: (stem: string) => Promise<AeroKanbanDocument | undefined>
   /** Every board that parses, by stem; unreadable ones are named in `skipped`. */
@@ -69,19 +79,30 @@ function reasonOf(error: unknown): string {
 }
 
 export function createAeroKanbanStore(
-  root: string,
+  root: AeroDataRoot | AeroDataLocator,
   lockOptions: AeroKnowledgeLockOptions = {}
 ): AeroKanbanStore {
-  const directory = join(root, '.aerofortress', 'kanban')
-  const boardPath = (stem: string): string => join(directory, `${stem}.toml`)
+  const locate = lazyAeroDataLocation(root)
+  // The guard is the repo, or the external store of a confidential workspace; nothing leaves it.
+  async function place(): Promise<{
+    location: PinnedAeroDataLocation
+    guard: string
+    directory: string
+  }> {
+    const location = await locate()
+    return { location, guard: location.guard, directory: join(location.dataDir, 'kanban') }
+  }
+  const boardPath = async (stem: string): Promise<string> =>
+    join((await place()).directory, `${stem}.toml`)
   let writes: Promise<unknown> = Promise.resolve()
   let swept = false
 
   async function snapshotOf(stem: string): Promise<Snapshot | undefined> {
-    const path = boardPath(stem)
+    const { guard } = await place()
+    const path = await boardPath(stem)
     for (let attempt = 1; ; attempt += 1) {
       const before = await lstat(path, { bigint: true }).catch(() => null)
-      const read = await readGuardedFile(root, path)
+      const read = await readGuardedFile(guard, path)
       if (read.status === 'missing' || before === null) {
         return undefined
       }
@@ -101,7 +122,9 @@ export function createAeroKanbanStore(
   }
 
   async function assertDirectoryUsable(): Promise<boolean> {
-    const probed = await probeDirectory(root, directory)
+    const { location, guard, directory } = await place()
+    await currentAeroDataLocation(location)
+    const probed = await probeDirectory(guard, directory)
     if (probed.status === 'skipped') {
       throw new AeroKanbanError(`the kanban folder ${probed.reason}`)
     }
@@ -126,7 +149,8 @@ export function createAeroKanbanStore(
     if (!(await assertDirectoryUsable())) {
       return []
     }
-    const files = await listFiles(root, directory, '.toml', false, [])
+    const { guard, directory } = await place()
+    const files = await listFiles(guard, directory, '.toml', false, [])
     const stems = files.map((file) => file.slice(directory.length + 1, -'.toml'.length))
     // Aero finds a board by the slug of its name, so a file named otherwise is unreachable to it too.
     return stems.filter((stem) => stem === slugifyAeroKanban(stem))
@@ -175,9 +199,11 @@ export function createAeroKanbanStore(
   }
 
   async function writeStaged(board: Staged): Promise<void> {
+    const { location, guard } = await place()
+    await currentAeroDataLocation(location)
     await writeAeroGuardedFile(
-      root,
-      BASE_FOLDERS,
+      guard,
+      location.base,
       KANBAN_FOLDERS,
       `${board.stem}.toml`,
       board.text,
@@ -244,9 +270,10 @@ export function createAeroKanbanStore(
     options: { required: readonly string[]; all?: boolean },
     apply: (boards: AeroKanbanBoards) => AeroKanbanEdit<T>
   ): Promise<{ result: T; skipped: string[] }> {
-    const run = (): Promise<{ result: T; skipped: string[] }> =>
-      withAeroKnowledgeLock(
-        root,
+    const run = async (): Promise<{ result: T; skipped: string[] }> => {
+      const { location, directory } = await place()
+      return withAeroKnowledgeLock(
+        location,
         async () => {
           if (!swept && (await assertDirectoryUsable())) {
             swept = true
@@ -278,11 +305,19 @@ export function createAeroKanbanStore(
         },
         lockOptions
       )
+    }
     // One write at a time in this process, and one process at a time on the repo (the lock file).
     const queued = writes.then(run, run)
     writes = queued.catch(() => {})
     return queued
   }
 
-  return { boardPath, read, readAll, transact }
+  const io = async <T>(task: () => Promise<T>): Promise<T> => guardAeroStoreIo(await locate(), task)
+  return {
+    boardPath,
+    boardReportPath: async (stem) => aeroDataReportPath(await locate(), await boardPath(stem)),
+    read: (stem) => io(() => read(stem)),
+    readAll: () => io(readAll),
+    transact: (options, apply) => io(() => transact(options, apply))
+  }
 }

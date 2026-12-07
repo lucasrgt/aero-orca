@@ -2,18 +2,30 @@ import { createHash } from 'node:crypto'
 import { lstat, open, realpath, mkdir, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
+import {
+  guardAeroStoreIo,
+  resolveAeroDataDir,
+  resolveAeroDataLocation
+} from '../data-store/aero-data-location'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 
+/** Copies a card's attachments out of the data folder; a failure never names a confidential store's path. */
 export async function copyAeroAutopilotAttachments(
   source: string,
   scratch: string,
   card: AeroTomlTable
 ) {
+  return guardAeroStoreIo(await resolveAeroDataLocation(source), () =>
+    copyAttachments(source, scratch, card)
+  )
+}
+
+async function copyAttachments(source: string, scratch: string, card: AeroTomlTable) {
   const files = readTables(card, 'attachments')
   if (files.length > 32) {
     throw new Error('Autopilot accepts at most 32 attachments per run')
   }
-  const data = await realpath(join(source, '.aerofortress'))
+  const data = await realpath(await resolveAeroDataDir(source))
   const target = join(scratch, 'attachments')
   await mkdir(target, { mode: 0o700 })
   let total = 0

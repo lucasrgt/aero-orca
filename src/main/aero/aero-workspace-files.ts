@@ -24,8 +24,9 @@ export type AeroProbe =
   | { status: 'skipped'; reason: string }
   | { status: 'ok' }
 
-export function toRepoRelativePath(root: string, file: string): string {
-  return relative(root, file).split(sep).join('/')
+/** `prefix` re-roots a file under an external store at `.aerofortress/`, the spelling a repo's own would have. */
+export function toRepoRelativePath(root: string, file: string, prefix = ''): string {
+  return `${prefix}${relative(root, file).split(sep).join('/')}`
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -166,11 +167,12 @@ export async function listFiles(
   directory: string,
   extension: string,
   recursive: boolean,
-  issues: AeroIssue[]
+  issues: AeroIssue[],
+  prefix = ''
 ): Promise<string[]> {
   const inspected = await probeDirectory(root, directory)
   if (inspected.status === 'skipped') {
-    issues.push({ path: toRepoRelativePath(root, directory), reason: inspected.reason })
+    issues.push({ path: toRepoRelativePath(root, directory, prefix), reason: inspected.reason })
     return []
   }
   let entries
@@ -187,11 +189,11 @@ export async function listFiles(
     const path = join(directory, entry.name)
     if (entry.isSymbolicLink()) {
       issues.push({
-        path: toRepoRelativePath(root, path),
+        path: toRepoRelativePath(root, path, prefix),
         reason: 'is a symbolic link; skipped'
       })
     } else if (entry.isDirectory() && recursive) {
-      found.push(...(await listFiles(root, path, extension, recursive, issues)))
+      found.push(...(await listFiles(root, path, extension, recursive, issues, prefix)))
     } else if (entry.isFile() && extname(entry.name) === extension) {
       found.push(path)
     }
@@ -204,14 +206,17 @@ export async function parseFiles<T>(
   root: string,
   files: string[],
   parse: AeroParseFile<T>,
-  issues: AeroIssue[]
+  issues: AeroIssue[],
+  prefix = '',
+  /** Rewrites a failure's text before it is reported; a confidential store's path must not leave. */
+  redact: (text: string) => string = (text) => text
 ): Promise<AeroLocated<T>[]> {
   const parsedFiles: AeroLocated<T>[] = []
   for (let start = 0; start < files.length; start += READ_BATCH_SIZE) {
     const batch = files.slice(start, start + READ_BATCH_SIZE)
     const outcomes = await Promise.all(
       batch.map(async (file) => {
-        const path = toRepoRelativePath(root, file)
+        const path = toRepoRelativePath(root, file, prefix)
         try {
           const read = await readGuardedFile(root, file)
           if (read.status === 'missing') {
@@ -222,7 +227,7 @@ export async function parseFiles<T>(
           }
           return { path, result: parse(read.text, path, basename(file, extname(file))) }
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error)
+          const reason = redact(error instanceof Error ? error.message : String(error))
           return { path, result: { ok: false as const, issues: [`could not be read: ${reason}`] } }
         }
       })

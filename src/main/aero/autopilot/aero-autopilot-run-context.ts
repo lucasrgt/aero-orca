@@ -1,5 +1,4 @@
 import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
-import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -14,7 +13,7 @@ import {
 import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import {
   assertAeroAutopilotRunnable,
   aeroAutopilotCardFingerprint,
@@ -56,7 +55,7 @@ export async function prepareAeroAutopilotRun(
   ) {
     throw new Error('Review the existing Autopilot delivery before approving another run')
   }
-  const reading = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
+  const reading = await readAeroAutopilotPolicyFile(source)
   if (reading.status !== 'read') {
     throw new Error('Autopilot requires a readable repository policy')
   }
@@ -191,7 +190,7 @@ export async function prepareAeroAutopilotRun(
     throw error
   }
   const assertPolicy = async () => {
-    const current = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
+    const current = await readAeroAutopilotPolicyFile(source)
     if (current.status !== 'read' || current.text !== reading.text) {
       throw new Error('The approved repository policy changed; Autopilot stopped')
     }

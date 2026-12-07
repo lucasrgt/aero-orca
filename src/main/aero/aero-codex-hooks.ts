@@ -32,10 +32,14 @@ function codexSessionFlagsSource(platform: NodeJS.Platform): string {
  * and never writes the user's config.toml. Each hook is the only one of its event in the layer,
  * hence group and handler 0.
  */
-export function aeroCodexHooks(launcher: string, platform: NodeJS.Platform): AeroCodexHook[] {
+export function aeroCodexHooks(
+  launcher: string,
+  platform: NodeJS.Platform,
+  userDataPath?: string
+): AeroCodexHook[] {
   const sourcePath = codexSessionFlagsSource(platform)
   return AERO_CODEX_HOOK_EVENTS.map(({ event, label, subcommand }) => {
-    const command = aeroHookCommand(launcher, platform, subcommand)
+    const command = aeroHookCommand(launcher, platform, subcommand, userDataPath)
     return {
       event,
       command,

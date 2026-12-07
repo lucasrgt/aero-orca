@@ -16,7 +16,7 @@ import { compileAeroNyaGlob, matchesAeroNyaScope } from '../../../shared/aero/ae
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { runAeroAutopilotCheck, type AeroAutopilotCheck } from './aero-autopilot-check'
 import {
   readAeroAutopilotGitFacts,
@@ -49,7 +49,7 @@ export async function verifyAeroAutopilotCandidate(input: {
   const boardRoot = await resolveAeroKanbanRoot(source)
   const store = createAeroKanbanStore(boardRoot)
   const snapshot = await takeAeroAutopilotSnapshot(source, [
-    store.boardPath(input.board),
+    await store.boardPath(input.board),
     userConfigPath(),
     join(homedir(), '.gitconfig'),
     ...(input.controlPaths ?? [])
@@ -64,7 +64,7 @@ export async function verifyAeroAutopilotCandidate(input: {
       'Autopilot verification requires a card with readiness and an acceptance specification'
     )
   }
-  const policyFile = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
+  const policyFile = await readAeroAutopilotPolicyFile(source)
   if (policyFile.status !== 'read') {
     throw new Error('Autopilot verification requires an explicit readable policy')
   }

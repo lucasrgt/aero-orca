@@ -21,14 +21,55 @@ into the profile the packaged Aero Orca opens. Run it locally with Aero Orca clo
     with a history entry noting the import. Orca looks a grant up by the workspace folder, so each grant is
     keyed by that folder, not the git top level. When several workspaces share a folder, a missing or `off`
     entry on any of them wins, else the lowest level does. Unknown ids and levels are skipped and listed.
+- **Carries the personal autonomy settings** (below): the budgets are written through the same autonomy store, and
+  `autonomySettings` in the dry run and the receipt lists every `autopilot.json` setting as carried, converted or
+  skipped, with the reason.
 - **Plans the personal MCP servers** (roadmap 3.4, below) and leaves the plan in the profile as
   `aero-mcp-plan.json`. Aero Orca adds them to its MCP servers list on its first open.
 - **Plans routines and specialists** (roadmap 3.3, below) and leaves the plan in the profile as
   `aero-definitions-plan.json`. Aero Orca turns it into records on its first open.
 - **Writes `aero-migration-apply-receipt.json`** into the profile: language, grants (applied and skipped with
-  reasons), the MCP servers (imported or skipped, names only), the routines, loops and specialists found per
+  reasons), the autonomy settings (carried, converted, skipped with reasons), the MCP servers (imported or skipped, names only), the routines, loops and specialists found per
   repository (imported or skipped, with the reason),
   the rollback step, and what stays in AeroFortress.
+
+## Personal autonomy settings
+
+`import stage` copies the personal files `autopilot.json` and `quota-alerts.json` into `source-profile`. Nothing with a
+credential is copied: `telegram.json` (bot token and chat), `github_token.json`, `api.json` and the runtime state
+(`credit-state.json`, `approvals/`, run, digest and ledger files) stay out of the stage, and the receipt lists
+`telegram.json` as "not imported (no equivalent)". `apply` reads the staged files and writes through Orca's own
+autonomy store, so Orca's validation and history entries apply.
+
+AeroFortress reads the whole `autopilot.json` at once (serde, with defaults only for missing fields). A wrong type or a
+`null` anywhere, a float where it has an integer, `repos` that is not a map of strings, a list that is not strings, or a
+`credit` that is not an object, makes AeroFortress ignore the file and use its defaults. The import checks the same
+shape and does the same: **no grants, and the budgets from the defaults (reserve 40, margin 1, so 59%)**, and the receipt
+says that AeroFortress itself would ignore the file and where. Unknown keys are fine, as in AeroFortress. A stage
+with no `autopilot.json` at all imports nothing.
+
+Rules: a value of the right type but outside AeroFortress's range (reserve 0 to 95, margin 0 to 10) is skipped, never
+clamped as AeroFortress does, and skips both budgets; a grant is never higher than in AeroFortress. `enabled` is
+AeroFortress's unattended master switch: Orca has only user-started runs, which AeroFortress allowed with the switch off
+too, so **the budgets are carried whatever `enabled` says**. The grants and the budget are what let Orca start a run;
+nothing in Orca runs unattended.
+
+| AeroFortress (`autopilot.json`)                                                                   | Orca                                                                                                                                | Kind          | Notes                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repos` (grant per workspace id)                                                                  | Autonomy grant per workspace folder                                                                                                 | exact         | As before; lowest level wins when workspaces share a folder, `off` stays off.                                                                                           |
+| `approval_repos`                                                                                  | Grant of that repository                                                                                                            | converted     | Orca has no per-repository approval switch: the grant is capped at `pr` (a human merges).                                                                               |
+| `credit.reserve_pct`, `credit.margin_pct` (missing: 40 and 1, as AeroFortress)                    | Weekly budget = `100 - reserve - margin` (floor 0)                                                                                  | converted     | Carried whether or not `enabled` was `true`. An invalid value skips both budgets.                                                                                       |
+| the same two                                                                                      | Free-window budget = the same ceiling                                                                                               | converted     | AeroFortress let a free window reach 100 minus the margin; the import keeps the reserve there too, a deliberate tightening. 100% is Orca's default and is not written.  |
+| `enabled` (master switch)                                                                         | none                                                                                                                                | no equivalent | Orca has no unattended dispatcher; it runs only cards you start. A value that is not `true` counts as off, and it changes nothing that is carried.                      |
+| `night_window`, `idle_minutes`, `session_max_pct`, `max_run_minutes`                              | none                                                                                                                                | no equivalent | Orca sets the run limit per run and stops only on an exhausted session quota.                                                                                           |
+| `credit.weekday_pace_pct`, `night_start`, `morning_end`, `free_window`, `ask_first`               | none (Orca's windows are fixed: nights 22:00 to 08:00, 20 points per weekday, free window Friday 17:00 to Sunday 04:00, always ask) | no equivalent | The receipt reason names Orca's fixed value and shows yours, so you can compare. Orca is the stricter one where its night starts later or its free window ends earlier. |
+| `digest_enabled`, `digest_time`, `issue_repos`, `priority`                                        | none                                                                                                                                | no equivalent | Digest, issue filing and repository order are not ported. List contents are never echoed.                                                                               |
+| keys AeroFortress does not read (`credit.free_ceiling_pct`, `staircase`, `limit_override`, typos) | none                                                                                                                                | skipped       | Nothing to carry.                                                                                                                                                       |
+| `quota-alerts.json`                                                                               | none                                                                                                                                | no equivalent | Orca has no quota alert thresholds.                                                                                                                                     |
+| `telegram.json`                                                                                   | none                                                                                                                                | not imported  | No equivalent; never copied into the stage.                                                                                                                             |
+
+The stop state and the temporary cap start fresh. Owner activity is not imported either: Orca waits for your own
+message in the new quota week, as it always does.
 
 ## Routines and specialists
 
@@ -91,12 +132,20 @@ MCP servers are on in upstream with no switch (the host list ships ungated), so 
 soon as it is adopted. A chat already open picks the list up on its next turn; a terminal agent keeps the servers
 it started with.
 
+## Confidential stores: what never names the store path
+
+A workspace with an external `store` is read and written in place, and Aero Orca reports it under the
+`.aerofortress/...` spelling: board paths, item paths, issues, errors and run reasons never carry the real
+folder. One exception is deliberate and the same as in AeroFortress: a card's `attachments[].abs` in the
+`kanban_board` tool output is the absolute path of the attachment file, because the agent has to open it.
+That result goes to the agent working on the project, not to a log, an issue or the UI; keep it that way.
+
 ## Stays in AeroFortress for now
 
 Telegram pairing and the GitHub token (never imported); the Autopilot dispatcher, suggest level, morning
-digest, merge queue, approvals and night-window scheduler (not ported); run, decision, budget and credit
-history and the SOUL.md snapshot (archival copies under `source-profile`); the weekly autonomy budget and stop
-state (start fresh, set the budget in Orca before any Autopilot run); AeroFortress built-in skills (they rely
+digest, merge queue, approvals and night-window scheduler (not ported, see the autonomy table above); run,
+decision, budget and credit history and the SOUL.md snapshot (archival copies under `source-profile`); the stop
+state (starts fresh); the weekly and free-window budgets are carried from the credit reserve; AeroFortress built-in skills (they rely
 on AeroFortress tools; personal Claude skills in `~/.claude/skills` are already shared).
 
 ## Rollback

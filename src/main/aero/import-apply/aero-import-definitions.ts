@@ -6,6 +6,7 @@ import {
   type AeroAgent,
   type AeroRoutine
 } from '../../../shared/aero/aero-prompt-definitions'
+import { redactAeroStoreError, redactAeroStorePath } from '../data-store/aero-data-location'
 import type { AeroIssue } from '../../../shared/aero/aero-workspace-snapshot'
 import {
   listFiles,
@@ -40,8 +41,11 @@ const byName = <T extends { name: string }>(list: T[]): T[] =>
 export async function readAeroRepoDefinitions(
   source: AeroDefinitionSource
 ): Promise<AeroRepoDefinitions> {
-  const root = await resolveAeroRepoRoot(source.base)
   const issues: AeroIssue[] = []
+  // A confidential store's path must not leave in an issue or an error; it is spelled `.aerofortress`.
+  let root = source.base
+  const redact = (text: string): string =>
+    source.confidential ? redactAeroStorePath(root, redactAeroStorePath(source.base, text)) : text
   const parseAll = async <T>(
     directory: string,
     parse: (raw: string, stem: string) => T
@@ -52,17 +56,26 @@ export async function readAeroRepoDefinitions(
       if (read.status === 'read') {
         parsed.push(parse(read.text, basename(file, '.md')))
       } else if (read.status === 'skipped') {
-        issues.push({ path: toRepoRelativePath(root, file), reason: read.reason })
+        issues.push({ path: toRepoRelativePath(root, file), reason: redact(read.reason) })
       }
     }
     return parsed
   }
-  return {
-    ...source,
-    routines: byName(await parseAll('routines', parseAeroRoutine)),
-    loops: byName(await parseAll('loops', parseAeroLoop)).map((loop) => loop.name),
-    agents: byName(await parseAll('agents', parseAeroAgent)),
-    issues
+  try {
+    root = await resolveAeroRepoRoot(source.base)
+    return {
+      ...source,
+      routines: byName(await parseAll('routines', parseAeroRoutine)),
+      loops: byName(await parseAll('loops', parseAeroLoop)).map((loop) => loop.name),
+      agents: byName(await parseAll('agents', parseAeroAgent)),
+      issues
+    }
+  } catch (error) {
+    if (source.confidential) {
+      redactAeroStoreError(source.base, error)
+      redactAeroStoreError(root, error)
+    }
+    throw error
   }
 }
 
@@ -74,17 +87,21 @@ type StagedProject = {
   folder?: string
 }
 
-/** Where a stage keeps each project's definitions: its `.aerofortress` mirror, or its confidential store. */
+/**
+ * Where a stage keeps each project's definitions: its `.aerofortress` mirror, or its confidential
+ * store, read in place (`stores` by project id; a store is never copied into a stage).
+ */
 export function stagedDefinitionSources(
   stage: string,
-  projects: readonly StagedProject[]
+  projects: readonly StagedProject[],
+  stores: ReadonlyMap<string, string> = new Map()
 ): AeroDefinitionSource[] {
   return projects.map((project) => ({
     sourceId: project.sourceId,
     name: project.name ?? project.sourceId,
     folder: project.folder ?? null,
     base: project.externalStore
-      ? join(stage, 'private-stores', project.id)
+      ? (stores.get(project.id) ?? join(stage, 'private-stores', project.id))
       : join(stage, 'projects', project.id, '.aerofortress'),
     confidential: project.externalStore === true
   }))

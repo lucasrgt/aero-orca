@@ -185,7 +185,8 @@ async function codexInjectionArgs(
       {
         name: AERO_KNOWLEDGE_SERVER_NAME,
         command: prepared.server.command,
-        args: prepared.server.args
+        args: prepared.server.args,
+        ...(prepared.server.env ? { env: prepared.server.env } : {})
       }
     ],
     input.shell
@@ -199,6 +200,16 @@ async function codexInjectionArgs(
  * a restored session, an agent CLI that can't take them, or a command that is not a plain call of it.
  */
 export async function withAeroTerminalInjection(
+  input: AeroTerminalInjectionInput
+): Promise<string | undefined> {
+  // A launch never waits on, or fails with, the injection: a broken mapping included.
+  return injectAeroTerminalAgent(input).catch((error: unknown) => {
+    console.warn('[aero] terminal injection skipped; the agent starts without it', error)
+    return input.command
+  })
+}
+
+async function injectAeroTerminalAgent(
   input: AeroTerminalInjectionInput
 ): Promise<string | undefined> {
   const { command, launchAgent, cwd } = input

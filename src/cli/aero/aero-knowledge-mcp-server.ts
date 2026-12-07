@@ -6,6 +6,10 @@ import {
 } from '../../main/aero/aero-knowledge-mcp-sdk'
 import { AERO_KANBAN_BOARD_TOOLS } from './aero-kanban-board-tool-schemas'
 import { AERO_KANBAN_CARD_TOOLS } from './aero-kanban-card-tool-schemas'
+import {
+  pinAeroDataLocation,
+  type AeroDataRoot
+} from '../../main/aero/data-store/aero-data-location'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
 import { createAeroKnowledgeTools } from './aero-knowledge-tools'
@@ -17,12 +21,21 @@ import { createAeroNyaTools } from './aero-nya-tools'
  * remember and check) for the repo at `root` over stdio until the agent hangs up.
  */
 export function createAeroKnowledgeMcpServer(
-  root: string,
+  root: AeroDataRoot,
   version: string,
   options: { readOnly?: boolean } = {}
 ): Server {
+  return buildServer(root, version, options).server
+}
+
+function buildServer(
+  root: AeroDataRoot,
+  version: string,
+  options: { readOnly?: boolean }
+): { server: Server; ready: () => Promise<void> } {
+  // A pinned location (see `serveAeroKnowledge`) is shared by every tool of this server, which refuses if the mapping moves.
   const knowledge = createAeroKnowledgeTools(root)
-  const nya = createAeroNyaTools(root)
+  const nya = createAeroNyaTools(typeof root === 'string' ? root : root.repo)
   const kanban = createAeroKanbanTools(root)
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
   const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
@@ -52,7 +65,7 @@ export function createAeroKnowledgeMcpServer(
       return { content: [{ type: 'text', text: `erro: ${reason}` }], isError: true }
     }
   })
-  return server
+  return { server, ready: () => kanban.ready() }
 }
 
 export async function serveAeroKnowledge(
@@ -60,7 +73,9 @@ export async function serveAeroKnowledge(
   version: string,
   options: { readOnly?: boolean } = {}
 ): Promise<void> {
-  const server = createAeroKnowledgeMcpServer(root, version, options)
+  // The data location is resolved once, at start: a mapping or checkout that cannot be trusted stops the server here.
+  const { server, ready } = buildServer(await pinAeroDataLocation(root), version, options)
+  await ready()
   const closed = new Promise<void>((resolve) => {
     server.onclose = resolve
   })

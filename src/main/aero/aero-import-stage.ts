@@ -10,6 +10,7 @@ import {
 import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
 import { resolveGitMetadataPath } from '../../shared/git/metadata/git-metadata-path'
 import { parseGitdirMarkerPayload } from '../../shared/git/metadata/gitdir-marker-payload'
+import { validateAeroDataStore } from './data-store/aero-data-store-mapping'
 import { inspectAeroProfile } from './aero-profile-inspection'
 import { reportStagedAeroDefinitions } from './import-apply/aero-import-definitions-plan'
 import { readGuardedFile } from './aero-workspace-files'
@@ -27,7 +28,8 @@ const PERSONAL_FILES = [
   'SOUL.md',
   'ui-language.json',
   'autopilot.json',
-  'mcp-servers.json'
+  'mcp-servers.json',
+  'quota-alerts.json'
 ]
 const SESSION_DIRECTORIES = ['sessions', 'sessions-archive', 'session-backups']
 const workspaceSchema = z.array(
@@ -155,12 +157,16 @@ export async function stageAeroImport(source: string, parent: string) {
     sourceId: string
     name: string
     externalStore: boolean
+    /** Whether the mapping `apply` writes for this store would be accepted; never the store's path. */
+    storeMapping?: string
     /** The Orca project holding this workspace; several workspaces of one repo share it. */
     repoId?: string
     /** The workspace's own folder, where its conversations ran (may be inside the project). */
     folder?: string
   }[] = []
   // Native chats adopt only in the project of the folder they ran in; one project per path.
+  // Where each external store lives, kept in memory: a store is read in place and its path is not reported.
+  const storePaths = new Map<string, string>()
   const catalog = new Map<string, { id: string; root: string; kind: 'git' | 'folder' }>()
   for (const workspace of workspaces) {
     if (!isAbsolute(workspace.root)) {
@@ -182,7 +188,11 @@ export async function stageAeroImport(source: string, parent: string) {
       if (aeroImportPathsOverlap(store, directory)) {
         throw new Error('The rehearsal parent must be outside every external store')
       }
-      await collectAeroImportDirectory(snapshot, store, store, join('private-stores', id))
+      storePaths.set(id, store)
+      entry.storeMapping = await validateAeroDataStore(workspace.root, store).then(
+        () => 'valid',
+        (error: unknown) => `refused: ${error instanceof Error ? error.message : 'invalid'}`
+      )
     }
     let projectRoot: string
     try {
@@ -262,7 +272,7 @@ export async function stageAeroImport(source: string, parent: string) {
       projects,
       preservedFiles: snapshot.files.map(({ destination: path, sha256 }) => ({ path, sha256 })),
       skipped: snapshot.skipped,
-      definitions: await reportStagedAeroDefinitions(destination, projects),
+      definitions: await reportStagedAeroDefinitions(destination, projects, storePaths),
       coverage: inspection.artifacts.map((artifact) => ({
         ...artifact,
         disposition:
@@ -274,7 +284,7 @@ export async function stageAeroImport(source: string, parent: string) {
         'Projects point at the original folders so chats resume where they were written; project mirrors hold a preserved copy of migration metadata only',
         'Chat snapshots preserve Aero history; native adoption runs when Orca opens this profile; provider continuation is verified separately',
         'Credentials, integrations, automations and unknown state are not activated',
-        'Confidential stores remain outside project mirrors; native external-store routing is pending',
+        'Confidential stores are never copied: apply maps each project to its store in place (aero-data-stores.json in the profile), and the store stays where AeroFortress keeps it',
         'Source files were read individually and may represent different points in time'
       ]
     }
