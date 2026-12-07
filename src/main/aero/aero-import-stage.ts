@@ -28,7 +28,8 @@ const PERSONAL_FILES = [
   'SOUL.md',
   'ui-language.json',
   'autopilot.json',
-  'mcp-servers.json'
+  'mcp-servers.json',
+  'quota-alerts.json'
 ]
 const SESSION_DIRECTORIES = ['sessions', 'sessions-archive', 'session-backups']
 const workspaceSchema = z.array(

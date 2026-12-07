@@ -182,3 +182,16 @@ it('reads the checkout marker upward when git cannot answer, as Orca does', asyn
     expect.objectContaining({ kind: 'folder', path: await realpath(loose) })
   ])
 })
+
+it('stages the personal autonomy settings but never the Telegram or API credentials', async () => {
+  const { source, parent } = await fixture()
+  await writeFile(join(source, 'quota-alerts.json'), '{"sessionPct":95}')
+  await writeFile(join(source, 'api.json'), '{"token":"API_SECRET"}')
+  await writeFile(join(source, 'telegram.json'), '{"token":"BOT_SECRET_TOKEN","enabled":true}')
+  const result = await stageAeroImport(source, parent)
+  const staged = join(result.destination, 'source-profile')
+  expect(await readFile(join(staged, 'quota-alerts.json'), 'utf8')).toBe('{"sessionPct":95}')
+  expect(await readdir(staged)).not.toContain('telegram.json')
+  expect(await readdir(staged)).not.toContain('api.json')
+  expect(await readFile(result.receipt, 'utf8')).not.toMatch(/SECRET/)
+})
