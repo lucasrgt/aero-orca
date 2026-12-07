@@ -79,14 +79,14 @@ export function countSyncFsCalls(rel, source) {
 export async function collectMainSyncFsCounts(root = process.cwd(), sources = undefined) {
   const counts = new Map()
   const all = new Map(sources ?? (await readEventLoopSources(root)))
-  if (sources === undefined) {
-    for (const [rel, source] of readTrackedSources(
-      root,
-      SHARED_WITH_MAIN_ROOTS,
-      isMainBlockingSource
-    )) {
-      all.set(rel, source)
-    }
+  // Also when the runner hands over its shared reading: it covers only the event-loop graph, so the
+  // src/cli/aero modules would count 0 there and 1 standalone.
+  for (const [rel, source] of readTrackedSources(
+    root,
+    SHARED_WITH_MAIN_ROOTS,
+    isMainBlockingSource
+  )) {
+    all.set(rel, source)
   }
   for (const [rel, source] of all) {
     if (![...SCAN_ROOTS, ...SHARED_WITH_MAIN_ROOTS].some((scope) => rel.startsWith(`${scope}/`))) {
