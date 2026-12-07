@@ -148,10 +148,16 @@ export function lazyAeroDataLocation(root: AeroDataRoot | AeroDataLocator): Aero
   }
   let pinned: Promise<PinnedAeroDataLocation> | undefined
   return () => {
-    pinned ??= pinAeroDataLocation(root)
-    pinned.catch(() => {
-      pinned = undefined
-    })
+    if (!pinned) {
+      const pin = pinAeroDataLocation(root)
+      pinned = pin
+      // Forget only this pin's refusal, once: a later pin made after a retry must survive it.
+      pin.catch(() => {
+        if (pinned === pin) {
+          pinned = undefined
+        }
+      })
+    }
     return pinned
   }
 }
@@ -251,7 +257,15 @@ export async function redactAeroStoreTextFor(projectRoot: string, text: string):
   try {
     return redactAeroStoreText(await resolveAeroDataLocation(projectRoot), text)
   } catch {
-    return text
+    // The store is missing or moved, yet its mapping still names it: redact that path all the same.
+    try {
+      const key = aeroPathKey(await realOrSame(projectRoot))
+      return (await readAeroDataStoreEntries())
+        .filter((entry) => aeroPathKey(entry.project) === key)
+        .reduce((redacted, entry) => redactAeroStorePath(entry.store, redacted), text)
+    } catch {
+      return text
+    }
   }
 }
 

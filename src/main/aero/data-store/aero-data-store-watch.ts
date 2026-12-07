@@ -91,6 +91,8 @@ async function stale(entry: Entry, now: number): Promise<boolean> {
 }
 
 /**
+ * ponytail: no project-close hook (that would touch five upstream watcher-removal sites), so a closed
+ * project's watch lingers until its store changes or a board is read; bounded by the mapped stores.
  * Drops watches whose project closed or whose mapping moved. Runs when a store changes (flush) and when a
  * board asks for a watch (ensure); exported for tests.
  */
