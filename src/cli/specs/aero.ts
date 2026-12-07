@@ -25,6 +25,17 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['aero', 'import', 'apply'],
+    summary: 'Build the Aero Orca profile from a stage: chats, language, autonomy grants',
+    usage:
+      'orca aero import apply --stage <aero-rehearsal-folder> [--profile <dir>] [--dry-run] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'stage', 'profile', 'dry-run'],
+    notes: [
+      'Copies the stage into a fresh profile (default: the Aero Orca user data folder) beside it and renames it into place. Refuses a running Aero Orca, a non-empty target, the upstream Orca profile and a stage that an app already opened (stage again). The stage is never changed.',
+      'Applies the UI language and the per-project autonomy grants from the staged Autopilot settings. AeroFortress built-in skills are not imported. Writes aero-migration-apply-receipt.json. --dry-run prints the plan and writes nothing.'
+    ]
+  },
+  {
     path: ['aero', 'inspect'],
     summary:
       'Report the AeroFortress artifacts (knowledge, boards, autopilot, routines) found in a repo',

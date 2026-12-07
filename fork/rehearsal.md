@@ -24,6 +24,9 @@ profile:
 ORCA_DEV_USER_DATA_PATH=<rehearsal-folder> pnpm dev
 ```
 
+Opening a stage changes it (adoption receipt, runtime files). `import apply` refuses such a stage, so for
+the final switch stage fresh, or open a copy of the rehearsal folder instead of the stage itself.
+
 On this first open, Orca adopts the staged chats and writes `aero-adoption-receipt.json`. Each
 row there says `adopted`, or why a chat was not adopted.
 
@@ -73,5 +76,20 @@ Switch (Stage 4.3) only when all of these hold for the trial project:
 - the adopted chats resumed with their context, for both providers you use;
 - the features you used daily in Aero exist in Orca or have a planned replacement you accept.
 
-The final import is a fresh `stage` from the then-current Aero profile, opened as your daily
-profile. Aero stays installed as the fallback.
+The final import is a fresh `stage` from the then-current Aero profile, built into your daily
+profile by `import apply`. Aero stays installed as the fallback.
+
+## Stage 4.3: the final switch
+
+The packaged Aero Orca always uses `%APPDATA%\aero-orca`, so the stage cannot simply be opened as the
+daily profile. `import apply` builds that profile from a stage. Details: [import-apply.md](./import-apply.md).
+
+1. Close Aero Orca (and keep Aero's own data as it is; it is only read).
+2. `orca aero import stage --source "%APPDATA%\AeroFortress\constellation" --directory <private parent>`
+3. `orca aero import apply --stage <the aero-rehearsal-* folder> --dry-run`, read the plan, then run it
+   again without `--dry-run`. It refuses a running app, a non-empty target and a stage that was ever
+   opened by an app (stage again). Move an existing `%APPDATA%\aero-orca` aside first (rename it; it is
+   not merged).
+4. Open Aero Orca. The first open adopts the chats (`aero-adoption-receipt.json`).
+
+Rollback: close Aero Orca and delete or rename `%APPDATA%\aero-orca`. Aero keeps working throughout.

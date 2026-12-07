@@ -42,6 +42,7 @@ export const ROOT_HELP_TEXT_SECONDARY = [
   '  orca agent-context [--json]',
   '  orca aero inspect [--path <repo> | --profile <constellation>] [--json]',
   '  orca aero import stage --source <constellation> --directory <parent> [--json]',
+  '  orca aero import apply --stage <aero-rehearsal-folder> [--profile <dir>] [--dry-run]',
   '  orca aero mcp [--path <repo>]',
   '  orca aero nya recall --task <text> [--paths <glob>]... [--limit <n>] [--path <repo>] [--json]',
   '  orca aero nya remember --title <text> --lesson <text> --scope <glob>... [--path <repo>] [--json]',
