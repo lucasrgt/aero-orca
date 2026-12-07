@@ -1,6 +1,8 @@
 import { readAeroKanbanPanel } from '../aero-kanban-panel'
 import { mutateAeroKanbanPanel } from '../aero-kanban-mutation'
 import { readAeroEvaluationRecord } from '../autopilot/aero-autopilot-evaluation-record'
+import { evaluateAeroExternalDelivery } from '../autopilot/aero-autopilot-external-delivery'
+import { answerAeroSuggestion } from './aero-decision-suggestion'
 import { aeroAutonomyRepoKey } from './aero-autonomy-store'
 import { appendAeroDecision, settleAeroDecision } from './aero-decision-log'
 import { decideAeroCredit } from './aero-decision-credit'
@@ -23,9 +25,10 @@ async function findCard(services: AeroDecisionServices, root: string, board: str
 
 /**
  * Settles one inbox item of `root` (an authorized Kanban root) through the path that already owns it.
- * A delivery or answer is logged as pending before its effect and settled after it, so an effect never
- * lands without a record; a damaged log refuses the decision first. Resuming a saved evaluation is
- * the exception: it finishes what the evaluation receipt already recorded, then reports the log.
+ * A delivery, suggestion or answer is logged as pending before its effect and settled after it, so
+ * an effect never lands without a record; a damaged log refuses the decision first. Resuming a
+ * saved evaluation is the exception: it finishes what the evaluation receipt already recorded, then
+ * reports the log.
  */
 export async function decideAeroInboxItem(
   services: AeroDecisionServices,
@@ -65,6 +68,40 @@ export async function decideAeroInboxItem(
       )
       return { choice: record.choice, comment: input.comment }
     }
+  } else if (input.kind === 'suggestion') {
+    if (!card?.suggested) {
+      throw new Error('That suggestion is no longer open; refresh the inbox')
+    }
+    record = {
+      ref: `${input.board}/${input.card}`,
+      label: label(card.title),
+      choice: input.action
+    }
+    effect = async () => {
+      await answerAeroSuggestion(root, input.board, input.card, input.action)
+      return { choice: input.action, comment: input.comment }
+    }
+  } else if (input.kind === 'external_delivery') {
+    record = {
+      ref: `${input.board}/${input.card}/external`,
+      ...(card ? { label: label(card.title) } : {}),
+      choice: input.action
+    }
+    effect = async () => {
+      await evaluateAeroExternalDelivery(
+        {
+          path: root,
+          board: input.board,
+          card: input.card,
+          pr: input.pr,
+          action: input.action,
+          comment: input.comment
+        },
+        services.authorize,
+        services.openExternalGitHub
+      )
+      return { choice: input.action, comment: input.comment }
+    }
   } else {
     record = {
       ref: `${input.board}/${input.card}/${input.id}`,
@@ -94,7 +131,7 @@ export async function decideAeroInboxItem(
     unlogged: unknown
   try {
     pending = await appendAeroDecision(services.dataDirectory, {
-      kind: input.kind,
+      kind: input.kind === 'external_delivery' ? 'delivery' : input.kind,
       repo,
       ...record,
       comment: input.comment,

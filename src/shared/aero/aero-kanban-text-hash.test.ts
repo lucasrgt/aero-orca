@@ -8,7 +8,7 @@ import { isAeroTomlTable, type AeroTomlTable } from './aero-toml-document-writer
 
 type Card = AeroTomlTable
 
-// Computed by running kanban.rs's own `card_text_hash` (rustc 1.96) over the same cards.
+// Computed by running kanban.rs's own `card_text_hash` (AeroFortress origin/main d566f92) over the same cards.
 const RUST_VECTORS: [string, Card, string][] = [
   [
     'title and desc',
@@ -36,7 +36,7 @@ const RUST_VECTORS: [string, Card, string][] = [
         ]
       }
     },
-    '703bb77c6330df76'
+    '1c2ffba4360a8fd7'
   ],
   [
     'a spec the model proposed',
@@ -53,7 +53,22 @@ const RUST_VECTORS: [string, Card, string][] = [
         { question: 'Open one?', answer: '  ' }
       ]
     },
-    '2979ad7a156f22f4'
+    '7fe48da3f1306b17'
+  ],
+  [
+    'an edited spec and an answered clarification together',
+    {
+      title: 'T',
+      desc: 'd',
+      spec: {
+        story: 'As a user, I want x.',
+        edited: true,
+        // oxlint-disable-next-line unicorn/no-thenable -- Why: Aero's criteria are Given/When/Then.
+        acceptance: [{ given: 'g1', when: 'w1', then: 't1' }]
+      },
+      clarifications: [{ question: 'Which pages?', answer: 'All of them' }]
+    },
+    'b596880d792828c2'
   ],
   [
     'unicode text and the whitespace Rust trims',

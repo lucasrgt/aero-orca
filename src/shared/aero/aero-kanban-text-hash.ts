@@ -8,6 +8,8 @@ const FNV_OFFSET = 0xcbf29ce484222325n
 const FNV_PRIME = 0x00000100000001b3n
 const U64_MASK = 0xffffffffffffffffn
 const PART_SEPARATOR = 0x1f
+// kanban.rs opens the spec and clarification groups with a literal U+0001 before the word.
+const MARKER = String.fromCharCode(1)
 
 // Rust's `str::trim` strips exactly the Unicode White_Space set (not U+FEFF, which JS trims).
 const RUST_WHITESPACE =
@@ -32,14 +34,18 @@ export function aeroKanbanCardTextParts(card: AeroTomlTable): string[] {
   parts.push(...tables(card.subtasks).map((subtask) => text(subtask, 'title')))
   const spec = card.spec
   if (isAeroTomlTable(spec) && spec.edited === true) {
-    parts.push('spec', text(spec, 'story'))
+    parts.push(`${MARKER}spec`, text(spec, 'story'))
     for (const criterion of tables(spec.acceptance)) {
       parts.push(text(criterion, 'given'), text(criterion, 'when'), text(criterion, 'then'))
     }
   }
   for (const clarification of tables(card.clarifications)) {
     if (trimLikeRust(text(clarification, 'answer')) !== '') {
-      parts.push('clarification', text(clarification, 'question'), text(clarification, 'answer'))
+      parts.push(
+        `${MARKER}clarification`,
+        text(clarification, 'question'),
+        text(clarification, 'answer')
+      )
     }
   }
   return parts

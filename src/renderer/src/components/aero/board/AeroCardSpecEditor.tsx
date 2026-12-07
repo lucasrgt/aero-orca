@@ -3,8 +3,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { aeroAssumptionsFor } from '../../../../../shared/aero/aero-kanban-assumptions'
 import type { AeroKanbanPanelCard } from '../../../../../shared/aero/aero-kanban-panel'
 
 type Criterion = { id: string; given: string; when: string; then: string }
@@ -35,7 +36,8 @@ export function AeroCardSpecEditor({
   card: AeroKanbanPanelCard
   onChanged: () => Promise<void>
 }): React.JSX.Element {
-  const t = useTranslate()
+  const t = useTranslate(),
+    locale = useIntlLocale()
   const storyField = useId()
   const criterionLabels = {
     given: t('aero.kanban.given', 'Given'),
@@ -152,7 +154,7 @@ export function AeroCardSpecEditor({
             {t('aero.kanban.assumptions', 'Decided by the triage (a run follows these)')}
           </p>
           <ul className="list-disc space-y-1 pl-4 text-xs">
-            {card.spec.assumptions.map((assumption) => (
+            {aeroAssumptionsFor(card.spec, locale).map((assumption) => (
               <li key={assumption} className="break-words">
                 {assumption}
               </li>

@@ -18,6 +18,11 @@ function choiceText(t: Translate, item: AeroDecidedItem, format: (at: number) =>
   if (kind === 'question') {
     return t('aero.decisions.answered', 'Answered: {{answer}}', { answer: choice })
   }
+  if (kind === 'suggestion') {
+    return choice === 'accept'
+      ? t('aero.decisions.suggestionAccepted', 'Accepted the suggestion')
+      : t('aero.decisions.suggestionDismissed', 'Dismissed the suggestion')
+  }
   const deliveries: Record<string, string> = {
     merge: t('aero.decisions.merged', 'Merged the verified commit'),
     request_changes: t('aero.decisions.changesRequested', 'Requested changes'),
@@ -49,6 +54,11 @@ function refusalText(
       return t(
         'aero.decisions.cannotReopenAnswer',
         'The answer is stored on the card and cannot be withdrawn here.'
+      )
+    case 'suggestion-settled':
+      return t(
+        'aero.decisions.cannotReopenSuggestion',
+        'The suggestion was settled on the card; edit the card to change it.'
       )
     case 'request-passed':
       return t(

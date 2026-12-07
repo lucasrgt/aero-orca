@@ -42,6 +42,7 @@ export const CLI_MAIN_ENTRY_NAMES = [
   'aero/aero-knowledge-mcp-sdk',
   'aero/aero-workspace-files',
   'aero/aero-import-stage',
+  'aero/import-apply/aero-import-apply',
   'aero/aero-profile-inspection',
   'aero/aero-workspace-reader',
   'aero/autopilot/aero-autopilot-process',

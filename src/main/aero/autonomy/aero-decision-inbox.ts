@@ -2,6 +2,7 @@ import { readAeroKanbanPanel } from '../aero-kanban-panel'
 import { aeroAutonomyRepoKey } from './aero-autonomy-store'
 import { readAeroDecisionLog } from './aero-decision-log'
 import { buildAeroDecisionInbox } from '../../../shared/aero/aero-decision-rules'
+import type { AeroExternalDeliveryGitHub } from '../autopilot/aero-autopilot-external-delivery'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 import type { AeroAutopilotEvaluationInput } from '../../../shared/aero/aero-autopilot-run'
 import type {
@@ -18,6 +19,8 @@ export type AeroDecisionServices = {
   readSnapshot: (root: string) => Promise<AeroAutonomySnapshot>
   /** The audited delivery evaluation (`evaluateAeroAutopilotDelivery`). */
   evaluate: (input: AeroAutopilotEvaluationInput) => Promise<unknown>
+  /** Opens GitHub for an AeroFortress delivery; tests pass a fake, the app uses `gh`. */
+  openExternalGitHub?: (root: string) => Promise<AeroExternalDeliveryGitHub>
   /** Stops every autopilot run (`stopAllAeroAutopilotRuns`), as the controls' stop does. */
   stopRuns: () => void
   now?: () => number

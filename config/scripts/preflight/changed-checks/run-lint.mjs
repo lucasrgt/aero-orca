@@ -33,6 +33,7 @@ export const LINT_STEPS = [
   'audit:code-quality:native',
   'check:legacy-relay-fence-ratchet',
   'check:runtime-electron-ratchet',
+  'check:cli-main-entry-ratchet',
   'verify:rpc-params-catalog',
   'check:repo-host-read-ratchet',
   'test:ast-grep',

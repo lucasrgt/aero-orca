@@ -53,6 +53,13 @@ const MAIN_BLOCKING_GRAPH_INPUTS = [
 
 // Ratchets default to SOURCE_ROOTS; list narrower inputs only where a scan is clearly scoped.
 const RATCHET_INPUTS = {
+  // The CLI's runtime imports of src/main must be listed in the entry names the main build emits.
+  'check-cli-main-entry-ratchet.mjs': [
+    'src/cli/',
+    'src/shared/',
+    'src/main/',
+    'config/build-plugins/cli-main-entry-names.ts'
+  ],
   'check-daemon-blocking-call-ratchet.mjs': ['src/main/'],
   'check-e2e-typecheck-ratchet.mjs': ['tests/', 'config/tsconfig.e2e.json'],
   'check-focus-read-ratchet.mjs': ['src/renderer/src/', 'src/shared/'],

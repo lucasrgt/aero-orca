@@ -38,6 +38,7 @@ export function AeroAutopilotControls({
     card.autopilotRun?.state ?? ''
   )
   const ready =
+    card.suggested !== true &&
     card.readiness?.verdict === 'ready' &&
     !card.readiness.stale &&
     ['low', 'medium'].includes(card.readiness.risk) &&

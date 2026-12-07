@@ -33,13 +33,17 @@ const ReadinessSchema = z.object({
 // oxlint-disable-next-line unicorn/no-thenable -- Why: Aero's acceptance criteria are Given/When/Then.
 const SpecCriterionSchema = z.object({ given: text, when: text, then: text })
 
+// kanban.rs `AssumptionsTr`: the assumptions in the language of the app that wrote them.
+const AssumptionsTrSchema = z.object({ lang: text, items: textList })
+
 const CardSpecSchema = z.object({
   story: text,
   refined_at: text,
   text_hash: text,
   edited: flag,
   acceptance: z.array(SpecCriterionSchema).default([]),
-  assumptions: textList
+  assumptions: textList,
+  assumptions_tr: AssumptionsTrSchema.optional()
 })
 
 const ClarificationSchema = z.object({
