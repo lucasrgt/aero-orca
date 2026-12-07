@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { aeroAutonomyRepoKey } from '../autonomy/aero-autonomy-store'
+import { readAeroAutopilotSettings } from './aero-import-autopilot-schema'
 import { AeroAutonomyLevel } from '../../../shared/aero/aero-autonomy-control'
 
 const LEVEL_ORDER = ['off', 'suggest', 'pr', 'merge', 'deploy'] as const
@@ -23,15 +24,6 @@ export type GrantPlan = {
   reason?: string
 }
 const languageFile = z.object({ language: z.string() })
-const autopilotFile = z.object({ repos: z.record(z.string(), z.unknown()).optional() })
-
-function parseJson(text: string | null): unknown {
-  try {
-    return text === null ? null : JSON.parse(text)
-  } catch {
-    return null
-  }
-}
 
 /** The Orca `uiLanguage` for an Aero language tag (`pt-BR` becomes `pt`); null leaves the default. */
 export function mapAeroUiLanguage(sourceText: string | null): {
@@ -45,10 +37,14 @@ export function mapAeroUiLanguage(sourceText: string | null): {
     tag = null
   }
   const primary = tag?.trim().toLowerCase().split(/[-_]/)[0] ?? ''
-  return { source: tag, applied: MAPPED_LANGUAGES.has(primary) ? primary : null }
+  return {
+    source: tag,
+    applied: MAPPED_LANGUAGES.has(primary) ? primary : null
+  }
 }
 
 const levelRank = (level: AeroAutonomyLevel) => LEVEL_ORDER.indexOf(level)
+const PR_RANK = LEVEL_ORDER.indexOf('pr')
 const SHARED_FOLDER = 'Another workspace on this folder has no grant, and Orca grants per folder'
 
 /**
@@ -58,26 +54,53 @@ const SHARED_FOLDER = 'Another workspace on this folder has no grant, and Orca g
  */
 export function mapAeroAutonomyGrants(
   sourceText: string | null,
-  projects: readonly ImportedProject[]
+  projects: readonly ImportedProject[],
+  approvalRepos: ReadonlySet<string> = new Set()
 ): GrantPlan[] {
-  const parsed = autopilotFile.safeParse(parseJson(sourceText))
-  if (!parsed.success) {
+  // A file AeroFortress itself would ignore gives every grant off there, so it gives none here.
+  const reading = readAeroAutopilotSettings(sourceText)
+  if (reading.status !== 'ok') {
     return []
   }
-  const repos = parsed.data.repos ?? {}
+  const repos = reading.settings.repos ?? {}
   const plans: GrantPlan[] = []
   const candidates: GrantPlan[] = []
   for (const [sourceId, value] of Object.entries(repos)) {
     const level = AeroAutonomyLevel.safeParse(value)
     const project = projects.find((entry) => entry.sourceId === sourceId)
     if (!level.success) {
-      plans.push({ sourceId, status: 'skipped', reason: 'Unknown autonomy level' })
+      plans.push({
+        sourceId,
+        status: 'skipped',
+        reason: 'Unknown autonomy level'
+      })
     } else if (!project) {
-      plans.push({ sourceId, status: 'skipped', reason: 'Not an imported project' })
+      plans.push({
+        sourceId,
+        status: 'skipped',
+        reason: 'Not an imported project'
+      })
     } else if (level.data === 'off') {
-      plans.push({ sourceId, repo: project.path, status: 'skipped', reason: 'Off is the default' })
+      plans.push({
+        sourceId,
+        repo: project.path,
+        status: 'skipped',
+        reason: 'Off is the default'
+      })
     } else {
-      candidates.push({ sourceId, repo: project.path, level: level.data, status: 'grant' })
+      // Orca has no per-repository approval switch: an approval repository never gets above `pr`.
+      const capped = approvalRepos.has(sourceId) && levelRank(level.data) > PR_RANK
+      candidates.push({
+        sourceId,
+        repo: project.path,
+        level: capped ? 'pr' : level.data,
+        status: 'grant',
+        ...(capped
+          ? {
+              reason: 'Every run there needed approval in AeroFortress: capped at pr'
+            }
+          : {})
+      })
     }
   }
   const keyOf = (path: string) => aeroAutonomyRepoKey(path)

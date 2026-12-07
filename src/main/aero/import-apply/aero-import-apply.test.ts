@@ -126,3 +126,90 @@ it('leaves no half profile and reports the original error when the last step fai
   await expect(applyAeroImport(options)).rejects.toThrow('EEXIST')
   expect(await readdir(join(profile, '..'))).toEqual([])
 })
+
+const AF_SETTINGS = {
+  enabled: true,
+  night_window: '00:00-06:00',
+  repos: { proj: 'merge' },
+  credit: { reserve_pct: 40, margin_pct: 1, weekday_pace_pct: 20, ask_first: true },
+  approval_repos: ['proj'],
+  priority: ['proj']
+}
+
+it('carries the budgets and the approval cap, and reports every autonomy setting', async () => {
+  const { stage, profile, options } = await fixture()
+  await writeFile(join(stage, 'source-profile', 'autopilot.json'), JSON.stringify(AF_SETTINGS))
+  await writeFile(join(stage, 'source-profile', 'quota-alerts.json'), '{"sessionPct":95}')
+  const report = await applyAeroImport(options)
+  const control = await readAeroAutonomyControl(profile)
+  expect(control.budget.weeklyPct).toBe(59)
+  expect(control.credit?.freePct).toBe(59)
+  expect(Object.values(control.grants)).toEqual(['pr'])
+  expect(control.stop.engaged).toBe(false)
+  expect(control.budget.temporary).toBeNull()
+  expect(control.history.map((entry) => entry.action).sort()).toEqual([
+    'budget',
+    'free-budget',
+    'grant'
+  ])
+  const statuses = new Set(report.autonomySettings.map((entry) => entry.status))
+  expect(
+    [...statuses].every((status) => ['carried', 'converted', 'skipped'].includes(status))
+  ).toBe(true)
+  expect(report.autonomySettings.map((entry) => entry.setting)).toEqual(
+    expect.arrayContaining([
+      'enabled',
+      'priority',
+      'night_window',
+      'quota-alerts.json',
+      'repos',
+      'telegram.json'
+    ])
+  )
+  const saved = JSON.parse(await readFile(join(profile, AERO_APPLY_RECEIPT), 'utf8'))
+  expect(saved.autonomySettings).toEqual(report.autonomySettings)
+})
+
+it('carries the budgets and keeps the grants when the master switch was off', async () => {
+  const { stage, profile, options } = await fixture()
+  await writeFile(
+    join(stage, 'source-profile', 'autopilot.json'),
+    JSON.stringify({ ...AF_SETTINGS, enabled: false, approval_repos: [] })
+  )
+  await applyAeroImport(options)
+  const control = await readAeroAutonomyControl(profile)
+  expect(control.budget.weeklyPct).toBe(59)
+  expect(control.credit?.freePct).toBe(59)
+  expect(Object.values(control.grants)).toEqual(['merge'])
+})
+
+it('imports no budget from an invalid value and writes nothing on a dry run', async () => {
+  const { stage, profile, options } = await fixture()
+  await writeFile(
+    join(stage, 'source-profile', 'autopilot.json'),
+    JSON.stringify({ ...AF_SETTINGS, credit: { reserve_pct: 500 } })
+  )
+  const dry = await applyAeroImport({ ...options, dryRun: true })
+  expect(dry.autonomySettings.some((entry) => entry.status === 'skipped' && entry.orca)).toBe(true)
+  expect(await stat(profile).catch(() => null)).toBeNull()
+  await applyAeroImport(options)
+  const control = await readAeroAutonomyControl(profile)
+  expect(control.budget.weeklyPct).toBeNull()
+  expect(control.credit).toBeUndefined()
+})
+
+it('imports no grant and the default budgets from a file AeroFortress itself would ignore', async () => {
+  const { stage, profile, options } = await fixture()
+  await writeFile(
+    join(stage, 'source-profile', 'autopilot.json'),
+    JSON.stringify({ ...AF_SETTINGS, approval_repos: null, repos: { proj: 'deploy' } })
+  )
+  const report = await applyAeroImport(options)
+  const control = await readAeroAutonomyControl(profile)
+  expect(control.grants).toEqual({})
+  expect(control.budget.weeklyPct).toBe(59)
+  expect(report.grants).toEqual([])
+  expect(
+    report.autonomySettings.find((entry) => entry.setting === 'autopilot.json')?.reason
+  ).toContain('would ignore this file')
+})

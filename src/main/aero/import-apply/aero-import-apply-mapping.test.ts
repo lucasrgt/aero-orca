@@ -51,3 +51,18 @@ it('skips unknown workspaces and levels, and tolerates a broken file', () => {
   expect(mapAeroAutonomyGrants('{', projects)).toEqual([])
   expect(mapAeroAutonomyGrants(null, projects)).toEqual([])
 })
+
+it('caps an approval repository at pr and never raises a grant', () => {
+  const text = JSON.stringify({ repos: { mono: 'merge', solo: 'suggest', web: 'deploy' } })
+  const plans = Object.fromEntries(
+    mapAeroAutonomyGrants(text, projects, new Set(['mono', 'solo'])).map((plan) => [
+      plan.sourceId,
+      plan
+    ])
+  )
+  expect(plans.mono).toMatchObject({ status: 'grant', level: 'pr' })
+  expect(plans.mono.reason).toContain('capped at pr')
+  expect(plans.solo).toMatchObject({ level: 'suggest' })
+  expect(plans.solo.reason).toBeUndefined()
+  expect(plans.web).toMatchObject({ level: 'deploy' })
+})
