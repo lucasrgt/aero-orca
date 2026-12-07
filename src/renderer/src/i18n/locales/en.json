@@ -32505,14 +32505,14 @@
       "openHome": "Open {{name}}’s Home"
     },
     "project": {
-      "placeholder": "Project (optional)",
-      "label": "Project",
-      "clear": "Clear project",
-      "remove": "Remove from project",
+      "placeholder": "Fleet group (optional)",
+      "label": "Fleet group",
+      "clear": "Clear fleet group",
+      "remove": "Remove from fleet group",
       "general": "General",
       "newBotIn": "New bot in {{project}}",
       "none": "None",
-      "description": "Group this bot under a project in the sidebar. Pick a project or type any name."
+      "description": "Group this bot under a fleet group in the sidebar. Pick a group or type any name."
     },
     "fleet": {
       "admiral": "Admiral",

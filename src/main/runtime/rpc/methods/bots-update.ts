@@ -4,7 +4,7 @@ import { ownerOnly } from './bots-caller-gates'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
-import type { RpcContext } from '../core'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
@@ -23,6 +23,19 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
     u.projectSecretGrants !== undefined
   ) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
+  }
+  // The fork's fleet fields rewrite the owner's SOUL.md and pull their other bots into the fleet
+  // preamble, so a teammate on a shared bot never sets them. Not `ownerOnly`: the local CLI may.
+  if (
+    context.callerScope?.kind === 'bot-share' &&
+    (u.soul !== undefined ||
+      u.role !== undefined ||
+      u.territory !== undefined ||
+      u.project !== undefined)
+  ) {
+    throw new InvalidArgumentError(
+      'Only your owner changes your soul, fleet role, territory or fleet group, in Orca.'
+    )
   }
   const existing = context.runtime.bots.list().find((entry) => entry.id === params.botId)
   const bot = await context.runtime.bots.update(

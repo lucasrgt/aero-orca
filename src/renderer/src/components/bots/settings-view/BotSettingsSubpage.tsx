@@ -61,7 +61,7 @@ export function BotSettingsSubpage({
           <p className="text-xs text-muted-foreground">
             {t(
               'bots.project.description',
-              'Group this bot under a project in the sidebar. Pick a project or type any name.'
+              'Group this bot under a fleet group in the sidebar. Pick a group or type any name.'
             )}
           </p>
           <BotProjectPicker

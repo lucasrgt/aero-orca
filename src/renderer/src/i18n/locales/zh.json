@@ -1025,7 +1025,12 @@
       "inlineBlameKeywordBlame": "追溯",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "作者",
-      "inlineBlameKeywordAnnotation": "批注"
+      "inlineBlameKeywordAnnotation": "批注",
+      "aero": {
+        "about": {
+          "title": "关于"
+        }
+      }
     },
     "openInApp": {
       "preset": {

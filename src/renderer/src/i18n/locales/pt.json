@@ -2608,7 +2608,12 @@
       "inlineBlameKeywordBlame": "blame",
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "autor",
-      "inlineBlameKeywordAnnotation": "anotação"
+      "inlineBlameKeywordAnnotation": "anotação",
+      "aero": {
+        "about": {
+          "title": "Sobre"
+        }
+      }
     },
     "openInApp": {
       "preset": {

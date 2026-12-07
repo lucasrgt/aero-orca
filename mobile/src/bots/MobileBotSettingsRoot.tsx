@@ -183,7 +183,7 @@ export function MobileBotSettingsRoot(props: {
             onPress={() => props.open('agent')}
           />
           {bot.project ? (
-            <ListRow title={t('bots.project.label', 'Project')} value={bot.project} />
+            <ListRow title={t('bots.project.label', 'Fleet group')} value={bot.project} />
           ) : null}
           {bot.role ? (
             <ListRow

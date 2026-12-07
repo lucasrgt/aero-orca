@@ -4,6 +4,7 @@ import {
   folderWorkspaceKey,
   getActiveSidebarWorkspaceId
 } from '../../../../shared/workspace/identity/workspace-scope'
+import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 import { openBotChat, openBotHomeTab } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
@@ -92,6 +93,10 @@ export async function openBotInWorkspacePane(args: {
   splitDirection?: TabSplitDirection
 }): Promise<boolean> {
   const { bot, worktreeId, targetGroupId, splitDirection } = args
+  // A teammate's workspace on a shared agent's Home is theirs: no embedded bot tab lands there.
+  if (isPersonWorkspaceKey(worktreeId)) {
+    return false
+  }
   let chatSessionId: string
   try {
     chatSessionId = await openBotChat({ id: bot.id, hostId: bot.hostId })

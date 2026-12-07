@@ -281,7 +281,7 @@ export function BotSettingsRoot({
         />
         <SettingsInsetRow
           icon={<Folder />}
-          title={t('bots.project.label', 'Project')}
+          title={t('bots.project.label', 'Fleet group')}
           value={bot.project || t('bots.project.none', 'None')}
           page="project"
           onOpen={() => open('project')}

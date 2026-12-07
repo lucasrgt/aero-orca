@@ -119,7 +119,7 @@ export function BotRowMenuItems({
         <ContextMenuSub>
           <ContextMenuSubTrigger disabled={offline}>
             <Folder className="size-3.5" />
-            {t('bots.project.label', 'Project')}
+            {t('bots.project.label', 'Fleet group')}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent className="w-48">
             {projectSuggestions.map((item) => {
@@ -149,7 +149,7 @@ export function BotRowMenuItems({
                 <ContextMenuSeparator />
                 <ContextMenuItem onSelect={() => run(updateBot(bot, { project: null }))}>
                   <span className="text-muted-foreground">
-                    {t('bots.project.remove', 'Remove from project')}
+                    {t('bots.project.remove', 'Remove from fleet group')}
                   </span>
                 </ContextMenuItem>
               </>
