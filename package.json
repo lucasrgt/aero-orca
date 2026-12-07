@@ -69,6 +69,7 @@
     "check:bot-card-field-reader-ratchet": "node config/scripts/static-analysis/ratchets/native-chat/check-bot-card-field-reader-ratchet.mjs",
     "check:direct-link-open-ratchet": "node config/scripts/static-analysis/ratchets/renderer-state/check-direct-link-open-ratchet.mjs",
     "check:e2e-typecheck-ratchet": "node config/scripts/typecheck/e2e-admission/check-e2e-typecheck-ratchet.mjs",
+    "check:cli-main-entry-ratchet": "node config/scripts/static-analysis/process-boundaries/check-cli-main-entry-ratchet.mjs",
     "check:runtime-electron-ratchet": "node config/scripts/static-analysis/process-boundaries/check-runtime-electron-ratchet.mjs",
     "check:focus-read-ratchet": "node config/scripts/static-analysis/ratchets/renderer-state/check-focus-read-ratchet.mjs",
     "check:layout-writer-ratchets": "node config/scripts/static-analysis/ratchets/renderer-state/check-layout-writer-ratchets.mjs",
