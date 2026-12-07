@@ -17,6 +17,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   'AeroFortress:',
   '  aero inspect              Report the AeroFortress artifacts found in a repo',
   '  aero import stage         Copy migration data into an isolated rehearsal folder',
+  '  aero import apply         Build the Aero Orca profile from a stage',
   "  aero mcp                  Serve a repo's AeroFortress knowledge network as an MCP server",
   '  aero nya recall           Recall the Not You Again scars relevant to a task and paths',
   '  aero nya remember         Record a corrected, reusable failure as a scar',

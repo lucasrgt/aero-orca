@@ -1,0 +1,209 @@
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile
+} from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
+import { getRuntimeMetadataPath } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import { z } from 'zod'
+import { aeroImportPathsOverlap } from '../aero-import-snapshot'
+import { mutateAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
+import {
+  mapAeroAutonomyGrants,
+  mapAeroUiLanguage,
+  type GrantPlan,
+  type ImportedProject
+} from './aero-import-apply-mapping'
+
+export const AERO_APPLY_RECEIPT = 'aero-migration-apply-receipt.json'
+
+const STAYS_IN_AEROFORTRESS = [
+  'Telegram pairing and the GitHub token are never imported; keep them in AeroFortress',
+  'The Autopilot dispatcher, suggest level, morning digest, merge queue, approvals and the night-window scheduler are not ported yet',
+  'Run, decision, budget and credit history is archival only, preserved under source-profile',
+  'SOUL.md is a snapshot only under source-profile; nothing reads it in Orca',
+  'AeroFortress built-in skills: not imported (they rely on AeroFortress tools); personal Claude skills in ~/.claude/skills are already shared',
+  'The weekly autonomy budget and stop state start fresh; set the budget in Orca before any Autopilot run'
+]
+
+const stageReceipt = z.object({
+  schema: z.literal(1),
+  status: z.literal('staged'),
+  createdAt: z.string(),
+  projects: z.array(
+    z.object({
+      id: z.string(),
+      sourceId: z.string(),
+      repoId: z.string().optional(),
+      folder: z.string().optional()
+    })
+  )
+})
+const dataFile = z.looseObject({ settings: z.record(z.string(), z.unknown()).optional() })
+const catalog = z.object({ repos: z.array(z.object({ id: z.string(), path: z.string() })) })
+
+export type AeroImportApplyOptions = {
+  stage: string
+  profile: string
+  dryRun: boolean
+  /** Profile folders that belong to another app and must never be written. */
+  refusedProfiles: readonly string[]
+  /** True when an Orca process holds the profile folder; the caller decides how to tell. */
+  isProfileRunning: (profile: string) => Promise<boolean>
+}
+
+const readText = (path: string) => readFile(path, 'utf8').catch(() => null)
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false
+  )
+
+/** The real location of a path that may not exist yet: its deepest existing ancestor, resolved, plus the rest. */
+async function canonicalPath(path: string): Promise<string> {
+  const target = resolve(path)
+  const real = await realpath(target).catch(() => null)
+  if (real) {
+    return real
+  }
+  const parent = dirname(target)
+  return parent === target ? target : join(await canonicalPath(parent), basename(target))
+}
+
+async function assertStageUnopened(options: AeroImportApplyOptions, stage: string) {
+  if (await exists(join(stage, 'MIGRATION_FAILED.txt'))) {
+    throw new Error('The stage is incomplete (MIGRATION_FAILED.txt); stage again')
+  }
+  if (
+    (await exists(join(stage, 'aero-adoption-receipt.json'))) ||
+    (await exists(getRuntimeMetadataPath(stage))) ||
+    (await options.isProfileRunning(stage))
+  ) {
+    throw new Error(
+      'This stage was opened by an app, so it is no longer the staged copy; stage again with `orca aero import stage`'
+    )
+  }
+}
+
+async function assertTargetFree(options: AeroImportApplyOptions, stage: string, profile: string) {
+  const target = await canonicalPath(profile)
+  for (const refused of options.refusedProfiles) {
+    if (aeroImportPathsOverlap(target, await canonicalPath(refused))) {
+      throw new Error("Refusing to write into upstream Orca's profile; Aero Orca uses its own")
+    }
+  }
+  if (aeroImportPathsOverlap(await realpath(stage), target)) {
+    throw new Error('The target profile must be outside the stage folder')
+  }
+  if (await options.isProfileRunning(profile)) {
+    throw new Error('Aero Orca is running on this profile; close it before applying the import')
+  }
+  const entry = await stat(profile).catch(() => null)
+  if (entry && !entry.isDirectory()) {
+    throw new Error('The target profile is not a folder')
+  }
+  if (entry && (await readdir(profile)).length > 0) {
+    throw new Error(
+      'The target profile is not empty; the import only builds a fresh profile. Move or delete it first'
+    )
+  }
+  return entry !== null
+}
+
+async function readStage(stage: string) {
+  const receiptText = await readText(join(stage, 'aero-migration-receipt.json'))
+  const dataText = await readText(join(stage, 'orca-data.json'))
+  if (receiptText === null || dataText === null) {
+    throw new Error('--stage must name an aero-rehearsal folder made by `orca aero import stage`')
+  }
+  const receipt = stageReceipt.parse(JSON.parse(receiptText))
+  const repos = catalog.parse(JSON.parse(dataText)).repos
+  const projects: ImportedProject[] = []
+  for (const project of receipt.projects) {
+    const repo = repos.find((entry) => entry.id === (project.repoId ?? project.id))
+    if (repo && project.folder) {
+      // Orca looks a grant up by the folder holding the project's autopilot policy, not by the git top level.
+      const path = await realpath(project.folder).catch(() => resolve(project.folder ?? ''))
+      projects.push({ sourceId: project.sourceId, repoId: repo.id, path })
+    }
+  }
+  return { receipt, projects }
+}
+
+/**
+ * Builds the daily Aero Orca profile from a stage: the stage is copied beside the target and renamed
+ * into place, so a failure never leaves a half profile, and the stage is never touched.
+ */
+export async function applyAeroImport(given: AeroImportApplyOptions) {
+  const stage = resolve(given.stage)
+  const profile = resolve(given.profile)
+  const options = { ...given, stage, profile }
+  await assertStageUnopened(options, stage)
+  const existed = await assertTargetFree(options, stage, profile)
+  const { receipt, projects } = await readStage(stage)
+  const language = mapAeroUiLanguage(
+    await readText(join(stage, 'source-profile', 'ui-language.json'))
+  )
+  const grants: GrantPlan[] = mapAeroAutonomyGrants(
+    await readText(join(stage, 'source-profile', 'autopilot.json')),
+    projects
+  )
+  const report = {
+    schema: 1,
+    dryRun: options.dryRun,
+    stage,
+    stageCreatedAt: receipt.createdAt,
+    profile,
+    language,
+    grants: grants.map((grant) => ({ ...grant })),
+    staysInAeroFortress: STAYS_IN_AEROFORTRESS,
+    rollback: ['Close Aero Orca, then delete or rename the profile folder']
+  }
+  if (options.dryRun) {
+    return report
+  }
+  await mkdir(dirname(profile), { recursive: true })
+  const temporary = await mkdtemp(join(dirname(profile), `${basename(profile)}.apply-`))
+  try {
+    await cp(stage, temporary, { recursive: true })
+    if (language.applied) {
+      const path = join(temporary, 'orca-data.json')
+      const data = dataFile.parse(JSON.parse((await readText(path)) ?? '{}'))
+      const settings = { ...data.settings, uiLanguage: language.applied }
+      await writeFile(path, JSON.stringify({ ...data, settings }, null, 2), { mode: 0o600 })
+    }
+    for (const grant of grants) {
+      if (grant.status === 'grant' && grant.repo && grant.level) {
+        await mutateAeroAutonomyControl(temporary, grant.repo, {
+          action: 'grant',
+          level: grant.level,
+          note: `Imported from AeroFortress autopilot.json (${grant.sourceId})`
+        })
+      }
+    }
+    await writeFile(
+      join(temporary, AERO_APPLY_RECEIPT),
+      JSON.stringify({ ...report, appliedAt: new Date().toISOString() }, null, 2),
+      { flag: 'wx', mode: 0o600 }
+    )
+    if (existed) {
+      await rmdir(profile)
+    }
+    await rename(temporary, profile)
+  } catch (error) {
+    // Best effort: a locked file must not hide the failure that got us here.
+    await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(
+      () => undefined
+    )
+    throw error
+  }
+  return report
+}

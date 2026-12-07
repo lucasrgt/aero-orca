@@ -1,6 +1,7 @@
 export const AERO_HANDLER_KEYS = [
   'aero inspect',
   'aero import stage',
+  'aero import apply',
   'aero autopilot verify',
   'aero nya recall',
   'aero nya remember',
