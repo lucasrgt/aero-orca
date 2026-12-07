@@ -25,6 +25,8 @@ import {
 import { readAeroRepoDefinitions, stagedDefinitionSources } from './aero-import-definitions'
 import { planAeroDefinitions } from './aero-import-definitions-plan'
 import { DEFINITIONS_PLAN_FILE } from './aero-import-definitions-plan-file'
+import { maskAeroMcpEnv, planAeroMcpServers } from './aero-import-mcp-mapping'
+import { MCP_PLAN_FILE } from './aero-import-mcp-plan-file'
 
 export const AERO_APPLY_RECEIPT = 'aero-migration-apply-receipt.json'
 
@@ -174,6 +176,9 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     ),
     projects
   )
+  // Personal MCP servers (roadmap 3.4): a stage made before this file was staged has none to import.
+  const mcpSource = await readText(join(stage, 'source-profile', 'mcp-servers.json'))
+  const mcp = planAeroMcpServers(mcpSource, projects)
   const report = {
     schema: 1,
     dryRun: options.dryRun,
@@ -190,6 +195,7 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     })),
     bots: definitions.bots.map(({ name, project }) => ({ name, project })),
     definitions: definitions.report,
+    mcpServers: mcp.report,
     staysInAeroFortress: STAYS_IN_AEROFORTRESS,
     rollback: ['Close Aero Orca, then delete or rename the profile folder']
   }
@@ -200,6 +206,12 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
   const temporary = await mkdtemp(join(dirname(profile), `${basename(profile)}.apply-`))
   try {
     await cp(stage, temporary, { recursive: true })
+    // The staged copy of the servers file holds environment values; the profile keeps the names only.
+    const stagedServers = join(temporary, 'source-profile', 'mcp-servers.json')
+    const masked = maskAeroMcpEnv(await readText(stagedServers))
+    await (masked === null
+      ? rm(stagedServers, { force: true })
+      : writeFile(stagedServers, masked, { mode: 0o600 }))
     if (language.applied) {
       const path = join(temporary, 'orca-data.json')
       const data = dataFile.parse(JSON.parse((await readText(path)) ?? '{}'))
@@ -214,6 +226,17 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
           note: `Imported from AeroFortress autopilot.json (${grant.sourceId})`
         })
       }
+    }
+    if (mcp.servers.length > 0) {
+      await writeFile(
+        join(temporary, MCP_PLAN_FILE),
+        JSON.stringify(
+          { schema: 1, plannedAt: new Date().toISOString(), servers: mcp.servers },
+          null,
+          2
+        ),
+        { flag: 'wx', mode: 0o600 }
+      )
     }
     if (definitions.automations.length > 0 || definitions.bots.length > 0) {
       await writeFile(

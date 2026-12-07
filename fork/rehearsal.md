@@ -44,7 +44,7 @@ Pick **one** real project and do your normal work there in Orca. Keep Aero for e
 Record each gap as a card on the migration board or as a line in the roadmap, with the date.
 Gaps feed Stages 2 and 3.
 
-Not migrated yet, so these stay in Aero: routines and specialists until the final `import apply` (it brings them as disabled automations and bots, see [import-apply.md](./import-apply.md)), loops, personal MCP servers, Autopilot
+Not migrated yet, so these stay in Aero: routines, specialists and personal MCP servers until the final `import apply` (it brings them as disabled automations, bots and MCP list entries, see [import-apply.md](./import-apply.md)), loops, Autopilot
 and its personal state, approvals and decisions, budgets and pacing, Telegram, the Radar.
 Chats outside the default Claude/Codex account homes and compressed transcripts are not adopted.
 
