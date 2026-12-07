@@ -31,6 +31,7 @@ function systemUsage(home: string): AeroUsageService {
     usageReadingAccount: () => source,
     requestUsageReading: () => {
       setTimeout(() => {
+        // ast-grep-ignore: test-no-wall-clock -- the binding compares reading times to the real clock
         const now = Date.now()
         source = { home, provenance: 'system' }
         limits = {
