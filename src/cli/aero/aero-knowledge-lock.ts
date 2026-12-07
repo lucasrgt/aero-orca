@@ -3,6 +3,7 @@ import { lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { probeDirectory } from '../../main/aero/aero-workspace-files'
+import { currentAeroDataLocation, type AeroDataRoot } from './aero-data-location'
 import { prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
 
 const ACQUIRE_TIMEOUT_MS = 5000
@@ -23,7 +24,7 @@ export type AeroKnowledgeLockOptions = { timeoutMs?: number }
 
 /** Which directory holds the lock (`prepare` makes it fit to use and returns it) and under which names. */
 type AeroLockTarget = {
-  prepare: (root: string) => Promise<string>
+  prepare: (root: AeroDataRoot) => Promise<string>
   lockFile: string
   breakFile: string
   subject: string
@@ -38,7 +39,7 @@ const KNOWLEDGE_LOCK: AeroLockTarget = {
 
 // Under the git dir, never the work tree: a lock file there would show up as an untracked file.
 const NYA_SCARS_LOCK: AeroLockTarget = {
-  prepare: prepareAeroNyaLockDirectory,
+  prepare: (root) => prepareAeroNyaLockDirectory(typeof root === 'string' ? root : root.repo),
   lockFile: 'scars.lock',
   breakFile: 'scars.lock.break',
   subject: 'the NYA scars'
@@ -115,16 +116,16 @@ async function isStale(
   return age > limitMs
 }
 
-async function ensureKnowledgeLockDirectory(root: string): Promise<string> {
-  const directory = join(root, '.aerofortress')
-  let probed = await probeDirectory(root, directory)
+async function ensureKnowledgeLockDirectory(root: AeroDataRoot): Promise<string> {
+  const { guard, dataDir: directory } = currentAeroDataLocation(root)
+  let probed = await probeDirectory(guard, directory)
   if (probed.status === 'missing') {
     await mkdir(directory).catch((error: unknown) => {
       if (errorCode(error) !== 'EEXIST') {
         throw error
       }
     })
-    probed = await probeDirectory(root, directory)
+    probed = await probeDirectory(guard, directory)
   }
   if (probed.status !== 'ok') {
     throw new Error(
@@ -222,7 +223,7 @@ async function breakStale(
  * Released in `finally`.
  */
 async function withAeroLock<T>(
-  root: string,
+  root: AeroDataRoot,
   target: AeroLockTarget,
   task: () => Promise<T>,
   options: AeroKnowledgeLockOptions
@@ -257,7 +258,7 @@ async function withAeroLock<T>(
 
 /** Serialises writers of `.aerofortress/` (`.knowledge.lock`), one `orca aero mcp` per agent. */
 export function withAeroKnowledgeLock<T>(
-  root: string,
+  root: AeroDataRoot,
   task: () => Promise<T>,
   options: AeroKnowledgeLockOptions = {}
 ): Promise<T> {

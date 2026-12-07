@@ -1,21 +1,33 @@
 import { lstat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { aeroRealpath } from '../../cli/aero/aero-data-store-file'
+import { hasAeroData } from '../../cli/aero/aero-data-location'
 
 async function isDirectory(path: string): Promise<boolean> {
   return (await lstat(path).catch(() => null))?.isDirectory() ?? false
 }
 
-/** Whether `cwd` sits in a repo that carries AeroFortress data: `.aerofortress` or `.nya` at or above it. */
+/**
+ * Whether `cwd` sits in a repo that carries AeroFortress data: `.aerofortress`, `.nya` or a mapped external
+ * store at or above it. A mapping that cannot be read counts as data: the injection still runs, and the
+ * knowledge tools refuse on their own, so a broken mapping never hides the harness from an agent.
+ */
 export async function hasAeroAgentData(cwd: string): Promise<boolean> {
-  for (let directory = resolve(cwd); ; directory = dirname(directory)) {
-    if (
-      (await isDirectory(join(directory, '.aerofortress'))) ||
-      (await isDirectory(join(directory, '.nya')))
+  const start = resolve(cwd)
+  try {
+    for (
+      let directory = await aeroRealpath(start).catch(() => start);
+      ;
+      directory = dirname(directory)
     ) {
-      return true
+      if (hasAeroData(directory) || (await isDirectory(join(directory, '.nya')))) {
+        return true
+      }
+      if (dirname(directory) === directory) {
+        return false
+      }
     }
-    if (dirname(directory) === directory) {
-      return false
-    }
+  } catch {
+    return true
   }
 }

@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { aeroAutonomyRepoKey } from './aero-autonomy-store'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from './aero-autonomy-runtime'
 import {
@@ -9,7 +8,7 @@ import {
 } from '../../../shared/aero/aero-autonomy-control'
 import { currentAeroClaudeBinding } from './aero-claude-binding'
 import type { AeroAutonomyReading } from '../../../shared/aero/aero-autonomy-control'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 
@@ -36,9 +35,7 @@ export async function readAeroAutonomySnapshot(
   } catch (error) {
     reading = { known: false, reason: error instanceof Error ? error.message : String(error) }
   }
-  const policy = root
-    ? await readGuardedFile(root, join(root, '.aerofortress', 'autopilot.toml'))
-    : { status: 'missing' }
+  const policy = root ? await readAeroAutopilotPolicyFile(root) : { status: 'missing' }
   const level =
     policy.status === 'read' && 'text' in policy
       ? parseAeroAutopilotPolicy(String(policy.text)).level

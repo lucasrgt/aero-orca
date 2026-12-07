@@ -27,6 +27,7 @@ import {
   parseAeroRoutine
 } from '../../shared/aero/aero-prompt-definitions'
 import type { AeroParseResult } from '../../shared/aero/aero-parse-result'
+import { resolveAeroDataLocation, type AeroDataLocation } from '../../cli/aero/aero-data-location'
 import { parseAeroSpecFile } from '../../shared/aero/aero-spec-file'
 import type {
   AeroIssue,
@@ -48,17 +49,25 @@ import {
 const AEROFORTRESS_DIR = '.aerofortress'
 const NYA_DIR = '.nya'
 
+/** A folder the reader walks: what guards it, how its files are spelled in reports, and whether it may be read. */
+type Area = {
+  guard: string
+  prefix: string
+  present: boolean
+  walkable: boolean
+  skippedReason: string | null
+}
+
 function failureReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
 /** A skipped or unreadable file exists but cannot be trusted: the policy fails closed to `off`. */
 async function readAutopilotPolicy(
-  root: string,
   read: AeroGuardedRead | Error,
   issues: AeroIssue[]
 ): Promise<AeroAutopilotReading> {
-  const path = toRepoRelativePath(root, join(root, AEROFORTRESS_DIR, 'autopilot.toml'))
+  const path = `${AEROFORTRESS_DIR}/autopilot.toml`
   let reading: AeroAutopilotReading
   if (read instanceof Error) {
     reading = unusableAeroAutopilotReading(`could not be read: ${read.message}`)
@@ -74,15 +83,15 @@ async function readAutopilotPolicy(
 
 /** The single-file artifacts (active run, proof ledger, NYA configs): absent is fine, broken is an issue. */
 async function readOptionalFile<T>(
-  root: string,
+  area: Area,
   file: string,
   parse: AeroParseFile<T>,
   issues: AeroIssue[]
 ): Promise<AeroLocated<T> | null> {
-  const path = toRepoRelativePath(root, file)
+  const path = toRepoRelativePath(area.guard, file, area.prefix)
   let result: AeroParseResult<T>
   try {
-    const read = await readGuardedFile(root, file)
+    const read = await readGuardedFile(area.guard, file)
     if (read.status === 'missing') {
       return null
     }
@@ -113,17 +122,44 @@ function groupItemsByCell(items: AeroKnowledgeItem[]): Record<string, AeroKnowle
  * the folder is treated as not walkable: nothing below it is read.
  */
 async function openRootFolder(
-  root: string,
+  guard: string,
   folder: string,
-  issues: AeroIssue[]
-): Promise<{ present: boolean; walkable: boolean; skippedReason: string | null }> {
-  const probed = await probeDirectory(root, folder)
+  issues: AeroIssue[],
+  prefix = ''
+): Promise<Area> {
+  const probed = await probeDirectory(guard, folder)
   if (probed.status === 'skipped') {
-    issues.push({ path: toRepoRelativePath(root, folder), reason: probed.reason })
-    return { present: false, walkable: false, skippedReason: probed.reason }
+    const path = toRepoRelativePath(guard, folder, prefix) || prefix.replace(/\/$/, '')
+    issues.push({ path, reason: probed.reason })
+    return { guard, prefix, present: false, walkable: false, skippedReason: probed.reason }
   }
   const present = probed.status === 'ok'
-  return { present, walkable: present, skippedReason: null }
+  return { guard, prefix, present, walkable: present, skippedReason: null }
+}
+
+/** The AeroFortress folder: a confidential workspace's external store, or `.aerofortress`. An unusable store is reported without its path and fails closed. */
+async function openAeroArea(
+  root: string,
+  issues: AeroIssue[]
+): Promise<{ area: Area; location: AeroDataLocation | null }> {
+  let location: AeroDataLocation
+  try {
+    location = resolveAeroDataLocation(root)
+  } catch (error) {
+    const reason = failureReason(error)
+    issues.push({ path: AEROFORTRESS_DIR, reason })
+    return {
+      area: { guard: root, prefix: '', present: false, walkable: false, skippedReason: reason },
+      location: null
+    }
+  }
+  const area = await openRootFolder(
+    location.guard,
+    location.dataDir,
+    issues,
+    location.external ? `${AEROFORTRESS_DIR}/` : ''
+  )
+  return { area, location }
 }
 
 /**
@@ -137,32 +173,36 @@ export async function readAeroWorkspace(
 ): Promise<AeroWorkspaceSnapshot> {
   const issues: AeroIssue[] = []
   const root = await resolveAeroRepoRoot(repoPath)
-  const aeroDir = join(root, AEROFORTRESS_DIR)
   const nyaDir = join(root, NYA_DIR)
-  const [aero, nya] = [
-    await openRootFolder(root, aeroDir, issues),
-    await openRootFolder(root, nyaDir, issues)
-  ]
+  const { area: aero, location } = await openAeroArea(root, issues)
+  const aeroDir = location?.dataDir ?? join(root, AEROFORTRESS_DIR)
+  const nya = await openRootFolder(root, nyaDir, issues)
   const filesIn = async (
-    folder: { walkable: boolean },
+    folder: Area,
     directory: string,
     extension: string,
     recursive = false
   ): Promise<string[]> =>
-    folder.walkable ? listFiles(root, directory, extension, recursive, issues) : []
+    folder.walkable
+      ? listFiles(folder.guard, directory, extension, recursive, issues, folder.prefix)
+      : []
   const optionalIn = async <T>(
-    folder: { walkable: boolean },
+    folder: Area,
     file: string,
     parse: AeroParseFile<T>
   ): Promise<AeroLocated<T> | null> =>
-    folder.walkable ? readOptionalFile(root, file, parse, issues) : null
-  const parseAll = <T>(files: string[], parse: AeroParseFile<T>): Promise<AeroLocated<T>[]> =>
-    parseFiles(root, files, parse, issues)
+    folder.walkable ? readOptionalFile(folder, file, parse, issues) : null
+  const parseAll = <T>(
+    folder: Area,
+    files: string[],
+    parse: AeroParseFile<T>
+  ): Promise<AeroLocated<T>[]> => parseFiles(folder.guard, files, parse, issues, folder.prefix)
 
   const hasReadme =
-    aero.walkable && (await probeFile(root, join(aeroDir, 'README.md'))).status === 'ok'
+    aero.walkable && (await probeFile(aero.guard, join(aeroDir, 'README.md'))).status === 'ok'
 
   const parsedItems = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'items'), '.md', true),
     (raw, path) => parseAeroKnowledgeItem(raw, path, now)
   )
@@ -170,10 +210,12 @@ export async function readAeroWorkspace(
   const replacedIds = collectAeroReplacedIds(parsedItems)
   const items = parsedItems.map((item) => ({ ...item, replaced: replacedIds.has(item.id) }))
   const boards = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'kanban'), '.toml'),
     (raw, _path, stem) => parseAeroKanbanBoard(raw, stem)
   )
   const routines = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'routines'), '.md'),
     (raw, _path, stem) => ({ ok: true, value: parseAeroRoutine(raw, stem) })
   )
@@ -186,28 +228,32 @@ export async function readAeroWorkspace(
     }
   }
   const loops = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'loops'), '.md'),
     (raw, _path, stem) => ({ ok: true, value: parseAeroLoop(raw, stem) })
   )
   const agents = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'agents'), '.md'),
     (raw, _path, stem) => ({ ok: true, value: parseAeroAgent(raw, stem) })
   )
   const specs = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'specs'), '.md'),
     (raw, _path, stem) => ({ ok: true, value: parseAeroSpecFile(raw, stem) })
   )
   const pipelineDefs = await parseAll(
+    aero,
     await filesIn(aero, join(aeroDir, 'pipelines'), '.toml'),
     (raw, _path, stem) => parseAeroPipelineDef(raw, stem)
   )
-  const scars = await parseAll(await filesIn(nya, join(nyaDir, 'scars'), '.toml'), (raw) =>
+  const scars = await parseAll(nya, await filesIn(nya, join(nyaDir, 'scars'), '.toml'), (raw) =>
     parseAeroNyaScar(raw)
   )
   // A policy file behind a skipped `.aerofortress` is not "absent": fail closed.
   const autopilotRead: AeroGuardedRead | Error = aero.skippedReason
     ? { status: 'skipped', reason: aero.skippedReason }
-    : await readGuardedFile(root, join(aeroDir, 'autopilot.toml')).catch((error: unknown) =>
+    : await readGuardedFile(aero.guard, join(aeroDir, 'autopilot.toml')).catch((error: unknown) =>
         error instanceof Error ? error : new Error(String(error))
       )
 
@@ -222,7 +268,7 @@ export async function readAeroWorkspace(
     digests: items.filter((item) => item.isDigest),
     constitution: items.filter((item) => item.isConstitution),
     boards,
-    autopilot: await readAutopilotPolicy(root, autopilotRead, issues),
+    autopilot: await readAutopilotPolicy(autopilotRead, issues),
     routines,
     loops,
     agents,

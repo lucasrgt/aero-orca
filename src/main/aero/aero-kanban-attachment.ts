@@ -15,6 +15,7 @@ import { aeroKanbanTimestamp, slugifyAeroKanban } from '../../shared/aero/aero-k
 import { readString, readTables, setKnownKey } from '../../shared/aero/aero-kanban-tables'
 import { AERO_KANBAN_ATTACHMENT_MAX_BYTES } from '../../shared/aero/aero-kanban-panel'
 import { readAeroKanbanPanel } from './aero-kanban-panel'
+import { resolveAeroDataLocation } from '../../cli/aero/aero-data-location'
 import { readGuardedFile } from './aero-workspace-files'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,6 +63,7 @@ export async function mutateAeroKanbanAttachment(
   const requested = await authorize(given.path)
   const root = await authorize(await resolveAeroKanbanRoot(requested))
   const store = createAeroKanbanStore(root)
+  const location = resolveAeroDataLocation(root)
   const stem = slugifyAeroKanban(given.board)
   const cardId = given.card
   const document = await store.read(stem)
@@ -69,7 +71,7 @@ export async function mutateAeroKanbanAttachment(
     throw new Error('Board not found.')
   }
   requireAeroKanbanCard(document, cardId)
-  const read = await readGuardedFile(root, store.boardPath(stem))
+  const read = await readGuardedFile(location.guard, store.boardPath(stem))
   if (read.status !== 'read') {
     throw new Error('Board cannot be safely rewritten.')
   }
@@ -91,8 +93,8 @@ export async function mutateAeroKanbanAttachment(
     const extension = extname(given.name).toLowerCase()
     const fileName = `${randomUUID()}${/^\.[a-z0-9]{1,8}$/.test(extension) ? extension : '.bin'}`
     written = await writeAeroGuardedFile(
-      root,
-      ['.aerofortress'],
+      location.guard,
+      location.base,
       ['kanban', 'attachments'],
       fileName,
       given.bytes,

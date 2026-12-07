@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAgentOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { readString } from '../../../shared/aero/aero-kanban-tables'
+import { redactAeroStoreTextFor } from '../../../cli/aero/aero-data-location'
 import { prepareAeroAutopilotRun, copyAeroAutopilotGitIdentity } from './aero-autopilot-run-context'
 import {
   aeroAutopilotGitHubCredentialArgs,
@@ -233,7 +234,10 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
     // Publishing ignores the signal, so an abort during it did not cause this failure.
     const aborted = control.abort.signal.aborted && !control.publishing
     const failure = aborted ? control.abort.signal.reason : error
-    const reason = failure instanceof Error ? failure.message : String(failure)
+    const reason = redactAeroStoreTextFor(
+      source,
+      failure instanceof Error ? failure.message : String(failure)
+    )
     const state =
       failure instanceof AeroAutonomyPause ? failure.state : aborted ? 'stopped' : 'failed'
     record.state = state

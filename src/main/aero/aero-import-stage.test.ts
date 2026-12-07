@@ -101,7 +101,7 @@ it('refuses overlapping source/destination trees and never traverses source link
   expect(aeroImportPathsOverlap(source, join(source, 'nested'))).toBe(true)
 })
 
-it('keeps confidential stores outside project mirrors', async () => {
+it('reports confidential stores without copying them', async () => {
   const { source, parent, project } = await fixture()
   const store = join(source, 'vault')
   await mkdir(store)
@@ -114,9 +114,11 @@ it('keeps confidential stores outside project mirrors', async () => {
   const receipt = JSON.parse(await readFile(result.receipt, 'utf8'))
   const id = receipt.projects[0].id
   expect(receipt.projects[0].externalStore).toBe(true)
-  expect(await readFile(join(result.destination, 'private-stores', id, 'README.md'), 'utf8')).toBe(
-    'Confidential knowledge'
-  )
+  expect(receipt.projects[0].storeMapping).toBe('valid')
+  expect(JSON.stringify(receipt)).not.toContain(JSON.stringify(store).slice(1, -1))
+  await expect(readdir(join(result.destination, 'private-stores'))).rejects.toMatchObject({
+    code: 'ENOENT'
+  })
   // A stored workspace keeps its knowledge in the private store, never in its project mirror.
   await expect(
     readdir(join(result.destination, 'projects', id, '.aerofortress'))

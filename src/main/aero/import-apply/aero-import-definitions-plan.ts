@@ -81,9 +81,10 @@ export function reportAeroRepoDefinitions(repo: AeroRepoDefinitions): RepoDefini
 /** The report a stage keeps in its receipt, read back from the files it just copied. */
 export async function reportStagedAeroDefinitions(
   stage: string,
-  projects: Parameters<typeof stagedDefinitionSources>[1]
+  projects: Parameters<typeof stagedDefinitionSources>[1],
+  stores?: ReadonlyMap<string, string>
 ): Promise<RepoDefinitionsReport[]> {
-  const sources = stagedDefinitionSources(stage, projects)
+  const sources = stagedDefinitionSources(stage, projects, stores)
   return (await Promise.all(sources.map(readAeroRepoDefinitions))).map(reportAeroRepoDefinitions)
 }
 

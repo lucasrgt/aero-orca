@@ -6,6 +6,7 @@ import {
 } from '../../main/aero/aero-knowledge-mcp-sdk'
 import { AERO_KANBAN_BOARD_TOOLS } from './aero-kanban-board-tool-schemas'
 import { AERO_KANBAN_CARD_TOOLS } from './aero-kanban-card-tool-schemas'
+import { pinAeroDataLocation } from './aero-data-location'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
 import { createAeroKnowledgeTools } from './aero-knowledge-tools'
@@ -21,9 +22,11 @@ export function createAeroKnowledgeMcpServer(
   version: string,
   options: { readOnly?: boolean } = {}
 ): Server {
-  const knowledge = createAeroKnowledgeTools(root)
+  // The data location is resolved once: every tool of this server uses it, or refuses if the mapping moves.
+  const location = pinAeroDataLocation(root)
+  const knowledge = createAeroKnowledgeTools(location)
   const nya = createAeroNyaTools(root)
-  const kanban = createAeroKanbanTools(root)
+  const kanban = createAeroKanbanTools(location)
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
   const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
   server.setRequestHandler(ListToolsRequestSchema, async () => ({

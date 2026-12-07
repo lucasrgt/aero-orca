@@ -3,6 +3,12 @@ import { configureAeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-run
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { registerAeroDecisionHandlers } from './aero-decisions'
 import { app, ipcMain } from 'electron'
+import {
+  configureAeroStoreWatch,
+  disposeAeroStoreWatches
+} from '../aero/data-store/aero-data-store-watch'
+import { getLocalWatcherRoot } from './filesystem/watchers/filesystem-watcher-paths'
+import { watcherLifecycleState } from './filesystem/watchers/filesystem-watcher-lifecycle-state'
 import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evaluation-record'
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
@@ -20,6 +26,20 @@ import { isAbsolute } from 'node:path'
 export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
   configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
   registerAeroAutonomyHandlers(store)
+  // An external store is outside the project watcher: tell the windows watching the project when it changes.
+  const watchedRoot = (root: string) =>
+    watcherLifecycleState.watchedRoots.get(getLocalWatcherRoot(root).key)
+  configureAeroStoreWatch({
+    isOpen: (root) => watchedRoot(root) !== undefined,
+    send: (root, payload) => {
+      for (const contents of watchedRoot(root)?.listeners.values() ?? []) {
+        if (!contents.isDestroyed()) {
+          contents.send('fs:changed', payload)
+        }
+      }
+    }
+  })
+  app.once('will-quit', disposeAeroStoreWatches)
   registerAeroDecisionHandlers(store)
   ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
     getAeroEvaluationIntent(

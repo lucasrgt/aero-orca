@@ -22,9 +22,11 @@ import {
   type GrantPlan,
   type ImportedProject
 } from './aero-import-apply-mapping'
+import { replaceAeroDataStoreEntries } from '../data-store/aero-data-store-mapping'
 import { readAeroRepoDefinitions, stagedDefinitionSources } from './aero-import-definitions'
 import { planAeroDefinitions } from './aero-import-definitions-plan'
 import { DEFINITIONS_PLAN_FILE } from './aero-import-definitions-plan-file'
+import { planAeroDataStores } from './aero-import-stores'
 import { maskAeroMcpEnv, planAeroMcpServers } from './aero-import-mcp-mapping'
 import { MCP_PLAN_FILE } from './aero-import-mcp-plan-file'
 
@@ -170,9 +172,15 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     await readText(join(stage, 'source-profile', 'autopilot.json')),
     projects
   )
+  // A confidential workspace's store is read where it lives; the stage's registry names it.
+  const stores = await planAeroDataStores(
+    await readText(join(stage, 'source-profile', 'workspaces.json')),
+    receipt.projects
+  )
+  const storePaths = new Map(stores.entries.map((entry) => [entry.id, entry.store]))
   const definitions = planAeroDefinitions(
     await Promise.all(
-      stagedDefinitionSources(stage, receipt.projects).map(readAeroRepoDefinitions)
+      stagedDefinitionSources(stage, receipt.projects, storePaths).map(readAeroRepoDefinitions)
     ),
     projects
   )
@@ -195,12 +203,19 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
     })),
     bots: definitions.bots.map(({ name, project }) => ({ name, project })),
     definitions: definitions.report,
+    stores: stores.report,
     mcpServers: mcp.report,
     staysInAeroFortress: STAYS_IN_AEROFORTRESS,
     rollback: ['Close Aero Orca, then delete or rename the profile folder']
   }
   if (options.dryRun) {
     return report
+  }
+  const refused = stores.report.find((entry) => entry.status === 'refused')
+  if (refused) {
+    throw new Error(
+      `The external store of workspace "${refused.project}" cannot be mapped: ${refused.reason}. Fix it (or remove the store from AeroFortress) and apply again; no profile was written`
+    )
   }
   await mkdir(dirname(profile), { recursive: true })
   const temporary = await mkdtemp(join(dirname(profile), `${basename(profile)}.apply-`))
@@ -217,6 +232,13 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
       const data = dataFile.parse(JSON.parse((await readText(path)) ?? '{}'))
       const settings = { ...data.settings, uiLanguage: language.applied }
       await writeFile(path, JSON.stringify({ ...data, settings }, null, 2), { mode: 0o600 })
+    }
+    // The mapping is written into the new profile; the stores themselves are never touched.
+    if (stores.entries.length > 0) {
+      await replaceAeroDataStoreEntries(
+        stores.entries.map(({ project, store }) => ({ project, store })),
+        temporary
+      )
     }
     for (const grant of grants) {
       if (grant.status === 'grant' && grant.repo && grant.level) {

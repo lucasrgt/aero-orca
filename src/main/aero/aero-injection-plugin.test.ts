@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hasAeroAgentData } from './aero-agent-repo'
 import { aeroInjectionPluginFiles, aeroKnowledgeServer } from './aero-injection-plugin'
+import { AERO_DATA_STORES_FILE } from '../../cli/aero/aero-data-store-file'
 
 type HooksFile = { hooks: Record<string, { hooks: { type: string; command: string }[] }[]> }
 
@@ -57,10 +58,41 @@ describe('aero injection plugin', () => {
   })
 })
 
+describe('the profile an injected server and hook run with', () => {
+  it('names the profile in the server env and in every hook command', () => {
+    expect(aeroKnowledgeServer('/x/orca', 'linux', [], '/data/aero orca')).toEqual({
+      type: 'stdio',
+      command: '/x/orca',
+      args: ['aero', 'mcp'],
+      env: { ORCA_USER_DATA_PATH: '/data/aero orca' }
+    })
+    expect(aeroKnowledgeServer('C:\\x\\orca.cmd', 'win32', [], 'C:\\d').env).toEqual({
+      ORCA_USER_DATA_PATH: 'C:\\d'
+    })
+    const posix = JSON.parse(
+      aeroInjectionPluginFiles('/x/orca', 'linux', '/data/aero orca')['hooks/hooks.json']
+    ).hooks.SessionStart[0].hooks[0].command
+    expect(posix).toContain("ORCA_USER_DATA_PATH='/data/aero orca' ")
+    expect(posix).toContain('aero hook session-start')
+    const windows = JSON.parse(
+      aeroInjectionPluginFiles('C:\\x\\orca.exe', 'win32', 'C:\\d')['hooks/hooks.json']
+    ).hooks.SessionStart[0].hooks[0].command
+    expect(decodePowerShell(windows)).toContain("$env:ORCA_USER_DATA_PATH = 'C:\\d'; & ")
+  })
+})
+
 describe('hasAeroAgentData', () => {
   let root = ''
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await rm(root, { recursive: true, force: true })
+  })
+
+  it('still reports data, so injection runs, when the store mapping is corrupt', async () => {
+    root = await mkdtemp(join(tmpdir(), 'aero-agent-repo-'))
+    await writeFile(join(root, AERO_DATA_STORES_FILE), '{broken')
+    vi.stubEnv('ORCA_USER_DATA_PATH', root)
+    expect(await hasAeroAgentData(join(root, 'anywhere'))).toBe(true)
   })
 
   it('finds .aerofortress or .nya above the folder and nothing in a plain repo', async () => {

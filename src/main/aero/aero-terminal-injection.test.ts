@@ -76,6 +76,20 @@ describe('withAeroTerminalInjection', () => {
     )
   })
 
+  it('starts the agent unchanged when the injection itself throws', async () => {
+    const env = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('broken store mapping')
+        }
+      }
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await run('claude', 'claude --model x', env)).toBe('claude --model x')
+    warn.mockRestore()
+  })
+
   it('leaves --plugin-dir out of a Claude too old for it, or not proven new enough', async () => {
     for (const fact of ['unsupported', 'unknown'] as const) {
       state.pluginDirs = fact

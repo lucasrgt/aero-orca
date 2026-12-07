@@ -3,6 +3,13 @@ import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { listFiles, probeDirectory, readGuardedFile } from '../../main/aero/aero-workspace-files'
 import {
+  aeroDataReportPath,
+  currentAeroDataLocation,
+  guardAeroStoreIo,
+  pinAeroDataLocation,
+  type AeroDataRoot
+} from './aero-data-location'
+import {
   applyAeroKanbanLoadDefaults,
   assertAeroKanbanRewriteSafe,
   normalizeAeroKanbanText,
@@ -17,7 +24,6 @@ import { sweepStaleAeroKanbanTemps } from './aero-kanban-temp-sweep'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 const MAX_ATTEMPTS = 5
-const BASE_FOLDERS = ['.aerofortress']
 const KANBAN_FOLDERS = ['kanban']
 const READ_TRIES = 3
 
@@ -41,6 +47,8 @@ export type AeroKanbanEdit<T> = {
 export type AeroKanbanStore = {
   /** Absolute path of a board's file. */
   boardPath: (stem: string) => string
+  /** What a result reports: `.aerofortress/kanban/<stem>.toml` for a confidential store, else `boardPath`. */
+  boardReportPath: (stem: string) => string
   /** The board, or undefined when it does not exist; one that does not parse is an error. */
   read: (stem: string) => Promise<AeroKanbanDocument | undefined>
   /** Every board that parses, by stem; unreadable ones are named in `skipped`. */
@@ -69,10 +77,13 @@ function reasonOf(error: unknown): string {
 }
 
 export function createAeroKanbanStore(
-  root: string,
+  root: AeroDataRoot,
   lockOptions: AeroKnowledgeLockOptions = {}
 ): AeroKanbanStore {
-  const directory = join(root, '.aerofortress', 'kanban')
+  const location = pinAeroDataLocation(root)
+  // The guard is the repo, or the external store of a confidential workspace; nothing leaves it.
+  const guard = location.guard
+  const directory = join(location.dataDir, 'kanban')
   const boardPath = (stem: string): string => join(directory, `${stem}.toml`)
   let writes: Promise<unknown> = Promise.resolve()
   let swept = false
@@ -81,7 +92,7 @@ export function createAeroKanbanStore(
     const path = boardPath(stem)
     for (let attempt = 1; ; attempt += 1) {
       const before = await lstat(path, { bigint: true }).catch(() => null)
-      const read = await readGuardedFile(root, path)
+      const read = await readGuardedFile(guard, path)
       if (read.status === 'missing' || before === null) {
         return undefined
       }
@@ -101,7 +112,8 @@ export function createAeroKanbanStore(
   }
 
   async function assertDirectoryUsable(): Promise<boolean> {
-    const probed = await probeDirectory(root, directory)
+    currentAeroDataLocation(location)
+    const probed = await probeDirectory(guard, directory)
     if (probed.status === 'skipped') {
       throw new AeroKanbanError(`the kanban folder ${probed.reason}`)
     }
@@ -126,7 +138,7 @@ export function createAeroKanbanStore(
     if (!(await assertDirectoryUsable())) {
       return []
     }
-    const files = await listFiles(root, directory, '.toml', false, [])
+    const files = await listFiles(guard, directory, '.toml', false, [])
     const stems = files.map((file) => file.slice(directory.length + 1, -'.toml'.length))
     // Aero finds a board by the slug of its name, so a file named otherwise is unreachable to it too.
     return stems.filter((stem) => stem === slugifyAeroKanban(stem))
@@ -175,9 +187,10 @@ export function createAeroKanbanStore(
   }
 
   async function writeStaged(board: Staged): Promise<void> {
+    currentAeroDataLocation(location)
     await writeAeroGuardedFile(
-      root,
-      BASE_FOLDERS,
+      guard,
+      location.base,
       KANBAN_FOLDERS,
       `${board.stem}.toml`,
       board.text,
@@ -246,7 +259,7 @@ export function createAeroKanbanStore(
   ): Promise<{ result: T; skipped: string[] }> {
     const run = (): Promise<{ result: T; skipped: string[] }> =>
       withAeroKnowledgeLock(
-        root,
+        location,
         async () => {
           if (!swept && (await assertDirectoryUsable())) {
             swept = true
@@ -284,5 +297,12 @@ export function createAeroKanbanStore(
     return queued
   }
 
-  return { boardPath, read, readAll, transact }
+  const io = <T>(task: () => Promise<T>): Promise<T> => guardAeroStoreIo(location, task)
+  return {
+    boardPath,
+    boardReportPath: (stem) => aeroDataReportPath(location, boardPath(stem)),
+    read: (stem) => io(() => read(stem)),
+    readAll: () => io(readAll),
+    transact: (options, apply) => io(() => transact(options, apply))
+  }
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { basename, join, posix } from 'node:path'
+import { basename, posix } from 'node:path'
 import {
   aeroItemStoragePath,
   createAeroItemRecord,
@@ -19,6 +19,14 @@ import {
   toAeroItemRecord,
   type AeroItemRecord
 } from '../../shared/aero/aero-item-serializer'
+import {
+  aeroDataFile,
+  guardAeroStoreIo,
+  redactAeroStoreText,
+  currentAeroDataLocation,
+  pinAeroDataLocation,
+  type AeroDataRoot
+} from './aero-data-location'
 import { removeOtherAeroItemFiles, writeAeroItemFile } from './aero-item-file-writer'
 import { createAeroKnowledgeCorpusReader } from './aero-knowledge-corpus'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
@@ -90,9 +98,10 @@ function missingItem(id: string): Error {
 }
 
 export function createAeroKnowledgeTools(
-  root: string,
+  given: AeroDataRoot,
   lockOptions: AeroKnowledgeLockOptions = {}
 ): AeroKnowledgeTools {
+  const root = pinAeroDataLocation(given)
   const corpus = createAeroKnowledgeCorpusReader(root)
   let writes: Promise<unknown> = Promise.resolve()
   // One write at a time in this process, and one process at a time on the repo (the lock file).
@@ -126,6 +135,7 @@ export function createAeroKnowledgeTools(
       ? updateAeroItemRecord(toAeroItemRecord(existing), input, now)
       : createAeroItemRecord(input, randomUUID(), now)
     const { folders, fileName } = aeroItemStoragePath(record)
+    const location = currentAeroDataLocation(root)
     const written = await writeAeroItemFile(
       root,
       folders,
@@ -138,7 +148,7 @@ export function createAeroKnowledgeTools(
       ? await removeOtherAeroItemFiles(
           root,
           (index.pathsById.get(existing.id) ?? [existing.path]).map((path) =>
-            join(root, ...path.split('/'))
+            aeroDataFile(location, path)
           ),
           written
         )
@@ -147,8 +157,10 @@ export function createAeroKnowledgeTools(
     return JSON.stringify({
       ok: true,
       id: record.id,
-      workspace: basename(root),
-      ...(warnings.length > 0 ? { warnings } : {})
+      workspace: basename(root.repo),
+      ...(warnings.length > 0
+        ? { warnings: warnings.map((warning) => redactAeroStoreText(location, warning)) }
+        : {})
     })
   }
 
@@ -237,7 +249,9 @@ export function createAeroKnowledgeTools(
   return {
     call: (name, args) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined
-      return handler ? handler(args) : Promise.reject(new Error(`unknown tool: ${name}`))
+      return handler
+        ? guardAeroStoreIo(root, () => handler(args))
+        : Promise.reject(new Error(`unknown tool: ${name}`))
     }
   }
 }

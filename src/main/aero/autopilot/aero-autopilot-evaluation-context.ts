@@ -12,7 +12,7 @@ import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
 import { readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 import { readAeroAutopilotRemote } from './aero-autopilot-delivery'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAutopilotPolicyFile } from '../../../cli/aero/aero-data-location'
 import { takeAeroAutopilotSnapshot, assertAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
@@ -132,7 +132,7 @@ export async function prepareAeroAutopilotEvaluation(
   if (!/^[1-9][0-9]*$/.test(number)) {
     throw new Error('The delivery has an invalid pull request URL')
   }
-  const current = await readGuardedFile(source, join(source, '.aerofortress', 'autopilot.toml'))
+  const current = await readAeroAutopilotPolicyFile(source)
   const policy = parseAeroAutopilotPolicy(receipt.policy_text)
   if (
     !resuming &&

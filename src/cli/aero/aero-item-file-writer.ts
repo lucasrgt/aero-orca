@@ -3,10 +3,11 @@ import { realpath as realpathCallback } from 'node:fs'
 import { lstat, mkdir, open, rename, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { probeDirectory, probeFile } from '../../main/aero/aero-workspace-files'
+import { currentAeroDataLocation, type AeroDataRoot } from './aero-data-location'
 
 const RETRY_TRIES = 3
 const RETRY_DELAY_MS = 50
-const ITEMS_FOLDERS = ['.aerofortress', 'items']
+const ITEMS_FOLDER = 'items'
 
 function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException).code
@@ -138,13 +139,14 @@ export async function writeAeroGuardedFile(
 
 /** One item file under `.aerofortress/items/<folders>`; see `writeAeroGuardedFile`. */
 export function writeAeroItemFile(
-  root: string,
+  root: AeroDataRoot,
   folders: readonly string[],
   fileName: string,
   text: string,
   mode: 'create' | 'replace'
 ): Promise<string> {
-  return writeAeroGuardedFile(root, ITEMS_FOLDERS, folders, fileName, text, mode)
+  const { guard, base } = currentAeroDataLocation(root)
+  return writeAeroGuardedFile(guard, [...base, ITEMS_FOLDER], folders, fileName, text, mode)
 }
 
 type SameFile = 'same' | 'different' | 'unknown'
@@ -190,10 +192,11 @@ async function compareFiles(
  * is left alone. Every skipped removal comes back as a warning.
  */
 export async function removeOtherAeroItemFiles(
-  root: string,
+  root: AeroDataRoot,
   files: readonly string[],
   keep: string
 ): Promise<string[]> {
+  const { guard } = currentAeroDataLocation(root)
   const keepStat = await lstat(keep, { bigint: true }).catch(() => null)
   if (keepStat === null) {
     return [`could not examine the written file ${keep}; left every other copy in place`]
@@ -217,7 +220,7 @@ export async function removeOtherAeroItemFiles(
       continue
     }
     try {
-      if ((await probeFile(root, file)).status === 'ok') {
+      if ((await probeFile(guard, file)).status === 'ok') {
         await retryWhileBusy(() => unlink(file))
       }
     } catch (error) {

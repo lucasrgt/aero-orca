@@ -12,6 +12,12 @@ import {
   probeDirectory,
   toRepoRelativePath
 } from '../../main/aero/aero-workspace-files'
+import {
+  currentAeroDataLocation,
+  guardAeroStoreIo,
+  pinAeroDataLocation,
+  type AeroDataRoot
+} from './aero-data-location'
 
 export type AeroKnowledgeCorpus = { index: AeroKnowledgeIndex; issues: AeroIssue[]; readAt: Date }
 
@@ -21,44 +27,54 @@ export type AeroKnowledgeCorpusReader = {
   invalidate: () => void
 }
 
-async function itemsFingerprint(root: string, files: readonly string[]): Promise<string> {
+async function itemsFingerprint(
+  root: string,
+  files: readonly string[],
+  prefix: string
+): Promise<string> {
   const stats = await Promise.all(
     files.map(async (file) => {
       const entry = await lstat(file).catch(() => null)
-      return `${toRepoRelativePath(root, file)}:${entry?.size ?? -1}:${entry?.mtimeMs ?? -1}`
+      return `${toRepoRelativePath(root, file, prefix)}:${entry?.size ?? -1}:${entry?.mtimeMs ?? -1}`
     })
   )
   return stats.join('\n')
 }
 
 /** Parses `.aerofortress/items` into an index, re-reading only when a file's size or mtime changed. */
-export function createAeroKnowledgeCorpusReader(root: string): AeroKnowledgeCorpusReader {
-  const itemsDirectory = join(root, '.aerofortress', 'items')
+export function createAeroKnowledgeCorpusReader(root: AeroDataRoot): AeroKnowledgeCorpusReader {
+  const location = pinAeroDataLocation(root)
+  const guard = location.guard
+  const prefix = location.external ? '.aerofortress/' : ''
+  const itemsDirectory = join(location.dataDir, 'items')
   let cached: { fingerprint: string; corpus: AeroKnowledgeCorpus } | null = null
   return {
     invalidate: () => {
       cached = null
     },
-    read: async () => {
-      const issues: AeroIssue[] = []
-      const files =
-        (await probeDirectory(root, join(root, '.aerofortress'))).status === 'ok'
-          ? await listFiles(root, itemsDirectory, '.md', true, issues)
-          : []
-      const fingerprint = await itemsFingerprint(root, files)
-      if (cached?.fingerprint === fingerprint) {
-        return cached.corpus
-      }
-      const readAt = new Date()
-      const items = await parseFiles(
-        root,
-        files,
-        (raw, path) => parseAeroKnowledgeItem(raw, path, readAt),
-        issues
-      )
-      const corpus = { index: buildAeroKnowledgeIndex(items), issues, readAt }
-      cached = { fingerprint, corpus }
-      return corpus
-    }
+    read: () =>
+      guardAeroStoreIo(location, async () => {
+        currentAeroDataLocation(location)
+        const issues: AeroIssue[] = []
+        const files =
+          (await probeDirectory(guard, location.dataDir)).status === 'ok'
+            ? await listFiles(guard, itemsDirectory, '.md', true, issues, prefix)
+            : []
+        const fingerprint = await itemsFingerprint(guard, files, prefix)
+        if (cached?.fingerprint === fingerprint) {
+          return cached.corpus
+        }
+        const readAt = new Date()
+        const items = await parseFiles(
+          guard,
+          files,
+          (raw, path) => parseAeroKnowledgeItem(raw, path, readAt),
+          issues,
+          prefix
+        )
+        const corpus = { index: buildAeroKnowledgeIndex(items), issues, readAt }
+        cached = { fingerprint, corpus }
+        return corpus
+      })
   }
 }

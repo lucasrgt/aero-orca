@@ -74,17 +74,21 @@ type StagedProject = {
   folder?: string
 }
 
-/** Where a stage keeps each project's definitions: its `.aerofortress` mirror, or its confidential store. */
+/**
+ * Where a stage keeps each project's definitions: its `.aerofortress` mirror, or its confidential
+ * store, read in place (`stores` by project id; a store is never copied into a stage).
+ */
 export function stagedDefinitionSources(
   stage: string,
-  projects: readonly StagedProject[]
+  projects: readonly StagedProject[],
+  stores: ReadonlyMap<string, string> = new Map()
 ): AeroDefinitionSource[] {
   return projects.map((project) => ({
     sourceId: project.sourceId,
     name: project.name ?? project.sourceId,
     folder: project.folder ?? null,
     base: project.externalStore
-      ? join(stage, 'private-stores', project.id)
+      ? (stores.get(project.id) ?? join(stage, 'private-stores', project.id))
       : join(stage, 'projects', project.id, '.aerofortress'),
     confidential: project.externalStore === true
   }))
