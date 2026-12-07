@@ -3,6 +3,8 @@ import {
   aeroAutonomyCeiling,
   type AeroAutonomyControl
 } from './aero-autonomy-control'
+import { AERO_MERGE_QUEUED_STATES } from './aero-kanban-external-delivery'
+import { resolveAeroKanbanLanes } from './aero-kanban-lanes'
 import type { AeroKanbanPanelSnapshot } from './aero-kanban-panel'
 import type {
   AeroCreditRequest,
@@ -89,26 +91,50 @@ export function deriveAeroPendingDecisions(input: {
   const { repo, panel, credit, control, log, now } = input
   const pending: AeroPendingDecision[] = []
   for (const board of panel.boards) {
+    const review = resolveAeroKanbanLanes(board.columns)?.review
     for (const card of board.cards) {
       const run = card.autopilotRun
+      const target = { repo, board: board.stem, boardName: board.name }
+      // autonomy.rs `card_entries`: a card that is done waits for nothing
+      const open = card.column !== 'done'
+      if (open && card.suggested === true) {
+        pending.push({
+          kind: 'suggestion',
+          key: `suggestion:${board.stem}/${card.id}`,
+          ...target,
+          card
+        })
+      }
       if (run?.state === 'review' && card.fingerprint && card.outcome && !card.outcome.evaluation) {
         pending.push({
           kind: 'delivery',
           key: `delivery:${board.stem}/${card.id}/${run.id}`,
-          repo,
-          board: board.stem,
-          boardName: board.name,
+          ...target,
+          card
+        })
+      } else if (
+        run === undefined &&
+        open &&
+        card.outcome !== undefined &&
+        card.outcome.evaluation === undefined &&
+        card.outcome.pr !== '' &&
+        !AERO_MERGE_QUEUED_STATES.includes(card.outcome.merge?.state ?? '') &&
+        card.column === review
+      ) {
+        pending.push({
+          kind: 'external_delivery',
+          key: `delivery:${board.stem}/${card.id}/external`,
+          ...target,
           card
         })
       }
-      for (const question of card.clarifications ?? []) {
+      // autonomy.rs `card_entries`: a suggestion's questions wait until it is accepted
+      for (const question of open && card.suggested !== true ? (card.clarifications ?? []) : []) {
         if (question.answer.trim() === '') {
           pending.push({
             kind: 'question',
             key: `question:${board.stem}/${card.id}#${question.id}`,
-            repo,
-            board: board.stem,
-            boardName: board.name,
+            ...target,
             card: { id: card.id, title: card.title },
             question
           })
@@ -145,7 +171,7 @@ export function deriveAeroPendingDecisions(input: {
   return pending
 }
 
-/** Only credit decisions are reversible: deliveries closed or merged a PR, and answers are on the card. */
+/** Only credit decisions are reversible: deliveries closed or merged a PR, and answers and suggestions are on the card. */
 export function aeroDecisionReopen(
   entry: AeroDecisionEntry,
   current: {
@@ -166,6 +192,9 @@ export function aeroDecisionReopen(
   }
   if (entry.kind === 'question') {
     return { allowed: false, reason: 'answered' }
+  }
+  if (entry.kind === 'suggestion') {
+    return { allowed: false, reason: 'suggestion-settled' }
   }
   const blockActive =
     entry.choice === 'approve' &&

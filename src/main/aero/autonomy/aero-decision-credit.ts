@@ -116,6 +116,7 @@ const REOPEN_REFUSALS = {
   merged: 'A merged delivery cannot be reopened',
   'delivery-closed': 'The delivery PR was closed; triage the card again instead',
   answered: 'The answer is stored on the card; ask a new question instead',
+  'suggestion-settled': 'The suggestion was settled on the card; edit the card to change it',
   'request-passed': 'That credit request has passed; a new one appears when credit is needed'
 } as const
 
