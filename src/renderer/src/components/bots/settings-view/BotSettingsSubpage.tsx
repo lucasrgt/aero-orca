@@ -61,7 +61,7 @@ export function BotSettingsSubpage({
           <p className="text-xs text-muted-foreground">
             {t(
               'bots.project.description',
-              'Group this bot under a project in the sidebar. Pick a project or type any name.'
+              'Group this bot under a fleet group in the sidebar. Pick a group or type any name.'
             )}
           </p>
           <BotProjectPicker
@@ -125,6 +125,7 @@ export function BotSettingsSubpage({
         <BotSkillsSection bot={bot} onChange={(skillProjects) => void update({ skillProjects })} />
       )
     case 'sharing':
-      return <BotSharingPage bot={bot} />
+      // Keyed, so an update or picks in flight for one agent never land on the next.
+      return <BotSharingPage key={bot.id} bot={bot} />
   }
 }

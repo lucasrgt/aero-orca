@@ -4,7 +4,7 @@ import {
   buildDockerNovncScreenUrl,
   parseDockerPsNovncRows,
   parseNovncTokenList
-} from '../../shared/local-sandbox/local-screen-discovery-utils'
+} from '../../shared/local-sandbox/local-screen-novnc-parsing'
 import { listLocalSandboxes } from './local-sandbox-service'
 
 const DOCKER_DISCOVERY_TIMEOUT_MS = 4_000

@@ -1,7 +1,8 @@
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { FolderPlus, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatOptionalPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
@@ -90,19 +91,37 @@ function NewWorkspaceButton({
   )
 }
 
+// Why: opacity only (no pointer-events toggle) so the slots keep their width and stay clickable
+// for keyboard and automation; touch devices without hover always see them.
+const revealOnHeaderHoverClass = cn(
+  'transition-opacity can-hover:opacity-0',
+  'can-hover:group-hover/sidebar-header:opacity-100 can-hover:focus-within:opacity-100'
+)
+
 export function SidebarHeaderActions({
   onWorkspaceBoardMenuOpenChange,
   agentsViewActive = false,
+  inboxShowing = false,
   activityOptionsTarget
 }: {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
   agentsViewActive?: boolean
+  /** Rail on with Activity open: the header is Activity's alone, so the project controls leave. */
+  inboxShowing?: boolean
   activityOptionsTarget?: React.Ref<HTMLDivElement>
 }): React.JSX.Element {
   const openMenusRef = useRef({ options: false, addProject: false })
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [addProjectOpen, setAddProjectOpen] = useState(false)
+  const keptHintOpen = useAppStore((s) => s.worktreeCardsIntroKeptHintOpen)
   const updateMenuOpen = useCallback(
     (menu: 'options' | 'addProject', open: boolean) => {
       openMenusRef.current[menu] = open
+      if (menu === 'options') {
+        setOptionsOpen(open)
+      } else {
+        setAddProjectOpen(open)
+      }
       onWorkspaceBoardMenuOpenChange(
         openMenusRef.current.options || openMenusRef.current.addProject
       )
@@ -112,7 +131,20 @@ export function SidebarHeaderActions({
 
   return (
     <div className="flex shrink-0 items-center gap-1" data-sidebar-header-actions="">
-      <div ref={activityOptionsTarget} className="flex size-6 shrink-0 items-center">
+      <div
+        ref={activityOptionsTarget}
+        // The inbox adds Mark all read beside its options, so its slot grows with them.
+        className={
+          inboxShowing
+            ? 'flex h-6 shrink-0 items-center gap-1'
+            : cn(
+                'flex size-6 shrink-0 items-center',
+                revealOnHeaderHoverClass,
+                // The kept-cards hint points at this button, so it stays shown while the hint is up.
+                (optionsOpen || keptHintOpen) && 'can-hover:opacity-100'
+              )
+        }
+      >
         {agentsViewActive ? null : (
           <SidebarWorkspaceOptionsMenu
             preserveWorkspaceBoardOpen
@@ -120,11 +152,23 @@ export function SidebarHeaderActions({
           />
         )}
       </div>
-      <AddProjectButton
-        preserveWorkspaceBoardOpen
-        onMenuOpenChange={(open) => updateMenuOpen('addProject', open)}
-      />
-      <NewWorkspaceButton preserveWorkspaceBoardOpen />
+      {inboxShowing ? null : (
+        <>
+          <div
+            className={cn(
+              'flex shrink-0 items-center',
+              revealOnHeaderHoverClass,
+              addProjectOpen && 'can-hover:opacity-100'
+            )}
+          >
+            <AddProjectButton
+              preserveWorkspaceBoardOpen
+              onMenuOpenChange={(open) => updateMenuOpen('addProject', open)}
+            />
+          </div>
+          <NewWorkspaceButton preserveWorkspaceBoardOpen />
+        </>
+      )}
     </div>
   )
 }

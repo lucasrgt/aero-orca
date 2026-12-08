@@ -53,7 +53,7 @@ function StateMark({ row }: { row: ResumeToastRow }): React.JSX.Element {
       <span
         role="img"
         aria-label={t('auto.components.NativeChatResumeToast.stateStopped', 'Stopped')}
-        className="mt-0.5 inline-flex size-3.5 shrink-0 items-center justify-center"
+        className="inline-flex size-4 shrink-0 items-center justify-center"
       >
         <StoppedIcon className="size-3" />
       </span>
@@ -64,7 +64,7 @@ function StateMark({ row }: { row: ResumeToastRow }): React.JSX.Element {
       <span
         role="img"
         aria-label={t('auto.components.NativeChatResumeToast.stateResumed', 'Resumed')}
-        className="mt-0.5 inline-flex shrink-0"
+        className="inline-flex size-4 shrink-0 items-center justify-center"
       >
         <DoneIcon className="size-3.5" />
       </span>
@@ -75,17 +75,18 @@ function StateMark({ row }: { row: ResumeToastRow }): React.JSX.Element {
       <span
         role="img"
         aria-label={t('auto.components.NativeChatResumeToast.stateNeedsYou', 'Needs you')}
-        className="mt-0.5 inline-flex shrink-0"
+        className="inline-flex size-4 shrink-0 items-center justify-center"
       >
         <AlertCircle className="size-3.5 text-status-warning" />
       </span>
     )
   }
   return (
+    // As wide as the header's icon, so the two columns line up.
     <span
       role="img"
       aria-label={t('auto.components.NativeChatResumeToast.stateResuming', 'Resuming')}
-      className="mt-0.5 inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground"
+      className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground"
     >
       <PixelSpinner className="size-3" />
     </span>

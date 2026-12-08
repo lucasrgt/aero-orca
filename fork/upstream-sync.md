@@ -32,7 +32,9 @@ git config rerere.enabled true        # replay conflict resolutions you already 
    - Dev Orca rewrites the global Claude and Codex hook configs (`~/.claude/settings.json`, `~/.codex/hooks.json`). Back them up first if you run other harnesses.
 7. Open a PR `sync/upstream-<date> → main`.
 8. **Keep CI off. This step is mandatory:** this fork must not spend GitHub Actions on Lucas's account.
-   - A sync can add new workflow files, and new workflows start active. After the merge, disable them:
+   - A sync can add new workflow files, and new workflows start active; one with a `push: main` trigger would run on the merge push itself.
+     Before opening the PR, make every NEW workflow dispatch-only (`on: workflow_dispatch` with a `# fork:` note): `git diff --name-only --diff-filter=A origin/main HEAD -- .github/workflows`.
+     After the merge, disable them as well:
      ```bash
      gh workflow list -R lucasrgt/aero-orca --all --json id,state --jq '.[] | select(.state=="active") | .id'        | xargs -r -n1 gh workflow disable -R lucasrgt/aero-orca
      ```

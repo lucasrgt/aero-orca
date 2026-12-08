@@ -11,7 +11,7 @@ import {
   parseDockerPsNovncRows,
   parseNovncTokenList,
   pickMatchingLocalScreen
-} from '../../shared/local-sandbox/local-screen-discovery-utils'
+} from '../../shared/local-sandbox/local-screen-novnc-parsing'
 import {
   formatNativeChatScreenDirective,
   isLocalScreenUrl

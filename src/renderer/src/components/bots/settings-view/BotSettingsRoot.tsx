@@ -27,7 +27,7 @@ import {
   chatAsksNoApprovals,
   savedChatPermissionMode
 } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
-import type { Bot } from '../../../../../shared/bot-types'
+import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import { botRoleDisplayLabel } from '../../../../../shared/bots/bot-fleet-role'
 import { formatBotLaunchSummary } from '../../../../../shared/bots/bot-launch'
 import { botLookAround, lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
@@ -43,6 +43,7 @@ import { BotPictureButton } from '../BotPictureButton'
 import { botAgentLabel } from '../bot-presentation'
 import { lookAroundValue, memoryValue, tidyUpValue } from '../bot-settings-row-states'
 import { useDeleteBot } from '../use-delete-bot'
+import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { BotShareFlow } from '../sharing/BotShareFlow'
 import { BotSharedFromLine } from './BotSharedFromLine'
 import { BotSharingGroup } from './BotSharingPage'
@@ -51,6 +52,7 @@ import type { BotSettingsPage } from './bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { BotAccessSettingsGroup } from './BotAccessSettingsGroup'
+import { BotProjectBindingGroup } from './BotProjectBindingGroup'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -89,20 +91,22 @@ function ScheduleGroup({
   const tidyUpTitle = t('settings.bots.tidyUp.title', 'Memory upkeep')
   return (
     <SettingsInsetGroup title={t('bots.settingsView.schedule', 'Schedule')}>
-      <SettingsInsetRow
-        icon={<Eye />}
-        title={lookAroundTitle}
-        value={lookAroundValue(lookAround)}
-        page="look-around"
-        onOpen={() => open('look-around')}
-        end={
-          <BotSettingsSwitch
-            checked={lookAround.on}
-            aria-label={lookAroundTitle}
-            onCheckedChange={() => void update({ lookAround: { on: !lookAround.on } })}
-          />
-        }
-      />
+      {lookAroundSupported(bot.agent) ? (
+        <SettingsInsetRow
+          icon={<Eye />}
+          title={lookAroundTitle}
+          value={lookAroundValue(lookAround)}
+          page="look-around"
+          onOpen={() => open('look-around')}
+          end={
+            <BotSettingsSwitch
+              checked={lookAround.on}
+              aria-label={lookAroundTitle}
+              onCheckedChange={() => void update({ lookAround: { on: !lookAround.on } })}
+            />
+          }
+        />
+      ) : null}
       <SettingsInsetRow
         icon={<Moon />}
         title={tidyUpTitle}
@@ -216,11 +220,12 @@ export function BotSettingsRoot({
   const deleteBot = useDeleteBot(bot)
   const controlsOff = useContext(SettingsControlsOffContext)
   const shareLabel = t('bots.settingsView.shareAction', 'Share')
-  const [sharing, setSharing] = useState(false)
+  const sharingOffered = useTeamSharingOffered()
+  const [sharingCopy, setSharingCopy] = useState(false)
   const picture = useBotPictureSetting(bot, update)
   return (
     <>
-      {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
+      {sharingCopy ? <BotShareFlow bot={bot} onClose={() => setSharingCopy(false)} /> : null}
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <fieldset disabled={controlsOff} className="contents">
@@ -252,7 +257,7 @@ export function BotSettingsRoot({
                     className="size-7"
                     aria-label={shareLabel}
                     disabled={controlsOff}
-                    onClick={() => setSharing(true)}
+                    onClick={() => (sharingOffered ? open('sharing') : setSharingCopy(true))}
                   >
                     <Share2 className="size-3.5" />
                   </Button>
@@ -276,7 +281,7 @@ export function BotSettingsRoot({
         />
         <SettingsInsetRow
           icon={<Folder />}
-          title={t('bots.project.label', 'Project')}
+          title={t('bots.project.label', 'Fleet group')}
           value={bot.project || t('bots.project.none', 'None')}
           page="project"
           onOpen={() => open('project')}
@@ -314,9 +319,8 @@ export function BotSettingsRoot({
           }
         />
       </SettingsInsetGroup>
-      {lookAroundSupported(bot.agent) ? (
-        <ScheduleGroup bot={bot} update={update} open={open} />
-      ) : null}
+      <BotProjectBindingGroup bot={bot} update={update} />
+      {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
       <BotItemsSettingsGroup bot={bot} update={update} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <BotAccessSettingsGroup bot={bot} open={open} />

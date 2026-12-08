@@ -26,6 +26,7 @@ export async function releaseClaudeAcquisition(
     onEvent?: ClaudeStructuredSessionAdapterDeps['onEvent']
     logger?: ClaudeStructuredSessionAdapterDeps['logger']
     settledExitErrors?: Map<string, Error>
+    trackBackgroundWrite?: (write: Promise<void>) => void
   }
 ): Promise<boolean> {
   forgetAeroClaudeAutoEffort(input.sessionId)

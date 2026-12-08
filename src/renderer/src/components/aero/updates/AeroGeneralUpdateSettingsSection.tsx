@@ -7,11 +7,16 @@ import { AeroUpdateSection } from './AeroUpdateSection'
 
 /** Replaces the upstream release UI: no channels, no delay, no remote-server release feed, only the fork's local build updates. */
 export function AeroGeneralUpdateSettingsSection({
-  children
-}: { children?: React.ReactNode } = {}): React.JSX.Element {
+  children,
+  headerAction
+}: { children?: React.ReactNode; headerAction?: React.ReactNode } = {}): React.JSX.Element {
   const t = useTranslate()
   return (
-    <SettingsGroup key="updates" title={t('settings.general.about.title', 'About')}>
+    <SettingsGroup
+      key="updates"
+      title={t('settings.general.aero.about.title', 'About')}
+      action={headerAction ? <div className="pe-2">{headerAction}</div> : undefined}
+    >
       {/* A web client has no desktop main process to build or restart. */}
       {isWebClientLocation() ? null : <AeroUpdateSection />}
       {isWebClientLocation() ? null : (

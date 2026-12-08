@@ -20,7 +20,8 @@ afterEach(async () => {
 function systemUsage(home: string): AeroUsageService {
   let limits: ProviderRateLimits | null = null
   let source: { home: string; provenance: string } | null = null
-  const listeners = new Set<(state: ReturnType<typeof createEmptyRateLimitState>) => void>()
+  type Listener = Parameters<AeroUsageService['onStateChange']>[0]
+  const listeners = new Set<Listener>()
   return {
     getState: async () => createEmptyRateLimitState({ claude: limits }),
     onStateChange: (listener) => {
@@ -30,6 +31,7 @@ function systemUsage(home: string): AeroUsageService {
     usageReadingAccount: () => source,
     requestUsageReading: () => {
       setTimeout(() => {
+        // ast-grep-ignore: test-no-wall-clock -- the binding compares reading times to the real clock
         const now = Date.now()
         source = { home, provenance: 'system' }
         limits = {
@@ -46,7 +48,8 @@ function systemUsage(home: string): AeroUsageService {
           error: null,
           usageMetadata: { authProvenance: 'system' }
         }
-        listeners.forEach((listener) => listener(createEmptyRateLimitState({ claude: limits })))
+        const rateLimits = createEmptyRateLimitState({ claude: limits })
+        listeners.forEach((listener) => listener({ rateLimits, usageRevision: 1 }))
       })
       return true
     }

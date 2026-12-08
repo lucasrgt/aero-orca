@@ -31,14 +31,14 @@ so rerun it only after the diff changes. Use `--force` to ignore the cache.
 
 Run the matching rows as well. Each mirrors a job in `pr.yml` that `check:changed` does not cover.
 
-| The PR touches | Also run |
-|---|---|
-| An upstream sync (`sync/upstream-*`) | Everything in [upstream-sync.md](./upstream-sync.md) steps 4–6, plus the generated-artifact checks below |
+| The PR touches                                               | Also run                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| An upstream sync (`sync/upstream-*`)                         | Everything in [upstream-sync.md](./upstream-sync.md) steps 4–6, plus the generated-artifact checks below                              |
 | Generated sources (RPC params, ACP protocol, bundled skills) | `pnpm verify:rpc-params-catalog`, `pnpm verify:acp-protocol`, `pnpm verify:bundled-skill-guides`, `pnpm verify:skill-bundle-manifest` |
-| Locale catalogs or user-facing strings | `pnpm verify:localization-catalogs` and `pnpm verify:localization-coverage` (the first needs [Bun](https://bun.sh)) |
-| `mobile/` | `cd mobile && corepack pnpm typecheck`, then `pnpm build:mobile-web` |
-| The daemon wire protocol | `pnpm check:daemon-protocol-crossing` |
-| A CLI command, MCP tool or app behaviour | Prove it by running it for real against a **temporary copy** of a repo, never a live one, and paste the output |
+| Locale catalogs or user-facing strings                       | `pnpm verify:localization-catalogs` and `pnpm verify:localization-coverage` (the first needs [Bun](https://bun.sh))                   |
+| `mobile/`                                                    | `cd mobile && corepack pnpm typecheck`, then `pnpm build:mobile-web`                                                                  |
+| The daemon wire protocol                                     | `pnpm check:daemon-protocol-crossing`                                                                                                 |
+| A CLI command, MCP tool or app behaviour                     | Prove it by running it for real against a **temporary copy** of a repo, never a live one, and paste the output                        |
 
 ## Windows notes
 

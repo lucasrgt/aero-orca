@@ -26,6 +26,10 @@ export type BotSidebarView = {
   sortBy: BotSidebarSortBy
   groupBy?: BotSidebarGroupBy
   hidePausedBots: boolean
+  /** Bots with nothing running, waiting on the owner, or unread drop off; groups stay. */
+  hideSleepingBots: boolean
+  /** Agents shared with this account drop off; its own stay. */
+  hideSharedBots: boolean
   /** A bot's worker lines with nothing running drop off, as the projects' Hide sleeping. */
   hideSleepingWorkers: boolean
 }
@@ -34,6 +38,8 @@ export const DEFAULT_BOT_SIDEBAR_VIEW: BotSidebarView = {
   sortBy: 'manual',
   groupBy: 'project',
   hidePausedBots: false,
+  hideSleepingBots: false,
+  hideSharedBots: false,
   hideSleepingWorkers: false
 }
 
@@ -47,13 +53,31 @@ export function normalizeBotSidebarView(value: unknown): BotSidebarView {
     sortBy: sortBy ?? DEFAULT_BOT_SIDEBAR_VIEW.sortBy,
     groupBy: groupBy ?? DEFAULT_BOT_SIDEBAR_VIEW.groupBy,
     hidePausedBots: saved.hidePausedBots === true,
+    hideSleepingBots: saved.hideSleepingBots === true,
+    hideSharedBots: saved.hideSharedBots === true,
     hideSleepingWorkers: saved.hideSleepingWorkers === true
   }
 }
 
 /** How many options differ from the default, for the button's badge. */
 export function countActiveBotSidebarFilters(view: BotSidebarView): number {
-  return Number(view.hidePausedBots) + Number(view.hideSleepingWorkers)
+  return (
+    Number(view.hidePausedBots) +
+    Number(view.hideSleepingBots) +
+    Number(view.hideSharedBots) +
+    Number(view.hideSleepingWorkers)
+  )
+}
+
+/** Hide shared agents leaves out agents shared with this account; groups are always its own. */
+export function withoutSharedBots<E extends { kind: 'bot' | 'group' }>(
+  entries: readonly E[],
+  view: BotSidebarView,
+  isShared: (entry: E) => boolean
+): readonly E[] {
+  return view.hideSharedBots
+    ? entries.filter((entry) => entry.kind !== 'bot' || !isShared(entry))
+    : entries
 }
 
 type ArrangedEntry =
@@ -65,6 +89,8 @@ export type BotSidebarEntryActivity = {
   needsYou: boolean
   /** Its newest activity, ms; 0 when never active. */
   activityAt: number
+  /** Nothing of it or its workers runs, waits on the owner, or is unread, and none is open. */
+  asleep: boolean
 }
 
 /** How recent a row is: its newest activity, else when it was made, since a new home has none yet. */
@@ -79,10 +105,22 @@ export function arrangeBotSidebarEntries<E extends ArrangedEntry>(
   view: BotSidebarView,
   activityOf: (entry: E) => BotSidebarEntryActivity
 ): E[] {
-  // Groups are rooms the owner made on purpose; only bots pause.
-  const shown = view.hidePausedBots
-    ? entries.filter((entry) => entry.kind !== 'bot' || !entry.bot.paused)
-    : [...entries]
+  // Groups are rooms the owner made on purpose; only bots pause or sleep.
+  const activities = new Map<E, BotSidebarEntryActivity>()
+  const activity = (entry: E): BotSidebarEntryActivity => {
+    let read = activities.get(entry)
+    if (!read) {
+      read = activityOf(entry)
+      activities.set(entry, read)
+    }
+    return read
+  }
+  const shown = entries.filter(
+    (entry) =>
+      entry.kind !== 'bot' ||
+      ((!view.hidePausedBots || !entry.bot.paused) &&
+        (!view.hideSleepingBots || !activity(entry).asleep))
+  )
   if (view.sortBy === 'manual') {
     return shown
   }
@@ -98,7 +136,7 @@ export function arrangeBotSidebarEntries<E extends ArrangedEntry>(
       .map(({ entry }) => entry)
   }
   const ranked = shown.map((entry, index) => {
-    const { needsYou, activityAt } = activityOf(entry)
+    const { needsYou, activityAt } = activity(entry)
     return { entry, index, needsYou, activityAt: botSidebarEntryRecency(entry, activityAt) }
   })
   return ranked

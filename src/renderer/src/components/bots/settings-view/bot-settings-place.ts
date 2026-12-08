@@ -57,7 +57,7 @@ export function botSettingsPageTitle(page: BotSettingsPage): string {
     case 'agent':
       return translate('bots.settingsView.agent', 'Agent and model')
     case 'project':
-      return translate('bots.project.label', 'Project')
+      return translate('bots.project.label', 'Fleet group')
     case 'role':
       return translate('bots.fleet.label', 'Fleet role')
     case 'permissions':

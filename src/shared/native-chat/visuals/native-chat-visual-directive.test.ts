@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatNativeChatScreenDirective,
   isLocalScreenUrl,
+  isNativeChatVisualFileName,
   isPendingNativeChatVisualDirectiveTail,
   parseNativeChatScreenDirectiveLine,
   withoutNativeChatVisualDirectiveLines
@@ -68,5 +69,14 @@ describe('native-chat screen directive', () => {
       'Log in on the screen below:\n\n::orca-screen{url="http://127.0.0.1:6080/vnc.html" title="pczinho"}\n\nLet me know when ready.'
     )
     expect(stripped).toBe('Log in on the screen below:\n\nLet me know when ready.')
+  })
+})
+
+describe('native chat visual file names', () => {
+  it('accepts Unicode letters and marks but not full-width separators or format chars', () => {
+    expect(isNativeChatVisualFileName('行程地图.html')).toBe(true)
+    expect(isNativeChatVisualFileName('नक्शा.html')).toBe(true)
+    expect(isNativeChatVisualFileName('行程\uff0f地图.html')).toBe(false)
+    expect(isNativeChatVisualFileName('行程\u202e地图.html')).toBe(false)
   })
 })

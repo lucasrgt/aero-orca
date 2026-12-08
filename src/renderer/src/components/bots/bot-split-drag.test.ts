@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { tabItemLabel } from '../tab-bar/model/tab-bar-item-label'
+import { personWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 import { embeddedBotTabId, openBotInWorkspacePane } from './bot-split-drag'
 
 const mocks = vi.hoisted(() => ({
@@ -68,6 +69,22 @@ describe('openBotInWorkspacePane', () => {
       })
     )
     expect(mocks.setActiveTabType).toHaveBeenCalledWith('agent-session', 'repo-1::/tmp/wt')
+  })
+
+  it('refuses a drop into a teammate’s person workspace, so no embedded tab lands there', async () => {
+    const ok = await openBotInWorkspacePane({
+      bot,
+      worktreeId: personWorkspaceKey({
+        folderWorkspaceId: 'fw-other',
+        botId: 'bot-other',
+        accountId: 'acct-1'
+      }),
+      targetGroupId: 'group-1',
+      splitDirection: 'right'
+    })
+    expect(ok).toBe(false)
+    expect(mocks.openBotChat).not.toHaveBeenCalled()
+    expect(mocks.createUnifiedTab).not.toHaveBeenCalled()
   })
 
   it('moves an already-open embedded bot tab when dropped into a split zone', async () => {

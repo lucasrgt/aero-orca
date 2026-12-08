@@ -190,8 +190,8 @@ export function BotProjectPicker({
           maxLength={BOT_PROJECT_MAX_LENGTH}
           inset="leadingIcon"
           adornment={inputValue ? 'trailing' : 'none'}
-          placeholder={t('bots.project.placeholder', 'Project (optional)')}
-          aria-label={t('bots.project.label', 'Project')}
+          placeholder={t('bots.project.placeholder', 'Fleet group (optional)')}
+          aria-label={t('bots.project.label', 'Fleet group')}
           onChange={(event) => {
             if (mode === 'inline') {
               onChange(event.target.value)
@@ -218,7 +218,7 @@ export function BotProjectPicker({
             size="icon-xs"
             disabled={disabled}
             className="absolute top-1/2 right-1 size-5 -translate-y-1/2"
-            aria-label={t('bots.project.clear', 'Clear project')}
+            aria-label={t('bots.project.clear', 'Clear fleet group')}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => commit('')}
           >

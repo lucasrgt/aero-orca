@@ -91,7 +91,7 @@ export function formatWarmSlotTurnNote(
     return null
   }
   const slot = describeSlot(pick.worker)
-  const sendCmd = `\`${orcaCli} orchestration send --to dispatch:${pick.worker.dispatchId} --body "..."\``
+  const sendCmd = `\`${orcaCli} orchestration send --to dispatch:${pick.worker.dispatchId} --body '...'\``
   const parallelNote =
     pick.busyCount > 0
       ? ` (${pick.busyCount} other ${pick.busyCount === 1 ? 'worker is' : 'workers are'} currently busy.)`

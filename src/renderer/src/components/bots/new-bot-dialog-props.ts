@@ -2,8 +2,8 @@ import type React from 'react'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { BotProposal } from '../../../../shared/bots/bot-proposal'
-import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
 import type { NewBotShareSource } from './sharing/new-bot-from-share'
+import type { BotOfferDialogAcceptance } from './use-bot-offer-host-choice'
 
 export type NewBotDialogProps = {
   open: boolean
@@ -18,14 +18,15 @@ export type NewBotDialogProps = {
   initialProject?: string
   /** The agent picked at first, when this computer has it. */
   initialAgent?: BotAgent
+  /** The bot whose card asked for `initialAgent`: a hint under Agent says so, and says when this
+   *  computer can't run it, until the owner picks one. */
+  agentAskedBy?: string
   /** Made in Hand to bot: `onCreated` sends its first turn, once the workspace moved, even when its
    *  page could not open. */
   takingOver?: true
   /** A proposed bot (a template, a suggestion, a bot's card): prefills the dialog, and its purpose seeds
    *  the new bot's SOUL.md. Mount the dialog when it opens. */
   proposal?: BotProposal
-  /** The bot-create card the proposal came from: the new bot is recorded against it. */
-  fromOffer?: BotCreateParams['fromOffer']
   /** Where the proposal came from ("From Support triage, for your work"), in place of the description. */
   origin?: string
   /** Opened programmatically, it has no trigger to give focus back to on Cancel; this takes its place. */
@@ -34,11 +35,12 @@ export type NewBotDialogProps = {
   onImport?: () => void
   /** The computers it may go on; every one by default. */
   hosts?: readonly ExecutionHostId[]
-  /** The computer of the bot that proposed it (`fromOffer`): picked first. Made on another computer,
-   *  it is a plain new bot, since that bot and the workspaces it named aren't there. */
+  /** The proposing bot's computer, picked first. Made on another, the workspaces it named stay behind. */
   offerHostId?: ExecutionHostId
   /** Made from a reviewed link, said in place of the description: its picture first, Ask picked first,
    *  and Back returns to the review.
    *  Create writes the reviewed bot, so there is no purpose to type. */
   fromShare?: NewBotShareSource
+  /** From a bot's card: the new bot is recorded against it, on whichever computer accepts it. */
+  offerAcceptance?: BotOfferDialogAcceptance
 }

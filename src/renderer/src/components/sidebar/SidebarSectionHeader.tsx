@@ -103,7 +103,7 @@ export function SidebarSectionHeader({
         <span
           // Truncate localized titles because fixed-width actions cannot shrink inside the short header row.
           className={cn(
-            'min-w-0 truncate select-none pl-1.5 pr-0.5 text-xs font-medium text-muted-foreground/75 transition-colors peer-hover:text-foreground',
+            'min-w-0 truncate select-none pr-0.5 pl-2 text-xs font-semibold text-muted-foreground/80',
             fold && 'pointer-events-none'
           )}
           data-sidebar-section-title={sectionId}

@@ -26,7 +26,7 @@ import { botAgentLabel } from './mobile-bot-sheet-copy'
 import { formatBotLaunchSummary } from '../../../src/shared/bots/bot-launch'
 import { botRoleDisplayLabel } from '../../../src/shared/bots/bot-fleet-role'
 import { MobileBotAvatar } from './MobileBotAvatar'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 
 /** The pages the list opens. */
 export type SettingsRootPage =
@@ -125,6 +125,7 @@ export function MobileBotSettingsRoot(props: {
   /** The features' rows, each in its group. */
   rows: SettingsSlotRow[]
 }) {
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { bot } = props
   const agent = botAgentLabel(bot.agent)
@@ -182,7 +183,7 @@ export function MobileBotSettingsRoot(props: {
             onPress={() => props.open('agent')}
           />
           {bot.project ? (
-            <ListRow title={t('bots.project.label', 'Project')} value={bot.project} />
+            <ListRow title={t('bots.project.label', 'Fleet group')} value={bot.project} />
           ) : null}
           {bot.role ? (
             <ListRow
@@ -266,6 +267,6 @@ export function MobileBotSettingsRoot(props: {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet(() => ({
   offline: { opacity: 0.6 }
 }))

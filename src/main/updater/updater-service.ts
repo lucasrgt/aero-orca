@@ -5,6 +5,7 @@ import type {
   UpdateStatus
 } from '../../shared/updater/update-status-types'
 import type {
+  RemoteServerUpdateInstallOptions,
   RemoteServerUpdateInstallResult,
   RemoteServerUpdaterSnapshot,
   RemoteServerUpdateSupport
@@ -22,10 +23,20 @@ import {
   startAeroUpdates
 } from '../aero/updates/aero-update-routing'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
+import { registerUpdaterService } from './updater-service-slot'
 
 // Fork: AeroGuardedUpdater disables electron-updater; every update entry point below goes to the Aero updater.
 const updater = new AeroGuardedUpdater()
 setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
+registerUpdaterService({
+  getUpdateStatus: () => updater.getUpdateStatus(),
+  // Fork: an Aero update apply also counts as quitting for an update.
+  isQuittingForUpdate: () => updater.isQuittingForUpdate() || aeroIsApplyingUpdate(),
+  isNativeUpdateInstallUnderWay: () => updater.isNativeUpdateInstallUnderWay(),
+  applyTeamPolicyBeforeQuit: () => updater.applyTeamPolicyBeforeQuit(),
+  // Fork: the setting is read when the Aero updater checks; the stock updater must never schedule or download.
+  applyAutomaticUpdatesSetting: () => {}
+})
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
   return updater.resolveUpdateInstallMode(isServeMode)
@@ -54,8 +65,11 @@ export function downloadRemoteServerUpdate(runtimeId: string): RemoteServerUpdat
   return updater.downloadRemoteServerUpdate(runtimeId)
 }
 
-export function installRemoteServerUpdate(runtimeId: string): RemoteServerUpdateInstallResult {
-  return updater.installRemoteServerUpdate(runtimeId)
+export function installRemoteServerUpdate(
+  runtimeId: string,
+  options?: RemoteServerUpdateInstallOptions
+): RemoteServerUpdateInstallResult {
+  return updater.installRemoteServerUpdate(runtimeId, options)
 }
 
 export function checkForUpdates(): void {
@@ -66,7 +80,7 @@ export function checkForUpdatesFromMenu(_options?: UpdateCheckOptions): void {
   aeroCheckFromMenu()
 }
 
-export function applyAutomaticUpdatesSetting(_enabled: boolean | undefined): void {
+export function applyAutomaticUpdatesSetting(): void {
   // Fork: the setting is read when the Aero updater checks, so there is nothing to apply.
 }
 

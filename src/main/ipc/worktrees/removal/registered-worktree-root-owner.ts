@@ -26,6 +26,31 @@ export function createRegisteredOwner(repoId: string, revision: number): Registe
   }
 }
 
+/**
+ * Record a rebuild's listing; returns whether it recorded new roots. A deferred listing (stopped distro,
+ * failed Git scan) keeps the last roots but marks the owner dirty, even when a full rebuild relisted
+ * a clean owner, so the next authorization miss lists it again instead of revoking its worktrees.
+ */
+export function applyOwnerListing(
+  owner: RegisteredOwner,
+  listing: {
+    roots: Set<string>
+    wslDistro: string | undefined
+    recovered: Set<string>
+    deferred?: true
+  }
+): boolean {
+  if (listing.deferred) {
+    owner.dirty = true
+    return false
+  }
+  owner.listed = listing.roots
+  owner.listedWslDistro = listing.wslDistro
+  owner.dirty = false
+  owner.recovered = listing.recovered
+  return true
+}
+
 export function getWorktreeRootOwnerKey(repo: Repo): string {
   return JSON.stringify([repo.id, resolve(repo.path), getRepoExecutionHostId(repo)])
 }
@@ -66,4 +91,58 @@ export function collectRegisteredOwnerRoots(owners: Iterable<RegisteredOwner>): 
     }
   }
   return roots
+}
+
+/** Teach every owner that listed `textualRoot` (unchanged since its revision was read) its canonical alias. */
+export function addCanonicalRootAlias(
+  owners: readonly { owner: RegisteredOwner; revision: number }[],
+  textualRoot: string,
+  canonicalRoot: string
+): boolean {
+  let added = false
+  for (const { owner, revision } of owners) {
+    if (
+      owner.revision === revision &&
+      (owner.listed?.has(textualRoot) ||
+        owner.recovered.has(textualRoot) ||
+        owner.aliases.has(textualRoot))
+    ) {
+      owner.aliases.add(canonicalRoot)
+      added = true
+    }
+  }
+  return added
+}
+
+export function pruneCoveredRecoveredRoots(
+  recovered: Set<string>,
+  listed: ReadonlySet<string> | null
+): void {
+  if (!listed) {
+    return
+  }
+  for (const root of recovered) {
+    if (listed.has(root)) {
+      recovered.delete(root)
+    }
+  }
+}
+
+export function recordRecoveredWorktreeRoot(
+  recovered: Set<string>,
+  listed: ReadonlySet<string> | null,
+  root: string,
+  maxEntries: number
+): void {
+  if (!recovered.has(root) && recovered.size >= maxEntries) {
+    pruneCoveredRecoveredRoots(recovered, listed)
+    for (const oldest of recovered) {
+      if (recovered.size < maxEntries) {
+        break
+      }
+      recovered.delete(oldest)
+    }
+  }
+  recovered.delete(root)
+  recovered.add(root)
 }

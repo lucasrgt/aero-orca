@@ -1,6 +1,8 @@
-// `orca bot create`: create a bot directly on this host (or `--environment`), or with `--offer` propose one as a card.
+// `orca bot create`: create a bot directly on this host (or `--environment`), or with `--offer` propose one
+// as a card, which creates nothing until the owner presses Create bot (upstream's flow).
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import * as z from 'zod'
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   AGENT_CHAT_PERMISSION_MODES,
@@ -8,6 +10,10 @@ import {
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS, isBotAgent, type Bot, type BotAgent } from '../../shared/bot-types'
 import { BOT_ROLES, isBotRole, type BotRole } from '../../shared/bots/bot-fleet-role'
+import {
+  BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY,
+  BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY
+} from '../../shared/bot-runtime-capabilities'
 import { BOT_TEMPLATES, botTemplate } from '../../shared/bots/bot-templates'
 import type { HandedWorkspace } from '../../shared/bots/bot-made-for-workspaces'
 import type {
@@ -48,8 +54,14 @@ async function worktreesOf(client: RuntimeClient, selectors: string[]): Promise<
     return []
   }
   // Listed rows cover paired servers too; anything else is resolved here.
-  const rows = (await readWorktreePsAcrossServers(client, { limit: WORKTREE_PS_SINCE_READ_LIMIT }))
-    .result.worktrees
+  const rows = (
+    await readWorktreePsAcrossServers(
+      client,
+      { limit: WORKTREE_PS_SINCE_READ_LIMIT },
+      undefined,
+      false
+    )
+  ).result.worktrees
   const found: HandedWorkspace[] = []
   for (const selector of selectors) {
     const row = rowFor(rows, selector)
@@ -137,11 +149,63 @@ function resolveTemplate(flags: Map<string, string | boolean>) {
   return template
 }
 
+const OfferHostStatus = z.object({ capabilities: z.array(z.string()).optional() })
+
+function agentFlag(value: string | undefined): BotAgent | undefined {
+  if (value !== undefined && !isBotAgent(value)) {
+    throw new RuntimeClientError('invalid_argument', `--agent is one of: ${BOT_AGENTS.join(', ')}`)
+  }
+  return value
+}
+
+function createOffer(
+  client: RuntimeClient,
+  params: Record<string, unknown> & { agent?: BotAgent; on?: string }
+) {
+  if (params.agent === undefined && params.on === undefined) {
+    return callBots<{ offered: boolean; message: string }>(client, 'bots.createOffer', params)
+  }
+  return client.call<{ offered: boolean; message: string }>('bots.createOffer', params, {
+    requestSelection: {
+      paramsForStatus: (raw) => {
+        const status = OfferHostStatus.safeParse(raw)
+        if (!status.success) {
+          throw new RuntimeClientError(
+            'invalid_runtime_response',
+            'The Orca host returned an invalid status response.'
+          )
+        }
+        if (
+          params.on !== undefined &&
+          !status.data.capabilities?.includes(BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY)
+        ) {
+          throw new RuntimeClientError(
+            'incompatible_runtime',
+            'The Orca running this chat can’t put a server on a bot offer yet. Update Orca there before using --on.'
+          )
+        }
+        if (
+          params.agent !== undefined &&
+          !status.data.capabilities?.includes(BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY)
+        ) {
+          throw new RuntimeClientError(
+            'incompatible_runtime',
+            'This Orca can’t put an agent on a card yet. Update Orca, or leave out --agent.'
+          )
+        }
+        return params
+      }
+    }
+  })
+}
+
 async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Promise<void> {
   const callerSessionId = readInjectedAgentSessionId()
   if (!callerSessionId) {
     throw new RuntimeClientError('invalid_argument', "Run this from a bot's chat.")
   }
+  const agent = agentFlag(getOptionalStringFlag(flags, 'agent'))
+  const on = flags.has('on') ? getRequiredStringFlag(flags, 'on') : undefined
   const template = resolveTemplate(flags)
   const purpose = getOptionalStringFlag(flags, 'purpose') ?? template?.line
   if (!purpose) {
@@ -152,11 +216,15 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
   }
   const field = (name: 'watches' | 'does' | 'reports') =>
     getOptionalStringFlag(flags, name) ?? template?.[name]
-  const worktrees = await worktreesOf(client, getRepeatedStringFlag(flags, 'worktree'))
+  const worktreeSelectors = getRepeatedStringFlag(flags, 'worktree')
+  if (on !== undefined && worktreeSelectors.length > 0) {
+    throw new RuntimeClientError('invalid_argument', '--on cannot be combined with --worktree.')
+  }
+  const worktrees = await worktreesOf(client, worktreeSelectors)
   const watches = field('watches')
   const does = field('does')
   const reports = field('reports')
-  const result = await callBots<{ offered: boolean; message: string }>(client, 'bots.createOffer', {
+  const result = await createOffer(client, {
     callerSessionId,
     name:
       getOptionalStringFlag(flags, 'name') ??
@@ -167,7 +235,9 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     ...(does ? { does } : {}),
     ...(reports ? { reports } : {}),
     ...(template ? { templateId: template.id } : {}),
-    ...(worktrees.length ? { worktrees } : {})
+    ...(worktrees.length ? { worktrees } : {}),
+    ...(agent ? { agent } : {}),
+    ...(on !== undefined ? { on } : {})
   })
   printResult(result, json, (value) => value.message)
 }
@@ -241,6 +311,7 @@ export const BOT_CREATE_HANDLERS: Record<string, CommandHandler> = {
       await offer(context)
       return
     }
+    // Fork: the CLI also creates a bot directly (upstream only proposes one with --offer).
     await createDirect(context)
   }
 }
