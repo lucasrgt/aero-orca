@@ -55,6 +55,33 @@ it('accepts a complete tree built from the target commit', () => {
   expect(verdict).toEqual({ ok: true, problems: [] })
 })
 
+it('accepts a commit stamped only in a main chunk, and ignores nested main folders', () => {
+  const inChunk = (entry) => ({
+    listPackage: () => [
+      '/out/renderer/index.html',
+      '/out/renderer/assets/index-abc.js',
+      '/out/main/index.js',
+      entry
+    ],
+    extractFile: (_asar, file) =>
+      Buffer.from(file.split(/[\\/]/).join('/') === entry.slice(1) ? `const c="${SHA}"` : '')
+  })
+  expect(
+    validateUnpackedBuild({
+      dir: fakeTree(),
+      expectedSha: SHA,
+      asar: inChunk('/out/main/chunks/main-startup.js')
+    }).ok
+  ).toBe(true)
+  expect(
+    validateUnpackedBuild({
+      dir: fakeTree(),
+      expectedSha: SHA,
+      asar: inChunk('/out/main/aero/other.js')
+    }).ok
+  ).toBe(false)
+})
+
 it('fails closed on an empty renderer, a wrong commit, an upstream feed or an unreadable asar', () => {
   const noAssets = fakeAsar({ listing: ['/out/renderer/index.html', '/out/main/index.js'] })
   expect(validateUnpackedBuild({ dir: fakeTree(), expectedSha: SHA, asar: noAssets }).ok).toBe(

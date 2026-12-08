@@ -50,12 +50,13 @@ function readPackagedFile(resourcesDir, asar, asarPath, entry) {
 }
 
 function mainBundleCarriesCommit({ resourcesDir, asar, asarPath, listing, sha }) {
-  const mainFiles = listing
-    .map(normalizeEntry)
-    .filter(
-      (entry) =>
-        entry.startsWith('out/main/') && entry.endsWith('.js') && !entry.slice(9).includes('/')
-    )
+  const mainFiles = listing.map(normalizeEntry).filter(
+    // The entry point or one of its shared chunks: upstream moved the startup code into out/main/chunks/.
+    (entry) =>
+      entry.startsWith('out/main/') &&
+      entry.endsWith('.js') &&
+      (!entry.slice(9).includes('/') || entry.startsWith('out/main/chunks/'))
+  )
   return mainFiles.some((entry) => {
     try {
       return readPackagedFile(resourcesDir, asar, asarPath, entry).toString('latin1').includes(sha)
