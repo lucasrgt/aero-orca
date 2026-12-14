@@ -183,13 +183,39 @@ test('a quarantined workspace is refused, and an unreadable quarantine list quar
   )
 })
 
-test('a running AeroFortress run on the same workspace holds the merge back', async () => {
-  await runs([run(A), run(B, { card: 'other-card-00000000', status: 'running' })])
-  await expect(readAeroFortressVerifiedDelivery(dir, target())).rejects.toThrow(
-    'an AeroFortress Autopilot run is active on this repository; merge when it ends'
+const HOUR = 3_600_000
+const NOW = Date.parse('2026-12-14T12:00:00Z')
+const ago = (ms: number) => new Date(NOW - ms).toISOString()
+const elsewhere = (extra: Record<string, unknown>) =>
+  run(B, { card: 'other-card-00000000', status: 'running', ...extra })
+
+test('a recent running AeroFortress run on the same workspace holds the merge back', async () => {
+  await runs([run(A), elsewhere({ started_at: ago(HOUR) })])
+  await expect(readAeroFortressVerifiedDelivery(dir, target(), NOW)).rejects.toThrow(
+    /run is active on this repository; merge when it ends \(if no run is active, opening AeroFortress once clears it\)/
   )
-  await runs([run(A), run(B, { card: 'other-card-00000000', status: 'running', ws: 'ws2' })])
-  expect((await readAeroFortressVerifiedDelivery(dir, target())).verifiedSha).toBe(A)
+  await runs([run(A), elsewhere({ started_at: ago(HOUR), ws: 'ws2' })])
+  expect((await readAeroFortressVerifiedDelivery(dir, target(), NOW)).verifiedSha).toBe(A)
+})
+
+test('a running record older than any run can last is a dead process and is ignored', async () => {
+  await runs([run(A), elsewhere({ started_at: ago(10 * HOUR) })])
+  expect((await readAeroFortressVerifiedDelivery(dir, target(), NOW)).verifiedSha).toBe(A)
+  await runs([run(A), elsewhere({ started_at: ago(8 * HOUR) })])
+  await expect(readAeroFortressVerifiedDelivery(dir, target(), NOW)).rejects.toThrow('is active')
+})
+
+test('a running record with no readable start time keeps refusing and says why', async () => {
+  for (const started_at of ['not a date', '']) {
+    await runs([run(A), elsewhere({ started_at })])
+    await expect(readAeroFortressVerifiedDelivery(dir, target(), NOW)).rejects.toThrow(
+      /start time is unreadable.*opening AeroFortress once clears it/
+    )
+  }
+  await runs([run(A), elsewhere({})])
+  await expect(readAeroFortressVerifiedDelivery(dir, target(), NOW)).rejects.toThrow(
+    'start time is unreadable'
+  )
 })
 
 test('the base commit of the ledger entry is reported', async () => {

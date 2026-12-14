@@ -15,6 +15,13 @@ export const AERO_FORGED_VERIFIED_SHA =
   'the commit written on this card is not the one AeroFortress verified for its pull request, so it cannot be merged from here; merge it on GitHub'
 
 const MAX_RECORD_FILE_BYTES = 64 * 1024 * 1024
+/**
+ * AeroFortress clamps a run's limit to 480 minutes (`max_run_minutes`, autopilot_dispatch.rs) and verifies
+ * and pushes after it, so a `running` record older than that plus an hour belongs to a process that died
+ * (AeroFortress only clears such records at its own startup, `recover_interrupted_at`).
+ */
+const STALE_RUN_MS = (480 + 60) * 60_000
+const OPEN_AERO = 'if no run is active, opening AeroFortress once clears it'
 const FULL_SHA = /^[0-9a-f]{40}$/i
 
 const Run = z.object({
@@ -22,6 +29,7 @@ const Run = z.object({
   card: z.string(),
   pr: z.string(),
   status: z.string().optional(),
+  started_at: z.string().optional(),
   branch: z.string().optional(),
   verification: z
     .object({ head: z.string().optional(), tampered: z.boolean().optional() })
@@ -161,7 +169,8 @@ const sameBranch = (recorded: string | undefined, branch: string) =>
  */
 export async function readAeroFortressVerifiedDelivery(
   constellationDirectory: string,
-  target: AeroExternalDeliveryTarget
+  target: AeroExternalDeliveryTarget,
+  now: number = Date.now()
 ): Promise<AeroVerifiedDelivery> {
   if (target.pr === '') {
     throw new Error(AERO_NO_VERIFIED_RECORD)
@@ -212,10 +221,19 @@ export async function readAeroFortressVerifiedDelivery(
       `the workspace is quarantined in AeroFortress (${quarantined}); clear it there first`
     )
   }
-  if (runs.some((run) => run.ws === ws && run.status === 'running')) {
-    throw new Error(
-      'an AeroFortress Autopilot run is active on this repository; merge when it ends'
-    )
+  for (const run of runs.filter((r) => r.ws === ws && r.status === 'running')) {
+    const started = Date.parse(run.started_at ?? '')
+    if (Number.isNaN(started)) {
+      throw new Error(
+        `an AeroFortress Autopilot run is marked running on this repository and its start time is unreadable, so it cannot be told from a live run; merge when it ends (${OPEN_AERO})`
+      )
+    }
+    // an older record is a run that died with its process, not one in progress
+    if (now - started <= STALE_RUN_MS) {
+      throw new Error(
+        `an AeroFortress Autopilot run is active on this repository; merge when it ends (${OPEN_AERO})`
+      )
+    }
   }
   const baseSha = ledger.find((m) => FULL_SHA.test(m.base_sha ?? ''))?.base_sha
   const baseBranch = ledger.find((m) => (m.base_branch ?? '').trim() !== '')?.base_branch?.trim()
