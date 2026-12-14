@@ -1,6 +1,7 @@
 import { open, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 /**
  * AeroFortress's own records of a delivered pull request (autopilot_eval.rs `pick_verified_sha` and
@@ -24,28 +25,32 @@ const STALE_RUN_MS = (480 + 60) * 60_000
 const OPEN_AERO = 'if no run is active, opening AeroFortress once clears it'
 const FULL_SHA = /^[0-9a-f]{40}$/i
 
-const Run = z.object({
-  ws: z.string(),
-  card: z.string(),
-  pr: z.string(),
-  status: z.string().optional(),
-  started_at: z.string().optional(),
-  branch: z.string().optional(),
-  verification: z
-    .object({ head: z.string().optional(), tampered: z.boolean().optional() })
-    .optional()
-})
-const Merge = z.object({
-  ws: z.string(),
-  card: z.string(),
-  pr_url: z.string(),
-  branch: z.string().optional(),
-  base_branch: z.string().optional(),
-  verified_sha: z.string().optional(),
-  base_sha: z.string().optional(),
-  merge: z.object({ state: z.string().optional() }).optional()
-})
-const Quarantine = z.record(z.string(), z.string())
+const Run = lazyZodSchema(() =>
+  z.object({
+    ws: z.string(),
+    card: z.string(),
+    pr: z.string(),
+    status: z.string().optional(),
+    started_at: z.string().optional(),
+    branch: z.string().optional(),
+    verification: z
+      .object({ head: z.string().optional(), tampered: z.boolean().optional() })
+      .optional()
+  })
+)
+const Merge = lazyZodSchema(() =>
+  z.object({
+    ws: z.string(),
+    card: z.string(),
+    pr_url: z.string(),
+    branch: z.string().optional(),
+    base_branch: z.string().optional(),
+    verified_sha: z.string().optional(),
+    base_sha: z.string().optional(),
+    merge: z.object({ state: z.string().optional() }).optional()
+  })
+)
+const Quarantine = lazyZodSchema(() => z.record(z.string(), z.string()))
 
 export type AeroExternalDeliveryTarget = {
   card: string
