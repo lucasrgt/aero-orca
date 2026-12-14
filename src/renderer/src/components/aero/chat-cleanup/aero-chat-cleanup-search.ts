@@ -6,10 +6,21 @@ import {
   type SettingsSearchEntry
 } from '../../settings/search/settings-search'
 
+/** The row a Settings search result for the group scrolls to. */
+export const AERO_CHAT_CLEANUP_ANCHOR = 'aero-chat-cleanup'
+
+export function getAeroChatCleanupTitle(): string {
+  return translate('aero.chatCleanup.title', 'Chat cleanup')
+}
+
+/** Empty in a web client, which has no group to find. */
 export function getAeroChatCleanupSearchEntries(): SettingsSearchEntry[] {
+  if (isWebClientLocation()) {
+    return []
+  }
   return [
     {
-      title: translate('aero.chatCleanup.title', 'Chat cleanup'),
+      title: getAeroChatCleanupTitle(),
       description: translate(
         'aero.chatCleanup.searchDescription',
         'Clear idle finished chats from the Activity list automatically.'
@@ -29,5 +40,6 @@ export function getAeroChatCleanupSearchEntries(): SettingsSearchEntry[] {
 
 /** The group is a desktop feature: a web client has no window of its own to sweep, and its clears sync to the host. */
 export function shouldShowAeroChatCleanup(query: string): boolean {
-  return !isWebClientLocation() && matchesSettingsSearch(query, getAeroChatCleanupSearchEntries())
+  const entries = getAeroChatCleanupSearchEntries()
+  return entries.length > 0 && matchesSettingsSearch(query, entries)
 }

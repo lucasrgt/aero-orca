@@ -160,11 +160,55 @@ describe('aero chat cleanup memory', () => {
     expect(dirty.held).toEqual({ d: 3 })
   })
 
-  it('a new sweep replaces the last one and keeps what the user held', () => {
-    const first = { last: sweep(), held: { z: 1 } }
-    const next = recordAeroChatCleanupSweep(first, sweep({ at: NOW + 1 }))
-    expect(next.last?.at).toBe(NOW + 1)
+  it('accumulates sweeps until restored and keeps what the user held', () => {
+    const first = recordAeroChatCleanupSweep(
+      { last: null, held: { z: 1 } },
+      sweep({
+        at: NOW,
+        cutoffs: { a: NOW, b: NOW },
+        previous: { a: null, b: 5 },
+        latest: { a: 10, b: 20 }
+      })
+    )
+    const next = recordAeroChatCleanupSweep(
+      first,
+      sweep({
+        at: NOW + DAY,
+        // "a" came back with new activity and was swept again; "c" is new.
+        cutoffs: { a: NOW + DAY, c: NOW + DAY },
+        previous: { a: NOW, c: null },
+        latest: { a: 30, c: 40 }
+      })
+    )
     expect(next.held).toEqual({ z: 1 })
+    expect(next.last?.at).toBe(NOW)
+    expect(next.last?.cutoffs).toEqual({ a: NOW + DAY, b: NOW, c: NOW + DAY })
+    // The first previous per chat (before any sweep), the newest latest.
+    expect(next.last?.previous).toEqual({ a: null, b: 5, c: null })
+    expect(next.last?.latest).toEqual({ a: 30, b: 20, c: 40 })
+    // One restore brings back all three.
+    const plan = planAeroChatCleanupRestore(next, { a: NOW + DAY, b: NOW, c: NOW + DAY })
+    expect(plan.restored).toBe(3)
+  })
+
+  it('keeps at most the newest 500 cutoffs when sweeps accumulate', () => {
+    const many = (from: number, at: number): AeroChatCleanupLastSweep => {
+      const cutoffs: Record<string, number> = {}
+      for (let i = 0; i < 400; i += 1) {
+        cutoffs[`k${from + i}`] = at
+      }
+      return { at, cutoffs, previous: {}, latest: {} }
+    }
+    const merged = recordAeroChatCleanupSweep(
+      recordAeroChatCleanupSweep(emptyAeroChatCleanupMemory(), many(0, 1)),
+      many(400, 2)
+    )
+    expect(Object.keys(merged.last?.cutoffs ?? {})).toHaveLength(500)
+    expect(merged.last?.cutoffs.k799).toBe(2)
+    // The newer sweep's 400 all stay; only 100 of the older sweep's fit.
+    expect(Object.values(merged.last?.cutoffs ?? {}).filter((cutoff) => cutoff === 2)).toHaveLength(
+      400
+    )
   })
 
   it('restores only the chats still carrying the sweep cutoff, and holds them', () => {

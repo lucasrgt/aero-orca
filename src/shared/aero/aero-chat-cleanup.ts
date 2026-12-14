@@ -200,12 +200,37 @@ export function parseAeroChatCleanupMemory(raw: string | null): AeroChatCleanupM
   }
 }
 
-/** Remembers a sweep; each sweep replaces the last one, so "restore" always means the most recent cleanup. */
+/**
+ * Remembers a sweep. Until it is restored the record accumulates, so one Restore undoes everything cleared since
+ * (a weekend's sweeps, not just the latest): cutoffs are unioned, the first `previous` per chat is kept (what it
+ * was before any sweep touched it), the newest `latest` wins, and `at` stays the oldest sweep's time.
+ */
 export function recordAeroChatCleanupSweep(
   memory: AeroChatCleanupMemory,
   sweep: AeroChatCleanupLastSweep
 ): AeroChatCleanupMemory {
-  return { last: sweep, held: memory.held }
+  const earlier = memory.last
+  if (!earlier) {
+    return { last: sweep, held: memory.held }
+  }
+  const cutoffs = { ...earlier.cutoffs, ...sweep.cutoffs }
+  // Past the stored cap the oldest cutoffs fall out, as the saved record would drop them on the next read.
+  const keys = Object.keys(cutoffs)
+    .sort((x, y) => (cutoffs[y] ?? 0) - (cutoffs[x] ?? 0))
+    .slice(0, MAX_MARKS)
+  const kept = new Set(keys)
+  const pick = <T>(source: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(source).filter(([key]) => kept.has(key)))
+  return {
+    last: {
+      at: Math.min(earlier.at, sweep.at),
+      cutoffs: pick(cutoffs),
+      // What a chat was before any sweep touched it wins over what the later sweep saw.
+      previous: pick({ ...sweep.previous, ...earlier.previous }),
+      latest: pick({ ...earlier.latest, ...sweep.latest })
+    },
+    held: memory.held
+  }
 }
 
 /**

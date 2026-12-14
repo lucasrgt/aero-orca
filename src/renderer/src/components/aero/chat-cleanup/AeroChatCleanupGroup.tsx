@@ -18,6 +18,7 @@ import {
   useAeroChatCleanupSettings,
   writeAeroChatCleanupSettings
 } from './aero-chat-cleanup-settings-store'
+import { AERO_CHAT_CLEANUP_ANCHOR } from './aero-chat-cleanup-search'
 import { restoreLastAeroChatCleanup } from './aero-chat-cleanup-sweep'
 
 /** Settings > General: turns the automatic chat cleanup on or off, sets the idle days and restores the last cleanup. */
@@ -27,7 +28,10 @@ export function AeroChatCleanupGroup(): React.JSX.Element {
   const memory = useAeroChatCleanupMemory()
   const lastCount = memory.last ? Object.keys(memory.last.cutoffs).length : 0
   return (
-    <SettingsGroup title={t('aero.chatCleanup.title', 'Chat cleanup')}>
+    <SettingsGroup
+      id={AERO_CHAT_CLEANUP_ANCHOR}
+      title={t('aero.chatCleanup.title', 'Chat cleanup')}
+    >
       <SettingsSwitchRow
         label={t('aero.chatCleanup.enabled', 'Clear idle chats automatically')}
         description={t(
