@@ -33462,6 +33462,13 @@
       "failed": "Update failed: {{reason}} Log: {{path}}",
       "lastChecked": "Last checked {{time}}.",
       "automaticDescription": "Builds new commits from the fork in the background and asks you to restart to apply them. It never restarts by itself."
+    },
+    "chatCleanup": {
+      "title": "Chat cleanup",
+      "enabled": "Clear idle chats automatically",
+      "description": "Clears finished agent chats from the Activity list once they have been idle for the days below. Running chats, chats waiting on you, unread chats, pinned workspaces and the chat on screen are kept. Nothing is deleted: a cleared chat comes back on its next activity, and each clear can be undone.",
+      "idleDays": "Idle days before clearing",
+      "days": "days"
     }
   },
   "activityInbox": {
