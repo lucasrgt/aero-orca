@@ -19,17 +19,13 @@ import {
 import { resolveAeroKanbanLanes } from '../../../shared/aero/aero-kanban-lanes'
 import { readStoredAeroOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { AeroKanbanError, readString, readTables } from '../../../shared/aero/aero-kanban-tables'
-import {
-  absentAeroAutopilotReading,
-  parseAeroAutopilotPolicy
-} from '../../../shared/aero/aero-autopilot-policy'
-import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { readAeroAutopilotRemote } from './aero-autopilot-delivery'
 import {
   aeroEvaluationGitHub,
   readAeroEvaluationPullRequest,
   type AeroEvaluationPullRequest
 } from './aero-autopilot-evaluation-github'
+import { readAeroExternalMergePolicy } from './aero-autopilot-external-policy'
 import { mergeAeroExternalDelivery } from './aero-autopilot-external-merge'
 import { readAeroFortressVerifiedDelivery } from './aero-autopilot-external-records'
 
@@ -266,17 +262,12 @@ async function mergeDelivery(
   if (!github.merge) {
     throw new AeroKanbanError('GitHub cannot merge this delivery from here')
   }
-  const file = await readAeroAutopilotPolicyFile(root)
-  if (file.status === 'skipped') {
-    throw new AeroKanbanError(`The Autopilot policy could not be read: ${file.reason}`)
+  let policy
+  try {
+    policy = await readAeroExternalMergePolicy(root, verified.baseSha)
+  } catch (error) {
+    throw new AeroKanbanError(error instanceof Error ? error.message : String(error))
   }
-  const reading = file.status === 'read' ? parseAeroAutopilotPolicy(file.text) : undefined
-  if (reading && !reading.valid) {
-    throw new AeroKanbanError(
-      `The Autopilot policy is invalid, so the merge strategy is unknown: ${reading.errors.join('; ')}`
-    )
-  }
-  const { policy } = reading ?? absentAeroAutopilotReading()
   try {
     const mergeCommit = await mergeAeroExternalDelivery(github.merge, {
       ...pr,

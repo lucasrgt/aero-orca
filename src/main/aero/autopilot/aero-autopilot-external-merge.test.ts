@@ -76,11 +76,23 @@ test('a head that moved, another base, red CI or a conflict are refused before a
     [{ baseRefName: 'develop' }, "targets 'develop'"],
     [{ statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }, 'a check failed'],
     [{ statusCheckRollup: [] }, 'no completed passing proof'],
-    [{ statusCheckRollup: [{ status: 'IN_PROGRESS' }] }, 'no completed passing proof'],
+    [{ statusCheckRollup: [{ status: 'IN_PROGRESS' }] }, '1 of 1 checks are still running'],
+    [
+      {
+        statusCheckRollup: [
+          { status: 'COMPLETED', conclusion: 'SKIPPED' },
+          { status: 'COMPLETED', conclusion: 'NEUTRAL' }
+        ]
+      },
+      'no check has passed (every one was skipped)'
+    ],
+    [{ statusCheckRollup: [{ state: 'PENDING' }] }, 'still running'],
+    [{ statusCheckRollup: [{ state: 'FAILURE' }] }, 'a check failed'],
     [{ mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }, 'conflicts'],
     [{ mergeStateStatus: 'BLOCKED' }, 'rules block'],
     [{ mergeStateStatus: 'BEHIND' }, 'behind'],
-    [{ mergeStateStatus: 'UNSTABLE' }, 'not confirmed a clean'],
+    [{ mergeStateStatus: 'UNSTABLE' }, 'waiving CI with a comment'],
+    [{ mergeStateStatus: 'UNKNOWN' }, 'not confirmed a clean'],
     [{ state: 'CLOSED' }, 'closed without being merged']
   ]
   for (const [extra, why] of cases) {
@@ -108,6 +120,26 @@ test('waiving CI skips the checks, and lets GitHub call a failing PR unstable', 
   await expect(mergeAeroExternalDelivery(github, request({ waiveCi: true }))).resolves.toBe(
     MERGE_COMMIT
   )
+})
+
+test('skipped checks beside a passing one are proof; skipped alone are not, unless waived', async () => {
+  const mixed = pull({
+    statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SKIPPED' }, { state: 'SUCCESS' }]
+  })
+  await expect(mergeAeroExternalDelivery(fake([mixed, merged()]).github, request())).resolves.toBe(
+    MERGE_COMMIT
+  )
+  const skipped = pull({ statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SKIPPED' }] })
+  await expect(
+    mergeAeroExternalDelivery(fake([skipped, merged()]).github, request({ waiveCi: true }))
+  ).resolves.toBe(MERGE_COMMIT)
+})
+
+test('the not-clean hint is only said while CI is not waived', () => {
+  const unstable = pull({ mergeStateStatus: 'UNSTABLE' })
+  const rule = { sha: SHA, baseBranch: 'main', requireCi: false, waiveCi: false }
+  expect(aeroExternalMergeRefusal(unstable, rule, 'ready')).toContain('waiving CI with a comment')
+  expect(aeroExternalMergeRefusal(unstable, { ...rule, waiveCi: true }, 'ready')).toBeUndefined()
 })
 
 test('a policy that does not require CI needs no checks', async () => {

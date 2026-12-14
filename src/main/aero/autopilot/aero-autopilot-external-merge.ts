@@ -1,7 +1,4 @@
-import {
-  aeroEvaluationChecksPassed,
-  type AeroEvaluationPullRequest
-} from './aero-autopilot-evaluation-github'
+import type { AeroEvaluationPullRequest } from './aero-autopilot-evaluation-github'
 
 /** The GitHub calls a human's Merge makes (`AeroExternalDeliveryGitHub.merge`); tests pass a fake. */
 export type AeroExternalMergeGitHub = {
@@ -28,21 +25,32 @@ const UNKNOWN_RETRIES = 4
 const UNKNOWN_WAIT_MS = 2000
 const short = (sha: string) => sha.slice(0, 8)
 
+/**
+ * autopilot_merge.rs `decide_merge`'s CI rule: every reported check finished, none failed or was
+ * cancelled, and at least one passed. Kept here so the native evaluation's own gate is untouched.
+ */
 function ciRefusal(pr: AeroEvaluationPullRequest): string | undefined {
-  if (aeroEvaluationChecksPassed(pr)) {
-    return undefined
+  const checks = pr.statusCheckRollup ?? []
+  const waive = 'or waive CI with a comment'
+  if (checks.length === 0) {
+    return `CI has no completed passing proof (no check has been reported); wait for it, ${waive}`
   }
-  const failed = (pr.statusCheckRollup ?? []).some(
-    (check) =>
-      check.state === 'FAILURE' ||
-      check.state === 'ERROR' ||
-      ['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(
-        check.conclusion ?? ''
-      )
-  )
-  return failed
-    ? 'a check failed; fix it, or waive CI with a comment'
-    : 'CI has no completed passing proof; wait for it, or waive CI with a comment'
+  let passed = 0
+  let running = 0
+  for (const check of checks) {
+    const outcome = check.state ?? (check.status === 'COMPLETED' ? check.conclusion : undefined)
+    if (outcome === 'SUCCESS') {
+      passed++
+    } else if (outcome === undefined || ['PENDING', 'EXPECTED', ''].includes(outcome)) {
+      running++
+    } else if (!['NEUTRAL', 'SKIPPED'].includes(outcome)) {
+      return `a check ${outcome === 'CANCELLED' ? 'was cancelled' : 'failed'}; fix it, ${waive}`
+    }
+  }
+  if (running > 0) {
+    return `${running} of ${checks.length} checks are still running; wait for them, ${waive}`
+  }
+  return passed === 0 ? `no check has passed (every one was skipped); ${waive}` : undefined
 }
 
 /**
@@ -91,7 +99,11 @@ export function aeroExternalMergeRefusal(
   }
   const accepted = ['CLEAN', 'HAS_HOOKS', ...(request.waiveCi ? ['UNSTABLE'] : [])]
   if (!accepted.includes(pr.mergeStateStatus)) {
-    return `GitHub has not confirmed a clean pull request (its state is ${pr.mergeStateStatus})`
+    const hint =
+      pr.mergeStateStatus === 'UNSTABLE'
+        ? '; some checks are not passing, and the merge can proceed by waiving CI with a comment'
+        : ''
+    return `GitHub has not confirmed a clean pull request (its state is ${pr.mergeStateStatus})${hint}`
   }
   return undefined
 }

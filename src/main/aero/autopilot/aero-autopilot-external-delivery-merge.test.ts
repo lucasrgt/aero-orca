@@ -210,6 +210,7 @@ test('a delivery AeroFortress still has queued is left to it', async () => {
     [verifiedRun()],
     [
       {
+        ws: 'ws1',
         card: delivered,
         pr_url: PR,
         branch: BRANCH,
@@ -308,4 +309,22 @@ test('a merged card cannot be merged again', async () => {
   await record([verifiedRun()])
   await run(merge(), github())
   await expect(run(merge(), github())).rejects.toThrow('already')
+})
+
+test('a quarantined workspace or an unreadable ledger refuses before GitHub is touched', async () => {
+  await record([verifiedRun()])
+  await writeFile(
+    join(constellation, 'autopilot-quarantine.json'),
+    JSON.stringify({ ws1: 'dirty repo' })
+  )
+  const quarantined = github()
+  await expect(run(merge(), quarantined)).rejects.toThrow(
+    'quarantined in AeroFortress (dirty repo)'
+  )
+  await untouched(quarantined)
+  await rm(join(constellation, 'autopilot-quarantine.json'))
+  await writeFile(join(constellation, 'autopilot-merges.json'), '{broken')
+  const blind = github()
+  await expect(run(merge(), blind)).rejects.toThrow('nothing is merged blind')
+  await untouched(blind)
 })

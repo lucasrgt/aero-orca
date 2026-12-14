@@ -1,12 +1,13 @@
 import { open, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { z } from 'zod'
 
 /**
  * AeroFortress's own records of a delivered pull request (autopilot_eval.rs `pick_verified_sha` and
  * `merge_basis`). They live in its personal constellation folder, outside every repository, so nobody
  * who can write a board or a repo can forge the commit a human's Merge trusts. Read-only, schema
- * validated, tolerant of keys this reader does not know.
+ * validated, tolerant of keys this reader does not know. Only a missing file is an empty store: an
+ * unreadable or malformed one refuses the merge (autopilot_merge.rs `load_at`).
  */
 export const AERO_NO_VERIFIED_RECORD =
   'the commit AeroFortress verified for this pull request is not on record; merge it on GitHub'
@@ -17,16 +18,17 @@ const MAX_RECORD_FILE_BYTES = 64 * 1024 * 1024
 const FULL_SHA = /^[0-9a-f]{40}$/i
 
 const Run = z.object({
-  ws: z.string().optional(),
+  ws: z.string(),
   card: z.string(),
   pr: z.string(),
+  status: z.string().optional(),
   branch: z.string().optional(),
   verification: z
     .object({ head: z.string().optional(), tampered: z.boolean().optional() })
     .optional()
 })
 const Merge = z.object({
-  ws: z.string().optional(),
+  ws: z.string(),
   card: z.string(),
   pr_url: z.string(),
   branch: z.string().optional(),
@@ -35,6 +37,7 @@ const Merge = z.object({
   base_sha: z.string().optional(),
   merge: z.object({ state: z.string().optional() }).optional()
 })
+const Quarantine = z.record(z.string(), z.string())
 
 export type AeroExternalDeliveryTarget = {
   card: string
@@ -45,44 +48,105 @@ export type AeroExternalDeliveryTarget = {
 }
 
 export type AeroVerifiedDelivery = {
+  /** The AeroFortress workspace id of the matched record. */
+  ws: string
   verifiedSha: string
+  /** The commit the run was cut from, when the ledger names one. */
+  baseSha?: string
   /** The branch AeroFortress queued the merge against, when its ledger names one. */
   baseBranch?: string
   /** AeroFortress's merge executor still owns the PR (`pending` or `merging`). */
   queued: boolean
 }
 
-/** A missing, oversized, unreadable or malformed file is no record at all. */
+const unreadable = (file: string, why: string) =>
+  new Error(`${basename(file)} ${why}; nothing is merged blind`)
+
+/**
+ * autopilot_merge.rs `load_at`: a missing (or empty) file is an empty store, and nothing else is.
+ * A file that cannot be read, is too large or does not parse is an error, never "no record".
+ */
 async function readJsonFile(file: string): Promise<unknown> {
+  let text: string
   try {
     if ((await stat(file)).size > MAX_RECORD_FILE_BYTES) {
-      return undefined
+      throw unreadable(file, 'is too large to read')
     }
     const handle = await open(file, 'r')
     try {
-      return JSON.parse(await handle.readFile('utf8'))
+      text = await handle.readFile('utf8')
     } finally {
       await handle.close()
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return undefined
+    }
+    throw error instanceof Error && error.message.endsWith('nothing is merged blind')
+      ? error
+      : unreadable(
+          file,
+          `could not be read (${error instanceof Error ? error.message : String(error)})`
+        )
+  }
+  if (text.trim() === '') {
     return undefined
+  }
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    throw unreadable(
+      file,
+      `does not parse (${error instanceof Error ? error.message : String(error)})`
+    )
   }
 }
 
+/**
+ * The entries of one record file. An entry that names this card and PR but does not fit the schema is
+ * an error rather than dropped (it may be the very record that says what to merge); other damaged
+ * entries concern other deliveries and are skipped.
+ */
 async function readItems<Item>(
   file: string,
   key: 'runs' | 'merges',
-  item: z.ZodType<Item>
+  item: z.ZodType<Item>,
+  concerns: (entry: Record<string, unknown>) => boolean
 ): Promise<Item[]> {
-  const parsed = z.record(z.string(), z.unknown()).safeParse(await readJsonFile(file))
-  const entries = parsed.success ? parsed.data[key] : undefined
-  if (!Array.isArray(entries)) {
+  const document = await readJsonFile(file)
+  if (document === undefined) {
     return []
   }
-  return entries.flatMap((entry: unknown) => {
+  const entries = z.record(z.string(), z.unknown()).safeParse(document)
+  const list = entries.success ? entries.data[key] : undefined
+  if (!Array.isArray(list)) {
+    throw unreadable(file, `has no ${key} list`)
+  }
+  return list.flatMap((entry: unknown) => {
     const one = item.safeParse(entry)
-    return one.success ? [one.data] : []
+    if (one.success) {
+      return [one.data]
+    }
+    const loose = z.record(z.string(), z.unknown()).safeParse(entry)
+    if (loose.success && concerns(loose.data)) {
+      throw unreadable(file, 'has a record of this delivery that does not parse')
+    }
+    return []
   })
+}
+
+/** autopilot_dispatch.rs `quarantine_reason`: an unreadable list quarantines every workspace. */
+async function quarantineReason(
+  constellationDirectory: string,
+  ws: string
+): Promise<string | undefined> {
+  const file = join(constellationDirectory, 'autopilot-quarantine.json')
+  try {
+    const document = await readJsonFile(file)
+    return document === undefined ? undefined : Quarantine.parse(document)[ws]
+  } catch (error) {
+    return `the quarantine list is unreadable (${error instanceof Error ? error.message : String(error)})`
+  }
 }
 
 const sameBranch = (recorded: string | undefined, branch: string) =>
@@ -103,8 +167,18 @@ export async function readAeroFortressVerifiedDelivery(
     throw new Error(AERO_NO_VERIFIED_RECORD)
   }
   const [merges, runs] = await Promise.all([
-    readItems(join(constellationDirectory, 'autopilot-merges.json'), 'merges', Merge),
-    readItems(join(constellationDirectory, 'autopilot-runs.json'), 'runs', Run)
+    readItems(
+      join(constellationDirectory, 'autopilot-merges.json'),
+      'merges',
+      Merge,
+      (entry) => entry.card === target.card && entry.pr_url === target.pr
+    ),
+    readItems(
+      join(constellationDirectory, 'autopilot-runs.json'),
+      'runs',
+      Run,
+      (entry) => entry.card === target.card && entry.pr === target.pr
+    )
   ])
   const ledger = merges
     .filter(
@@ -131,9 +205,24 @@ export async function readAeroFortressVerifiedDelivery(
   if (FULL_SHA.test(claimed) && !recorded.some((sha) => sha.toLowerCase() === claimed)) {
     throw new Error(AERO_FORGED_VERIFIED_SHA)
   }
+  const ws = (ledger[0] ?? history[0]).ws
+  const quarantined = await quarantineReason(constellationDirectory, ws)
+  if (quarantined !== undefined) {
+    throw new Error(
+      `the workspace is quarantined in AeroFortress (${quarantined}); clear it there first`
+    )
+  }
+  if (runs.some((run) => run.ws === ws && run.status === 'running')) {
+    throw new Error(
+      'an AeroFortress Autopilot run is active on this repository; merge when it ends'
+    )
+  }
+  const baseSha = ledger.find((m) => FULL_SHA.test(m.base_sha ?? ''))?.base_sha
   const baseBranch = ledger.find((m) => (m.base_branch ?? '').trim() !== '')?.base_branch?.trim()
   return {
+    ws,
     verifiedSha: recorded[0].toLowerCase(),
+    ...(baseSha ? { baseSha: baseSha.toLowerCase() } : {}),
     ...(baseBranch ? { baseBranch } : {}),
     queued: ['pending', 'merging'].includes(ledger[0]?.merge?.state ?? '')
   }
