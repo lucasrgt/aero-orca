@@ -27,6 +27,9 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 import { useTranslate } from '@/i18n/use-translate'
+// Fork: the automatic chat cleanup group and its search gate.
+import { AeroChatCleanupGroup } from '../../aero/chat-cleanup/AeroChatCleanupGroup'
+import { shouldShowAeroChatCleanup } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
@@ -283,6 +286,7 @@ function GeneralRootSettings({
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
       ) : null}
+      {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
       {aboutMatches ? (
         <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
       ) : null}

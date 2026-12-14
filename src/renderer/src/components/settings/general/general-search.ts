@@ -11,6 +11,8 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
 import { getGeneralSupportSearchEntries } from './general-support-search'
 import { getUpdateDelayDescription, getUpdateDelayTitle } from '../updates/update-delay-copy'
+// Fork: the chat cleanup group's search entries.
+import { getAeroChatCleanupSearchEntries } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
 
 export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() => [
   generalSetting(GENERAL_SETTING_ANCHORS.folder, {
@@ -229,7 +231,8 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralEditorSearchEntries(),
     ...getGeneralCliSearchEntries(),
     ...getGeneralUpdateSearchEntries(),
-    ...getGeneralSupportSearchEntries()
+    ...getGeneralSupportSearchEntries(),
+    ...getAeroChatCleanupSearchEntries()
   ]
 }
 

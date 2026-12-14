@@ -33464,6 +33464,27 @@
       "failed": "Update failed: {{reason}} Log: {{path}}",
       "lastChecked": "Last checked {{time}}.",
       "automaticDescription": "Builds new commits from the fork in the background and asks you to restart to apply them. It never restarts by itself."
+    },
+    "chatCleanup": {
+      "title": "Chat cleanup",
+      "searchDescription": "Clear idle finished chats from the Activity list automatically.",
+      "enabled": "Clear idle chats automatically",
+      "description": "Clears finished agent chats (done or failed) from the Activity list once they have been idle for the days below. Running chats, chats waiting on you, stopped or unconfirmed chats, unread chats, pinned workspaces and tabs, and the chat on screen are kept. Nothing is deleted: a cleared chat comes back on its next activity.",
+      "idleDays": "Idle days before clearing",
+      "days": "days",
+      "restore": "Restore last cleanup",
+      "restoreDescription_one": "Brings back the chat the last automatic cleanup cleared on {{when}}. A chat you cleared again since stays cleared, and a restored chat is not cleared again until it has new activity.",
+      "restoreDescription_other": "Brings back the {{count}} chats the last automatic cleanup cleared on {{when}}. A chat you cleared again since stays cleared, and restored chats are not cleared again until they have new activity.",
+      "restoreNone": "Nothing to restore: the automatic cleanup has not cleared any chat yet, or its last cleanup was already restored.",
+      "cleared_one": "Cleared {{count}} idle chat",
+      "cleared_other": "Cleared {{count}} idle chats",
+      "undo": "Undo",
+      "keywords": {
+        "archive": "archive",
+        "activity": "activity",
+        "idle": "idle",
+        "sweep": "sweep"
+      }
     }
   },
   "activityInbox": {
