@@ -95,10 +95,12 @@ export async function decideAeroInboxItem(
           card: input.card,
           pr: input.pr,
           action: input.action,
-          comment: input.comment
+          comment: input.comment,
+          waiveCi: input.waiveCi
         },
         services.authorize,
-        services.openExternalGitHub
+        services.openExternalGitHub,
+        { constellationDirectory: services.aeroFortressDirectory }
       )
       return { choice: input.action, comment: input.comment }
     }

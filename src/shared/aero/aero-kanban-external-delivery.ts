@@ -23,7 +23,7 @@ export const AERO_MERGE_QUEUED_STATES: readonly string[] = ['pending', 'merging'
 export const AERO_MERGE_QUEUED_REFUSAL =
   "AeroFortress's merge executor is waiting to merge it: decide in AeroFortress, or wait until the merge stops"
 
-export type AeroExternalDeliveryAction = 'request_changes' | 'discard'
+export type AeroExternalDeliveryAction = 'request_changes' | 'discard' | 'merge'
 
 /** autopilot_runner.rs `run_number`: 1, then one more for every Request changes already made. */
 function runNumber(card: AeroTomlTable): number {
@@ -51,8 +51,9 @@ export function cleanAeroExternalDeliveryComment(
 }
 
 /**
- * autopilot_eval.rs `evaluable` for the two actions that need no commit: why this delivery cannot be
- * returned or discarded, or undefined when it can. Merge is not offered for a delivery Orca did not run.
+ * autopilot_eval.rs `evaluable`: why this delivery cannot be merged, returned or discarded, or undefined
+ * when it can. Whether Merge has a verified commit to merge is decided separately, from AeroFortress's
+ * own records (`aero-autopilot-external-records.ts`), never from the card.
  */
 export function aeroExternalDeliveryRefusal(card: AeroTomlTable): string | undefined {
   if (card.suggested === true) {
@@ -175,5 +176,48 @@ export function discardAeroKanbanDelivery(
   const done = doneAeroKanbanColumn(columnsOf(document))
   if (done !== undefined) {
     moveAeroKanbanCard(document, cardId, { column: done, phase: 'autopilot: discarded' }, stamp)
+  }
+}
+
+/** What a human's Merge of a delivered PR did on GitHub, for the card's record. */
+export type AeroExternalMergeResult = {
+  prNumber: number
+  strategy: string
+  /** Empty when GitHub did not report the merge commit. */
+  mergeCommit: string
+  waiveCi: boolean
+}
+
+/**
+ * autopilot_merge.rs `finish_merged` and autopilot_eval.rs `evaluate` for Merge: the merge is recorded
+ * as `merged`, the evaluation as `merge` (a CI waiver always leaves its comment) and the card goes to Done.
+ */
+export function mergeAeroKanbanDelivery(
+  document: AeroKanbanDocument,
+  cardId: string,
+  comment: string,
+  via: string,
+  stamp: string,
+  merged: AeroExternalMergeResult
+): void {
+  const card = requireAeroKanbanCard(document, cardId)
+  const outcome = requireOutcome(card)
+  const text = cleanAeroExternalDeliveryComment(comment, 'merge')
+  if (merged.waiveCi && text === undefined) {
+    throw new AeroKanbanError('a comment is required to merge with CI waived')
+  }
+  outcome.merge = {
+    state: 'merged',
+    reason: merged.waiveCi ? 'Human approved merge with CI waived' : 'Human approved merge',
+    pr_number: merged.prNumber,
+    strategy: merged.strategy,
+    merge_commit: merged.mergeCommit,
+    at: stamp
+  }
+  outcome.evaluation = { action: 'merge', at: stamp, via, comment: text }
+  storeOutcome(card, outcome, stamp)
+  const done = doneAeroKanbanColumn(columnsOf(document))
+  if (done !== undefined) {
+    moveAeroKanbanCard(document, cardId, { column: done, phase: 'autopilot: merged' }, stamp)
   }
 }

@@ -1,5 +1,5 @@
 import { app, ipcMain } from 'electron'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import type { Store } from '../persistence/loading-store/store'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
@@ -27,6 +27,7 @@ export function registerAeroDecisionHandlers(store: Store): void {
     return {
       dataDirectory,
       authorize,
+      aeroFortressDirectory: join(app.getPath('appData'), 'AeroFortress', 'constellation'),
       readSnapshot: (root) => readAeroAutonomySnapshot(root),
       evaluate: (input) => evaluateAeroAutopilotDelivery(input, authorize, dataDirectory),
       stopRuns: () => {

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
@@ -101,8 +102,9 @@ export function AeroSuggestionDecision({
 const GITHUB_PR = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/
 
 /**
- * A PR AeroFortress delivered. There is no Orca run behind it, so the commit AeroFortress verified is
- * not on record here: Merge is left to GitHub, and the owner can open the PR, return it or discard it.
+ * A PR AeroFortress delivered. There is no Orca run behind it, so Merge takes the commit AeroFortress
+ * verified from AeroFortress's own records on this machine (never from the card); without that record
+ * it is refused and the owner merges on GitHub. The owner can also open the PR, return it or discard it.
  */
 export function AeroExternalDeliveryDecision({
   item,
@@ -110,16 +112,19 @@ export function AeroExternalDeliveryDecision({
   onDecide
 }: Props<'external_delivery'>): React.JSX.Element {
   const t = useTranslate()
+  const ci = useId()
   const [comment, setComment] = useState('')
+  const [waiveCi, setWaiveCi] = useState(false)
   const pr = item.card.outcome?.pr ?? ''
-  const decide = (action: 'request_changes' | 'discard') => {
+  const decide = (action: 'merge' | 'request_changes' | 'discard') => {
     void onDecide({
       kind: 'external_delivery',
       board: item.board,
       card: item.card.id,
       pr,
       action,
-      comment
+      comment,
+      ...(action === 'merge' && waiveCi ? { waiveCi: true } : {})
     })
   }
   return (
@@ -129,8 +134,8 @@ export function AeroExternalDeliveryDecision({
       )}
       <p className="text-xs text-muted-foreground">
         {t(
-          'aero.decisions.externalHelp',
-          'AeroFortress delivered this PR, so Orca has no record of the commit it verified and cannot merge it. Open it to merge on GitHub, or return or discard it here.'
+          'aero.decisions.externalMergeHelp',
+          'AeroFortress delivered this PR. Merge merges only the commit AeroFortress verified, read from its own records on this computer; without that record, merge it on GitHub. Request changes closes the PR and sends the card back; Discard closes it.'
         )}
       </p>
       <CommentField
@@ -139,7 +144,25 @@ export function AeroExternalDeliveryDecision({
         label={t('aero.autopilot.reviewComment', 'Review comment')}
         onChange={setComment}
       />
+      <Label htmlFor={ci} variant="settings" className="items-start">
+        <Checkbox
+          id={ci}
+          checked={waiveCi}
+          disabled={busy}
+          onCheckedChange={(value) => setWaiveCi(value === true)}
+        />
+        {t('aero.decisions.externalWaiveCi', 'Merge without passing CI (comment required)')}
+      </Label>
       <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={busy || !GITHUB_PR.test(pr) || (waiveCi && !comment.trim())}
+          onClick={() => {
+            decide('merge')
+          }}
+        >
+          {t('aero.decisions.externalMerge', 'Merge')}
+        </Button>
         <Button
           size="sm"
           variant="outline"

@@ -62,6 +62,19 @@ export async function readAeroEvaluationPullRequest(
     )
   )
 }
+/** Every reported check is completed and passing; no check at all is not proof. */
+export function aeroEvaluationChecksPassed(pr: AeroEvaluationPullRequest): boolean {
+  const checks = pr.statusCheckRollup ?? []
+  return (
+    checks.length > 0 &&
+    checks.every((check) =>
+      check.state
+        ? check.state === 'SUCCESS'
+        : check.status === 'COMPLETED' &&
+          ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion ?? '')
+    )
+  )
+}
 export function assertAeroEvaluationPullRequest(
   pr: AeroEvaluationPullRequest,
   receipt: {
@@ -89,16 +102,7 @@ export function assertAeroEvaluationPullRequest(
     throw new Error('The pull request or its base changed; run fresh verification before merging')
   }
   if (requireCi && !waiveCi) {
-    const checks = pr.statusCheckRollup ?? []
-    if (
-      checks.length === 0 ||
-      checks.some((check) =>
-        check.state
-          ? check.state !== 'SUCCESS'
-          : check.status !== 'COMPLETED' ||
-            !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion ?? '')
-      )
-    ) {
+    if (!aeroEvaluationChecksPassed(pr)) {
       throw new Error(
         'CI has no completed passing proof; explicitly approve local proof with a comment to waive CI'
       )
