@@ -21,6 +21,8 @@ export type AeroDecisionServices = {
   evaluate: (input: AeroAutopilotEvaluationInput) => Promise<unknown>
   /** Opens GitHub for an AeroFortress delivery; tests pass a fake, the app uses `gh`. */
   openExternalGitHub?: (root: string) => Promise<AeroExternalDeliveryGitHub>
+  /** AeroFortress's personal `constellation` folder, where the commit it verified is on record. */
+  aeroFortressDirectory?: string
   /** Stops every autopilot run (`stopAllAeroAutopilotRuns`), as the controls' stop does. */
   stopRuns: () => void
   now?: () => number

@@ -62,8 +62,10 @@ export const AeroDecisionInput = z.discriminatedUnion('kind', [
     card: name,
     /** The PR the owner saw; a card delivered again since is refused. */
     pr: z.string().min(1).max(2048),
-    action: z.enum(['request_changes', 'discard']),
-    comment
+    action: z.enum(['request_changes', 'discard', 'merge']),
+    comment,
+    /** Merge only: accept a PR whose checks are not green (a comment is required). */
+    waiveCi: z.boolean().optional()
   }),
   z.strictObject({
     kind: z.literal('suggestion'),
@@ -94,7 +96,7 @@ export type AeroPendingDecision =
       card: AeroKanbanPanelCard
     }
   | {
-      /** A PR AeroFortress delivered: there is no Orca run, so it can be returned or discarded only. */
+      /** A PR AeroFortress delivered: there is no Orca run, so Merge takes the commit from AeroFortress's own records. */
       kind: 'external_delivery'
       key: string
       repo: string
