@@ -35,6 +35,12 @@
     "rowCount_other": "{{count}} items"
   },
   "aero": {
+    "chatCleanup": {
+      "cleared_one": "Cleared {{count}} idle chat",
+      "cleared_other": "Cleared {{count}} idle chats",
+      "restoreDescription_one": "Brings back the chat the last automatic cleanup cleared on {{when}}. A chat you cleared again since stays cleared, and a restored chat is not cleared again until it has new activity.",
+      "restoreDescription_other": "Brings back the {{count}} chats the last automatic cleanup cleared on {{when}}. A chat you cleared again since stays cleared, and restored chats are not cleared again until they have new activity."
+    },
     "decisions": {
       "badge_one": "{{count}} decision waits for you",
       "badge_other": "{{count}} decisions wait for you"

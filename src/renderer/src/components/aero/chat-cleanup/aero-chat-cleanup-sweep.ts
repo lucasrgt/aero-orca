@@ -1,8 +1,11 @@
+import { toast } from 'sonner'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n/i18n'
 import {
-  clearCompletedActivity,
-  isClearableActivityThread
+  isClearableActivityThread,
+  planClearCompletedActivity
 } from '../../activity/thread-list/activity-clear-completed'
+import { activityThreadStatusId } from '../../activity/threads/activity-thread-presentation'
 import {
   getActivityThreadInputs,
   readActivityThreadSnapshot,
@@ -10,22 +13,35 @@ import {
 } from '../../activity/threads/activity-thread-projection'
 import type { AgentPaneThread } from '../../activity/threads/activity-thread-types'
 import {
+  isAeroChatHeld,
+  planAeroChatCleanupRestore,
+  recordAeroChatCleanupSweep,
   selectAeroChatsToClear,
   type AeroChatCleanupCandidate,
+  type AeroChatCleanupLastSweep,
+  type AeroChatCleanupMemory,
   type AeroChatCleanupSettings
 } from '../../../../../shared/aero/aero-chat-cleanup'
+import { collectAeroOnScreenTabIds } from './aero-chat-cleanup-on-screen'
+import {
+  readAeroChatCleanupMemory,
+  writeAeroChatCleanupMemory
+} from './aero-chat-cleanup-settings-store'
 
 function toCandidate(
   thread: AgentPaneThread,
-  focus: { worktreeId: string | null; tabId: string | null }
+  onScreenTabIds: ReadonlySet<string>,
+  memory: AeroChatCleanupMemory
 ): AeroChatCleanupCandidate {
   return {
     paneKey: thread.paneKey,
-    clearable: isClearableActivityThread(thread),
+    status: activityThreadStatusId(thread),
+    live: thread.currentAgentState !== null,
     latestTimestamp: thread.latestTimestamp,
     unread: thread.unread,
-    pinned: thread.worktree.isPinned === true,
-    focused: thread.worktree.id === focus.worktreeId && thread.tab.id === focus.tabId
+    pinned: thread.worktree.isPinned === true || thread.tab.isPinned === true,
+    focused: onScreenTabIds.has(thread.tab.id),
+    heldByUser: isAeroChatHeld(memory, thread.paneKey, thread.latestTimestamp)
   }
 }
 
@@ -39,10 +55,22 @@ function readThreads(): readonly AgentPaneThread[] {
   }
 }
 
+/** Puts back the chats the last sweep cleared and still owns; returns how many came back. */
+export function restoreLastAeroChatCleanup(): number {
+  const state = useAppStore.getState()
+  const memory = readAeroChatCleanupMemory()
+  const plan = planAeroChatCleanupRestore(memory, state.activityClearedAtByPaneKey)
+  if (Object.keys(plan.restorePatch).length > 0) {
+    state.applyActivityClearedAt(plan.restorePatch)
+  }
+  writeAeroChatCleanupMemory(plan.memory)
+  return plan.restored
+}
+
 /**
- * One sweep: clears the idle finished chats from the Activity list with the same action as Clear completed,
- * so every clear is undoable and a chat returns on its next activity. Never deletes anything and never
- * spends a provider turn. Returns how many chats were cleared.
+ * One sweep: clears the idle done or failed chats from the Activity list with the same cutoff mark Clear
+ * completed uses, so a chat returns on its next activity. The last sweep is remembered so Settings can restore
+ * it later. Never deletes anything and never spends a provider turn. Returns how many chats were cleared.
  */
 export function runAeroChatCleanup(settings: AeroChatCleanupSettings, now = Date.now()): number {
   const state = useAppStore.getState()
@@ -50,13 +78,46 @@ export function runAeroChatCleanup(settings: AeroChatCleanupSettings, now = Date
   if (!settings.enabled || !state.persistedUIReady) {
     return 0
   }
-  const focus = { worktreeId: state.activeWorktreeId, tabId: state.activeTabId }
+  const memory = readAeroChatCleanupMemory()
+  const onScreenTabIds = collectAeroOnScreenTabIds(state)
   const threads = readThreads()
-  const candidates = threads.map((thread) => toCandidate(thread, focus))
+  const candidates = threads.map((thread) => toCandidate(thread, onScreenTabIds, memory))
   const chosen = new Set(selectAeroChatsToClear(candidates, settings, now))
-  if (chosen.size === 0) {
+  const toClear = threads.filter(
+    (thread) => chosen.has(thread.paneKey) && isClearableActivityThread(thread)
+  )
+  if (toClear.length === 0) {
     return 0
   }
-  const toClear = threads.filter((thread) => chosen.has(thread.paneKey))
-  return clearCompletedActivity(toClear) ? toClear.length : 0
+  const plan = planClearCompletedActivity(toClear, state, now)
+  state.applyActivityClearedAt(plan.cutoffPatch)
+  const sweep: AeroChatCleanupLastSweep = {
+    at: now,
+    cutoffs: {},
+    previous: plan.restorePatch,
+    latest: {}
+  }
+  for (const thread of toClear) {
+    const cutoff = plan.cutoffPatch[thread.paneKey]
+    if (typeof cutoff === 'number') {
+      sweep.cutoffs[thread.paneKey] = cutoff
+      sweep.latest[thread.paneKey] = thread.latestTimestamp
+    }
+  }
+  writeAeroChatCleanupMemory(recordAeroChatCleanupSweep(memory, sweep))
+  toast(
+    translate('aero.chatCleanup.cleared', 'Cleared {{count}} idle chats', {
+      count: toClear.length,
+      defaultValue_one: 'Cleared {{count}} idle chat'
+    }),
+    {
+      action: {
+        label: translate('aero.chatCleanup.undo', 'Undo'),
+        onClick: () => {
+          restoreLastAeroChatCleanup()
+        }
+      }
+    }
+  )
+  return toClear.length
 }

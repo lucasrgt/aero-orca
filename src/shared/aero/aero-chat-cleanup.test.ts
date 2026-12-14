@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   AERO_CHAT_CLEANUP_MAX_DAYS,
   defaultAeroChatCleanupSettings,
+  emptyAeroChatCleanupMemory,
+  isAeroChatHeld,
   isAeroChatIdle,
   normalizeAeroChatCleanupSettings,
+  parseAeroChatCleanupMemory,
   parseAeroChatCleanupSettings,
+  planAeroChatCleanupRestore,
+  recordAeroChatCleanupSweep,
   selectAeroChatsToClear,
-  type AeroChatCleanupCandidate
+  type AeroChatCleanupCandidate,
+  type AeroChatCleanupLastSweep
 } from './aero-chat-cleanup'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -16,11 +22,13 @@ const ON = { enabled: true, idleDays: 3 }
 function chat(overrides: Partial<AeroChatCleanupCandidate> = {}): AeroChatCleanupCandidate {
   return {
     paneKey: 'tab:leaf',
-    clearable: true,
+    status: 'done',
+    live: false,
     latestTimestamp: NOW - 5 * DAY,
     unread: false,
     pinned: false,
     focused: false,
+    heldByUser: false,
     ...overrides
   }
 }
@@ -89,12 +97,20 @@ describe('selectAeroChatsToClear', () => {
   })
 
   it.each([
-    ['running or waiting on the user', { clearable: false }],
+    ['running or waiting on the user', { live: true, status: 'working' }],
+    ['waiting on the user without a live agent', { status: 'blocked' }],
+    ['interrupted (stopped mid-task)', { status: 'interrupted' }],
+    ['unconfirmed (outcome unknown)', { status: 'unconfirmed' }],
     ['unread', { unread: true }],
     ['pinned', { pinned: true }],
-    ['on screen', { focused: true }]
+    ['on screen', { focused: true }],
+    ['restored by the user', { heldByUser: true }]
   ] as const)('keeps a chat that is %s', (_label, overrides) => {
     expect(selectAeroChatsToClear([chat(overrides)], ON, NOW)).toEqual([])
+  })
+
+  it('clears a failed chat like a done one', () => {
+    expect(selectAeroChatsToClear([chat({ status: 'failed' })], ON, NOW)).toEqual(['tab:leaf'])
   })
 
   it('picks only the eligible ones out of a mix', () => {
@@ -102,7 +118,7 @@ describe('selectAeroChatsToClear', () => {
       [
         chat({ paneKey: 'old' }),
         chat({ paneKey: 'fresh', latestTimestamp: NOW - DAY }),
-        chat({ paneKey: 'waiting', clearable: false }),
+        chat({ paneKey: 'waiting', live: true, status: 'blocked' }),
         chat({ paneKey: 'older', latestTimestamp: NOW - 40 * DAY })
       ],
       ON,
@@ -113,5 +129,72 @@ describe('selectAeroChatsToClear', () => {
 
   it('honors a longer limit', () => {
     expect(selectAeroChatsToClear([chat()], { enabled: true, idleDays: 7 }, NOW)).toEqual([])
+  })
+})
+
+function sweep(overrides: Partial<AeroChatCleanupLastSweep> = {}): AeroChatCleanupLastSweep {
+  return {
+    at: NOW,
+    cutoffs: { a: NOW, b: NOW },
+    previous: { a: null, b: 5 },
+    latest: { a: NOW - 5 * DAY, b: NOW - 6 * DAY },
+    ...overrides
+  }
+}
+
+describe('aero chat cleanup memory', () => {
+  it('is empty for missing or corrupt text', () => {
+    expect(parseAeroChatCleanupMemory(null)).toEqual(emptyAeroChatCleanupMemory())
+    expect(parseAeroChatCleanupMemory('{nope')).toEqual(emptyAeroChatCleanupMemory())
+    expect(parseAeroChatCleanupMemory('{"last":{"at":"x"}}').last).toBeNull()
+    expect(parseAeroChatCleanupMemory('{"last":{"at":1,"cutoffs":{}}}').last).toBeNull()
+  })
+
+  it('round-trips a recorded sweep and drops malformed entries', () => {
+    const memory = recordAeroChatCleanupSweep(emptyAeroChatCleanupMemory(), sweep())
+    expect(parseAeroChatCleanupMemory(JSON.stringify(memory))).toEqual(memory)
+    const dirty = parseAeroChatCleanupMemory(
+      JSON.stringify({ last: { ...sweep(), cutoffs: { a: NOW, b: 'x' } }, held: { c: 'y', d: 3 } })
+    )
+    expect(dirty.last?.cutoffs).toEqual({ a: NOW })
+    expect(dirty.held).toEqual({ d: 3 })
+  })
+
+  it('a new sweep replaces the last one and keeps what the user held', () => {
+    const first = { last: sweep(), held: { z: 1 } }
+    const next = recordAeroChatCleanupSweep(first, sweep({ at: NOW + 1 }))
+    expect(next.last?.at).toBe(NOW + 1)
+    expect(next.held).toEqual({ z: 1 })
+  })
+
+  it('restores only the chats still carrying the sweep cutoff, and holds them', () => {
+    const memory = recordAeroChatCleanupSweep(emptyAeroChatCleanupMemory(), sweep())
+    // "b" was cleared again by the user later, so it is not the sweep's to undo.
+    const plan = planAeroChatCleanupRestore(memory, { a: NOW, b: NOW + 10 })
+    expect(plan.restorePatch).toEqual({ a: null })
+    expect(plan.restored).toBe(1)
+    expect(plan.memory.last).toBeNull()
+    expect(plan.memory.held).toEqual({ a: NOW - 5 * DAY })
+  })
+
+  it('restores the previous cutoff when there was one', () => {
+    const memory = recordAeroChatCleanupSweep(emptyAeroChatCleanupMemory(), sweep())
+    expect(planAeroChatCleanupRestore(memory, { a: NOW, b: NOW }).restorePatch).toEqual({
+      a: null,
+      b: 5
+    })
+  })
+
+  it('does nothing without a recorded sweep', () => {
+    const plan = planAeroChatCleanupRestore(emptyAeroChatCleanupMemory(), { a: NOW })
+    expect(plan.restored).toBe(0)
+    expect(plan.restorePatch).toEqual({})
+  })
+
+  it('holds a restored chat until it has newer activity', () => {
+    const memory = { last: null, held: { a: NOW - 5 * DAY } }
+    expect(isAeroChatHeld(memory, 'a', NOW - 5 * DAY)).toBe(true)
+    expect(isAeroChatHeld(memory, 'a', NOW - DAY)).toBe(false)
+    expect(isAeroChatHeld(memory, 'other', 1)).toBe(false)
   })
 })

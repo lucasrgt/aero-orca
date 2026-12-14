@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
   AERO_CHAT_CLEANUP_FIRST_DELAY_MS,
   AERO_CHAT_CLEANUP_INTERVAL_MS
@@ -14,7 +15,8 @@ export function AeroChatCleanupGate(): null {
   const { enabled, idleDays } = settings
 
   useEffect(() => {
-    if (!enabled || !ready) {
+    // A web client's clears would sync to the host; only the desktop window sweeps.
+    if (!enabled || !ready || isWebClientLocation()) {
       return
     }
     let timer: ReturnType<typeof setTimeout>
