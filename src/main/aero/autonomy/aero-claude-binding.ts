@@ -10,6 +10,7 @@ import { aeroSubscriptionClaudeEnv } from './aero-claude-child-env'
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
 import { refuseManagedClaudeSettings } from './aero-claude-managed-settings'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
+import { isAeroClaudeSystemReading } from '../../../shared/aero/aero-autonomy-control'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export type AeroClaudeBinding = {
@@ -82,8 +83,8 @@ function assertSource(
   ) {
     throw new Error('The Claude usage reading comes from a different account route')
   }
-  const account = limits?.usageMetadata?.readingAccount
   if (binding.route === 'account') {
+    const account = limits?.usageMetadata?.readingAccount
     if (
       !account ||
       account.accountId !== binding.accountId ||
@@ -92,7 +93,7 @@ function assertSource(
     ) {
       throw new Error('The Claude usage reading belongs to another saved account')
     }
-  } else if (account || binding.provenance !== 'system') {
+  } else if (!isAeroClaudeSystemReading(limits)) {
     throw new Error('The Claude System default reading cannot be verified')
   }
 }

@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-router'
-import { installClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import {
+  getClaudeProfileRouter,
+  installClaudeProfileRouter
+} from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { createEmptyRateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { bindAeroClaudeAccount, type AeroUsageService } from './aero-claude-binding'
@@ -46,7 +49,10 @@ function systemUsage(home: string): AeroUsageService {
           status: 'ok',
           updatedAt: now,
           error: null,
-          usageMetadata: { authProvenance: 'system' }
+          usageMetadata: {
+            authProvenance: 'system',
+            readingAccount: getClaudeProfileRouter()?.preparation().readingAccount
+          }
         }
         const rateLimits = createEmptyRateLimitState({ claude: limits })
         listeners.forEach((listener) => listener({ rateLimits, usageRevision: 1 }))

@@ -77,6 +77,16 @@ export type AeroAutonomyReading =
       sessionExhausted: boolean
     }
 
+/** Usage readers name System default with a null account id; older paths leave the account out. */
+export function isAeroClaudeSystemReading(limits: ProviderRateLimits | null): boolean {
+  const metadata = limits?.usageMetadata
+  const account = metadata?.readingAccount
+  return (
+    metadata?.authProvenance === 'system' &&
+    (!account || (account.accountId === null && account.runtime === 'host' && !account.wslDistro))
+  )
+}
+
 export function aeroClaudeWeeklyReading(
   limits: ProviderRateLimits | null,
   now: number,
@@ -106,7 +116,7 @@ export function aeroClaudeWeeklyReading(
     ) {
       return unknown('Claude usage belongs to another or unverifiable account')
     }
-  } else if (account || limits.usageMetadata?.authProvenance !== 'system') {
+  } else if (!isAeroClaudeSystemReading(limits)) {
     return unknown('Claude System default usage has not been bound to the launch account')
   }
   if (!limits.weekly) {
