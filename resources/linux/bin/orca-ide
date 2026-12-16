@@ -107,7 +107,9 @@ case "${1-}" in
 		;;
 esac
 
-if [ "$USE_ELECTRON_ONLY" -eq 0 ] && [ "${ORCA_DISABLE_BUN_AOT_RUNTIME:-}" != "1" ]; then
+# Fork: an Aero install must not run the runtime a side-by-side upstream Orca downloaded.
+if [ "$USE_ELECTRON_ONLY" -eq 0 ] && [ "${ORCA_DISABLE_BUN_AOT_RUNTIME:-}" != "1" ] &&
+	[ ! -d "$RESOURCES_DIR/aero-update" ]; then
 	AOT_CANDIDATES=("${ORCA_USER_DATA_PATH:-}")
 	if [ -n "${XDG_CONFIG_HOME:-}${HOME:-}" ]; then
 		AOT_CANDIDATES+=("${XDG_CONFIG_HOME:-$HOME/.config}/orca" "${XDG_CONFIG_HOME:-$HOME/.config}/Orca")

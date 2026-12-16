@@ -108,7 +108,8 @@ function read_packaged_version() {
 	return 1
 }
 
-if [ "${ORCA_DISABLE_BUN_AOT_RUNTIME:-}" != "1" ]; then
+# Fork: an Aero install must not run the runtime a side-by-side upstream Orca downloaded.
+if [ "${ORCA_DISABLE_BUN_AOT_RUNTIME:-}" != "1" ] && [ ! -d "$CONTENTS/Resources/aero-update" ]; then
 	AOT_CANDIDATES=("${ORCA_USER_DATA_PATH:-}")
 	if [ -n "${HOME:-}" ]; then
 		AOT_CANDIDATES+=("$HOME/Library/Application Support/Orca" "$HOME/Library/Application Support/orca")

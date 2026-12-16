@@ -202,12 +202,12 @@ function makeRunnerHarness(overrides: Partial<OneHopRunnerDeps<FakeToken>> = {})
 
 describe('Windows bridge one-hop config & pre-gate', () => {
   it('honors env kill-switch and check/stall/ceiling timeout constants', () => {
-    expect(WINDOWS_BRIDGE_ONEHOP_ENABLED).toBe(true)
+    expect(WINDOWS_BRIDGE_ONEHOP_ENABLED).toBe(false)
     expect(WINDOWS_BRIDGE_ONEHOP_CHECK_TIMEOUT_MS).toBe(15_000)
     expect(WINDOWS_BRIDGE_ONEHOP_DOWNLOAD_STALL_TIMEOUT_MS).toBe(30_000)
     expect(WINDOWS_BRIDGE_ONEHOP_VERIFY_TIMEOUT_MS).toBe(2 * 60_000)
     expect(WINDOWS_BRIDGE_ONEHOP_DOWNLOAD_MAX_DURATION_MS).toBe(10 * 60_000)
-    expect(isWindowsBridgeOneHopEnabled({})).toBe(true)
+    expect(isWindowsBridgeOneHopEnabled({})).toBe(false)
     expect(isWindowsBridgeOneHopEnabled({ [WINDOWS_BRIDGE_ONEHOP_ENV]: '0' })).toBe(false)
     expect(isWindowsBridgeOneHopEnabled({ [WINDOWS_BRIDGE_ONEHOP_ENV]: 'false' })).toBe(false)
     expect(isWindowsBridgeOneHopEnabled({ [WINDOWS_BRIDGE_ONEHOP_ENV]: '1' }, false)).toBe(true)

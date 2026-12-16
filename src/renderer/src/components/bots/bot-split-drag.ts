@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/workspace/identity/workspace-scope'
 import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 import { openBotChat, openBotHomeTab } from '@/lib/bot-catalog'
+import { routeBotOpen } from '@/lib/workspace/ownership/route-bot-open'
 import { useAppStore } from '@/store'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
 import { botErrorMessage } from './bot-presentation'
@@ -103,6 +104,10 @@ export async function openBotInWorkspacePane(args: {
   } catch (error: unknown) {
     toast.error(botErrorMessage(error))
     return false
+  }
+  // A bot popped out in another window keeps its one Home Chat there.
+  if (routeBotOpen(bot, { kind: 'chat', sessionId: chatSessionId })) {
+    return true
   }
   const state = useAppStore.getState()
   const existingTabs = state.unifiedTabsByWorktree[worktreeId] ?? []

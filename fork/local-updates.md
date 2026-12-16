@@ -53,6 +53,11 @@ never a name.
 - **`~/.orca/agent-hooks`**: managed hook scripts and the agent CLI configs they are wired into
   (`~/.claude`, `~/.codex`, ...) are shared by both apps, as they already are between upstream and `pnpm dev`.
   Their endpoints live under each app's own user data, so each app only talks to its own runtime.
+- **The Bun AOT runtime** (upstream's experimental setting) downloads upstream's compiled CLI and helpers, which have
+  no `orca aero` commands. The fork offers it on no platform (`resolveBunAotTarget`), and the three CLI launchers skip
+  it when `resources/aero-update` exists, so one downloaded by a side-by-side upstream Orca is never used.
+- **The Windows one-hop bridge** loads electron-updater without the Aero guard, so its switch
+  (`WINDOWS_BRIDGE_ONEHOP_ENABLED`) is off.
 - **Remote server updates** (Settings > remote hosts) call the stock updater, which is switched off in the
   fork, so they report an error instead of fetching upstream binaries.
 

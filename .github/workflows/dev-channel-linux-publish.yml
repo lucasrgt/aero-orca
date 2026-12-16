@@ -1,8 +1,7 @@
 name: Dev Channel Linux Publish
 
-# fork: dispatch-only. GitHub Actions stay off in this fork (fork/upstream-sync.md step 8).
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       wait_for_mac_job:
         description: Prefetch artifacts, then wait for this run's macOS job to succeed

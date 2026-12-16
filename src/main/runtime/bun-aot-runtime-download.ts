@@ -48,10 +48,16 @@ export function sanitizeBunAotTelemetryErrorCode(error: unknown): string {
 export type SupportedBunAotPlatform = 'darwin' | 'linux' | 'win32'
 export type SupportedBunAotArch = 'arm64' | 'x64'
 
+// Fork: the published binary is upstream's and has no `orca aero` commands, so no platform may use it.
+const BUN_AOT_OFFERED: boolean = false
+
 export function resolveBunAotTarget(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch
 ): { platform: SupportedBunAotPlatform; arch: SupportedBunAotArch } | null {
+  if (!BUN_AOT_OFFERED) {
+    return null
+  }
   if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
     return null
   }

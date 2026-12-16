@@ -2,8 +2,40 @@ name: Dev Channel Linux Build
 
 # Share one independently dispatchable Linux dev build (x64 + arm64) across hourly/adhoc. Adhoc may stage beside Mac and publish after its success. Manual rebuild: dispatch main with channel/tag/ref/version for an existing release.
 
-# fork: dispatch-only. GitHub Actions stay off in this fork (fork/upstream-sync.md step 8).
 on:
+  # Duplicate inputs because workflow_call lacks choice UI; validate its free-string channels with the allowlist.
+  workflow_call:
+    inputs:
+      channel:
+        description: Dev channel whose release this build uploads into
+        required: true
+        type: string
+      tag:
+        description: Release tag for staged or published artifacts
+        required: true
+        type: string
+      ref:
+        description: Commit SHA to build — must be the exact commit the mac leg built
+        required: true
+        type: string
+      version:
+        description: Version to package, without the leading v
+        required: true
+        type: string
+      stage_only:
+        description: Package artifacts for a later gated publish job
+        required: false
+        type: boolean
+        default: false
+      javascript_source_sha:
+        description: Restore this run's shared dev JavaScript instead of rebuilding it
+        type: string
+        default: ''
+      orcad_template:
+        description: Ship the orcad-template artifact the calling run built
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       channel:

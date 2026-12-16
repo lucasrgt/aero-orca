@@ -31,7 +31,8 @@ import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
 import {
   BotSidebarHomeChatRows,
   BotSidebarStrayLines,
-  soleHomeChat
+  soleHomeChat,
+  strayBesideHome
 } from './BotSidebarHomeChatRows'
 import {
   useBotHomeFrontTab,
@@ -282,7 +283,7 @@ export function BotSidebarChats({
       ) : (
         rows
       )}
-      <BotSidebarStrayLines stray={view.stray} {...cards} />
+      <BotSidebarStrayLines stray={strayBesideHome(view.stray, onlyHomeChat)} {...cards} />
     </div>
   )
 }

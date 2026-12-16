@@ -146,6 +146,8 @@ fn read_packaged_version(package_json_path: &Path) -> Option<String> {
 fn resolve_desktop_bun_aot_runtime(resources_directory: &Path) -> Option<PathBuf> {
     if env::var_os("ORCA_DISABLE_BUN_AOT_RUNTIME").as_deref() == Some(OsStr::new("1"))
         || should_use_electron_only_cli()
+        // Fork: an Aero install must not run the runtime a side-by-side upstream Orca downloaded.
+        || resources_directory.join("aero-update").is_dir()
     {
         return None;
     }

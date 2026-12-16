@@ -65,7 +65,7 @@ export function BunAotRuntimeExperimentalSetting({
     }
   }, [runtimeApi])
 
-  if (!runtimeApi || status?.supported === false) {
+  if (!runtimeApi || !status?.supported) {
     return null
   }
 
