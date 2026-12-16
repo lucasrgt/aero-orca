@@ -1,6 +1,6 @@
 import { AeroAutonomyStrip } from './AeroAutonomyStrip'
 import { useEffect, useState } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { useTranslate } from '@/i18n/use-translate'
@@ -25,9 +25,9 @@ import { aeroDecisionBadgeLabel } from './use-aero-board-badge'
 export default function AeroBoardPanel(): React.JSX.Element {
   const t = useTranslate()
   const activeWorktree = useActiveWorktree()
-  const repo = useAppStore((state) =>
+  const repo = useAppStoreKey('repos', (repos) =>
     activeWorktree
-      ? (state.repos.find((candidate) =>
+      ? (repos.find((candidate) =>
           repoMatchesHostIdentity(
             candidate,
             activeWorktree.repoId,

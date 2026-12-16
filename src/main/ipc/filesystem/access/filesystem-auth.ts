@@ -7,16 +7,18 @@ import {
 } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { PATH_OUTSIDE_ALLOWED_DIRECTORIES } from '../../../../shared/file-access/local-file-access'
 import { getAllowedRoots } from './filesystem-allowed-roots'
+import { assertWslBridgePathOnline } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import {
   isDescendantOrEqualAsync,
   isDescendantOrEqualExact,
+  isDescendantOrEqualToAnyAsync,
   isENOENT,
   normalizeExistingPath
 } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import {
   ensureAuthorizedRootsCache,
   isPathAllowedByCanonicalRegisteredRoot,
-  isRegisteredWorktreePathAsync
+  isRegisteredWorktreePath
 } from '../../worktrees/removal/registered-worktree-roots-cache'
 
 export const PATH_ACCESS_DENIED_MESSAGE = `${PATH_OUTSIDE_ALLOWED_DIRECTORIES}. If this blocks a legitimate workflow, please file a GitHub issue.`
@@ -50,12 +52,10 @@ export async function isPathAllowed(
   ) {
     return true
   }
-  for (const root of await (allowedRoots?.getCanonicalizable() ?? getAllowedRoots(store))) {
-    if (await isDescendantOrEqualAsync(resolvedTarget, root)) {
-      return true
-    }
-  }
-  return false
+  return isDescendantOrEqualToAnyAsync(
+    resolvedTarget,
+    await (allowedRoots?.getCanonicalizable() ?? getAllowedRoots(store))
+  )
 }
 
 export type ResolveAuthorizedPathOptions = {
@@ -73,6 +73,8 @@ export async function resolveAuthorizedPath(
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
   const resolvedTarget = resolve(targetPath)
+  // An offline bridge project's files aren't read or written through the bridge (slice 10).
+  assertWslBridgePathOnline(resolvedTarget)
   // Reuse store-derived roots while fully checking each candidate.
   const allowedRoots = createAllowedRootsSnapshot(store, options.extraRoots, options.exactRoots)
   if (!(await isPathAllowedIncludingRegisteredWorktrees(resolvedTarget, store, { allowedRoots }))) {
@@ -183,7 +185,7 @@ async function isPathAllowedIncludingRegisteredWorktrees(
     return true
   }
 
-  if (await isRegisteredWorktreePathAsync(targetPath, store)) {
+  if (await isRegisteredWorktreePath(targetPath, store)) {
     return true
   }
 
@@ -208,7 +210,7 @@ async function isPathAllowedIncludingRegisteredWorktrees(
 
   // Reuse git-trusted registered roots without spawning git worktree list on each read.
   return (
-    (await isRegisteredWorktreePathAsync(targetPath, store)) ||
+    (await isRegisteredWorktreePath(targetPath, store)) ||
     (await isPathAllowedByCanonicalRegisteredRoot(targetPath, options.canonicalSourcePath, store))
   )
 }

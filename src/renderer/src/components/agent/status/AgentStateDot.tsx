@@ -108,6 +108,7 @@ export const AgentStateDot = React.memo(function AgentStateDot({
 }: Props): React.JSX.Element {
   const t = useTranslate()
   const box = size === 'md' ? 'h-3 w-3' : 'h-2.5 w-2.5'
+  const spinnerPx = size === 'md' ? 12 : 10
   const icon = size === 'md' ? 'size-3' : 'size-2.5'
   const ring = progressRing(state, progress)
   const announceUnread = unread && state === 'done'
@@ -135,7 +136,7 @@ export const AgentStateDot = React.memo(function AgentStateDot({
         className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
         aria-label={stateLabel}
       >
-        <AgentWorkingSpinner className={icon} />
+        <AgentWorkingSpinner size={spinnerPx} />
       </span>
     )
   } else if (state === 'monitoring') {

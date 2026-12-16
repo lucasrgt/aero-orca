@@ -26,6 +26,7 @@ export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
     usage:
       'orca computer screen [--list] [--sandbox <name|id>] [--url <loopback-url>] [--title <text>] [--reason <text>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'list', 'sandbox', 'url', 'title', 'reason'],
+    booleanFlags: ['list'],
     notes: [
       'Use only when the user needs to interact with a virtual PC screen (login, 2FA, CAPTCHA, OAuth/MCP consent, or visual takeover).',
       'Include the printed ::orca-screen{...} line on its own line in your reply so Orca renders a clickable live screen preview in chat.'

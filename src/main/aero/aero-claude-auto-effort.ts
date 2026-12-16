@@ -89,6 +89,17 @@ const autoEffort = createAeroAutoEffort({
 /** What Auto runs this chat on, for display. */
 export const aeroClaudeAutoEffortShown = autoEffort.shown
 
+/** The effort the provider confirmed, else what Auto runs this chat on. */
+export function aeroClaudeEffortReported(
+  projected: { confirmed?: readonly string[]; effort?: string } | undefined,
+  sessionId: string,
+  saved: string | undefined
+): string | undefined {
+  return projected?.confirmed?.includes('effort')
+    ? projected.effort
+    : aeroClaudeAutoEffortShown(sessionId, saved)
+}
+
 /** A released or closed chat keeps no launch or pick. */
 export function forgetAeroClaudeAutoEffort(sessionId: string): void {
   launches.delete(sessionId)

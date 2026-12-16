@@ -1,9 +1,8 @@
 import { resolve } from 'node:path'
-import {
-  isDescendantOrEqual,
-  isDescendantOrEqualAsync,
-  normalizeExistingPath
-} from '../../../filesystem/local-file-io/filesystem-path-containment'
+import { isDescendantOrEqualAsync } from '../../../filesystem/local-file-io/filesystem-path-containment'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
+import { getLocalTaskFolderRoots } from '../../filesystem/access/local-task-folder-roots'
 
 export function resolveRegisteredRootPath(pathValue: string): string {
   if (
@@ -28,21 +27,13 @@ export function hasDirtyRegisteredOwner(owners: Iterable<{ dirty: boolean }>): b
   return false
 }
 
-export function hasRegisteredWorktreeRoot(targetPath: string, roots: Iterable<string>): boolean {
-  for (const root of roots) {
-    if (isDescendantOrEqual(targetPath, root)) {
-      return true
-    }
-  }
-  return false
-}
-
-export async function findRegisteredWorktreeRootAsync(
+export async function findRegisteredWorktreeRoot(
   targetPath: string,
-  roots: Iterable<string>
+  registeredWorktreeRoots: Iterable<string>
 ): Promise<string | null> {
   let bestRoot: string | null = null
-  for (const root of roots) {
+  // Snapshot before awaiting: the registry is live.
+  for (const root of Array.from(registeredWorktreeRoots)) {
     if (
       (!bestRoot || root.length > bestRoot.length) &&
       (await isDescendantOrEqualAsync(targetPath, root))
@@ -53,17 +44,16 @@ export async function findRegisteredWorktreeRootAsync(
   return bestRoot
 }
 
-export async function findCanonicalRegisteredWorktreeRoot(
+/** Repo paths and Task Folder roots come from Orca's records; a Git listing never names a Task Folder root. */
+export function isRecordedLocalRoot(
   targetPath: string,
-  sourcePath: string,
-  roots: Iterable<string>
-): Promise<{ textualRoot: string; canonicalRoot: string } | null> {
-  const textualRoot = await findRegisteredWorktreeRootAsync(sourcePath, roots)
-  if (!textualRoot) {
-    return null
+  localRepos: Iterable<Pick<Repo, 'path'>>,
+  store: Partial<Pick<RuntimeStore, 'getAllWorktreeMeta'>>
+): boolean {
+  for (const repo of localRepos) {
+    if (resolve(repo.path) === targetPath) {
+      return true
+    }
   }
-  const canonicalRoot = await normalizeExistingPath(textualRoot)
-  return (await isDescendantOrEqualAsync(targetPath, canonicalRoot))
-    ? { textualRoot, canonicalRoot }
-    : null
+  return getLocalTaskFolderRoots(store).includes(targetPath)
 }

@@ -1,3 +1,4 @@
+import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
 // A picture's tint for surfaces that take the avatar's color (the New bot dialog's band): the color of its
 // background, read once from the outer ring as it is taken in, so the subject in the middle doesn't sway it.
 
@@ -114,4 +115,14 @@ export function rememberPictureTint(png: string, tint: string | null): void {
 /** The tint read when `png` was taken in; null when it has none or was not taken in this session. */
 export function pictureTintFor(png: string | null | undefined): string | null {
   return png ? (tints.get(png) ?? null) : null
+}
+
+/** New bot's top band: a mascot's tile color, or an uploaded picture's background read when it was taken in. */
+export function newBotBandColor(picture: {
+  shownUpload: Parameters<typeof pictureTintFor>[0] | null
+  color: string | null
+}): string | null {
+  return picture.shownUpload
+    ? pictureTintFor(picture.shownUpload)
+    : (picture.color ?? DEFAULT_BOT_AVATAR_COLOR)
 }

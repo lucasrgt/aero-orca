@@ -27,7 +27,8 @@ import {
 import { useBotChatPicker } from './use-bot-chat-picker'
 import { NativeChatVisualOwnerContext } from '../native-chat/media/visuals/native-chat-visual-owner'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { useBotForWorkspace, useEmbeddedBotForTab } from './bot-workspace'
+import { useBotForWorkspace } from './bot-workspace'
+import { useEmbeddedBotForTab } from './embedded-bot-tab'
 import { BotAvatar } from './BotAvatar'
 import { refreshBotPurposes, useKnownBotPurposes } from './use-bot-purposes'
 import { useBotMentionTargets } from './use-bot-mention-targets'
@@ -51,7 +52,7 @@ export function useBotChatComposerRoom(
   selfChats = false
 ): NativeChatBotChatRoom | undefined {
   const t = useTranslate()
-  const self = useBotForWorkspace(workspaceId ?? null)
+  const self = useBotForWorkspace(workspaceId ?? null, hostId ?? undefined)
   const bots = useBots(useBotsEnabled() && workspaceId !== undefined && hostId !== null)
   // On a paired server: the bots of every host here its agents can message list after its own.
   const clientHosts = usePairedServerClientHosts(hostId)
@@ -183,7 +184,7 @@ export function BotWorkspaceChatRoom({
   sessionId: string | null
   children: ReactNode
 }): React.JSX.Element {
-  const self = useBotForWorkspace(workspaceId ?? null)
+  const self = useBotForWorkspace(workspaceId ?? null, hostId ?? undefined)
   const bots = useBots(useBotsEnabled() && hostId !== null)
   const hostBots = useMemo(() => bots.filter((bot) => bot.hostId === hostId), [bots, hostId])
   const ownBot = (self && hostBots.find((bot) => isSameBot(bot, self))) || null

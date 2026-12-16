@@ -4,11 +4,13 @@ type Fact = 'supported' | 'unsupported' | 'unknown'
 const state = vi.hoisted(() => {
   const initial: {
     pluginDirs: Fact
+    sideloadRefused: boolean
     mcpConfigRefused: boolean
     ownNames: string[]
     resolved: string
   } = {
     pluginDirs: 'supported',
+    sideloadRefused: false,
     mcpConfigRefused: false,
     ownNames: [],
     resolved: '/bin/claude'
@@ -32,6 +34,9 @@ vi.mock('../claude/cli-capabilities/claude-cli-flag-support', () => ({
   CLAUDE_CLI_FLAG_PROBE_BUDGET_MS: 1_500,
   CLAUDE_PLUGIN_DIR_FLAG: { option: '--plugin-dir', firstVersion: '2.0.25' },
   claudeCliFlagSupport: { check: async () => state.pluginDirs }
+}))
+vi.mock('../claude/configuration/claude-sideload-policy', () => ({
+  isClaudeSideloadingRefused: async () => state.sideloadRefused
 }))
 vi.mock('../ipc/command-path/command-path-resolver', () => ({
   resolveCommandOnLocalPath: async () => state.resolved
@@ -65,6 +70,7 @@ function run(
 describe('withAeroTerminalInjection', () => {
   beforeEach(() => {
     state.pluginDirs = 'supported'
+    state.sideloadRefused = false
     state.mcpConfigRefused = false
     state.ownNames = []
     state.resolved = '/bin/claude'
@@ -109,6 +115,11 @@ describe('withAeroTerminalInjection', () => {
   it('leaves the command alone when neither flag is safe', async () => {
     state.pluginDirs = 'unsupported'
     state.mcpConfigRefused = true
+    expect(await run('claude', 'claude --model x')).toBe('claude --model x')
+  })
+
+  it('leaves the command alone when managed settings refuse sideloading', async () => {
+    state.sideloadRefused = true
     expect(await run('claude', 'claude --model x')).toBe('claude --model x')
   })
 

@@ -1,6 +1,8 @@
 import type { BrowserWindow } from 'electron'
 import type {
+  InstallReadiness,
   LinuxPackageInstallInstructions,
+  QuitAndInstallAdmission,
   UpdateCheckOptions,
   UpdateStatus
 } from '../../shared/updater/update-status-types'
@@ -88,8 +90,14 @@ export function downloadUpdate(): void {
   // Fork: updates are built locally, never downloaded.
 }
 
-export function quitAndInstall(): void {
+export function quitAndInstall(): QuitAndInstallAdmission {
   aeroApplyUpdate()
+  // Fork: the Aero updater swaps the install and restarts on its own, after this reply.
+  return { accepted: true, deferred: true }
+}
+
+export function getInstallReadiness(expectedVersion?: string): InstallReadiness {
+  return updater.getInstallReadiness(expectedVersion)
 }
 
 export function snoozeRequiredUpdate(): Promise<void> {

@@ -31,6 +31,7 @@ export function newBotRecord(
     ...(input.role ? { role: input.role } : {}),
     ...(input.territory?.trim() ? { territory: input.territory.trim() } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),
+    ...(input.projectId ? { projectId: input.projectId } : {}),
     paused: false,
     notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
     members: [],

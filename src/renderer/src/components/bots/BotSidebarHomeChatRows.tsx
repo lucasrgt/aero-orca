@@ -16,6 +16,20 @@ type BotSidebarLineCardsProps = {
   onOpen: () => void
 }
 
+export function soleHomeChat(
+  chats: readonly BotSidebarChatView<Worktree>[]
+): BotSidebarChatView<Worktree> | null {
+  return chats.length === 1 && chats[0]!.chat.origin === 'home' ? chats[0]! : null
+}
+
+/** A lone Home always draws its lines, so one also kept as stray for a folded Home would show twice. */
+export function strayBesideHome(
+  stray: readonly Worktree[],
+  home: BotSidebarChatView<Worktree> | null
+): readonly Worktree[] {
+  return home ? stray.filter((line) => !home.lines.includes(line)) : stray
+}
+
 /** Workspace lines no listed chat holds, shown right under the bot. */
 export function BotSidebarStrayLines({
   bot,

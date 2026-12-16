@@ -1,3 +1,4 @@
+import { recordAeroDeliveredActivity } from '../../../aero/autonomy/aero-owner-activity'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type {
@@ -43,8 +44,8 @@ export function createFreshInputAdmission(
   getBinding: () => StructuredAgentSessionProviderChild,
   validate: (signal?: AbortSignal) => Promise<void>,
   toolsRefresh: () => Promise<LaunchToolsRefresh>,
-  // Fork: the autonomy owner-activity hook, called without await once input is written.
-  onSent?: () => void
+  // Fork: whose journal tells the autonomy owner-activity record what was typed.
+  session?: Parameters<typeof recordAeroDeliveredActivity>[1]
 ): StructuredAgentSessionAdmitHostInput {
   return async (enqueue, signal, prepare, kind = 'fresh') => {
     let admission: StructuredAgentSessionInputAdmission | undefined
@@ -72,8 +73,8 @@ export function createFreshInputAdmission(
       }
       await validate(signal)
       admission = enqueue(mode ?? 'own', retained === true, body)
-      if (admission.kind === 'sent') {
-        onSent?.()
+      if (admission.kind === 'sent' && session) {
+        void recordAeroDeliveredActivity(deps, session, sessionId, next)
       }
       return admission
     })

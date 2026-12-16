@@ -7,6 +7,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { Button } from '../../ui/button'
 import { SearchableSetting } from '../../settings/section-layout/SearchableSetting'
+import { getAeroUpdateKeywords } from './aero-update-search'
 
 const POLL_MS = 3000
 const SHORT_COMMIT = 7
@@ -63,7 +64,7 @@ export function AeroUpdateSection(): React.JSX.Element {
         'aero.updates.description',
         'Builds the latest fork commit on this machine and swaps it in on restart.'
       )}
-      keywords={['aero', 'update', 'version', 'build', 'restart', 'commit']}
+      keywords={getAeroUpdateKeywords()}
       className="space-y-3 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

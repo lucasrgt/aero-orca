@@ -18,6 +18,7 @@ import {
   CLAUDE_PLUGIN_DIR_FLAG,
   claudeCliFlagSupport
 } from '../claude/cli-capabilities/claude-cli-flag-support'
+import { isClaudeSideloadingRefused } from '../claude/configuration/claude-sideload-policy'
 import {
   codexArgsHookKeys,
   codexArgsMcpServerNames
@@ -101,8 +102,7 @@ const slashed = (path: string): string => path.replaceAll('\\', '/')
 /**
  * The args Claude takes for one run. `--plugin-dir` only for a Claude proven new enough (an older one
  * exits on the unknown option), `--mcp-config` only when managed settings allow it and no server is
- * already named `knowledge`. A sideloading refusal by managed settings is learned only from native
- * chat exits, so a terminal can still meet it first (upstream's agent-view plugin has the same gap).
+ * already named `knowledge`. Neither when managed settings refuse sideloading, where Claude exits.
  */
 async function claudeInjectionArgs(
   input: AeroTerminalInjectionInput,
@@ -124,6 +124,9 @@ async function claudeInjectionArgs(
     return []
   }
   const env = spawnEnv(input)
+  if (await isClaudeSideloadingRefused({ env })) {
+    return []
+  }
   const resolved = await resolveCommandOnLocalPath(executable, { env, cwd }).catch(() => null)
   const takesPluginDirs =
     resolved !== null &&

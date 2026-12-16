@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { useEmbeddedBotForTab } from '../../../bots/bot-workspace'
+import { useEmbeddedBotForTab } from '../../../bots/embedded-bot-tab'
 import { useNativeChatTabOwnerWorktreeId } from '../../pane/ownership/use-native-chat-tab-owner'
 
 export type NativeChatVisualOwner = {

@@ -2,7 +2,10 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { createGatedCallCollector } from '../../process-boundaries/gated-call-use-collector.mjs'
 import { readTrackedSources, runCountRatchet } from '../../ratchet-baseline/ratchet-baseline.mjs'
-import { readEventLoopSources } from '../../process-boundaries/main-blocking-import-graph.mjs'
+import {
+  getParsedEventLoopSource,
+  readEventLoopSources
+} from '../../process-boundaries/main-blocking-import-graph.mjs'
 import { isMainBlockingSource } from '../../process-boundaries/main-blocking-source-paths.mjs'
 
 // Sync fs on Electron main stalls every window (and in the daemon/orcad, every terminal); per-spawn/RPC/focus stat and read sweeps were a recurring lag source (#39805, #35967, #38481).
@@ -72,13 +75,14 @@ const collector = createGatedCallCollector(
   'main sync-fs'
 )
 
-export function countSyncFsCalls(rel, source) {
-  return collector.collectUses(rel, source).count
+export function countSyncFsCalls(rel, source, parsedSource = undefined) {
+  return collector.collectUses(rel, source, parsedSource).count
 }
 
 export async function collectMainSyncFsCounts(root = process.cwd(), sources = undefined) {
+  const eventLoopSources = sources ?? (await readEventLoopSources(root))
   const counts = new Map()
-  const all = new Map(sources ?? (await readEventLoopSources(root)))
+  const all = new Map(eventLoopSources)
   // Also when the runner hands over its shared reading: it covers only the event-loop graph, so the
   // src/cli/aero modules would count 0 there and 1 standalone.
   for (const [rel, source] of readTrackedSources(
@@ -92,7 +96,11 @@ export async function collectMainSyncFsCounts(root = process.cwd(), sources = un
     if (![...SCAN_ROOTS, ...SHARED_WITH_MAIN_ROOTS].some((scope) => rel.startsWith(`${scope}/`))) {
       continue
     }
-    const count = countSyncFsCalls(rel, source)
+    const count = countSyncFsCalls(
+      rel,
+      source,
+      getParsedEventLoopSource(eventLoopSources, rel, source)
+    )
     if (count > 0) {
       counts.set(rel, count)
     }

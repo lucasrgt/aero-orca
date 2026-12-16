@@ -13,7 +13,7 @@ import {
   parseBotPermissionModeFlag,
   parseBotRoleFlag,
   readSoulFlags
-} from './bot-create'
+} from './bot-create-flags'
 import { botRoleDisplayLabel } from '../../shared/bots/bot-fleet-role'
 import { formatBotTools } from './bot-tools'
 

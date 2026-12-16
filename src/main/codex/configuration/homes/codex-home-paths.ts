@@ -1,8 +1,9 @@
-import { getPlatformProfileDirName } from '../../../../shared/aero/profile/aero-profile-dir-name'
+import { getPlatformProfileDirName as profileDir } from '../../../../shared/aero/profile/aero-profile-dir-name'
 import {
   cpSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmdirSync,
@@ -27,8 +28,11 @@ const CODEX_GLOBAL_INSTRUCTIONS_ENTRY = 'AGENTS.md'
 export const CODEX_BUNDLED_MARKETPLACES_ENTRY = join('.tmp', 'bundled-marketplaces')
 export const CODEX_BUNDLED_MARKETPLACE_NAMES = ['openai-bundled', 'openai-bundled-alpha'] as const
 
+const CODEX_SKILLS_ENTRY = 'skills'
+const CODEX_SYSTEM_SKILLS_DIR = '.system'
+
 const CODEX_SYSTEM_RESOURCE_ENTRIES = [
-  'skills',
+  CODEX_SKILLS_ENTRY,
   'hooks',
   'plugins',
   'plugin-state',
@@ -78,18 +82,13 @@ export function getOrcaUserDataPath(): string {
   }
   // Offline CLI hooks run outside Electron and must resolve the same userData path.
   if (process.platform === 'darwin') {
-    return join(homedir(), 'Library', 'Application Support', getPlatformProfileDirName())
+    return join(homedir(), 'Library', 'Application Support', profileDir())
   }
   if (process.platform === 'win32') {
-    return join(
-      process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'),
-      getPlatformProfileDirName()
-    )
+    return join(process.env.APPDATA?.trim() || join(homedir(), 'AppData', 'Roaming'), profileDir())
   }
-  return join(
-    process.env.XDG_CONFIG_HOME || join(homedir(), '.config'),
-    getPlatformProfileDirName()
-  )
+  const xdgConfigHome = process.env.XDG_CONFIG_HOME
+  return join(xdgConfigHome?.trim() ? xdgConfigHome : join(homedir(), '.config'), profileDir())
 }
 
 export function syncSystemCodexResourcesIntoManagedHome(managedHomePath?: string): void {
@@ -149,13 +148,21 @@ function linkSystemCodexResource(
   if (targetObservation.kind === 'indeterminate') {
     return
   }
-  const shouldRefreshFallbackCopy =
-    targetObservation.kind === 'present' &&
-    targetIsOwnedFallbackCopy(targetPath, managedHomePath, entryName, sourcePath)
-  if (targetObservation.kind === 'present' && !shouldRefreshFallbackCopy) {
-    return
-  }
-  if (shouldRefreshFallbackCopy) {
+  if (targetObservation.kind === 'present') {
+    const isOwnedFallbackCopy = targetIsOwnedFallbackCopy(
+      targetPath,
+      managedHomePath,
+      entryName,
+      sourcePath
+    )
+    const isReplaceable =
+      isOwnedFallbackCopy ||
+      (entryName === CODEX_SKILLS_ENTRY &&
+        targetObservation.value.isDirectory() &&
+        holdsOnlyCodexSystemSkills(targetPath))
+    if (!isReplaceable) {
+      return
+    }
     // Avoid rewriting unchanged instructions across UNC on every WSL launch.
     if (entryName === CODEX_GLOBAL_INSTRUCTIONS_ENTRY) {
       const contentsMatch = copiedFileContentsMatch(sourcePath, targetPath)
@@ -164,7 +171,16 @@ function linkSystemCodexResource(
         return
       }
     }
-    rmSync(targetPath, { recursive: true, force: true })
+    try {
+      rmSync(targetPath, { recursive: true, force: true })
+    } catch (error) {
+      if (isOwnedFallbackCopy) {
+        throw error
+      }
+      // Best-effort: a locked or concurrently rewritten .system must not block the Codex launch.
+      console.warn('[codex-home] Failed to replace Codex system skills folder:', targetPath, error)
+      return
+    }
   }
 
   mkdirSync(dirname(targetPath), { recursive: true })
@@ -191,6 +207,17 @@ function linkSystemCodexResource(
       error
     )
   }
+}
+
+// `codex login` installs its regenerable skills/.system into a new home before Orca links the user's skills.
+function holdsOnlyCodexSystemSkills(skillsPath: string): boolean {
+  const listing = observe(() => readdirSync(skillsPath, { withFileTypes: true }))
+  if (listing.kind !== 'present' || listing.value.length !== 1) {
+    return false
+  }
+  const [entry] = listing.value
+  // Dirents report symlinks and junctions as links, so a linked .system is never removed.
+  return entry.name === CODEX_SYSTEM_SKILLS_DIR && entry.isDirectory()
 }
 
 function copySystemCodexResourceAsOwnedFallback(

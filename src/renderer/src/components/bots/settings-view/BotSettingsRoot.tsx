@@ -20,13 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
-import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
-import {
-  agentChatPermissionModes,
-  chatAsksNoApprovals,
-  savedChatPermissionMode
-} from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useBotPermissionRowValue } from '../../settings/bots/BotGeneralSettings'
 import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import { botRoleDisplayLabel } from '../../../../../shared/bots/bot-fleet-role'
 import { formatBotLaunchSummary } from '../../../../../shared/bots/bot-launch'
@@ -53,26 +48,13 @@ import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { BotAccessSettingsGroup } from './BotAccessSettingsGroup'
 import { BotProjectBindingGroup } from './BotProjectBindingGroup'
+import { appStoreActions } from '@/store/actions'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
 function BotSettingsSwitch(props: React.ComponentProps<typeof Switch>): React.JSX.Element {
   // Extend the pointer target into the row padding around the compact track.
   return <Switch {...props} size="compact" className="after:absolute after:-inset-2" />
-}
-
-function permissionLine(bot: Bot, t: ReturnType<typeof useTranslate>): string {
-  if (chatAsksNoApprovals(bot.agent)) {
-    return nativeChatPermissionModeLabel('full-access', t)
-  }
-  const support = agentChatPermissionModes(bot.agent)
-  const mode =
-    support && bot.permissionMode
-      ? savedChatPermissionMode(support, bot.permissionMode)
-      : bot.permissionMode
-  return mode
-    ? nativeChatPermissionModeLabel(mode, t)
-    : t('settings.bots.permissionSameAsChats', 'Same as chats')
 }
 
 function ScheduleGroup({
@@ -156,10 +138,11 @@ function SoulAndMemoryGroup({
 function NotificationsGroup({ bot, update }: { bot: Bot; update: Update }): React.JSX.Element {
   const t = useTranslate()
   const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
-  const notificationsMuted = useAppStore(
-    (s) => s.notificationsMutedByWorktree?.[workspaceId] === true
+  const notificationsMuted = useAppStoreKey(
+    'notificationsMutedByWorktree',
+    (notificationsMutedByWorktree) => notificationsMutedByWorktree?.[workspaceId] === true
   )
-  const toggleWorktreeNotificationsMuted = useAppStore((s) => s.toggleWorktreeNotificationsMuted)
+  const toggleWorktreeNotificationsMuted = appStoreActions.toggleWorktreeNotificationsMuted
   const muteLabel = t('settings.bots.muteNotifications', 'Mute notifications')
   return (
     <SettingsInsetGroup title={t('settings.bots.notifications', 'Notifications')}>
@@ -217,6 +200,7 @@ export function BotSettingsRoot({
 }): React.JSX.Element {
   const t = useTranslate()
   const computer = useBotComputerName(bot)
+  const permissionValue = useBotPermissionRowValue(bot, computer)
   const deleteBot = useDeleteBot(bot)
   const controlsOff = useContext(SettingsControlsOffContext)
   const shareLabel = t('bots.settingsView.shareAction', 'Share')
@@ -296,7 +280,7 @@ export function BotSettingsRoot({
         <SettingsInsetRow
           icon={<Shield />}
           title={t('settings.bots.permissions', 'Permissions')}
-          value={permissionLine(bot, t)}
+          value={permissionValue}
           page="permissions"
           onOpen={() => open('permissions')}
         />

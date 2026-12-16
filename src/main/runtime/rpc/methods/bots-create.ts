@@ -49,6 +49,9 @@ export const BOT_CREATE_METHOD = defineMethod({
     } else {
       bot = await runtime.bots.create(params)
     }
+    if (bot.projectId) {
+      runtime.notifyMcpServersChanged?.()
+    }
     // Made in Hand to bot or created with skipKickoff: skip the default first-run greeting turn.
     if (takingOver || skipKickoff) {
       return { bot }

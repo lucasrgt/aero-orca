@@ -1,7 +1,10 @@
 import { readdir, stat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
-import { claudeManagedSettingsDirectory } from '../../claude/managed-runtime/claude-managed-runtime'
+import {
+  claudeManagedSettingsDir,
+  claudeManagedSettingsFile
+} from '../../claude/configuration/claude-managed-settings-file'
 import { loadWindowsNativeRegistry } from '../../windows/windows-native-registry'
 
 const MANAGED_REFUSAL =
@@ -19,19 +22,30 @@ export async function refuseManagedClaudeSettings(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): Promise<void> {
-  const directory = claudeManagedSettingsDirectory(env, platform)
-  const dropIns = await readdir(join(directory, 'managed-settings.d')).catch((error: unknown) => {
-    if (absent(error)) {
-      return []
-    }
-    throw error
-  })
-  const files = [
-    join(directory, 'managed-settings.json'),
-    ...dropIns
-      .filter((name) => name.endsWith('.json') && !name.startsWith('.'))
-      .map((name) => join(directory, 'managed-settings.d', name))
-  ]
+  // An override never excuses the machine default: refuse a policy at either location.
+  const withoutOverride = Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) => name.toUpperCase() !== 'CLAUDE_CODE_MANAGED_SETTINGS_PATH'
+    )
+  )
+  const files = [env, withoutOverride].map((source) => claudeManagedSettingsFile(source, platform))
+  const directories = new Set(
+    [env, withoutOverride].map((source) => claudeManagedSettingsDir(source, platform))
+  )
+  for (const directory of directories) {
+    const dropIns = await readdir(join(directory, 'managed-settings.d')).catch((error: unknown) => {
+      if (absent(error)) {
+        return []
+      }
+      throw error
+    })
+    files.push(
+      join(directory, 'managed-settings.json'),
+      ...dropIns
+        .filter((name) => name.endsWith('.json') && !name.startsWith('.'))
+        .map((name) => join(directory, 'managed-settings.d', name))
+    )
+  }
   if (platform === 'darwin') {
     const preferences = '/Library/Managed Preferences'
     files.push(
