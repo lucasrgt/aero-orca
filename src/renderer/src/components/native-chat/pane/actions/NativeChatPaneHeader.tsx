@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import { agentForksConversations } from '../../../../../../shared/agent-launch/startup/agent-resume-argv'
 import type { NativeChatTabSession } from '../../../tab-bar/session-actions/tab-session-history-switch'
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
 import { NativeChatResumeInCliButton } from './NativeChatResumeInCliButton'
-import { useBotById, useBotForChatTab } from '../../../bots/bot-workspace'
+import { useBotForChatTab } from '../../../bots/bot-workspace'
+import { useBotById } from '../../../bots/embedded-bot-tab'
 import { BotHomeBanner } from '../../../bots/home-chat/BotHomeBanner'
 import { botHomeOfSession, botSharePersonName } from '../../../../../../shared/bots/bot-home-of'
 import { useSharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
@@ -48,8 +50,8 @@ export function NativeChatPaneHeader({
 }): React.JSX.Element {
   const t = useTranslate()
   const actions = useStructuredChatPaneActions(tabId, worktreeId, groupId)
-  const tab = useAppStore((state) =>
-    state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)
+  const tab = useAppStoreEntry('unifiedTabsByWorktree', worktreeId, (value) =>
+    value?.find((entry) => entry.id === tabId)
   )
   const tabHostId = tab?.executionHostId
   const workspaceBot = useBotForChatTab(worktreeId, tabHostId)
@@ -68,6 +70,10 @@ export function NativeChatPaneHeader({
       isHostedBotChatTab(current, workspaceBot, hostlessChatsAreLocal(state, worktreeId))
     )
   })
+  const continueInTerminalShown = useAppStoreKey(
+    'settings',
+    (settings) => settings?.nativeChatContinueInTerminalButton !== false
+  )
   const documentDark = useDocumentDarkTheme()
   const light = colorScheme ? colorScheme === 'light' : !documentDark
   const split = t('components.native-chat.splitRight', 'Split Right')
@@ -133,7 +139,10 @@ export function NativeChatPaneHeader({
             </TooltipContent>
           </Tooltip>
         ) : null}
-        {!onBotPage && nativeChat.agent && agentForksConversations(nativeChat.agent) ? (
+        {continueInTerminalShown &&
+        !onBotPage &&
+        nativeChat.agent &&
+        agentForksConversations(nativeChat.agent) ? (
           <NativeChatResumeInCliButton
             tabId={tabId}
             worktreeId={worktreeId}

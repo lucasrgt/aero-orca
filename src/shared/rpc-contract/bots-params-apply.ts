@@ -11,6 +11,7 @@ import { botMembersFullError, planBotMemberAdds } from '../bots/bot-member-capac
 import { botLookAround, patchLookAround } from '../bots/bot-look-around'
 import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { withBotCancelledWait } from '../bots/bot-cancelled-waits'
+import { withUnrecordedBotHomeAgents } from '../bots/bot-home-of'
 import type { BotHostUpdates, BotUpdateParams } from './bots-params'
 
 /** Who can ask after the people an update takes off and adds, applied to the list the host has now.
@@ -124,6 +125,36 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   } else if (rest.linear !== undefined) {
     next.linearWorkspaces = rest.linear ? [rest.linear] : []
   }
+  if (rest.discordServers) {
+    // Drop Discord access entries for servers removed from this record.
+    const guilds = new Set(rest.discordServers.map((server) => server.guildId))
+    next.members = next.members.filter(
+      (member) =>
+        botMemberSource(member) !== 'discord' ||
+        member.workspaceId === undefined ||
+        guilds.has(member.workspaceId)
+    )
+  }
+  if (rest.telegramBots) {
+    // Drop Telegram access entries for bots removed from this record.
+    const telegramBotIds = new Set(rest.telegramBots.map((entry) => entry.telegramBotId))
+    next.members = next.members.filter(
+      (member) =>
+        botMemberSource(member) !== 'telegram' ||
+        member.workspaceId === undefined ||
+        telegramBotIds.has(member.workspaceId)
+    )
+  }
+  if (rest.larkApps) {
+    // Drop Lark access entries for apps removed from this record.
+    const appIds = new Set(rest.larkApps.map((app) => app.appId))
+    next.members = next.members.filter(
+      (member) =>
+        botMemberSource(member) !== 'lark' ||
+        member.workspaceId === undefined ||
+        appIds.has(member.workspaceId)
+    )
+  }
   if (permissionMode === null) {
     delete next.permissionMode
   } else if (permissionMode !== undefined) {
@@ -134,5 +165,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   } else if (launch === null || (rest.agent !== undefined && rest.agent !== bot.agent)) {
     delete next.launch
   }
-  return next
+  return rest.agent !== undefined && rest.agent !== bot.agent
+    ? withUnrecordedBotHomeAgents(next, bot.agent)
+    : next
 }

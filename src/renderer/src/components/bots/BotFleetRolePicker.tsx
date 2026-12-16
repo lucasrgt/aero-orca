@@ -7,7 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { BOT_TERRITORY_MAX_LENGTH, type BotRole } from '../../../../shared/bots/bot-fleet-role'
 import type { BotFleetChildPosition } from '../../../../shared/bots/bot-project-groups'
-import { BotProjectPicker } from './BotProjectPicker'
+import { BotFleetGroupPicker } from './BotFleetGroupPicker'
 
 /** Project + Fleet role/territory group rendered together in NewBotDialog. */
 export function NewBotPlacementFields({
@@ -27,7 +27,7 @@ export function NewBotPlacementFields({
 }): React.JSX.Element {
   return (
     <>
-      <BotProjectPicker value={project} onChange={onProjectChange} />
+      <BotFleetGroupPicker value={project} onChange={onProjectChange} />
       <BotFleetRolePicker
         role={role}
         territory={territory}

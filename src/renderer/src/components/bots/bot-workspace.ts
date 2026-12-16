@@ -1,7 +1,6 @@
 // An agent's page is its home folder workspace; these resolve the agent behind a workspace or tab.
 import { readBots, readBotsEnabled, useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
-import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import {
   hostlessChatsAreLocal,
   workspaceIsProvenLocal
@@ -16,7 +15,10 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { useBotById } from './embedded-bot-tab'
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import type { NativeChatVisualOwner } from '../native-chat/media/visuals/native-chat-visual-owner'
 import { isBotHomeTab, type HostlessChatsAreLocal } from '../../../../shared/bots/bot-home-tab'
 import {
   resolveWorkspaceAgent,
@@ -82,6 +84,28 @@ export function useBotForWorkspace(
   return useWorkspaceAgent(workspaceId, hostId)?.agent ?? null
 }
 
+/** A chat's home workspace and the host it runs on. */
+export type BotChatHome = Pick<NativeChatVisualOwner, 'worktreeId' | 'target'>
+
+/** The bot on the chat's own host, since another host's bot can share its home id; outside a chat,
+ *  `workspaceId`'s on any host. */
+export function findBotForChat(
+  bots: readonly Bot[],
+  owner: BotChatHome | null,
+  workspaceId: string | null = null
+): Bot | null {
+  return owner
+    ? findBotByWorkspace(bots, owner.worktreeId, getRuntimeTargetHostId(owner.target))
+    : findBotByWorkspace(bots, workspaceId)
+}
+
+export function useBotForChat(
+  owner: BotChatHome | null,
+  workspaceId: string | null = null
+): Bot | null {
+  return findBotForChat(useWorkspaceAgents(owner?.worktreeId ?? workspaceId), owner, workspaceId)
+}
+
 const NO_BOTS: readonly Bot[] = []
 
 /** Whether this app's records own `workspaceId`, asked only where a local bot could claim a hostless chat. */
@@ -117,33 +141,6 @@ export function useBotForChatTabOrEmbedded(
   const workspaceBot = useBotForChatTab(workspaceId, tab?.executionHostId)
   const embeddedBot = useBotById(tab?.embeddedBotId ?? null, tab?.executionHostId)
   return { workspaceBot, bot: workspaceBot ?? embeddedBot }
-}
-
-/** Finds a bot by id (and optional hostId), used for embedded/split bot tabs opened in another workspace. */
-export function useBotById(botId: string | null | undefined, hostId?: ExecutionHostId): Bot | null {
-  const botsEnabled = useBotsEnabled()
-  const bots = useBots(botsEnabled && Boolean(botId))
-  if (!botId) {
-    return null
-  }
-  return (
-    bots.find((bot) => bot.id === botId && (hostId === undefined || bot.hostId === hostId)) ?? null
-  )
-}
-
-/** If `tabId` is an embedded/split bot tab opened inside another workspace, returns that bot. */
-export function useEmbeddedBotForTab(tabId: string): Bot | null {
-  const ref = useAppStore((state) => {
-    for (const tabs of ownWorkspaceValues(state.unifiedTabsByWorktree)) {
-      const match = tabs.find((entry) => entry.id === tabId)
-      if (match?.embeddedBotId) {
-        return `${match.embeddedBotId}\0${match.executionHostId ?? ''}`
-      }
-    }
-    return null
-  })
-  const [botId, rawHostId] = ref ? ref.split('\0') : [null, '']
-  return useBotById(botId, (rawHostId || undefined) as ExecutionHostId | undefined)
 }
 
 /** The group whose room lives in this folder workspace; like a bot's home, only with bots on. */

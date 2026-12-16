@@ -50,6 +50,15 @@ export const BOT_MANAGE_COMMAND_SPECS: CommandSpec[] = [
       'tidy-up'
     ],
     repeatableFlags: ['skill-project'],
+    booleanFlags: [
+      'clear-skill-projects',
+      'clear-project',
+      'clear-role',
+      'clear-territory',
+      'clear-model',
+      'pause',
+      'resume'
+    ],
     positionalArgs: ['bot'],
     notes: BOT_NOTES
   },
@@ -59,6 +68,7 @@ export const BOT_MANAGE_COMMAND_SPECS: CommandSpec[] = [
     summary: 'Delete a bot (pass --yes; add --delete-folder to also remove its home folder)',
     usage: 'orca bot delete <bot> --yes [--delete-folder] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'yes', 'delete-folder'],
+    booleanFlags: ['delete-folder'],
     positionalArgs: ['bot'],
     notes: BOT_NOTES
   },

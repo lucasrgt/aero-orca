@@ -1,5 +1,5 @@
 import type { UpdaterSetupOptions } from '../../updater/lifecycle/updater-setup'
-import { getTrustedUIRendererWindow } from '../../ipc/ui'
+import { sendToMainWindow } from '../../window/app-window-routing'
 import { ensureAeroStartMenuShortcut } from './aero-start-menu-shortcut'
 import { aeroUpdater } from './aero-updater'
 
@@ -19,7 +19,7 @@ export function aeroCheckForUpdates(): void {
 /** The menu has no result surface of its own, so the check ends by opening Settings, where the Aero section reports it. */
 export function aeroCheckFromMenu(): void {
   void aeroUpdater.check().finally(() => {
-    getTrustedUIRendererWindow()?.webContents.send('ui:openSettings')
+    sendToMainWindow('ui:openSettings')
   })
 }
 

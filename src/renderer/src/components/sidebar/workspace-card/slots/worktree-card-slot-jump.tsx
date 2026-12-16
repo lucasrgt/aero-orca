@@ -26,12 +26,13 @@ import { openSlotTarget, type SlotTarget } from './worktree-card-slot-targets'
 export function SlotKindGlyph({
   kind,
   monitoring = false,
-  spinnerClassName = 'size-2.5'
+  spinnerSize = 10
 }: {
   kind: SlotLineKind
   /** Working, but watching rather than taking turns. */
   monitoring?: boolean
-  spinnerClassName?: string
+  /** Working ring diameter in px. */
+  spinnerSize?: number
 }): React.JSX.Element | null {
   switch (kind) {
     case 'needs':
@@ -46,7 +47,7 @@ export function SlotKindGlyph({
           aria-hidden
         />
       ) : (
-        <AgentWorkingSpinner className={cn(spinnerClassName, 'shrink-0')} />
+        <AgentWorkingSpinner size={spinnerSize} />
       )
     case 'unread':
       return <span className="size-1.5 shrink-0 rounded-full bg-unread" />

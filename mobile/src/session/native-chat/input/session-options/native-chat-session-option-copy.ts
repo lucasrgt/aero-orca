@@ -40,6 +40,8 @@ export function mobileNativeChatSessionOptionSay(t: Translate): NativeChatSessio
         return t('chat.sessionOptionCopy.auto', 'Auto')
       case 'autoPicked':
         return t('chat.sessionOptionCopy.autoPicked', 'Auto ({{value0}})', values)
+      case 'persistent':
+        return t('chat.sessionOptionCopy.persistent', 'Persistent')
       case 'minimalShort':
         return t('chat.sessionOptionCopy.minimalShort', 'Min')
       case 'mediumShort':

@@ -1,5 +1,4 @@
 import {
-  cp,
   mkdir,
   mkdtemp,
   readdir,
@@ -12,6 +11,7 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { copyPath } from '../../../shared/copy-path'
 import { getRuntimeMetadataPath } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { z } from 'zod'
 import { aeroImportPathsOverlap } from '../aero-import-snapshot'
@@ -229,7 +229,7 @@ export async function applyAeroImport(given: AeroImportApplyOptions) {
   await mkdir(dirname(profile), { recursive: true })
   const temporary = await mkdtemp(join(dirname(profile), `${basename(profile)}.apply-`))
   try {
-    await cp(stage, temporary, { recursive: true })
+    await copyPath(stage, temporary, { recursive: true })
     // The staged copy of the servers file holds environment values; the profile keeps the names only.
     const stagedServers = join(temporary, 'source-profile', 'mcp-servers.json')
     const masked = maskAeroMcpEnv(await readText(stagedServers))

@@ -1,13 +1,18 @@
-import type { StructuredAgentSessionAdmitFreshInput } from '../delivery/structured-agent-session-input-admission'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
+import type { StructuredAgentSessionAdmitFreshInput } from '../delivery/structured-agent-session-input-admission'
 
-/** What the host hands an adapter to dispatch one message (split out of the adapter contract to keep that file small). */
+/** What Orca put ahead of the person's own message: whole leading blocks, or the leading
+ *  characters of the one text block their words were merged into. */
+export type AgentSessionPrependedContext = { blocks: number } | { textChars: number }
+
 export type StructuredAgentSessionDispatchInput = {
   sessionId: string
   clientMessageId: string
   body: AgentJournalMessageItem
-  /** What the person typed, before stopped history and ride-along context join `body`. */
+  /** Orca's context at the head of `body`, so the adapter can tell it from the person's words. */
+  prependedContext?: AgentSessionPrependedContext
+  /** Fork: what the person typed, before stopped history and ride-along context join `body`. */
   typedBody?: AgentJournalMessageItem
   /** Apply immutable submission choices only to this dispatch. */
   executionOptions?: AgentSessionExecutionOptions

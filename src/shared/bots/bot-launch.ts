@@ -10,6 +10,9 @@ import {
   getAgentSessionOptionLaunchCatalog
 } from '../agent-session/options/agent-session-option-catalog'
 import { claudeListedModelLabel } from '../agent-session/options/model-catalog/claude-model-list-probe'
+import { isAntigravityLeveledModel } from '../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+import type { AgentType } from '../agent-status/contracts/agent-status-types'
+import { confirmsListedEffortAtSend } from '../agent-session/options/model-catalog/agent-model-catalog-ownership'
 
 const ChoiceValue = lazyZodSchema(() =>
   z
@@ -78,10 +81,41 @@ type BotLaunchPick = {
   adoptModelAsLaunchDefault?: boolean
 }
 
+/** The `options` the static launch catalog offers `modelId`, by its row or `unknownModelOptions`. */
+function optionsModelOffers(
+  agent: AgentType,
+  modelId: string,
+  options: Readonly<Record<string, string>>
+): Record<string, string> {
+  // A leveled Antigravity id carries its effort, so it keeps no option.
+  if (isAntigravityLeveledModel(agent, modelId)) {
+    return {}
+  }
+  const catalog = getAgentSessionOptionLaunchCatalog(agent)
+  const offered = catalog
+    ? (findCatalogModel(catalog, modelId)?.options ?? catalog.unknownModelOptions ?? [])
+    : []
+  // A send may refuse an effort the new model lacks, and a bot's chats run unattended.
+  const dropsEffort = confirmsListedEffortAtSend(agent)
+  return Object.fromEntries(
+    Object.entries(options).filter(([id, value]) => {
+      const kind = offered.find((option) => option.id === id)?.kind
+      return (
+        kind !== undefined &&
+        !(id === 'effort' && dropsEffort) &&
+        (kind.type === 'boolean' ||
+          kind.choices.length === 0 ||
+          kind.choices.some((choice) => choice.value === value))
+      )
+    })
+  )
+}
+
 /** A model or option picked in one of the bot's own conversations, kept on the bot as the owner's
- *  chat picks are kept for chats: a pick for another model starts that model's options afresh, and
- *  a guessed CLI default (`adoptModelAsLaunchDefault: false`) never becomes the bot's model. */
+ *  chat picks are kept for chats: a pick for another model keeps only the options that model offers,
+ *  and a guessed CLI default (`adoptModelAsLaunchDefault: false`) never becomes the bot's model. */
 export function botLaunchWithPicks(
+  agent: AgentType,
   launch: BotLaunch | undefined,
   picks: readonly BotLaunchPick[]
 ): BotLaunch | undefined {
@@ -89,7 +123,7 @@ export function botLaunchWithPicks(
   let options: Record<string, string> = { ...launch?.options }
   const adopt = (modelId: string): void => {
     if (model !== undefined && model !== modelId) {
-      options = {}
+      options = optionsModelOffers(agent, modelId, options)
     }
     model = modelId
   }

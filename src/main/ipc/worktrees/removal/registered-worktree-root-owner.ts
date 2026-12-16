@@ -81,39 +81,6 @@ export function resolveWorktreeRootOwner(
   return !repo.connectionId && owners.has(key) ? key : undefined
 }
 
-export function collectRegisteredOwnerRoots(owners: Iterable<RegisteredOwner>): Set<string> {
-  const roots = new Set<string>()
-  for (const owner of owners) {
-    for (const layer of [owner.listed, owner.recovered, owner.aliases]) {
-      for (const root of layer ?? []) {
-        roots.add(root)
-      }
-    }
-  }
-  return roots
-}
-
-/** Teach every owner that listed `textualRoot` (unchanged since its revision was read) its canonical alias. */
-export function addCanonicalRootAlias(
-  owners: readonly { owner: RegisteredOwner; revision: number }[],
-  textualRoot: string,
-  canonicalRoot: string
-): boolean {
-  let added = false
-  for (const { owner, revision } of owners) {
-    if (
-      owner.revision === revision &&
-      (owner.listed?.has(textualRoot) ||
-        owner.recovered.has(textualRoot) ||
-        owner.aliases.has(textualRoot))
-    ) {
-      owner.aliases.add(canonicalRoot)
-      added = true
-    }
-  }
-  return added
-}
-
 export function pruneCoveredRecoveredRoots(
   recovered: Set<string>,
   listed: ReadonlySet<string> | null

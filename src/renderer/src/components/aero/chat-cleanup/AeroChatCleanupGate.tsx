@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
   AERO_CHAT_CLEANUP_FIRST_DELAY_MS,
@@ -11,7 +11,7 @@ import { runAeroChatCleanup } from './aero-chat-cleanup-sweep'
 /** Runs the automatic chat cleanup while it is on: shortly after start, then every few hours. */
 export function AeroChatCleanupGate(): null {
   const settings = useAeroChatCleanupSettings()
-  const ready = useAppStore((s) => s.persistedUIReady)
+  const ready = useAppStoreKey('persistedUIReady')
   const { enabled, idleDays } = settings
 
   useEffect(() => {

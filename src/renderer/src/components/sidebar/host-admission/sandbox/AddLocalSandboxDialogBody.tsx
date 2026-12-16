@@ -14,7 +14,8 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   LOCAL_SANDBOX_GEOMETRIES,
   type LocalSandboxDockerCheck,
@@ -50,9 +51,9 @@ export function AddLocalSandboxDialogBody({
   const nameId = useId()
   const geometryId = useId()
   const shareAgentsId = useId()
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
-  const setRuntimeEnvironments = useAppStore((s) => s.setRuntimeEnvironments)
-  const readRuntimeHostStatusSnapshots = useAppStore((s) => s.readRuntimeHostStatusSnapshots)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const setRuntimeEnvironments = appStoreActions.setRuntimeEnvironments
+  const readRuntimeHostStatusSnapshots = appStoreActions.readRuntimeHostStatusSnapshots
 
   const [name, setName] = useState(() =>
     suggestSandboxName(runtimeEnvironments.map((environment) => environment.name))

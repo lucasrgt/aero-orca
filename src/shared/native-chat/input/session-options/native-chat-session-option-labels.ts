@@ -25,6 +25,7 @@ export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   ultracode: 'Ultracode',
   auto: 'Auto',
   autoPicked: 'Auto ({{value0}})',
+  persistent: 'Persistent',
   minimalShort: 'Min',
   mediumShort: 'Med',
   xhighShort: 'XHigh',
@@ -127,6 +128,10 @@ export function nativeChatSessionChoiceLabel(
   if (optionId === 'effort' && choice.value === 'auto') {
     const picked = choice.picked === undefined ? undefined : levelId(LEVEL_IDS, choice.picked)
     return picked ? say('autoPicked', { value0: say(picked) }) : say('auto')
+  }
+  // Only an effort level is Persistent; a model may use the same value with its own name.
+  if (optionId === 'effort' && choice.value === 'persistent') {
+    return say('persistent')
   }
   const id = levelId(LEVEL_IDS, choice.value)
   return id ? say(id) : choice.label

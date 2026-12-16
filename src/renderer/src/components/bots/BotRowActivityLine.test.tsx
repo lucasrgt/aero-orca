@@ -94,9 +94,9 @@ it('the hover card age follows a language switch without remounting', async () =
       />
     </p>
   )
-  expect(screen.getByTestId('hover').textContent).toBe('5 minutes agoShipped it')
+  expect(screen.getByTestId('hover').textContent).toBe('5 minutes ago · Shipped it')
 
   await switchToZh()
 
-  expect(screen.getByTestId('hover').textContent).toBe('5分钟前Shipped it')
+  expect(screen.getByTestId('hover').textContent).toBe('5分钟前 · Shipped it')
 })

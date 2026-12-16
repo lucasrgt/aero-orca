@@ -1,10 +1,10 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { aeroUpdater } from '../aero/updates/aero-updater'
-import { isTrustedUIRenderer } from './ui'
+import { isFullTrustUIRenderer } from './ui'
 
-/** Building and restarting change the machine, so only the main UI window may ask. */
+/** Building and restarting change the machine, so only a full-trust app window may ask. */
 function trusted(event: IpcMainInvokeEvent): void {
-  if (!isTrustedUIRenderer(event.sender)) {
+  if (!isFullTrustUIRenderer(event.sender)) {
     throw new Error('Unauthorized Aero update sender')
   }
 }

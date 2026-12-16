@@ -1,9 +1,8 @@
 import { resolve } from 'node:path'
 import {
-  findCanonicalRegisteredWorktreeRoot,
-  findRegisteredWorktreeRootAsync,
+  findRegisteredWorktreeRoot,
   hasDirtyRegisteredOwner,
-  hasRegisteredWorktreeRoot,
+  isRecordedLocalRoot,
   resolveRegisteredRootPath
 } from './registered-worktree-root-match'
 import type { Repo } from '../../../../shared/repository/repo-types'
@@ -12,16 +11,18 @@ import {
   listWorktreeRootsWithConcurrency,
   pruneCreatedWorktreeRoots
 } from './registered-worktree-root-probes'
-import { normalizeExistingPath } from '../../../filesystem/local-file-io/filesystem-path-containment'
+import {
+  isDescendantOrEqualAsync,
+  isDescendantOrEqualToAnyAsync,
+  normalizeExistingPath
+} from '../../../filesystem/local-file-io/filesystem-path-containment'
 import {
   findOwnersListedThroughAnotherGit,
   shouldRelistOwner
 } from './registered-worktree-root-relist-policy'
 import {
-  addCanonicalRootAlias,
   applyOwnerListing,
   createRegisteredOwner,
-  collectRegisteredOwnerRoots,
   getLocalWorktreeRootOwners,
   pruneCoveredRecoveredRoots,
   recordRecoveredWorktreeRoot,
@@ -240,7 +241,7 @@ export async function resolveRegisteredWorktreePath(
   const resolvedTarget = resolve(worktreePath)
   if (
     registeredWorktreeRoots.has(resolvedTarget) ||
-    [...currentOwners.values()].some((repo) => resolve(repo.path) === resolvedTarget)
+    isRecordedLocalRoot(resolvedTarget, currentOwners.values(), store)
   ) {
     return resolvedTarget
   }
@@ -258,31 +259,24 @@ export async function resolveRegisteredWorktreePath(
 
 function refreshRegisteredWorktreeRoots(): void {
   registeredWorktreeRoots.clear()
-  for (const root of collectRegisteredOwnerRoots(registeredOwners.values())) {
-    registeredWorktreeRoots.add(root)
+  for (const owner of registeredOwners.values()) {
+    if (owner.listed) {
+      for (const root of owner.listed) {
+        registeredWorktreeRoots.add(root)
+      }
+    }
+    for (const root of owner.recovered) {
+      registeredWorktreeRoots.add(root)
+    }
+    for (const root of owner.aliases) {
+      registeredWorktreeRoots.add(root)
+    }
   }
 }
 
-export function isRegisteredWorktreePath(targetPath: string, store: Store): boolean {
+export function isRegisteredWorktreePath(targetPath: string, store: Store): Promise<boolean> {
   synchronizeOwners(store)
-  return hasRegisteredWorktreeRoot(targetPath, registeredWorktreeRoots)
-}
-
-export async function isRegisteredWorktreePathAsync(
-  targetPath: string,
-  store: Store
-): Promise<boolean> {
-  synchronizeOwners(store)
-  const generation = invalidationGeneration
-  const revision = revisionSequence
-  const root = await findRegisteredWorktreeRootAsync(targetPath, [...registeredWorktreeRoots])
-  synchronizeOwners(store)
-  return (
-    root !== null &&
-    generation === invalidationGeneration &&
-    revision === revisionSequence &&
-    registeredWorktreeRoots.has(root)
-  )
+  return isDescendantOrEqualToAnyAsync(targetPath, registeredWorktreeRoots)
 }
 
 export async function isPathAllowedByCanonicalRegisteredRoot(
@@ -294,25 +288,37 @@ export async function isPathAllowedByCanonicalRegisteredRoot(
     return false
   }
   synchronizeOwners(store)
-  const generation = invalidationGeneration
-  const owners = [...registeredOwners.values()].map((owner) => ({
-    owner,
-    revision: owner.revision
-  }))
-  const match = await findCanonicalRegisteredWorktreeRoot(targetPath, sourcePath, [
-    ...registeredWorktreeRoots
-  ])
-  synchronizeOwners(store)
-  if (
-    !match ||
-    generation !== invalidationGeneration ||
-    !registeredWorktreeRoots.has(match.textualRoot)
-  ) {
+  const textualRoot = await findRegisteredWorktreeRoot(sourcePath, registeredWorktreeRoots)
+  if (!textualRoot) {
     return false
   }
-  const allowed = addCanonicalRootAlias(owners, match.textualRoot, match.canonicalRoot)
+  // The root match can await a stat; take the owners and generation from the registry as it is now.
+  synchronizeOwners(store)
+  const generation = invalidationGeneration
+  const owners = [...registeredOwners.values()]
+    .filter(
+      (owner) =>
+        owner.listed?.has(textualRoot) ||
+        owner.recovered.has(textualRoot) ||
+        owner.aliases.has(textualRoot)
+    )
+    .map((owner) => ({ owner, revision: owner.revision }))
+  const canonicalRoot = await normalizeExistingPath(textualRoot)
+  const contained = await isDescendantOrEqualAsync(targetPath, canonicalRoot)
+  synchronizeOwners(store)
+  if (generation !== invalidationGeneration || !contained) {
+    return false
+  }
+  let allowed = false
+  for (const { owner, revision } of owners) {
+    if (owner.revision !== revision) {
+      continue
+    }
+    owner.aliases.add(canonicalRoot)
+    allowed = true
+  }
   if (allowed) {
-    registeredWorktreeRoots.add(match.canonicalRoot)
+    registeredWorktreeRoots.add(canonicalRoot)
   }
   return allowed
 }

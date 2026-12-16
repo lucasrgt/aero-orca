@@ -96,7 +96,7 @@ export function ChecksList(
           )}
           {pendingCount > 0 && (
             <span className="flex items-center gap-1">
-              <LoaderCircle className="size-3 text-amber-500" />
+              <LoaderCircle className={cn('size-3', CHECK_COLOR.pending)} />
               {t(
                 'auto.components.right.sidebar.checks.panel.content.pendingCount',
                 '{{count}} pending',

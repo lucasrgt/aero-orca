@@ -1,7 +1,30 @@
 import React from 'react'
 import { PixelSpinner } from '@/components/ui/PixelSpinner'
+import { cn } from '@/lib/class-names'
 
-// Stepped 3x3 pixel-ring spinner in the agent working hue; callers provide size.
-export function AgentWorkingSpinner({ className }: { className?: string }): React.JSX.Element {
-  return <PixelSpinner tone="working" data-agent-spinner="" className={className} />
+const PRESET_CLASS: Record<number, string> = {
+  7: 'size-[7px]',
+  8: 'size-2',
+  10: 'size-2.5',
+  12: 'size-3'
 }
+
+/** Fork: the agent "working" mark is the stepped 3x3 pixel ring; callers pick only the diameter. */
+export const AgentWorkingSpinner = React.memo(function AgentWorkingSpinner({
+  size,
+  className
+}: {
+  /** Outer diameter in px at the default UI size. */
+  size: number
+  className?: string
+}): React.JSX.Element {
+  const preset = PRESET_CLASS[size]
+  return (
+    <PixelSpinner
+      tone="working"
+      data-agent-spinner=""
+      style={preset === undefined ? { width: size, height: size } : undefined}
+      className={cn(preset, className)}
+    />
+  )
+})

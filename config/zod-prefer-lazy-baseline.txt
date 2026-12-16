@@ -30,10 +30,8 @@
 1 src/main/ipc/aero-autonomy.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/ipc/aero-decisions.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/local-sandbox/local-sandbox-store.ts # fork: Local Sandbox host store schema
-1 src/main/managed-data-accounts/service.ts
 23 src/main/native-chat/agent-session-journal/outcomes/journal-outcome-format-1.ts
 2 src/main/native-chat/agent-session-journal/outcomes/journal-state-schema.ts
-4 src/main/orcad/browser-providers/electron/electron-serve-browser-process.ts
 2 src/main/plugins/catalog/plugin-marketplace-store.ts
 1 src/main/plugins/workers/host-api/plugin-host-method-bindings.ts
 1 src/main/runtime/rpc/methods/orchestration/worker/stop/worker-stop-remote-receipt.ts
@@ -50,7 +48,7 @@
 5 src/shared/aero/aero-pipeline.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/shared/aero/aero-session-continuity.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/shared/aero/aero-toml-integers.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
-28 src/shared/agent-session/journal/agent-session-journal-schemas.ts
+23 src/shared/agent-session/journal/agent-session-journal-schemas.ts
 1 src/shared/attachment-text/attachment-text-source.ts
 2 src/shared/bots/bot-chat-tree-schema.ts
 2 src/shared/bots/bot-fleet-role.ts # fork: fleet role / project grouping schemas of the bots work

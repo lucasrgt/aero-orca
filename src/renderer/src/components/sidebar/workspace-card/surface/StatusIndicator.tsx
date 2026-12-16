@@ -63,7 +63,7 @@ const StatusIndicator = React.memo(function StatusIndicator({
         data-status-glyph-ink={glyphInk}
         {...rest}
       >
-        <AgentWorkingSpinner className="size-2.5" />
+        <AgentWorkingSpinner size={10} />
       </span>
     )
   } else if (status === 'monitoring') {

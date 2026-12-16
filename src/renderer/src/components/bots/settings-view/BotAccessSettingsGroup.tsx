@@ -1,7 +1,7 @@
 import { BookOpen, Plug, Users, Wrench } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAccessRequests } from '@/lib/bot-access-requests'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { botMembersFrom, type Bot } from '../../../../../shared/bot-types'
 import { botSkillSourceNames, useBotOwnSkills } from '../../settings/bots/use-bot-skill-projects'
 import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
@@ -35,7 +35,7 @@ export function BotAccessSettingsGroup({
   const t = useTranslate()
   const values = useAccessValues(bot)
   const { view } = useBotTools(bot, 'finished')
-  const repos = useAppStore((state) => state.repos)
+  const repos = useAppStoreKey('repos')
   const own = useBotOwnSkills(bot)
   const skills = countValue(
     botSkillSourceNames(

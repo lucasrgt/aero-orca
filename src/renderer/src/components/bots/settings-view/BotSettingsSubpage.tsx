@@ -12,7 +12,7 @@ import { BotMemoryBody, BotSoulBody } from '../../settings/bots/BotSoulAndMemory
 import { BotTidyUpSection } from '../../settings/bots/BotTidyUpSection'
 import { BotToolsSection } from '../../settings/bots/BotToolsSection'
 import { botFolderDisplay } from '../bot-presentation'
-import { BotProjectPicker } from '../BotProjectPicker'
+import { BotFleetGroupPicker } from '../BotFleetGroupPicker'
 import { BotFleetRolePicker } from '../BotFleetRolePicker'
 import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
@@ -64,7 +64,7 @@ export function BotSettingsSubpage({
               'Group this bot under a fleet group in the sidebar. Pick a group or type any name.'
             )}
           </p>
-          <BotProjectPicker
+          <BotFleetGroupPicker
             value={bot.project ?? ''}
             mode="page"
             onChange={(next) => void update({ project: next || null })}

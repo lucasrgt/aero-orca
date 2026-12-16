@@ -16,7 +16,7 @@ import {
 } from '../../../../shared/workspace/identity/workspace-scope'
 import { botOwnsChatSession } from '../../../../shared/bots/bot-chat-identity'
 import { selectFolderWorkspaceOnHost } from '../../store/folder-workspaces/folder-workspace-record-index'
-import { useEmbeddedBotForTab } from './bot-workspace'
+import { useEmbeddedBotForTab } from './embedded-bot-tab'
 
 export type BotChatIdentity = {
   showName?: boolean

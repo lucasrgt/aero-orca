@@ -1,20 +1,15 @@
 // `orca bot create`: create a bot directly on this host (or `--environment`), or with `--offer` propose one
 // as a card, which creates nothing until the owner presses Create bot (upstream's flow).
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 import * as z from 'zod'
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import {
-  AGENT_CHAT_PERMISSION_MODES,
-  type AgentChatPermissionMode
-} from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS, isBotAgent, type Bot, type BotAgent } from '../../shared/bot-types'
-import { BOT_ROLES, isBotRole, type BotRole } from '../../shared/bots/bot-fleet-role'
 import {
   BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY,
-  BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY
+  BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY,
+  BOTS_CREATE_OFFER_LAUNCH_RUNTIME_CAPABILITY
 } from '../../shared/bot-runtime-capabilities'
-import { BOT_TEMPLATES, botTemplate } from '../../shared/bots/bot-templates'
+import type { BotLaunch } from '../../shared/bots/bot-launch'
+import { applyBotAgentSetupEdit } from './bot-agent-setup-edit'
 import type { HandedWorkspace } from '../../shared/bots/bot-made-for-workspaces'
 import type {
   RuntimeWorktreePsSummary,
@@ -23,6 +18,7 @@ import type {
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   getOptionalStringFlag,
+  getPresentStringFlag,
   getRepeatedStringFlag,
   getRequiredStringFlag
 } from '../arguments/flags'
@@ -30,6 +26,13 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import { callBots, formatBot } from './bot'
+import {
+  parseBotAgentFlag,
+  parseBotPermissionModeFlag,
+  parseBotRoleFlag,
+  readSoulFlags,
+  resolveTemplate
+} from './bot-create-flags'
 import { WORKTREE_PS_SINCE_READ_LIMIT } from '../workspaces/worktree-ps-recent'
 import { readWorktreePsAcrossServers } from '../workspaces/worktree-ps-fleet'
 
@@ -79,76 +82,6 @@ async function worktreesOf(client: RuntimeClient, selectors: string[]): Promise<
   return found
 }
 
-export function parseBotAgentFlag(value: string | undefined): BotAgent | undefined {
-  if (value === undefined) {
-    return undefined
-  }
-  if (!isBotAgent(value)) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `--agent must be one of: ${BOT_AGENTS.join(', ')}`
-    )
-  }
-  return value
-}
-
-export function parseBotRoleFlag(value: string | undefined): BotRole | undefined {
-  if (value === undefined) {
-    return undefined
-  }
-  const normalized = value.trim().toLowerCase()
-  if (!isBotRole(normalized)) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `--role must be one of: ${BOT_ROLES.join(', ')}`
-    )
-  }
-  return normalized
-}
-
-export function parseBotPermissionModeFlag(
-  value: string | undefined
-): AgentChatPermissionMode | undefined {
-  if (value === undefined) {
-    return undefined
-  }
-  const match = AGENT_CHAT_PERMISSION_MODES.find((mode) => mode === value)
-  if (!match) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `--permission-mode must be one of: ${AGENT_CHAT_PERMISSION_MODES.join(', ')}`
-    )
-  }
-  return match
-}
-
-export async function readSoulFlags(
-  flags: Map<string, string | boolean>,
-  cwd: string
-): Promise<string | undefined> {
-  const inline = getOptionalStringFlag(flags, 'soul')
-  const filePath = getOptionalStringFlag(flags, 'soul-file')
-  if (inline !== undefined && filePath !== undefined) {
-    throw new RuntimeClientError('invalid_argument', 'Pass either --soul or --soul-file, not both.')
-  }
-  if (filePath !== undefined) {
-    return await readFile(resolve(cwd, filePath), 'utf8')
-  }
-  return inline
-}
-
-function resolveTemplate(flags: Map<string, string | boolean>) {
-  const templateId = getOptionalStringFlag(flags, 'template')
-  const template = templateId === undefined ? null : botTemplate(templateId)
-  if (templateId !== undefined && !template) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `--template is one of: ${BOT_TEMPLATES.map((entry) => entry.id).join(', ')}`
-    )
-  }
-  return template
-}
-
 const OfferHostStatus = z.object({ capabilities: z.array(z.string()).optional() })
 
 function agentFlag(value: string | undefined): BotAgent | undefined {
@@ -160,9 +93,9 @@ function agentFlag(value: string | undefined): BotAgent | undefined {
 
 function createOffer(
   client: RuntimeClient,
-  params: Record<string, unknown> & { agent?: BotAgent; on?: string }
+  params: Record<string, unknown> & { agent?: BotAgent; launch?: BotLaunch; on?: string }
 ) {
-  if (params.agent === undefined && params.on === undefined) {
+  if (params.agent === undefined && params.launch === undefined && params.on === undefined) {
     return callBots<{ offered: boolean; message: string }>(client, 'bots.createOffer', params)
   }
   return client.call<{ offered: boolean; message: string }>('bots.createOffer', params, {
@@ -182,6 +115,15 @@ function createOffer(
           throw new RuntimeClientError(
             'incompatible_runtime',
             'The Orca running this chat can’t put a server on a bot offer yet. Update Orca there before using --on.'
+          )
+        }
+        if (
+          params.launch !== undefined &&
+          !status.data.capabilities?.includes(BOTS_CREATE_OFFER_LAUNCH_RUNTIME_CAPABILITY)
+        ) {
+          throw new RuntimeClientError(
+            'incompatible_runtime',
+            'This Orca can’t put a model or effort on a card yet. Update Orca, or leave out --model and --effort.'
           )
         }
         if (
@@ -205,6 +147,15 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     throw new RuntimeClientError('invalid_argument', "Run this from a bot's chat.")
   }
   const agent = agentFlag(getOptionalStringFlag(flags, 'agent'))
+  const model = getPresentStringFlag(flags, 'model')
+  const effort = getPresentStringFlag(flags, 'effort')
+  if (model?.trim() === '' || effort?.trim() === '') {
+    throw new RuntimeClientError('invalid_argument', 'Invalid launch choice')
+  }
+  const launch =
+    model !== undefined || effort !== undefined
+      ? applyBotAgentSetupEdit({ agent }, { kind: 'set', model, effort })?.launch
+      : undefined
   const on = flags.has('on') ? getRequiredStringFlag(flags, 'on') : undefined
   const template = resolveTemplate(flags)
   const purpose = getOptionalStringFlag(flags, 'purpose') ?? template?.line
@@ -237,6 +188,7 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     ...(template ? { templateId: template.id } : {}),
     ...(worktrees.length ? { worktrees } : {}),
     ...(agent ? { agent } : {}),
+    ...(launch ? { launch } : {}),
     ...(on !== undefined ? { on } : {})
   })
   printResult(result, json, (value) => value.message)

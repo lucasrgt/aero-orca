@@ -16,6 +16,12 @@ type BotSidebarLineCardsProps = {
   onOpen: () => void
 }
 
+export function soleHomeChat(
+  chats: readonly BotSidebarChatView<Worktree>[]
+): BotSidebarChatView<Worktree> | null {
+  return chats.length === 1 && chats[0]!.chat.origin === 'home' ? chats[0]! : null
+}
+
 /** Workspace lines no listed chat holds, shown right under the bot. */
 export function BotSidebarStrayLines({
   bot,

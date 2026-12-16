@@ -50,6 +50,8 @@ export const phoneBotSchema = z.looseObject({
   cancelledWaits: BotSchema.shape.cancelledWaits,
   // The Home Chat, where Up next's Start puts its request.
   chatSessionId: BotSchema.shape.chatSessionId,
+  // When that Home began, so its row line leaves out what finished before.
+  chatStartedAt: BotSchema.shape.chatStartedAt,
   // Its offer cards' answers and the bots made from them, so a card reads how it ended.
   offerAnswers: BotSchema.shape.offerAnswers,
   acceptedOffers: BotSchema.shape.acceptedOffers,
@@ -69,7 +71,16 @@ export type ListedBot = Pick<
   'id' | 'name' | 'folderWorkspaceId' | 'avatar' | 'paused' | 'chatSessionId'
 > &
   Partial<
-    Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt' | 'project' | 'role' | 'territory'>
+    Pick<
+      PhoneBot,
+      | 'avatarColor'
+      | 'sharedFrom'
+      | 'createdAt'
+      | 'chatStartedAt'
+      | 'project'
+      | 'role'
+      | 'territory'
+    >
   >
 
 /** The bot's saved state as a phone edit returns it. */
