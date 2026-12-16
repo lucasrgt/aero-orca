@@ -93,6 +93,28 @@ test('runs spend only below the ceiling of a fresh weekly reading from the bound
   )
 })
 
+test('a System default reading never accepts a saved account or a WSL login', () => {
+  const known = (
+    accountId: string | null,
+    runtime: 'host' | 'wsl' = 'host',
+    authProvenance = 'system'
+  ) =>
+    aeroClaudeWeeklyReading(
+      limits(1, {
+        usageMetadata: {
+          authProvenance,
+          readingAccount: { accountId, runtime, wslDistro: runtime === 'wsl' ? 'Ubuntu' : null }
+        }
+      }),
+      NOW,
+      { key: 'system-key', system: true }
+    ).known
+  expect(known(null)).toBe(true)
+  expect(known('other')).toBe(false)
+  expect(known(null, 'wsl')).toBe(false)
+  expect(known(null, 'host', 'profile:other')).toBe(false)
+})
+
 test('the week starts once every weekly window has reset', () => {
   const reading = aeroClaudeWeeklyReading(
     limits(1, {
