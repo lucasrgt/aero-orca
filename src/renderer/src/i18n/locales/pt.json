@@ -36376,7 +36376,7 @@
       "title": "Modos do agente",
       "searchDescription": "No Hesitation, Economia, Grill me e Sessão única para chats novos.",
       "noHesitation": "No Hesitation",
-      "noHesitationDescription": "Os agentes decidem e fazem em vez de perguntar \"opção 1, 2 ou 3?\", e levam a tarefa até o build verde. Vale para chats iniciados depois da mudança, no Claude e no Codex.",
+      "noHesitationDescription": "Os agentes decidem e fazem em vez de perguntar \"opção 1, 2 ou 3?\", e levam a tarefa até o build verde. Vale para chats novos neste computador, no Claude e no Codex, incluindo automações; bots mantêm as próprias instruções.",
       "autoDecide": "Decidir até o que é difícil de desfazer",
       "autoDecideDescription": "Escolhe a opção que defenderia e diz a premissa, em vez de parar para perguntar.",
       "autoFollowUp": "Terminar a feature inteira de uma vez",

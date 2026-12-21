@@ -13,6 +13,7 @@ import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic
 
 const FILE = 'aero-agent-modes.json'
 let cached: AeroAgentModes | null = null
+let writes: Promise<unknown> = Promise.resolve()
 
 function modesPath(): string | null {
   return hasAppEnvironment() ? join(getAppEnvironment().getPath('userData'), FILE) : null
@@ -27,21 +28,26 @@ export function readAeroAgentModes(): AeroAgentModes {
   try {
     cached = path ? normalizeAeroAgentModes(JSON.parse(readFileSync(path, 'utf8'))) : null
   } catch {
-    cached = null
+    cached = defaultAeroAgentModes()
   }
   return cached ?? defaultAeroAgentModes()
 }
 
-export async function writeAeroAgentModes(next: unknown): Promise<AeroAgentModes> {
+/** Saves one after another, so the last toggle is the one on disk. */
+export function writeAeroAgentModes(next: unknown): Promise<AeroAgentModes> {
   const modes = normalizeAeroAgentModes(next)
   const path = modesPath()
   if (!path) {
-    return readAeroAgentModes()
+    return Promise.resolve(readAeroAgentModes())
   }
-  await mkdir(dirname(path), { recursive: true })
-  await writePluginFileAtomically(path, `${JSON.stringify(modes, null, 2)}\n`)
-  cached = modes
-  return modes
+  const write = writes.then(async () => {
+    await mkdir(dirname(path), { recursive: true })
+    await writePluginFileAtomically(path, `${JSON.stringify(modes, null, 2)}\n`)
+    cached = modes
+    return modes
+  })
+  writes = write.catch(() => undefined)
+  return write
 }
 
 /** What a new chat's instructions gain from the modes; empty when all are off. */
@@ -60,12 +66,13 @@ export function withAeroAgentModes(base: string | undefined): string | undefined
 
 type ClaudeSystemPrompt = ClaudeAgentSdkOptions['systemPrompt']
 
-/** Claude's preset prompt with the modes in its append; a custom prompt is the caller's own. */
+/** Claude's preset prompt with the modes in its append; a custom prompt, or a bot's preamble
+ *  already in the append, is the caller's own. */
 export function claudeSystemPromptWithModes(prompt: ClaudeSystemPrompt): ClaudeSystemPrompt {
   if (prompt !== undefined && (typeof prompt !== 'object' || Array.isArray(prompt))) {
     return prompt
   }
-  if (prompt?.type === 'custom') {
+  if (prompt?.type === 'custom' || prompt?.append) {
     return prompt
   }
   const append = withAeroAgentModes(prompt?.append)

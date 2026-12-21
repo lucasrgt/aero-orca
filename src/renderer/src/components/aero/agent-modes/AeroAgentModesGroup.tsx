@@ -15,9 +15,14 @@ function useAeroAgentModes(): [AeroAgentModes, (patch: Partial<AeroAgentModes>) 
   const [modes, setModes] = useState(defaultAeroAgentModes)
   const current = useRef(modes)
   current.current = modes
+  // Only the latest toggle's answer may set the switches; an older one arriving last is stale.
+  const request = useRef(0)
   useEffect(() => {
     let live = true
-    void window.api.aeroAgentModes?.get().then((saved) => live && setModes(saved))
+    void window.api.aeroAgentModes
+      ?.get()
+      .then((saved) => live && request.current === 0 && setModes(saved))
+      .catch(() => undefined)
     return () => {
       live = false
     }
@@ -25,12 +30,13 @@ function useAeroAgentModes(): [AeroAgentModes, (patch: Partial<AeroAgentModes>) 
   const update = useCallback((patch: Partial<AeroAgentModes>) => {
     const before = current.current
     const next = { ...before, ...patch }
+    const mine = ++request.current
     setModes(next)
     // Main saves the file every new chat reads; a refused save shows the switch as it was.
     void window.api.aeroAgentModes
       ?.set(next)
-      .then(setModes)
-      .catch(() => setModes(before))
+      .then((saved) => mine === request.current && setModes(saved))
+      .catch(() => mine === request.current && setModes(before))
   }, [])
   return [modes, update]
 }
@@ -46,7 +52,7 @@ export function AeroAgentModesGroup(): React.JSX.Element {
         label={t('aero.modes.noHesitation', 'No Hesitation')}
         description={t(
           'aero.modes.noHesitationDescription',
-          'Agents decide and do instead of asking "option 1, 2 or 3?", and take the task to a green build. Applies to chats started after the change, in Claude and Codex.'
+          'Agents decide and do instead of asking "option 1, 2 or 3?", and take the task to a green build. Applies to new chats on this computer, in Claude and Codex, automations included; bots keep their own instructions.'
         )}
         checked={modes.noHesitation}
         onChange={() => update({ noHesitation: nhOff })}

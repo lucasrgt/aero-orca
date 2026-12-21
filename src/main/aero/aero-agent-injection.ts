@@ -137,7 +137,7 @@ export function composeAeroClaudeLaunch(
       return {}
     })
     const options = { ...launch.options, ...added }
-    // Session modes reach every chat that may act, AeroFortress repo or not.
+    // The user's own chats only: a bot's preamble already fills the append, and read-only runs never act.
     if (!isReadOnlyClaudeLaunch(options) && !launch.readOnly) {
       options.systemPrompt = claudeSystemPromptWithModes(options.systemPrompt)
     }

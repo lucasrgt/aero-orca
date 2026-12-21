@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parse as parseToml } from 'smol-toml'
+import { getSystemCodexHomePath } from '../codex/configuration/homes/codex-home-paths'
 import type { CodexStructuredLaunch } from '../codex/structured/session-lifecycle/codex-structured-session-state'
 import {
   codexArgsHookKeys,
@@ -12,7 +16,7 @@ import {
 } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { prepareAeroAgentInjection } from './aero-agent-injection'
 import { hasAeroAgentData } from './aero-agent-repo'
-import { withAeroAgentModes } from './aero-agent-modes-store'
+import { aeroAgentModesInstructions } from './aero-agent-modes-store'
 import { aeroCodexHookThreadConfig } from './aero-codex-hooks'
 import { AERO_KNOWLEDGE_SERVER_NAME } from './aero-injection-plugin'
 
@@ -75,6 +79,40 @@ export async function aeroCodexThreadConfig(
   }
 }
 
+function ownInstructions(table: unknown): string | null {
+  const value = (table as { developer_instructions?: unknown } | null)?.developer_instructions
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+/** The user's `developer_instructions` (active profile first), which a thread's own would replace. */
+async function codexOwnDeveloperInstructions(home: string): Promise<string | null> {
+  try {
+    const config = parseToml(await readFile(join(home, 'config.toml'), 'utf8')) as Record<
+      string,
+      unknown
+    >
+    const profiles = config.profiles as Record<string, unknown> | undefined
+    const profile = typeof config.profile === 'string' ? profiles?.[config.profile] : undefined
+    return ownInstructions(profile) ?? ownInstructions(config)
+  } catch {
+    return null
+  }
+}
+
+/** Session modes go to the user's own chats only: a bot's preamble or a read-only run keeps its text. */
+async function withCodexAgentModes(
+  launch: ComposedStructuredLaunch<CodexStructuredLaunch>
+): Promise<ComposedStructuredLaunch<CodexStructuredLaunch>> {
+  const modes = launch.readOnly || launch.developerInstructions ? '' : aeroAgentModesInstructions()
+  if (!modes) {
+    return launch
+  }
+  const own = await codexOwnDeveloperInstructions(
+    launch.env?.CODEX_HOME || getSystemCodexHomePath()
+  )
+  return { ...launch, developerInstructions: own ? `${own}\n\n${modes}` : modes }
+}
+
 /** `composeStructuredLaunch` for Codex, then the AeroFortress injection; unchanged outside an AeroFortress repo. */
 export function composeAeroCodexLaunch(
   ...args: Parameters<typeof composeStructuredLaunch<CodexStructuredLaunch>>
@@ -82,10 +120,7 @@ export function composeAeroCodexLaunch(
   const resolveLaunch = composeStructuredLaunch(...args)
   return async (request) => {
     const resolved = await resolveLaunch(request)
-    // Session modes reach every chat that may act, AeroFortress repo or not.
-    const launch = resolved.readOnly
-      ? resolved
-      : { ...resolved, developerInstructions: withAeroAgentModes(resolved.developerInstructions) }
+    const launch = await withCodexAgentModes(resolved)
     const added = await aeroCodexThreadConfig(launch).catch((error: unknown) => {
       console.warn('[aero] Codex chat injection skipped; the agent starts without it', error)
       return null
