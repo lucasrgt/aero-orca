@@ -36362,13 +36362,15 @@
       "scheduled": "Mensagem agendada para {{when}}",
       "sendNow": "Enviar agora",
       "cancel": "Cancelar",
-      "badTime": "Use /later 30m, /later 2h, /later 1h30m ou /later 14:30, depois a mensagem.",
+      "badTime": "Use /later 30m, /later 2h, /later 1h30 ou /later 14:30, depois a mensagem.",
       "tooFar": "Dá para agendar uma mensagem até 7 dias à frente.",
       "missingText": "Escreva a mensagem depois do horário.",
-      "textOnly": "Mensagens agendadas aceitam só texto. Remova os anexos e envie de novo.",
+      "textOnly": "Mensagens agendadas aceitam só texto. Remova anexos e menções a chats e envie de novo.",
       "notSaved": "Não foi possível agendar a mensagem.",
       "failed": "Uma mensagem agendada não pôde ser enviada",
-      "copy": "Copiar"
+      "copy": "Copiar",
+      "desktopOnly": "Agende mensagens pelo app Aero no desktop.",
+      "notReady": "Este chat ainda está abrindo. Tente de novo em instantes."
     }
   },
   "mcpServers": {

@@ -3,6 +3,7 @@ import { AlarmClock, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useNow } from '@/lib/window-activity/use-now'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
   removeAeroScheduledMessage,
   sendAeroScheduledMessageNow,
@@ -20,7 +21,8 @@ export function AeroScheduledMessageStrip({
   const all = useAeroScheduledMessages()
   const mine = all.filter((m) => m.sessionId === sessionId).sort((a, b) => a.runAt - b.runAt)
   const now = useNow(60_000, mine.length > 0)
-  if (mine.length === 0) {
+  // A web client has no reach into the desktop host's list.
+  if (mine.length === 0 || isWebClientLocation()) {
     return null
   }
   return (

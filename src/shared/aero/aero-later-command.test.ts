@@ -25,6 +25,7 @@ describe('parseAeroLaterCommand', () => {
     })
     expect(parseAeroLaterCommand('/later 2h go', NOW)).toMatchObject({ runAt: NOW + 2 * 3_600_000 })
     expect(parseAeroLaterCommand('/later 14h30 go', NOW)).toMatchObject({ runAt: at(14, 30) })
+    expect(parseAeroLaterCommand('/later 1h30 go', NOW)).toMatchObject({ runAt: NOW + 90 * 60_000 })
     expect(parseAeroLaterCommand('/later 9:05 go', NOW)).toMatchObject({ runAt: at(9, 5, 1) })
     expect(parseAeroLaterCommand('/later 10:00 go', NOW)).toMatchObject({ runAt: at(10, 0, 1) })
   })
@@ -39,6 +40,7 @@ describe('parseAeroLaterCommand', () => {
     expect(parseAeroLaterCommand('/later 14: go', NOW)).toMatchObject({ reason: 'bad-time' })
     expect(parseAeroLaterCommand('/later 0m go', NOW)).toMatchObject({ reason: 'bad-time' })
     expect(parseAeroLaterCommand('/later soon go', NOW)).toMatchObject({ reason: 'bad-time' })
+    expect(parseAeroLaterCommand('/later 30 go', NOW)).toMatchObject({ reason: 'bad-time' })
     expect(parseAeroLaterCommand('/later 5m', NOW)).toMatchObject({ reason: 'missing-text' })
     expect(parseAeroLaterCommand('/later', NOW)).toMatchObject({ reason: 'bad-time' })
     const over = Math.ceil(AERO_LATER_MAX_MS / 3_600_000) + 1

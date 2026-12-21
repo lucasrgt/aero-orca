@@ -4,9 +4,10 @@
 export const AERO_LATER_MAX_MS = 7 * 24 * 60 * 60_000
 
 const COMMAND = /^\/later(?:\s+|$)/i
-const RELATIVE = /^(?:(\d{1,3})h)?(?:(\d{1,4})(?:m|min))?$/i
-// `2h` is a delay; a clock time always carries its minutes (`14:30`, `14h30`).
-const CLOCK = /^(\d{1,2})(?::|h)(\d{2})$/i
+// `2h`, `90m`, `1h30m` and `1h30` are delays; a one-digit hour before `h` is never a clock time.
+const RELATIVE = /^(?:(\d{1,3})h)?(?:(\d{1,4})(?:m|min)?)?$/i
+// A clock time carries its minutes: `14:30`, `9:05`, or `14h30` with a two-digit hour.
+const CLOCK = /^(?:(\d{1,2}):|(\d{2})h)(\d{2})$/i
 
 export type AeroLaterCommand =
   | { kind: 'scheduled'; runAt: number; text: string }
@@ -14,7 +15,11 @@ export type AeroLaterCommand =
 
 function relativeMs(token: string): number | null {
   const match = RELATIVE.exec(token)
-  if (!match || (!match[1] && !match[2])) {
+  // Bare digits (`30`) name no unit; minutes without `m` only follow an hour (`1h30`).
+  if (!match || (!match[1] && !match[2]) || (!match[1] && /^\d+$/.test(token))) {
+    return null
+  }
+  if (/^\d{2}h\d{2}$/i.test(token)) {
     return null
   }
   return (Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0)) * 60_000
@@ -26,8 +31,8 @@ function clockRunAt(token: string, now: number): number | null {
   if (!match) {
     return null
   }
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
+  const hours = Number(match[1] ?? match[2])
+  const minutes = Number(match[3])
   if (hours > 23 || minutes > 59) {
     return null
   }
@@ -72,6 +77,8 @@ export type AeroScheduledMessage = {
   createdAt: number
   /** A retry after a chat that was not ready; runAt keeps the time the user asked for. */
   retryAt?: number
+  /** The first send attempt, from which a chat that never takes it is given up. */
+  firstTriedAt?: number
 }
 
 /** When the message is next tried. */
@@ -90,7 +97,8 @@ function isScheduledMessage(value: unknown): value is AeroScheduledMessage {
     typeof v.runAt === 'number' &&
     Number.isFinite(v.runAt) &&
     typeof v.createdAt === 'number' &&
-    (v.retryAt === undefined || typeof v.retryAt === 'number')
+    (v.retryAt === undefined || typeof v.retryAt === 'number') &&
+    (v.firstTriedAt === undefined || typeof v.firstTriedAt === 'number')
   )
 }
 
@@ -101,4 +109,20 @@ export function parseAeroScheduledMessages(raw: string | null): AeroScheduledMes
   } catch {
     return []
   }
+}
+
+export type AeroScheduledFinish =
+  | { kind: 'sent' }
+  | { kind: 'retry'; at: number }
+  | { kind: 'failed' }
+
+export type AeroScheduledMessagesApi = {
+  list: () => Promise<AeroScheduledMessage[]>
+  add: (message: AeroScheduledMessage) => Promise<boolean>
+  remove: (id: string) => Promise<void>
+  sendNow: (id: string) => Promise<void>
+  /** The due message, claimed for this window's send; null when another window holds it. */
+  claim: (id: string) => Promise<AeroScheduledMessage | null>
+  finish: (id: string, outcome: AeroScheduledFinish) => Promise<void>
+  onChanged: (callback: (list: AeroScheduledMessage[]) => void) => () => void
 }
