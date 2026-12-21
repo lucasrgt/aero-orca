@@ -140,7 +140,7 @@ export async function registerCoreHandlers(
     registerStatsHandlers(stats)
     registerAeroKanbanHandlers(store, rateLimits)
     registerAeroUpdateHandlers()
-    registerAeroQuotaAlertHandlers()
+    registerAeroQuotaAlertHandlers(store)
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)
     registerAgentCliAutoUpdate(runtime)

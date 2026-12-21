@@ -64,10 +64,13 @@ export function useAeroQuotaAlertSettings(): AeroQuotaAlertSettings {
   return useSyncExternalStore(subscribe, readAeroQuotaAlertSettings, defaultAeroQuotaAlertSettings)
 }
 
+// Storage that refused the last write must not make every reading warn again.
+let unsavedFired: Set<string> | null = null
+
 export function readAeroQuotaAlertFired(): Set<string> {
-  return new Set(parseAeroQuotaAlertFired(read(FIRED_KEY)))
+  return new Set(unsavedFired ?? parseAeroQuotaAlertFired(read(FIRED_KEY)))
 }
 
 export function writeAeroQuotaAlertFired(fired: ReadonlySet<string>): void {
-  write(FIRED_KEY, [...fired])
+  unsavedFired = write(FIRED_KEY, [...fired]) ? null : new Set(fired)
 }

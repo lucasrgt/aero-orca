@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { validResetAt } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
@@ -39,11 +40,10 @@ export function AeroQuotaAlertsGate(): null {
   const t = useTranslate()
   const settings = useAeroQuotaAlertSettings()
   const rateLimits = useAppStoreKey('rateLimits')
-  const systemBanners = useAppStoreKey('settings', (s) => s?.notifications?.enabled ?? true)
 
   useEffect(() => {
-    // The host window warns; a web client would repeat each warning on the same host.
-    if (isWebClientLocation()) {
+    // Every full window gets each reading: only the main one warns, and a web client never does.
+    if (!isMainWindow() || isWebClientLocation()) {
       return
     }
     const now = Date.now()
@@ -52,15 +52,13 @@ export function AeroQuotaAlertsGate(): null {
     if (result.fired.size !== fired.size || [...result.fired].some((key) => !fired.has(key))) {
       writeAeroQuotaAlertFired(result.fired)
     }
-    const away = document.visibilityState !== 'visible' || !document.hasFocus()
     for (const crossing of result.crossings) {
       const { title, body } = notice(crossing, now, t)
       toast.warning(title, { description: body, duration: 15_000 })
-      if (away && systemBanners) {
-        void window.api.aeroQuotaAlerts?.notify({ title, body }).catch(() => false)
-      }
+      // Main skips the banner while this window has focus, and when notifications are off.
+      void window.api.aeroQuotaAlerts?.notify({ title, body }).catch(() => false)
     }
-  }, [rateLimits, settings, systemBanners, t])
+  }, [rateLimits, settings, t])
 
   return null
 }

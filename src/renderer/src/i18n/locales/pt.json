@@ -36345,7 +36345,7 @@
       "title": "Alertas de cota",
       "searchDescription": "Avisa antes de acabar o limite da sessão ou da semana de um plano de agente.",
       "session": "Aviso da sessão (5h) em",
-      "sessionDescription": "Avisa uma vez por janela quando a sessão de 5 horas de um plano chega a esse uso, no app e como notificação do sistema enquanto o Aero está em segundo plano. 100 desliga.",
+      "sessionDescription": "Avisa uma vez por janela quando a sessão de 5 horas de um plano chega a esse uso, no app e como notificação do sistema quando a janela principal não está em foco. 100 desliga.",
       "weekly": "Aviso semanal e mensal em",
       "weeklyDescription": "O mesmo aviso para as janelas semanal, mensal e do Fable, que levam dias para voltar. 100 desliga.",
       "noticeTitle": "{{provider}}: {{name}} em {{percent}}%",

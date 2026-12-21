@@ -36016,7 +36016,7 @@
       "title": "Quota alerts",
       "searchDescription": "Warn before an agent plan’s session or weekly limit runs out.",
       "session": "Session (5h) warning at",
-      "sessionDescription": "Warns once per window when a plan’s 5-hour session reaches this usage, in the app and as a system notification while Aero is in the background. 100 turns it off.",
+      "sessionDescription": "Warns once per window when a plan’s 5-hour session reaches this usage, in the app and as a system notification when the main window is not in focus. 100 turns it off.",
       "weekly": "Weekly and monthly warning at",
       "weeklyDescription": "The same warning for the weekly, monthly and Fable windows, which take days to come back. 100 turns it off.",
       "noticeTitle": "{{provider}}: {{name}} at {{percent}}%",

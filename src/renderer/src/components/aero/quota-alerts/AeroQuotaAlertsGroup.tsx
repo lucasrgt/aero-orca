@@ -26,7 +26,7 @@ export function AeroQuotaAlertsGroup(): React.JSX.Element {
         label={t('aero.quotaAlerts.session', 'Session (5h) warning at')}
         description={t(
           'aero.quotaAlerts.sessionDescription',
-          'Warns once per window when a plan’s 5-hour session reaches this usage, in the app and as a system notification while Aero is in the background. 100 turns it off.'
+          'Warns once per window when a plan’s 5-hour session reaches this usage, in the app and as a system notification when the main window is not in focus. 100 turns it off.'
         )}
         value={settings.session}
         defaultValue={AERO_QUOTA_ALERT_DEFAULT_SESSION}
