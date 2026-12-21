@@ -1,0 +1,35 @@
+name: Warm common Vitest transforms
+
+# fork: dispatch-only. GitHub Actions stay off in this fork (fork/upstream-sync.md step 8).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-unit-transforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: Warm unit transforms
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-pnpm-store: 'false'
+          persist-native-cache: 'false'
+      # The action verifies the restored contents and only publishes from main.
+      - uses: ./.github/actions/prepare-unit-transforms
+        with:
+          seed: 'true'

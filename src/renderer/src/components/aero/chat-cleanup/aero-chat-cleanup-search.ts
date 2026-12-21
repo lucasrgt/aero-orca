@@ -13,6 +13,11 @@ export function getAeroChatCleanupTitle(): string {
   return translate('aero.chatCleanup.title', 'Chat cleanup')
 }
 
+/** The Settings search title-to-anchor pair for the group. */
+export function aeroChatCleanupAnchorEntry(): readonly [string, string] {
+  return [getAeroChatCleanupTitle(), AERO_CHAT_CLEANUP_ANCHOR]
+}
+
 /** Empty in a web client, which has no group to find. */
 export function getAeroChatCleanupSearchEntries(): SettingsSearchEntry[] {
   if (isWebClientLocation()) {

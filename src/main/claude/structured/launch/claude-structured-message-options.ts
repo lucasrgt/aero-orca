@@ -18,7 +18,12 @@ import {
 import { claudeStartedUnechoedSend } from '../turns/claude-command-lifecycle'
 import { claudeExecutionObservations } from '../turns/claude-structured-execution-observations'
 import { dispatchClaudeTurn } from '../dispatch/claude-structured-dispatch'
+import { backgroundClaudeWorkForSteer } from './claude-steer-background'
 import { aeroClaudeMessageOptions } from '../../../aero/aero-claude-auto-effort'
+import {
+  syncClaudeTurnBackgroundCompaction,
+  type ClaudeDispatchDeps
+} from './claude-background-compaction'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import { AgentSessionOptionRejectedError } from '../../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
@@ -213,46 +218,15 @@ export async function applyClaudeFullAccessFallback(
   }
 }
 
-// Bounded so an unanswered request still lets the steer through.
-const CLAUDE_STEER_BACKGROUND_TIMEOUT_MS = 5_000
-
-/** A steer interrupts the running step but waits on foreground work, so top-level subagents and commands move to the background; Ctrl+B would also move a subagent's own commands, which die when it ends. */
-async function backgroundClaudeWorkForSteer(
-  session: ClaudeSession,
-  input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
-  logger: StructuredAgentSessionLogger
-): Promise<void> {
-  const moves = [...session.childWork.live.values()].flatMap((task) =>
-    // A subagent's own tasks (parentTaskId) stay with it.
-    !task.backgrounded && task.parentTaskId === undefined && task.toolUseId
-      ? [
-          session.connection.backgroundTask(task.toolUseId, {
-            timeoutMs: CLAUDE_STEER_BACKGROUND_TIMEOUT_MS
-          })
-        ]
-      : []
-  )
-  for (const move of await Promise.allSettled(moves)) {
-    if (move.status === 'rejected') {
-      neverThrowingStructuredAgentSessionLogger(logger).warn(
-        'moving Claude foreground work to the background for a steer failed',
-        {
-          scope: 'claude-message-options',
-          sessionId: input.sessionId,
-          clientMessageId: input.clientMessageId,
-          error: move.reason
-        }
-      )
-    }
-  }
-}
-
 export async function dispatchClaudeMessage(
   session: ClaudeSession,
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
-  timeoutMs: number | undefined,
-  logger: StructuredAgentSessionLogger = defaultLogger
+  timeoutOrDeps?: number | ClaudeDispatchDeps,
+  loggerArg?: StructuredAgentSessionLogger
 ): ReturnType<StructuredAgentSessionAdapter['dispatch']> {
+  const deps = typeof timeoutOrDeps === 'object' ? timeoutOrDeps : undefined
+  const timeoutMs = typeof timeoutOrDeps === 'number' ? timeoutOrDeps : deps?.requestTimeoutMs
+  const logger = loggerArg ?? deps?.logger ?? defaultLogger
   let ranOptions: Record<string, string> = {}
   const outcome = await dispatchClaudeTurn(session, input, async () => {
     try {
@@ -271,14 +245,14 @@ export async function dispatchClaudeMessage(
       }
       // Input joining a running turn runs on the choices Claude already has;
       // new choices apply at the next new turn.
+      const freshTurn =
+        !session.translator?.openTurnHasInputWork &&
+        !session.translator?.commandTurnId &&
+        !claudeStartedUnechoedSend(session)
       const messageOptions = await aeroClaudeMessageOptions(
         input,
         () => claudeTakesFlagSettings(session),
-        session.translator?.openTurnHasInputWork ||
-          session.translator?.commandTurnId ||
-          claudeStartedUnechoedSend(session)
-          ? undefined
-          : input.executionOptions
+        freshTurn ? input.executionOptions : undefined
       )
       // Claude's refusal mode is no choice of the chat's, so any input moves it to the fallback.
       await (messageOptions !== undefined
@@ -287,6 +261,15 @@ export async function dispatchClaudeMessage(
           waitForPromiseWithSignal(applyKeptClaudeModeOwed(session, timeoutMs), input.signal).then(
             () => applyClaudeFullAccessFallback(session, timeoutMs, input.signal)
           ))
+      if (freshTurn) {
+        await syncClaudeTurnBackgroundCompaction({
+          session,
+          backgroundCompaction: deps?.backgroundCompaction,
+          timeoutMs,
+          logger,
+          signal: input.signal
+        })
+      }
       input.signal?.throwIfAborted()
       await input.beforeDispatch?.()
       input.onExecutionSnapshot?.()

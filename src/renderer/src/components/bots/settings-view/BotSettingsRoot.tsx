@@ -303,9 +303,13 @@ export function BotSettingsRoot({
           }
         />
       </SettingsInsetGroup>
-      <BotProjectBindingGroup bot={bot} update={update} />
+      <SettingsInsetGroup>
+        <BotProjectBindingGroup bot={bot} update={update} />
+      </SettingsInsetGroup>
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
-      <BotItemsSettingsGroup bot={bot} update={update} />
+      <SettingsInsetGroup>
+        <BotItemsSettingsGroup bot={bot} update={update} />
+      </SettingsInsetGroup>
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <BotAccessSettingsGroup bot={bot} open={open} />
       <BotSharingGroup bot={bot} open={open} />

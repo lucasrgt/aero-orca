@@ -14,16 +14,16 @@ export const AgentWorkingSpinner = React.memo(function AgentWorkingSpinner({
   size,
   className
 }: {
-  /** Outer diameter in px at the default UI size. */
-  size: number
+  /** Outer diameter in px at the default UI size. Omit to size via className (e.g. inset ring). */
+  size?: number
   className?: string
 }): React.JSX.Element {
-  const preset = PRESET_CLASS[size]
+  const preset = size === undefined ? undefined : PRESET_CLASS[size]
   return (
     <PixelSpinner
       tone="working"
       data-agent-spinner=""
-      style={preset === undefined ? { width: size, height: size } : undefined}
+      style={size !== undefined && preset === undefined ? { width: size, height: size } : undefined}
       className={cn(preset, className)}
     />
   )

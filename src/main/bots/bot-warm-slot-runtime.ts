@@ -41,7 +41,7 @@ async function readWorkerContextPercent(
       return null
     }
     const reads = await host.journalReads(located.sessionId)
-    const raw = await reads.contextUsage()
+    const { contextUsage: raw } = await reads.optionsContext(true)
     return selectStructuredAgentContextUsage([], raw)?.percentage ?? null
   } catch {
     return null

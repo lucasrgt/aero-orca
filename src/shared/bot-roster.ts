@@ -3,8 +3,12 @@
 import { AGENT_STATUS_RULE } from './orchestration/mailbox/agent-status-rule'
 import {
   botDiscordServers,
+  botLarkApps,
+  botLarkServiceName,
   botLinearWorkspaces,
   botSlackApps,
+  botTelegramBots,
+  botTelegramHandle,
   type Bot,
   type BotAgent
 } from './bot-types'
@@ -110,6 +114,8 @@ export function botRosterFields(
     | 'linearWorkspaces'
     | 'github'
     | 'discordServers'
+    | 'telegramBots'
+    | 'larkApps'
   >
 ): Omit<BotRosterEntry, 'specialty'> {
   return {
@@ -128,7 +134,14 @@ export function botRosterFields(
 export function botLinkedPlaces(
   bot: Pick<
     Bot,
-    'slack' | 'slackApps' | 'linear' | 'linearWorkspaces' | 'github' | 'discordServers'
+    | 'slack'
+    | 'slackApps'
+    | 'linear'
+    | 'linearWorkspaces'
+    | 'github'
+    | 'discordServers'
+    | 'telegramBots'
+    | 'larkApps'
   >
 ): string[] {
   return [
@@ -137,7 +150,11 @@ export function botLinkedPlaces(
       (linear) => `Linear ${linear.workspaceName || linear.workspaceId}`
     ),
     ...(bot.github ? ['GitHub'] : []),
-    ...botDiscordServers(bot).map((server) => `Discord ${server.guildName || server.guildId}`)
+    ...botDiscordServers(bot).map((server) => `Discord ${server.guildName || server.guildId}`),
+    ...botTelegramBots(bot).map((tg) => `Telegram ${botTelegramHandle(tg)}`),
+    ...botLarkApps(bot).map(
+      (app) => `${botLarkServiceName(app)} ${app.tenantName || app.botName || app.appId}`
+    )
   ]
 }
 
