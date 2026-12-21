@@ -64,6 +64,9 @@ vi.mock('./chrome/AppShellLeftColumn', () => ({ AppShellLeftColumn: () => null }
 vi.mock('./chrome/use-rail-page-focus-recovery', () => ({ useRailPageFocusRecovery: () => {} }))
 vi.mock('./chrome/RightSidebarToggle', () => ({ RightSidebarToggle: () => null }))
 vi.mock('./chrome/TitlebarMainStrip', () => ({ TitlebarMainStrip: () => null }))
+vi.mock('../components/aero/session-strip/AeroSessionStrip', () => ({
+  AeroSessionStrip: () => null
+}))
 
 import { AppWorkspaceShell } from './AppWorkspaceShell'
 

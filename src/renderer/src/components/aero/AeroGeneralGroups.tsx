@@ -1,0 +1,21 @@
+import type React from 'react'
+import { AeroChatCleanupGroup } from './chat-cleanup/AeroChatCleanupGroup'
+import { shouldShowAeroChatCleanup } from './chat-cleanup/aero-chat-cleanup-search'
+import { AeroQuotaAlertsGroup } from './quota-alerts/AeroQuotaAlertsGroup'
+import { shouldShowAeroQuotaAlerts } from './quota-alerts/aero-quota-alerts-search'
+import { AeroAgentModesGroup } from './agent-modes/AeroAgentModesGroup'
+import { shouldShowAeroAgentModes } from './agent-modes/aero-agent-modes-search'
+import { AeroSessionStripGroup } from './session-strip/AeroSessionStripGroup'
+import { shouldShowAeroSessionStrip } from './session-strip/aero-session-strip-search'
+
+/** The fork's Settings > General groups, each shown while it matches the search. */
+export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
+  return (
+    <>
+      {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
+      {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
+      {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
+      {shouldShowAeroSessionStrip(query) ? <AeroSessionStripGroup /> : null}
+    </>
+  )
+}

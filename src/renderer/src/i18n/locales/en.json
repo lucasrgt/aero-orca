@@ -36066,6 +36066,17 @@
         "prompt": "prompt",
         "autonomy": "autonomy"
       }
+    },
+    "sessionStrip": {
+      "title": "Agent tabs across projects",
+      "searchDescription": "A row of tabs above the workspace with every agent of every project.",
+      "keywords": {
+        "tabs": "tabs",
+        "projects": "projects",
+        "running": "running"
+      },
+      "enable": "Show the agent tab strip",
+      "enableDescription": "Every agent of every project as a tab above the workspace, with its state; click one to jump to it."
     }
   },
   "activityInbox": {

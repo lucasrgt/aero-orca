@@ -9,10 +9,8 @@ import { searchKeywords, translateSearchKeyword } from '../search/settings-searc
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
 import { getGeneralSupportSearchEntries } from './general-support-search'
-// Fork: the chat cleanup group's search entries.
-import { getAeroChatCleanupSearchEntries } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
-import { getAeroQuotaAlertsSearchEntries } from '../../aero/quota-alerts/aero-quota-alerts-search'
-import { getAeroAgentModesSearchEntries } from '../../aero/agent-modes/aero-agent-modes-search'
+// Fork: every Aero group's search entries.
+import { getAeroGeneralSearchEntries } from '../../aero/aero-general-search'
 import {
   getAutomaticUpdatesSearchEntry,
   getCheckForUpdatesSearchEntry,
@@ -245,9 +243,7 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralCliSearchEntries(),
     ...getGeneralUpdateSearchEntries(options),
     ...getGeneralSupportSearchEntries(),
-    ...getAeroChatCleanupSearchEntries(),
-    ...getAeroQuotaAlertsSearchEntries(),
-    ...getAeroAgentModesSearchEntries()
+    ...getAeroGeneralSearchEntries()
   ]
 }
 
