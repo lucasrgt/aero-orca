@@ -36322,6 +36322,21 @@
       "attachFile": "Anexar arquivo",
       "detachFile": "Desanexar",
       "detachKeepsFile": "Desanexar remove a referência e mantém o arquivo armazenado."
+    },
+    "quota": {
+      "sessionTag": "5h",
+      "weekTag": "sem",
+      "session": "Sessão (5h)",
+      "weekly": "Semanal",
+      "ended": "{{name}}: reiniciou desde a última leitura",
+      "resets": "reinicia {{when}} (em {{left}})",
+      "spent": "esgotada",
+      "runsOut": "acaba ~{{at}} nesse ritmo",
+      "lasts": "dura até o reset nesse ritmo",
+      "paceEven": "no ritmo certo para a semana",
+      "paceAbove": "{{points}} pts acima do ritmo da semana",
+      "paceBelow": "{{points}} pts abaixo do ritmo da semana",
+      "stale": "Última leitura real há {{age}}, mostrada esmaecida"
     }
   },
   "mcpServers": {

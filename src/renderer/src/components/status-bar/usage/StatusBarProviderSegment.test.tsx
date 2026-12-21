@@ -132,26 +132,6 @@ it('renders a theme-aware SVG icon for Grok instead of an opaque favicon img', (
   expect(container.querySelector('svg')).not.toBeNull()
 })
 
-it('keeps a regular window countdown out of the compact title', () => {
-  const { container } = render(
-    <ProviderSegment
-      p={{
-        ...FABLE,
-        fableWeekly: null,
-        weekly: {
-          usedPercent: 96,
-          windowMinutes: 10_080,
-          resetsAt: Date.UTC(2026, 0, 4, 19),
-          resetDescription: null
-        }
-      }}
-      mode="compact"
-      display="used"
-    />
-  )
-  expect(chipTitle(container)).toBe('Claude wk 96% used')
-})
-
 const ZEN_BALANCE: ExtraUsageBalance = {
   enabled: true,
   disabledReason: null,

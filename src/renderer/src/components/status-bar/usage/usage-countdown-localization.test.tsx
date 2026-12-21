@@ -126,7 +126,8 @@ it('rebuilds mounted template values and the fixed settings preview when the act
   expect(view.getByText('Claude 3h 15mn | 7d: 2j 15h')).toBeTruthy()
 })
 
-it('uses the active duration notation in verbose chips, warning pools, expiry and Z.ai rows', async () => {
+// Fork: plan chips read the AeroFortress way (components/aero/usage), so no verbose chip here.
+it('uses the active duration notation in warning pools, expiry and Z.ai rows', async () => {
   const reset = usageWindow(300, NOW + 47 * MINUTE, 90)
   const pool = { ...reset, group: 'Gemini', name: 'Gemini 5h' }
   const codex: ProviderRateLimits = {
@@ -137,20 +138,17 @@ it('uses the active duration notation in verbose chips, warning pools, expiry an
   }
   const view = render(
     <TranslationScopeProvider>
-      <ProviderSegment p={{ ...limits(null), session: reset }} display="used" />
       <GroupedPoolUsage visibleBuckets={[pool]} allBuckets={[pool]} display="used" now={NOW} />
       <ProviderPanel p={codex} />
       <ZcodeUsageWindowView row={{ kind: 'session', window: reset }} now={NOW} />
     </TranslationScopeProvider>
   )
 
-  expect(view.getByText('90% 47m')).toBeTruthy()
   expect(view.getByText('90% 5h (47m)')).toBeTruthy()
   expect(view.getByText('Next expires in 47m')).toBeTruthy()
   expect(view.getByText('5 hours — resets in 47m')).toBeTruthy()
 
   await selectLanguage('fr')
-  expect(view.getByText(/^90\s*% 47min$/)).toBeTruthy()
   expect(view.getByText(/^90\s*% 5h \(47min\)$/)).toBeTruthy()
   expect(view.getByText('La prochaine expire dans 47min')).toBeTruthy()
   expect(view.getByText(/se réinitialise dans 47min$/)).toBeTruthy()
