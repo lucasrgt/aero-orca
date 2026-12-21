@@ -39,6 +39,8 @@ import { AeroChatCleanupGroup } from '../../aero/chat-cleanup/AeroChatCleanupGro
 import { shouldShowAeroChatCleanup } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
 import { AeroQuotaAlertsGroup } from '../../aero/quota-alerts/AeroQuotaAlertsGroup'
 import { shouldShowAeroQuotaAlerts } from '../../aero/quota-alerts/aero-quota-alerts-search'
+import { AeroAgentModesGroup } from '../../aero/agent-modes/AeroAgentModesGroup'
+import { shouldShowAeroAgentModes } from '../../aero/agent-modes/aero-agent-modes-search'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import {
   DefaultWorktreeHostSetting,
@@ -345,6 +347,7 @@ function GeneralRootSettings({
       ) : null}
       {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
       {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
+      {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
     </>
   )
 }

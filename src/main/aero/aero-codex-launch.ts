@@ -12,6 +12,7 @@ import {
 } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { prepareAeroAgentInjection } from './aero-agent-injection'
 import { hasAeroAgentData } from './aero-agent-repo'
+import { withAeroAgentModes } from './aero-agent-modes-store'
 import { aeroCodexHookThreadConfig } from './aero-codex-hooks'
 import { AERO_KNOWLEDGE_SERVER_NAME } from './aero-injection-plugin'
 
@@ -80,7 +81,11 @@ export function composeAeroCodexLaunch(
 ): StructuredAgentLaunchResolver<CodexStructuredLaunch> {
   const resolveLaunch = composeStructuredLaunch(...args)
   return async (request) => {
-    const launch = await resolveLaunch(request)
+    const resolved = await resolveLaunch(request)
+    // Session modes reach every chat that may act, AeroFortress repo or not.
+    const launch = resolved.readOnly
+      ? resolved
+      : { ...resolved, developerInstructions: withAeroAgentModes(resolved.developerInstructions) }
     const added = await aeroCodexThreadConfig(launch).catch((error: unknown) => {
       console.warn('[aero] Codex chat injection skipped; the agent starts without it', error)
       return null

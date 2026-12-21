@@ -12,6 +12,7 @@ import { getGeneralSupportSearchEntries } from './general-support-search'
 // Fork: the chat cleanup group's search entries.
 import { getAeroChatCleanupSearchEntries } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
 import { getAeroQuotaAlertsSearchEntries } from '../../aero/quota-alerts/aero-quota-alerts-search'
+import { getAeroAgentModesSearchEntries } from '../../aero/agent-modes/aero-agent-modes-search'
 import {
   getAutomaticUpdatesSearchEntry,
   getCheckForUpdatesSearchEntry,
@@ -245,7 +246,8 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralUpdateSearchEntries(options),
     ...getGeneralSupportSearchEntries(),
     ...getAeroChatCleanupSearchEntries(),
-    ...getAeroQuotaAlertsSearchEntries()
+    ...getAeroQuotaAlertsSearchEntries(),
+    ...getAeroAgentModesSearchEntries()
   ]
 }
 
