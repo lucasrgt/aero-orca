@@ -16,6 +16,7 @@ import {
   type StructuredAgentLaunchResolver
 } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { hasAeroAgentData } from './aero-agent-repo'
+import { claudeSystemPromptWithModes } from './aero-agent-modes-store'
 import { aeroCodexHooks, type AeroCodexHook } from './aero-codex-hooks'
 import {
   AERO_KNOWLEDGE_SERVER_NAME,
@@ -135,6 +136,11 @@ export function composeAeroClaudeLaunch(
       console.warn('[aero] Claude chat injection skipped; the agent starts without it', error)
       return {}
     })
-    return { ...launch, options: { ...launch.options, ...added } }
+    const options = { ...launch.options, ...added }
+    // The user's own chats only: a bot's preamble already fills the append, and read-only runs never act.
+    if (!isReadOnlyClaudeLaunch(options) && !launch.readOnly) {
+      options.systemPrompt = claudeSystemPromptWithModes(options.systemPrompt)
+    }
+    return { ...launch, options }
   }
 }

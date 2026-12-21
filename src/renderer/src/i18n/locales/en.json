@@ -36042,6 +36042,30 @@
       "copy": "Copy",
       "desktopOnly": "Schedule messages from the Aero desktop app.",
       "notReady": "This chat is still opening. Try again in a moment."
+    },
+    "modes": {
+      "title": "Agent modes",
+      "searchDescription": "No Hesitation, Economy, Grill me and Single session for new chats.",
+      "noHesitation": "No Hesitation",
+      "noHesitationDescription": "Agents decide and do instead of asking \"option 1, 2 or 3?\", and take the task to a green build. Applies to new chats on this computer, in Claude and Codex, automations included; bots keep their own instructions.",
+      "autoDecide": "Decide even hard-to-reverse calls",
+      "autoDecideDescription": "Picks the option it would defend and states the assumption, instead of stopping to ask.",
+      "autoFollowUp": "Finish the whole feature in one go",
+      "autoFollowUpDescription": "Goes straight to the next step until the feature is done, without waiting for \"continue\".",
+      "ship": "When the work is green",
+      "shipOff": "Stop before committing",
+      "shipCommit": "Commit, don’t push",
+      "shipPush": "Commit and push",
+      "economy": "Economy",
+      "economyDescription": "Spends the fewest tokens that still do the job right: terse replies, surgical reads, quiet commands.",
+      "grill": "Grill me",
+      "grillDescription": "Interviews you about the plan one question at a time, each with its recommended answer, and keeps CONTEXT.md as the glossary.",
+      "single": "Single session",
+      "singleDescription": "The agent works alone: no sub-agents or delegation. Skills and every other tool stay allowed.",
+      "keywords": {
+        "prompt": "prompt",
+        "autonomy": "autonomy"
+      }
     }
   },
   "activityInbox": {

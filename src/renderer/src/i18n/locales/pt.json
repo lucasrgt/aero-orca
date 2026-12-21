@@ -36371,6 +36371,30 @@
       "copy": "Copiar",
       "desktopOnly": "Agende mensagens pelo app Aero no desktop.",
       "notReady": "Este chat ainda está abrindo. Tente de novo em instantes."
+    },
+    "modes": {
+      "title": "Modos do agente",
+      "searchDescription": "No Hesitation, Economia, Grill me e Sessão única para chats novos.",
+      "noHesitation": "No Hesitation",
+      "noHesitationDescription": "Os agentes decidem e fazem em vez de perguntar \"opção 1, 2 ou 3?\", e levam a tarefa até o build verde. Vale para chats novos neste computador, no Claude e no Codex, incluindo automações; bots mantêm as próprias instruções.",
+      "autoDecide": "Decidir até o que é difícil de desfazer",
+      "autoDecideDescription": "Escolhe a opção que defenderia e diz a premissa, em vez de parar para perguntar.",
+      "autoFollowUp": "Terminar a feature inteira de uma vez",
+      "autoFollowUpDescription": "Segue direto para o próximo passo até a feature fechar, sem esperar \"continua\".",
+      "ship": "Quando o trabalho fica verde",
+      "shipOff": "Parar antes do commit",
+      "shipCommit": "Commitar, sem push",
+      "shipPush": "Commitar e dar push",
+      "economy": "Economia",
+      "economyDescription": "Gasta o mínimo de tokens que ainda faz o trabalho certo: respostas curtas, leituras cirúrgicas, comandos silenciosos.",
+      "grill": "Grill me",
+      "grillDescription": "Entrevista você sobre o plano, uma pergunta por vez, cada uma com a resposta recomendada, e mantém o CONTEXT.md como glossário.",
+      "single": "Sessão única",
+      "singleDescription": "O agente trabalha sozinho: sem subagentes nem delegação. Skills e todas as outras ferramentas continuam liberadas.",
+      "keywords": {
+        "prompt": "prompt",
+        "autonomy": "autonomia"
+      }
     }
   },
   "mcpServers": {
