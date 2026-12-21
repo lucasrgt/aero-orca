@@ -214,11 +214,20 @@ export function createStructuredChatNamingHandler(deps: StructuredChatNamingDeps
     if (nextRequest && nextRequest !== request && !nextRequest.automatic) {
       return { ...nextRequest, record: seeded }
     }
-    // Aero names from the prompt on a cheap model by default; a provider title arriving first still wins.
     return nextRequest === request &&
-      keepsAutomaticGeneration(withAeroChatNamingDefaults(deps.getSettings()), request.record)
+      keepsAutomaticGeneration(aeroNamingSettings(request.record, firstPrompt), request.record)
       ? request
       : null
+  }
+  // Aero names a new Claude or Codex chat on a cheap model by default; a hand-off keeps the title it
+  // carried, and worker and bot-home chats keep theirs.
+  function aeroNamingSettings(record: AgentSessionRecord, firstPrompt: string) {
+    const settings = deps.getSettings()
+    return readAgentSessionContinuationSourceTitle(firstPrompt) ||
+      deps.isWorkerChat?.(record) ||
+      deps.isBotHomeChat?.(record)
+      ? settings
+      : withAeroChatNamingDefaults(settings, record.provider)
   }
   const observe = (
     summary: AgentSessionStatusSummary,

@@ -80,7 +80,7 @@ export function structuredChatNamingDeps(
       if (workspace.executionHostId !== LOCAL_EXECUTION_HOST_ID) {
         return null
       }
-      const current = withAeroChatNamingDefaults(getStore().getSettings())
+      const current = withAeroChatNamingDefaults(getStore().getSettings(), record.provider)
       const source = normalizeSourceControlAiSettings(
         current.sourceControlAi,
         current.commitMessageAi
