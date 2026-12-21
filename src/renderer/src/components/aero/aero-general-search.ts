@@ -3,6 +3,7 @@ import { getAeroChatCleanupSearchEntries } from './chat-cleanup/aero-chat-cleanu
 import { getAeroQuotaAlertsSearchEntries } from './quota-alerts/aero-quota-alerts-search'
 import { getAeroAgentModesSearchEntries } from './agent-modes/aero-agent-modes-search'
 import { getAeroSessionStripSearchEntries } from './session-strip/aero-session-strip-search'
+import { getAeroQuickCaptureSearchEntries } from './quick-capture/aero-quick-capture-search'
 
 /** Every fork group's Settings > General search entries, so upstream's list gains one line. */
 export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
@@ -10,6 +11,7 @@ export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
     ...getAeroChatCleanupSearchEntries(),
     ...getAeroQuotaAlertsSearchEntries(),
     ...getAeroAgentModesSearchEntries(),
-    ...getAeroSessionStripSearchEntries()
+    ...getAeroSessionStripSearchEntries(),
+    ...getAeroQuickCaptureSearchEntries()
   ]
 }
