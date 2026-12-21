@@ -11,6 +11,7 @@ import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general
 import { getGeneralSupportSearchEntries } from './general-support-search'
 // Fork: the chat cleanup group's search entries.
 import { getAeroChatCleanupSearchEntries } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
+import { getAeroQuotaAlertsSearchEntries } from '../../aero/quota-alerts/aero-quota-alerts-search'
 import {
   getAutomaticUpdatesSearchEntry,
   getCheckForUpdatesSearchEntry,
@@ -243,7 +244,8 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralCliSearchEntries(),
     ...getGeneralUpdateSearchEntries(options),
     ...getGeneralSupportSearchEntries(),
-    ...getAeroChatCleanupSearchEntries()
+    ...getAeroChatCleanupSearchEntries(),
+    ...getAeroQuotaAlertsSearchEntries()
   ]
 }
 

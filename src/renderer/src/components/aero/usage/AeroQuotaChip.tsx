@@ -65,7 +65,11 @@ function tag(kind: AeroQuotaKind, window: RateLimitWindow, t: Translate): string
   }
 }
 
-function longName(kind: AeroQuotaKind, window: RateLimitWindow, t: Translate): string {
+export function aeroQuotaWindowName(
+  kind: AeroQuotaKind,
+  window: RateLimitWindow,
+  t: Translate
+): string {
   switch (kind) {
     case 'session':
       return window.windowMinutes === 300
@@ -132,7 +136,7 @@ function windowTitleLine(
   t: Translate,
   locale: string
 ): string {
-  const name = longName(kind, window, t)
+  const name = aeroQuotaWindowName(kind, window, t)
   if (aeroQuotaWindowEnded(window, now)) {
     return t('aero.quota.ended', '{{name}}: reset since the last reading', { name })
   }

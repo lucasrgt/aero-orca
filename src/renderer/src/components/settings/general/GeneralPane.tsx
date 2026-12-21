@@ -37,6 +37,8 @@ import { useTranslate } from '@/i18n/use-translate'
 // Fork: the automatic chat cleanup group and its search gate.
 import { AeroChatCleanupGroup } from '../../aero/chat-cleanup/AeroChatCleanupGroup'
 import { shouldShowAeroChatCleanup } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
+import { AeroQuotaAlertsGroup } from '../../aero/quota-alerts/AeroQuotaAlertsGroup'
+import { shouldShowAeroQuotaAlerts } from '../../aero/quota-alerts/aero-quota-alerts-search'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import {
   DefaultWorktreeHostSetting,
@@ -342,6 +344,7 @@ function GeneralRootSettings({
         />
       ) : null}
       {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
+      {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
     </>
   )
 }

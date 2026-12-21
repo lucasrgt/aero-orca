@@ -7,6 +7,7 @@ import { registerCoreHandlers } from './register-core-handlers'
 vi.mock('electron', () => ({ app: { once: vi.fn() }, ipcMain: { handle: vi.fn() } }))
 vi.mock('../aero-kanban', () => ({ registerAeroKanbanHandlers: vi.fn() }))
 vi.mock('../aero-updates', () => ({ registerAeroUpdateHandlers: vi.fn() }))
+vi.mock('../aero-quota-alerts', () => ({ registerAeroQuotaAlertHandlers: vi.fn() }))
 vi.mock('../app', () => ({ registerAppHandlers: vi.fn() }))
 vi.mock('../bun-aot-runtime', () => ({ registerBunAotRuntimeHandlers: vi.fn() }))
 vi.mock('../wsl/wsl-host-service-availability', () => ({

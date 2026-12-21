@@ -36011,6 +36011,22 @@
       "monthTag": "mo",
       "monthly": "Monthly",
       "fable": "Fable (weekly)"
+    },
+    "quotaAlerts": {
+      "title": "Quota alerts",
+      "searchDescription": "Warn before an agent plan’s session or weekly limit runs out.",
+      "session": "Session (5h) warning at",
+      "sessionDescription": "Warns once per window when a plan’s 5-hour session reaches this usage, in the app and as a system notification while Aero is in the background. 100 turns it off.",
+      "weekly": "Weekly and monthly warning at",
+      "weeklyDescription": "The same warning for the weekly, monthly and Fable windows, which take days to come back. 100 turns it off.",
+      "noticeTitle": "{{provider}}: {{name}} at {{percent}}%",
+      "noticeBody": "Agents stop when it reaches 100%. It resets in {{left}}.",
+      "noticeBodyNoReset": "Agents stop when it reaches 100%.",
+      "keywords": {
+        "limit": "limit",
+        "usage": "usage",
+        "quota": "quota"
+      }
     }
   },
   "activityInbox": {

@@ -26,8 +26,8 @@ import { buildSettingsSearchResults } from './settings-search-results'
 import { getGeneralWorkspaceSearchDescriptors } from '../general/general-search'
 import { getGeneralEditorSearchDescriptors } from '../editor/general-editor-search'
 import { GENERAL_SUB_PAGE_ENTRY_ANCHORS } from '../general/general-setting-anchors'
-// Fork: a search result for the chat cleanup group scrolls to it.
-import { aeroChatCleanupAnchorEntry } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
+// Fork: a search result for one of the fork's General groups scrolls to it.
+import { aeroGeneralAnchorEntries } from '../../aero/aero-settings-anchors'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -163,7 +163,7 @@ export function useSettingsNavigationModel(
       ...GENERAL_SUB_PAGE_ENTRY_ANCHORS.map(
         ([page, anchor]) => [getGeneralSubPageTitle(page, translate), anchor] as const
       ),
-      aeroChatCleanupAnchorEntry()
+      ...aeroGeneralAnchorEntries()
     ])
     return buildSettingsSearchResults(navSections, (section, entry) =>
       section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
