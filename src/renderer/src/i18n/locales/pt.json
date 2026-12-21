@@ -36356,6 +36356,19 @@
         "usage": "uso",
         "quota": "cota"
       }
+    },
+    "later": {
+      "title": "Agendadas",
+      "scheduled": "Mensagem agendada para {{when}}",
+      "sendNow": "Enviar agora",
+      "cancel": "Cancelar",
+      "badTime": "Use /later 30m, /later 2h, /later 1h30m ou /later 14:30, depois a mensagem.",
+      "tooFar": "Dá para agendar uma mensagem até 7 dias à frente.",
+      "missingText": "Escreva a mensagem depois do horário.",
+      "textOnly": "Mensagens agendadas aceitam só texto. Remova os anexos e envie de novo.",
+      "notSaved": "Não foi possível agendar a mensagem.",
+      "failed": "Uma mensagem agendada não pôde ser enviada",
+      "copy": "Copiar"
     }
   },
   "mcpServers": {
