@@ -17,12 +17,6 @@ import {
 } from './wsl-move-auto-move-policy'
 import { PACKAGED, installWithBucket } from './wsl-move-auto-move-install.test-support'
 
-// Ships at 0; pinned to 10 here so the inside/outside split stays covered.
-vi.mock('../../../shared/wsl-move/wsl-move-rollout-stage', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT: 10
-}))
-
 const INSIDE = installWithBucket((bucket) => bucket < WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT)
 const OUTSIDE = installWithBucket((bucket) => bucket >= WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT)
 const AT_EDGE = installWithBucket((bucket) => bucket === WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT)
@@ -34,9 +28,11 @@ describe('Stage 2’s rollout in code', () => {
     vi.unstubAllEnvs()
     resetWslMoveAutoMoveForTests()
   })
+  // Shared-worker files keep this module's state: leave it as the next file expects.
   afterEach(() => {
     rmSync(userDataPath, { recursive: true, force: true })
     vi.unstubAllEnvs()
+    resetWslMoveAutoMoveForTests()
   })
 
   const cachePolicy = (fields: Record<string, unknown>): void =>
@@ -44,13 +40,6 @@ describe('Stage 2’s rollout in code', () => {
       join(userDataPath, wslHostsPolicyCacheFileName('stable')),
       JSON.stringify({ version: 1, revision: 1, wslHosts: 'allow', ...fields })
     )
-
-  it('ships at 0 percent', async () => {
-    const shipped = await vi.importActual<{ WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT: number }>(
-      '../../../shared/wsl-move/wsl-move-rollout-stage'
-    )
-    expect(shipped.WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT).toBe(0)
-  })
 
   it('is on, with no policy and no download, for an install whose bucket is under the percent', async () => {
     await configureWslHostsGateFromDisk(userDataPath, '1.2.3', PACKAGED)

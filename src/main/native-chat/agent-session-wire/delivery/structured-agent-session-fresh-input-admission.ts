@@ -43,9 +43,7 @@ export function createFreshInputAdmission(
   next: AgentJournalSubmission,
   getBinding: () => StructuredAgentSessionProviderChild,
   validate: (signal?: AbortSignal) => Promise<void>,
-  toolsRefresh: () => Promise<LaunchToolsRefresh>,
-  // Fork: whose journal tells the autonomy owner-activity record what was typed.
-  session?: Parameters<typeof recordAeroDeliveredActivity>[1]
+  toolsRefresh: () => Promise<LaunchToolsRefresh>
 ): StructuredAgentSessionAdmitHostInput {
   return async (enqueue, signal, prepare, kind = 'fresh') => {
     let admission: StructuredAgentSessionInputAdmission | undefined
@@ -73,7 +71,9 @@ export function createFreshInputAdmission(
       }
       await validate(signal)
       admission = enqueue(mode ?? 'own', retained === true, body)
-      if (admission.kind === 'sent' && session) {
+      // Fork: the session's journal tells the autonomy owner-activity record what was typed.
+      const session = admission.kind === 'sent' ? deps.sessions.get(sessionId) : undefined
+      if (session) {
         void recordAeroDeliveredActivity(deps, session, sessionId, next)
       }
       return admission

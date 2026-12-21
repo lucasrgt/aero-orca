@@ -27,15 +27,15 @@ import { getGeneralWorkspaceSearchDescriptors } from '../general/general-search'
 import { getGeneralEditorSearchDescriptors } from '../editor/general-editor-search'
 import { GENERAL_SUB_PAGE_ENTRY_ANCHORS } from '../general/general-setting-anchors'
 // Fork: a search result for the chat cleanup group scrolls to it.
-import {
-  AERO_CHAT_CLEANUP_ANCHOR,
-  getAeroChatCleanupTitle
-} from '../../aero/chat-cleanup/aero-chat-cleanup-search'
+import { aeroChatCleanupAnchorEntry } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { createSettingsProjectHeaderRepoLookup } from './settings-project-tree'
 import { useSettingsProjectTree } from './use-settings-project-tree'
 import type { SettingsProjectNavSection } from './SettingsProjectNavRow'
+import { buildSettingsPageNavGroups, buildSettingsPageRows } from './settings-pages'
+import { useActivePageSectionIds } from './use-active-page-section-ids'
 
 const EMPTY_SECTION_SEARCH_ENTRIES: SettingsSearchEntry[] = []
 
@@ -43,6 +43,7 @@ export function useSettingsNavigationModel(
   model: SettingsStoreModel,
   interactions: SettingsInteractionController
 ) {
+  const t = useTranslate()
   // Unrelated settings mutations must not recompute scrollback mode.
   if (model.settings?.terminalScrollbackRows !== model.prevScrollbackRows) {
     model.setPrevScrollbackRows(model.settings?.terminalScrollbackRows)
@@ -162,7 +163,7 @@ export function useSettingsNavigationModel(
       ...GENERAL_SUB_PAGE_ENTRY_ANCHORS.map(
         ([page, anchor]) => [getGeneralSubPageTitle(page, translate), anchor] as const
       ),
-      [getAeroChatCleanupTitle(), AERO_CHAT_CLEANUP_ANCHOR] as const
+      aeroChatCleanupAnchorEntry()
     ])
     return buildSettingsSearchResults(navSections, (section, entry) =>
       section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
@@ -228,18 +229,29 @@ export function useSettingsNavigationModel(
     }
     return nextProjectByRepoId
   }, [model.projectHostSetups, model.projects, model.repos])
+  // Pages come from every section, not the search-filtered list, so membership never shifts while typing.
+  const pageRows = useMemo(
+    () =>
+      buildSettingsPageRows(
+        navSections.filter((section) => section.group !== 'repositories'),
+        t
+      ),
+    [navSections, t]
+  )
+  const pageNavGroups = useMemo(() => buildSettingsPageNavGroups(pageRows, t), [pageRows, t])
+  const activePageSectionIds = useActivePageSectionIds(model, pageRows)
   const neededSectionIds = useMemo(
     () =>
       deriveNeededSectionIds({
         navSectionIds: navSections.map((section) => section.id),
         mountedSectionIds: model.mountedSectionIds,
-        activeSectionId: model.activeSectionId,
+        activeSectionIds: activePageSectionIds,
         pendingSectionId: interactions.pendingNavSectionRef.current,
         query: model.settingsSearchQuery,
         visibleSectionIds
       }),
     [
-      model.activeSectionId,
+      activePageSectionIds,
       model.mountedSectionIds,
       interactions.pendingNavSectionRef,
       navSections,
@@ -283,6 +295,9 @@ export function useSettingsNavigationModel(
     applyTheme,
     displayedGitUsername,
     navSections,
+    pageRows,
+    pageNavGroups,
+    activePageSectionIds,
     projectNavSections,
     projectTree,
     getSectionSearchEntries,

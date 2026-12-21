@@ -2,12 +2,12 @@ import type { AgentJournalMessageItem } from '../../shared/agent-session/journal
 import type { Bot } from '../../shared/bot-types'
 import type { BotWorkRecord } from './bot-work-record'
 
-export type BotTurnNotes = Pick<BotWorkRecord, 'turnNote'> &
+export type BotTurnWorkNotes = Pick<BotWorkRecord, 'turnNote'> &
   Partial<Pick<BotWorkRecord, 'warmSlotNote'>>
 
 /** Fork: a turn's work note, else what the bot's warm slots hold. */
 export function botTurnWorkNote(
-  work: () => BotTurnNotes,
+  work: () => BotTurnWorkNotes,
   botById: (botId: string) => Bot | undefined
 ): (
   sessionId: string,

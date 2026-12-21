@@ -3,7 +3,6 @@ import { useId, useRef } from 'react'
 import { ShieldQuestion, X } from 'lucide-react'
 import { NativeChatApprovalDetail } from './NativeChatApprovalDetail'
 import { NativeChatApprovalOption } from './NativeChatApprovalOption'
-import { NativeChatApprovalWorkerLine } from './NativeChatApprovalWorkerLine'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
@@ -216,7 +215,7 @@ export function NativeChatApprovalCard({
                 <div className="min-w-0 flex-1">
                   <p
                     className={cn(
-                      'line-clamp-2 break-words text-sm',
+                      'scrollbar-sleek max-h-[4lh] overflow-y-auto text-pretty wrap-anywhere text-sm',
                       quiet
                         ? 'font-medium leading-relaxed text-chat-foreground'
                         : 'font-semibold text-foreground'
@@ -224,7 +223,30 @@ export function NativeChatApprovalCard({
                   >
                     {titleContent ?? title}
                   </p>
-                  {worker ? <NativeChatApprovalWorkerLine worker={worker} quiet={quiet} /> : null}
+                  {worker ? (
+                    <p
+                      className={cn(
+                        'flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs',
+                        quiet ? 'text-chat-foreground-faint' : 'mt-0.5 text-muted-foreground'
+                      )}
+                    >
+                      <span className="scrollbar-sleek max-h-[3lh] overflow-y-auto text-pretty wrap-anywhere">
+                        {t('components.native-chat.approval.worker', 'Worker · {{name}}', {
+                          name: worker.name
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={worker.onOpen}
+                        className={cn(
+                          'max-w-full rounded-sm text-left font-medium underline decoration-dotted underline-offset-2 wrap-anywhere hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          quiet ? 'text-chat-foreground' : 'text-foreground'
+                        )}
+                      >
+                        {t('components.native-chat.approval.openWorker', 'Open worker')}
+                      </button>
+                    </p>
+                  ) : null}
                 </div>
                 {onCancel ? (
                   <button

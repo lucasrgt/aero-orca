@@ -64,7 +64,7 @@ type Props = {
   tooltipSide?: StateIndicatorTooltipSide
   /** Program-reported 0–100; live states then draw a filling ring instead of the spinner/glyph. */
   progress?: number
-  /** Unread completion is spoken in the label only; the card's status lane owns the one unread dot. */
+  /** Unread completion shows the full done glyph and announces unread; read completions settle to a faded one. */
   unread?: boolean
 }
 
@@ -153,13 +153,23 @@ export const AgentStateDot = React.memo(function AgentStateDot({
       </span>
     )
   } else if (state === 'done') {
-    // A check distinguishes reported completion from live/idle dots; sidebar StatusIndicator intentionally differs.
+    // Unread completions stand out in emerald; read completions settle quietly.
     indicator = (
       <span
         className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
         aria-label={label}
       >
-        <AgentDoneIcon className={icon} />
+        <AgentDoneIcon className={cn(!unread && 'opacity-60', icon)} />
+      </span>
+    )
+  } else if (state === 'interrupted') {
+    // User Stop is muted, not a fault or completion.
+    indicator = (
+      <span
+        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
+        aria-label={stateLabel}
+      >
+        <AgentStoppedIcon className={icon} />
       </span>
     )
   } else if (state === 'unverifiable' || state === 'unconfirmed') {
@@ -190,9 +200,6 @@ export const AgentStateDot = React.memo(function AgentStateDot({
       >
         {state === 'failed' ? (
           <AgentFailedIcon className={icon} />
-        ) : // User Stop is muted, not a fault or completion.
-        state === 'interrupted' ? (
-          <AgentStoppedIcon className={icon} />
         ) : (
           <AgentIdleIcon className={icon} />
         )}
