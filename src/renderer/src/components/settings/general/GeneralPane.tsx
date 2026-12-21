@@ -35,12 +35,7 @@ import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 import { useTranslate } from '@/i18n/use-translate'
 // Fork: the automatic chat cleanup group and its search gate.
-import { AeroChatCleanupGroup } from '../../aero/chat-cleanup/AeroChatCleanupGroup'
-import { shouldShowAeroChatCleanup } from '../../aero/chat-cleanup/aero-chat-cleanup-search'
-import { AeroQuotaAlertsGroup } from '../../aero/quota-alerts/AeroQuotaAlertsGroup'
-import { shouldShowAeroQuotaAlerts } from '../../aero/quota-alerts/aero-quota-alerts-search'
-import { AeroAgentModesGroup } from '../../aero/agent-modes/AeroAgentModesGroup'
-import { shouldShowAeroAgentModes } from '../../aero/agent-modes/aero-agent-modes-search'
+import { AeroGeneralGroups } from '../../aero/AeroGeneralGroups'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import {
   DefaultWorktreeHostSetting,
@@ -345,9 +340,7 @@ function GeneralRootSettings({
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
       ) : null}
-      {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
-      {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
-      {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
+      <AeroGeneralGroups query={query} />
     </>
   )
 }
