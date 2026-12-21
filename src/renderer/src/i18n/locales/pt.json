@@ -36336,7 +36336,10 @@
       "paceEven": "no ritmo certo para a semana",
       "paceAbove": "{{points}} pts acima do ritmo da semana",
       "paceBelow": "{{points}} pts abaixo do ritmo da semana",
-      "stale": "Última leitura real há {{age}}, mostrada esmaecida"
+      "stale": "Última leitura real há {{age}}, mostrada esmaecida",
+      "monthTag": "mês",
+      "monthly": "Mensal",
+      "fable": "Fable (semanal)"
     }
   },
   "mcpServers": {

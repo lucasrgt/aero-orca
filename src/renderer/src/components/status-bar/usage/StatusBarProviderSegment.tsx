@@ -374,7 +374,7 @@ export function ProviderSegment({
   // Fork: plan windows read the AeroFortress way, the same two for every provider.
   const aero = template || showBalance ? null : aeroQuotaWindows(p)
   if (aero) {
-    const props = { p, mode, display, hostLabel, measuring, className: chipClass }
+    const props = { p, mode, compact, display, hostLabel, measuring, className: chipClass }
     return <AeroQuotaChip {...props} windows={aero} failed={isStale} />
   }
   const showGroupedPools =

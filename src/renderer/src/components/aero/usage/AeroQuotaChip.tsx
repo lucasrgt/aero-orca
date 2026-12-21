@@ -18,13 +18,17 @@ import { getProviderDisplayName } from '../../../../../shared/agent-usage/displa
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { ProviderIcon } from '../../status-bar/usage/provider-usage-labels'
 import { getUsageHealthTone, type UsageHealthTone } from '../../status-bar/usage/usage-health-tone'
-import { formatCompactResetDuration } from '../../status-bar/usage/rate-limit-window-localized-label'
+import {
+  formatCompactResetDuration,
+  formatWindowLabel
+} from '../../status-bar/usage/rate-limit-window-localized-label'
 import {
   aeroQuotaReadingStale,
   aeroQuotaWindowEnded,
   aeroSessionForecast,
   aeroWeeklyPace,
-  type AeroQuotaWindows
+  type AeroQuotaKind,
+  type AeroQuotaWindow
 } from './aero-quota-windows'
 
 const TONE_TEXT: Record<UsageHealthTone, string> = {
@@ -32,8 +36,6 @@ const TONE_TEXT: Record<UsageHealthTone, string> = {
   warning: 'text-yellow-600 dark:text-yellow-500',
   urgent: 'text-red-500'
 }
-
-type Kind = 'session' | 'weekly'
 
 function clock(at: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
@@ -47,8 +49,45 @@ function weekday(at: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(at).replace(/\.$/, '')
 }
 
-function tag(kind: Kind, t: Translate): string {
-  return kind === 'session' ? t('aero.quota.sessionTag', '5h') : t('aero.quota.weekTag', 'wk')
+/** Short tag: the window's own length when a provider's "session" isn't 5 hours. */
+function tag(kind: AeroQuotaKind, window: RateLimitWindow, t: Translate): string {
+  switch (kind) {
+    case 'session':
+      return window.windowMinutes === 300
+        ? t('aero.quota.sessionTag', '5h')
+        : formatWindowLabel(window.windowMinutes)
+    case 'weekly':
+      return t('aero.quota.weekTag', 'wk')
+    case 'monthly':
+      return t('aero.quota.monthTag', 'mo')
+    case 'fable':
+      return 'Fable'
+  }
+}
+
+function longName(kind: AeroQuotaKind, window: RateLimitWindow, t: Translate): string {
+  switch (kind) {
+    case 'session':
+      return window.windowMinutes === 300
+        ? t('aero.quota.session', 'Session (5h)')
+        : formatWindowLabel(window.windowMinutes)
+    case 'weekly':
+      return t('aero.quota.weekly', 'Weekly')
+    case 'monthly':
+      return t('aero.quota.monthly', 'Monthly')
+    case 'fable':
+      return t('aero.quota.fable', 'Fable (weekly)')
+  }
+}
+
+/** Session resets show a clock; longer windows the day they reset. */
+function resetMark(kind: AeroQuotaKind, at: number, locale: string): string {
+  if (kind === 'session') {
+    return clock(at, locale)
+  }
+  return kind === 'monthly'
+    ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(at)
+    : weekday(at, locale)
 }
 
 function QuotaWindowText({
@@ -59,7 +98,7 @@ function QuotaWindowText({
   showReset,
   locale
 }: {
-  kind: Kind
+  kind: AeroQuotaKind
   window: RateLimitWindow
   now: number
   display: UsagePercentageDisplay
@@ -69,15 +108,10 @@ function QuotaWindowText({
   const t = useTranslate()
   const ended = aeroQuotaWindowEnded(window, now)
   const resetsAt = validResetAt(window.resetsAt)
-  const reset =
-    showReset && !ended && resetsAt !== null
-      ? kind === 'session'
-        ? clock(resetsAt, locale)
-        : weekday(resetsAt, locale)
-      : null
+  const reset = showReset && !ended && resetsAt !== null ? resetMark(kind, resetsAt, locale) : null
   return (
     <span className="tabular-nums whitespace-nowrap">
-      <span className="text-muted-foreground">{`${tag(kind, t)} `}</span>
+      <span className="text-muted-foreground">{`${tag(kind, window, t)} `}</span>
       {ended ? (
         <span className="text-muted-foreground">—</span>
       ) : (
@@ -91,15 +125,14 @@ function QuotaWindowText({
 }
 
 function windowTitleLine(
-  kind: Kind,
+  kind: AeroQuotaKind,
   window: RateLimitWindow,
   now: number,
   display: UsagePercentageDisplay,
   t: Translate,
   locale: string
 ): string {
-  const name =
-    kind === 'session' ? t('aero.quota.session', 'Session (5h)') : t('aero.quota.weekly', 'Weekly')
+  const name = longName(kind, window, t)
   if (aeroQuotaWindowEnded(window, now)) {
     return t('aero.quota.ended', '{{name}}: reset since the last reading', { name })
   }
@@ -110,7 +143,7 @@ function windowTitleLine(
     const when =
       kind === 'session'
         ? clock(resetsAt, locale)
-        : `${weekday(resetsAt, locale)} ${clock(resetsAt, locale)}`
+        : `${resetMark(kind, resetsAt, locale)} ${clock(resetsAt, locale)}`
     parts.push(
       t('aero.quota.resets', 'resets {{when}} (in {{left}})', {
         when,
@@ -131,7 +164,7 @@ function windowTitleLine(
     } else if (forecast.kind === 'lasts') {
       parts.push(t('aero.quota.lasts', 'lasts until the reset at this pace'))
     }
-  } else {
+  } else if (kind === 'weekly') {
     const pace = aeroWeeklyPace(window, now)
     if (pace.kind === 'even') {
       parts.push(t('aero.quota.paceEven', 'on the even pace for the week'))
@@ -148,6 +181,7 @@ export function AeroQuotaChip({
   p,
   windows,
   mode,
+  compact,
   display,
   failed,
   hostLabel,
@@ -155,8 +189,10 @@ export function AeroQuotaChip({
   className
 }: {
   p: ProviderRateLimits
-  windows: AeroQuotaWindows
+  windows: AeroQuotaWindow[]
   mode: StatusBarUsageMode
+  /** The bar is short of room: reset marks go, the percentages stay. */
+  compact: boolean
   display: UsagePercentageDisplay
   /** The last refresh failed, so these bars are kept from an earlier reading. */
   failed: boolean
@@ -169,17 +205,13 @@ export function AeroQuotaChip({
   // A shared minute clock, paused while the window is hidden: ends, staleness and resets stay live.
   const now = useNow(60_000, !measuring)
   const stale = failed || aeroQuotaReadingStale(p, now)
-  const shown = (
-    [
-      ['session', windows.session],
-      ['weekly', windows.weekly]
-    ] as const
-  ).filter((entry): entry is [Kind, RateLimitWindow] => entry[1] !== null)
   const title = measuring
     ? undefined
     : [
         getProviderDisplayName(p.provider),
-        ...shown.map(([kind, window]) => windowTitleLine(kind, window, now, display, t, locale)),
+        ...windows.map(({ kind, window }) =>
+          windowTitleLine(kind, window, now, display, t, locale)
+        ),
         stale
           ? t('aero.quota.stale', 'Last real reading {{age}} ago, shown dimmed', {
               age: formatCompactResetDuration(now - p.updatedAt, t)
@@ -192,7 +224,7 @@ export function AeroQuotaChip({
   return (
     <span className={cn(className, stale && 'opacity-60')} title={title}>
       <ProviderIcon provider={p.provider} size={12} />
-      {shown.map(([kind, window], index) => (
+      {windows.map(({ kind, window }, index) => (
         <React.Fragment key={kind}>
           {index > 0 ? (
             <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-border/80" />
@@ -202,7 +234,7 @@ export function AeroQuotaChip({
             window={window}
             now={now}
             display={display}
-            showReset={mode === 'verbose'}
+            showReset={mode === 'verbose' && !compact}
             locale={locale}
           />
         </React.Fragment>

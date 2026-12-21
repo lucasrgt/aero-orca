@@ -11,14 +11,27 @@ import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usag
 export const AERO_QUOTA_STALE_MS = 30 * 60_000
 const FORECAST_MIN_ELAPSED_MS = 10 * 60_000
 
-export type AeroQuotaWindows = { session: RateLimitWindow | null; weekly: RateLimitWindow | null }
+export type AeroQuotaKind = 'session' | 'weekly' | 'monthly' | 'fable'
+export type AeroQuotaWindow = { kind: AeroQuotaKind; window: RateLimitWindow }
 
-/** The same two windows for every plan provider; pooled providers keep Orca's own chip. */
-export function aeroQuotaWindows(p: ProviderRateLimits): AeroQuotaWindows | null {
+/** Claude's Fable limit only joins the chip once it nearly blocks Fable turns. */
+const FABLE_SHOWN_FROM_PERCENT = 80
+
+/** The same windows for every plan provider; pooled providers keep Orca's own chip. A monthly
+ *  limit (Codex, OpenCode Go, Kimi) stays: it blocks the account like the others. */
+export function aeroQuotaWindows(p: ProviderRateLimits): AeroQuotaWindow[] | null {
   if (p.buckets?.length || (!p.session && !p.weekly)) {
     return null
   }
-  return { session: p.session ?? null, weekly: p.weekly ?? null }
+  const fable = p.fableWeekly
+  return [
+    p.session ? { kind: 'session' as const, window: p.session } : null,
+    p.weekly ? { kind: 'weekly' as const, window: p.weekly } : null,
+    p.monthly ? { kind: 'monthly' as const, window: p.monthly } : null,
+    fable && clampUsedPercent(fable.usedPercent) >= FABLE_SHOWN_FROM_PERCENT
+      ? { kind: 'fable' as const, window: fable }
+      : null
+  ].filter((entry) => entry !== null)
 }
 
 /** A window whose reset has passed since the reading: shown as a dash until the next one. */
@@ -27,8 +40,9 @@ export function aeroQuotaWindowEnded(window: RateLimitWindow, now: number): bool
   return resetsAt !== null && resetsAt <= now
 }
 
+/** A snapshot without a read time (rehydrated, partial) has no age to judge. */
 export function aeroQuotaReadingStale(p: ProviderRateLimits, now: number): boolean {
-  return now - p.updatedAt > AERO_QUOTA_STALE_MS
+  return p.updatedAt > 0 && now - p.updatedAt > AERO_QUOTA_STALE_MS
 }
 
 export type AeroSessionForecast =
