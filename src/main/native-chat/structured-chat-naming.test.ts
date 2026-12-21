@@ -143,7 +143,9 @@ describe('automatic naming of a hand-off chat', () => {
     for (const prompt of prompts) {
       expect((await autoName(prompt)).name).toBe(conversationNameSeed(prompt.slice(0, 4000)))
       const generated = await autoName(prompt, { name: 'Generated' }, true)
-      expect(generated).toMatchObject({ name: 'Generated', generatedFrom: [prompt.slice(0, 4000)] })
+      // Aero's default also names an untitled hand-off automatically before the request.
+      expect(generated.name).toBe('Generated')
+      expect(generated.generatedFrom).toContain(prompt.slice(0, 4000))
     }
   })
 
@@ -247,7 +249,8 @@ describe('automatic naming of a hand-off chat', () => {
     ).toMatchObject({ name: 'Generated', generatedFrom: ['Plan the release'] })
   })
 
-  it('keeps the default recipe default when its agent or arguments are reset', async () => {
+  // Aero: a reset recipe is still the default, which names a Claude chat on the cheap model.
+  it('names a Claude chat by default when the recipe agent or arguments are reset', async () => {
     for (const recipe of [{ agentId: null }, { agentArgs: '' }]) {
       expect(
         await autoName('Plan the release', { name: 'Generated' }, false, {
@@ -261,7 +264,7 @@ describe('automatic naming of a hand-off chat', () => {
             instructionsByOperation: {}
           }
         })
-      ).toMatchObject({ name: 'Plan the release', generatedFrom: [] })
+      ).toMatchObject({ name: 'Generated', generatedFrom: ['Plan the release'] })
     }
   })
 

@@ -22,6 +22,7 @@ import type { StructuredAgentSessionConversationNaming } from './agent-session-w
 import { neverThrowingStructuredAgentSessionLogger } from './agent-session-wire/host/structured-agent-session-logger'
 import { keepsAutomaticGeneration } from './conversation-naming/structured-chat-automatic-generation'
 import { createStructuredChatProviderNamer } from './conversation-naming/structured-chat-provider-name'
+import { withAeroChatNamingDefaults } from '../../shared/aero/aero-chat-naming'
 
 const GENERATION_RETRY_DELAYS_MS = [2000, 4000]
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -213,9 +214,20 @@ export function createStructuredChatNamingHandler(deps: StructuredChatNamingDeps
     if (nextRequest && nextRequest !== request && !nextRequest.automatic) {
       return { ...nextRequest, record: seeded }
     }
-    return nextRequest === request && keepsAutomaticGeneration(deps.getSettings(), request.record)
+    return nextRequest === request &&
+      keepsAutomaticGeneration(aeroNamingSettings(request.record, firstPrompt), request.record)
       ? request
       : null
+  }
+  // Aero names a new Claude or Codex chat on a cheap model by default; a hand-off keeps the title it
+  // carried, and worker and bot-home chats keep theirs.
+  function aeroNamingSettings(record: AgentSessionRecord, firstPrompt: string) {
+    const settings = deps.getSettings()
+    return readAgentSessionContinuationSourceTitle(firstPrompt) ||
+      deps.isWorkerChat?.(record) ||
+      deps.isBotHomeChat?.(record)
+      ? settings
+      : withAeroChatNamingDefaults(settings, record.provider)
   }
   const observe = (
     summary: AgentSessionStatusSummary,

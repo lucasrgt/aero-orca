@@ -28,6 +28,7 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../../shared/source-control/ai/generation/commit-message-host-key'
 import type { resolveCommitMessageSettings as resolveTextGenerationParams } from '../../../text-generation/commit-message-text-generation'
 import { resolveGenerationTarget } from '../../../agent-hooks/first-work/first-work-generation-target'
+import { withAeroChatNamingDefaults } from '../../../../shared/aero/aero-chat-naming'
 
 type StructuredChatNamingRuntime = {
   resolveWorkspace: (
@@ -79,7 +80,7 @@ export function structuredChatNamingDeps(
       if (workspace.executionHostId !== LOCAL_EXECUTION_HOST_ID) {
         return null
       }
-      const current = getStore().getSettings()
+      const current = withAeroChatNamingDefaults(getStore().getSettings(), record.provider)
       const source = normalizeSourceControlAiSettings(
         current.sourceControlAi,
         current.commitMessageAi
