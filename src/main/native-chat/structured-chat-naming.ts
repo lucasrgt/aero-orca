@@ -22,6 +22,7 @@ import type { StructuredAgentSessionConversationNaming } from './agent-session-w
 import { neverThrowingStructuredAgentSessionLogger } from './agent-session-wire/host/structured-agent-session-logger'
 import { keepsAutomaticGeneration } from './conversation-naming/structured-chat-automatic-generation'
 import { createStructuredChatProviderNamer } from './conversation-naming/structured-chat-provider-name'
+import { withAeroChatNamingDefaults } from '../../shared/aero/aero-chat-naming'
 
 const GENERATION_RETRY_DELAYS_MS = [2000, 4000]
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -213,7 +214,9 @@ export function createStructuredChatNamingHandler(deps: StructuredChatNamingDeps
     if (nextRequest && nextRequest !== request && !nextRequest.automatic) {
       return { ...nextRequest, record: seeded }
     }
-    return nextRequest === request && keepsAutomaticGeneration(deps.getSettings(), request.record)
+    // Aero names from the prompt on a cheap model by default; a provider title arriving first still wins.
+    return nextRequest === request &&
+      keepsAutomaticGeneration(withAeroChatNamingDefaults(deps.getSettings()), request.record)
       ? request
       : null
   }

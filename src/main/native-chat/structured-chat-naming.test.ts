@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createStructuredChatNamingHandler } from './structured-chat-naming'
 import { conversationNameSeed } from '../../shared/source-control/ai/generation/conversation-name-generation'
 import { createStructuredAgentSessionLogger } from './agent-session-wire/host/structured-agent-session-logger'
@@ -13,6 +13,11 @@ import type {
   StructuredChatNameGeneration,
   StructuredChatNamingDeps
 } from './conversation-naming/structured-chat-naming-types'
+
+// Upstream's default recipe under test; the fork's cheap-model default is layered on top.
+vi.mock('../../shared/aero/aero-chat-naming', () => ({
+  withAeroChatNamingDefaults: <T>(settings: T) => settings
+}))
 
 const SESSION = 'session-1'
 
