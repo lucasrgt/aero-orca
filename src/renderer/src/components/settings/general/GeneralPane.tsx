@@ -34,7 +34,7 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 import { useTranslate } from '@/i18n/use-translate'
-// Fork: the automatic chat cleanup group and its search gate.
+// Fork: every Aero group of Settings > General.
 import { AeroGeneralGroups } from '../../aero/AeroGeneralGroups'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
 import {

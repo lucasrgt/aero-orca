@@ -1,22 +1,42 @@
 import { memo } from 'react'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
+import { CollapsedSidebarHeaderSpacer } from '@/app-shell/chrome/CollapsedSidebarHeaderSpacer'
 import { cn } from '@/lib/class-names'
 import {
   dashboardCardDisplayState,
   type DashboardCard
 } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
 
+export type AeroStripCard = Pick<
+  DashboardCard,
+  | 'paneKey'
+  | 'agentType'
+  | 'bucket'
+  | 'dotState'
+  | 'workingMode'
+  | 'verdict'
+  | 'unseen'
+  | 'repoId'
+  | 'repoName'
+  | 'worktreeId'
+  | 'worktreeName'
+  | 'conversationName'
+  | 'tabId'
+  | 'leafId'
+  | 'executionHostId'
+  | 'startedAt'
+>
+
 /** Stable order: by project, then by when each agent started, so tabs don't jump as states change. */
-export function aeroSessionStripOrder(cards: readonly DashboardCard[]): DashboardCard[] {
-  return cards
-    .filter((card) => !card.parentPaneKey)
-    .sort(
-      (a, b) =>
-        a.repoName.localeCompare(b.repoName) ||
-        a.startedAt - b.startedAt ||
-        a.paneKey.localeCompare(b.paneKey)
-    )
+export function aeroSessionStripOrder<T extends AeroStripCard>(cards: readonly T[]): T[] {
+  return [...cards].sort(
+    (a, b) =>
+      a.repoName.localeCompare(b.repoName) ||
+      a.repoId.localeCompare(b.repoId) ||
+      a.startedAt - b.startedAt ||
+      a.paneKey.localeCompare(b.paneKey)
+  )
 }
 
 const AeroSessionTab = memo(function AeroSessionTab({
@@ -24,9 +44,9 @@ const AeroSessionTab = memo(function AeroSessionTab({
   active,
   onOpen
 }: {
-  card: DashboardCard
+  card: AeroStripCard
   active: boolean
-  onOpen: (card: DashboardCard) => void
+  onOpen: (card: AeroStripCard) => void
 }): React.JSX.Element {
   const displayState = dashboardCardDisplayState(card)
   const state = displayState === 'idle' && card.dotState === 'done' ? 'done' : displayState
@@ -38,12 +58,12 @@ const AeroSessionTab = memo(function AeroSessionTab({
       title={`${card.repoName} · ${name}`}
       onClick={() => onOpen(card)}
       className={cn(
-        'flex h-6 max-w-56 min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'flex h-pill max-w-56 min-w-0 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors [-webkit-app-region:no-drag] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         active
-          ? 'border-border bg-accent text-foreground'
+          ? 'border-transparent bg-pill-active-bg text-foreground'
           : needsYou
             ? 'border-agent-question/40 bg-agent-question/[0.06] text-foreground hover:bg-agent-question/10'
-            : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+            : 'border-transparent text-muted-foreground hover:bg-pill-hover-bg hover:text-foreground'
       )}
     >
       <span className="inline-flex shrink-0">
@@ -56,34 +76,34 @@ const AeroSessionTab = memo(function AeroSessionTab({
   )
 })
 
-/** AeroFortress's session strip: every agent of every project in one row of tabs. */
+/** AeroFortress's session strip: every agent of every project in one titlebar-height row. It keeps
+ *  its height with no agents, so panes below never resize as agents come and go. */
 export function AeroSessionStripTabs({
   cards,
-  activePaneTab,
+  focusedPaneKey,
   onOpen
 }: {
-  cards: readonly DashboardCard[]
-  /** `${worktreeId}:${tabId}` of the tab on screen. */
-  activePaneTab: string | null
-  onOpen: (card: DashboardCard) => void
-}): React.JSX.Element | null {
-  const ordered = aeroSessionStripOrder(cards)
-  if (ordered.length === 0) {
-    return null
-  }
+  cards: readonly AeroStripCard[]
+  focusedPaneKey: string | null
+  onOpen: (card: AeroStripCard) => void
+}): React.JSX.Element {
   return (
     <div
       data-aero-session-strip=""
-      className="flex max-h-14 shrink-0 flex-wrap items-center gap-1 scrollbar-sleek overflow-y-auto border-b border-border/60 px-2 py-1"
+      className="flex h-(--app-header-height) shrink-0 items-center border-b border-sidebar-border [-webkit-app-region:drag]"
     >
-      {ordered.map((card) => (
-        <AeroSessionTab
-          key={card.paneKey}
-          card={card}
-          active={activePaneTab === `${card.worktreeId}:${card.tabId}`}
-          onOpen={onOpen}
-        />
-      ))}
+      <CollapsedSidebarHeaderSpacer />
+      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 scrollbar-none">
+        {cards.map((card) => (
+          <AeroSessionTab
+            key={card.paneKey}
+            card={card}
+            active={card.paneKey === focusedPaneKey}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
+      <div className="window-controls-titlebar-spacer" />
     </div>
   )
 }

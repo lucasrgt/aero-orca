@@ -9,7 +9,7 @@ import { searchKeywords, translateSearchKeyword } from '../search/settings-searc
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
 import { getGeneralSupportSearchEntries } from './general-support-search'
-// Fork: the chat cleanup group's search entries.
+// Fork: every Aero group's search entries.
 import { getAeroGeneralSearchEntries } from '../../aero/aero-general-search'
 import {
   getAutomaticUpdatesSearchEntry,

@@ -1,19 +1,25 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { revealDashboardAgent } from '@/components/dashboard/navigation/reveal-dashboard-agent'
-import type { DashboardCard } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
-import { AeroSessionStripTabs } from './AeroSessionStripTabs'
+import { getFocusedAgentPaneKeyForWorktree } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { AeroSessionStripTabs, type AeroStripCard } from './AeroSessionStripTabs'
+import { useAeroSessionStripCards } from './use-aero-session-strip-cards'
 import {
   readAeroSessionStripEnabled,
   subscribeAeroSessionStrip
 } from './aero-session-strip-setting'
 
-function LiveAeroSessionStrip(): React.JSX.Element | null {
-  const snapshot = useLiveDashboardSnapshot()
+function LiveAeroSessionStrip(): React.JSX.Element {
+  const cards = useAeroSessionStripCards()
   const worktreeId = useAppStoreKey('activeWorktreeId')
-  const tabId = useAppStoreKey('activeTabId')
-  const open = useCallback((card: DashboardCard) => {
+  // The sidebar's own rule: the focused leaf of the active tab, chat panes included.
+  const focusedPaneKey = useAppStore((state) =>
+    worktreeId ? getFocusedAgentPaneKeyForWorktree(state, worktreeId) : null
+  )
+  const open = useCallback((card: AeroStripCard) => {
     revealDashboardAgent({
       repoId: card.repoId,
       worktreeId: card.worktreeId,
@@ -22,17 +28,11 @@ function LiveAeroSessionStrip(): React.JSX.Element | null {
       ...(card.executionHostId ? { executionHostId: card.executionHostId } : {})
     })
   }, [])
-  return (
-    <AeroSessionStripTabs
-      cards={snapshot.cards}
-      activePaneTab={worktreeId && tabId ? `${worktreeId}:${tabId}` : null}
-      onOpen={open}
-    />
-  )
+  return <AeroSessionStripTabs cards={cards} focusedPaneKey={focusedPaneKey} onOpen={open} />
 }
 
-/** Mounted above the workspace; off in Settings > General, which also skips the live snapshot. */
+/** The main desktop window's strip; off in Settings > General, which also stops its snapshot. */
 export function AeroSessionStrip(): React.JSX.Element | null {
   const enabled = useSyncExternalStore(subscribeAeroSessionStrip, readAeroSessionStripEnabled)
-  return enabled ? <LiveAeroSessionStrip /> : null
+  return enabled && isMainWindow() && !isWebClientLocation() ? <LiveAeroSessionStrip /> : null
 }
