@@ -1,6 +1,7 @@
 import type { AeroAutonomyPanelApi } from '../shared/aero/aero-autonomy-panel'
 import type { AeroKanbanPanelApi } from '../shared/aero/aero-kanban-panel'
 import type { AeroUpdatesApi } from '../shared/aero/updates/aero-update-status'
+import type { AeroQuotaAlertsApi } from '../shared/aero/aero-quota-alerts'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -112,6 +113,7 @@ export type PreloadApi = {
   aeroKanban: AeroKanbanPanelApi
   aeroAutonomy: AeroAutonomyPanelApi
   aeroUpdates: AeroUpdatesApi
+  aeroQuotaAlerts: AeroQuotaAlertsApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

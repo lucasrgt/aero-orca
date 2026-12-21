@@ -10,6 +10,7 @@ import { ActiveWorkspaceSyncGate } from './ActiveWorkspaceSyncGate'
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'
 // Fork: the automatic chat cleanup (off by default).
 import { AeroChatCleanupGate } from '../components/aero/chat-cleanup/AeroChatCleanupGate'
+import { AeroQuotaAlertsGate } from '../components/aero/quota-alerts/AeroQuotaAlertsGate'
 import { useBotsEnabled, useHasListedBot, useHasSyncedConnectorBot } from '../lib/bot-catalog'
 import { isPairedWebClientWindow } from './chrome/desktop-window-chrome'
 import { RightSidebarBotBadgeSource } from '../components/right-sidebar/activity-bar/right-sidebar-bot-badge-source-lazy'
@@ -126,6 +127,7 @@ export function AppBackgroundServices(): React.JSX.Element {
         </LazyBackgroundService>
       ) : null}
       <AeroChatCleanupGate />
+      <AeroQuotaAlertsGate />
       {/* Paired phones list agents with the desktop Agents list's verdicts; web clients have no host to tell. */}
       {canPublishAgentList && hasPairedDevice ? (
         <LazyBackgroundService boundaryId="app.background.agent-list-verdict-publisher">
