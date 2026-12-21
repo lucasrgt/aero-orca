@@ -33,3 +33,19 @@ describe('AeroScheduledMessagesStore', () => {
     expect(store.read()).toEqual([])
   })
 })
+
+describe('AeroScheduledMessagesStore restart', () => {
+  it('starts a fresh give-up clock for a message whose retries began before a restart', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const path = join(mkdtempSync(join(tmpdir(), 'aero-later-')), 'list.json')
+    writeFileSync(path, JSON.stringify([{ ...message, firstTriedAt: 1_000, retryAt: 2_000 }]))
+    const store = new AeroScheduledMessagesStore(
+      path,
+      () => {},
+      () => 3_600_000
+    )
+    expect(store.claim('m', 1)).toMatchObject({ firstTriedAt: 3_600_000 })
+  })
+})

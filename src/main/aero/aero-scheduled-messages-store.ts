@@ -41,7 +41,10 @@ export class AeroScheduledMessagesStore {
       // No file yet: nothing is scheduled.
     }
     const cutoff = this.now() - ORPHAN_MS
-    this.list = parseAeroScheduledMessages(raw).filter((m) => aeroScheduledDueAt(m) > cutoff)
+    // A give-up clock from a previous run would drop a chat that is only restoring now.
+    this.list = parseAeroScheduledMessages(raw)
+      .filter((m) => aeroScheduledDueAt(m) > cutoff)
+      .map(({ firstTriedAt: _tried, ...m }) => m)
     return this.list
   }
 
@@ -82,6 +85,13 @@ export class AeroScheduledMessagesStore {
 
   sendNow(id: string): void {
     const at = this.now()
+    if (!this.load().some((m) => m.id === id)) {
+      return
+    }
+    // A claim from a window that is gone would hold Send now for its full length.
+    if ((this.claims.get(id)?.until ?? 0) <= at) {
+      this.claims.delete(id)
+    }
     this.commit(this.load().map((m) => (m.id === id ? { ...m, retryAt: at } : m)))
   }
 
@@ -91,6 +101,11 @@ export class AeroScheduledMessagesStore {
     const message = this.load().find((m) => m.id === id)
     const held = this.claims.get(id)
     if (!message || aeroScheduledDueAt(message) > now || (held && held.until > now)) {
+      return null
+    }
+    // A day overdue in a running app: its chat came back too late for the message to make sense.
+    if (aeroScheduledDueAt(message) <= now - ORPHAN_MS) {
+      this.remove(id)
       return null
     }
     this.claims.set(id, { by, until: now + CLAIM_MS })

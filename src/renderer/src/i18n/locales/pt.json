@@ -36362,7 +36362,7 @@
       "scheduled": "Mensagem agendada para {{when}}",
       "sendNow": "Enviar agora",
       "cancel": "Cancelar",
-      "badTime": "Use /later 30m, /later 2h, /later 1h30 ou /later 14:30, depois a mensagem.",
+      "badTime": "Use /later 30m, /later 2h, /later 1h30 (um intervalo) ou /later 14:30 / 14h30 (um horário), depois a mensagem.",
       "tooFar": "Dá para agendar uma mensagem até 7 dias à frente.",
       "missingText": "Escreva a mensagem depois do horário.",
       "textOnly": "Mensagens agendadas aceitam só texto. Remova anexos e menções a chats e envie de novo.",

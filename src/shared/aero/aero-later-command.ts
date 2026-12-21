@@ -19,7 +19,8 @@ function relativeMs(token: string): number | null {
   if (!match || (!match[1] && !match[2]) || (!match[1] && /^\d+$/.test(token))) {
     return null
   }
-  if (/^\d{2}h\d{2}$/i.test(token)) {
+  // `14h30` is a clock time; `36h30` can only be a delay.
+  if (/^\d{2}h\d{2}$/i.test(token) && Number(token.slice(0, 2)) < 24) {
     return null
   }
   return (Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0)) * 60_000

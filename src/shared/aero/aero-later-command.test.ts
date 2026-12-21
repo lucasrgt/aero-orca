@@ -26,6 +26,9 @@ describe('parseAeroLaterCommand', () => {
     expect(parseAeroLaterCommand('/later 2h go', NOW)).toMatchObject({ runAt: NOW + 2 * 3_600_000 })
     expect(parseAeroLaterCommand('/later 14h30 go', NOW)).toMatchObject({ runAt: at(14, 30) })
     expect(parseAeroLaterCommand('/later 1h30 go', NOW)).toMatchObject({ runAt: NOW + 90 * 60_000 })
+    expect(parseAeroLaterCommand('/later 36h30 go', NOW)).toMatchObject({
+      runAt: NOW + (36 * 60 + 30) * 60_000
+    })
     expect(parseAeroLaterCommand('/later 9:05 go', NOW)).toMatchObject({ runAt: at(9, 5, 1) })
     expect(parseAeroLaterCommand('/later 10:00 go', NOW)).toMatchObject({ runAt: at(10, 0, 1) })
   })

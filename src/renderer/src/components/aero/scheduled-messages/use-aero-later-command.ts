@@ -22,7 +22,7 @@ const INVALID: Record<string, () => string> = {
   'bad-time': () =>
     translate(
       'aero.later.badTime',
-      'Use /later 30m, /later 2h, /later 1h30 or /later 14:30, then the message.'
+      'Use /later 30m, /later 2h, /later 1h30 (a delay) or /later 14:30 / 14h30 (a time), then the message.'
     ),
   'too-far': () => translate('aero.later.tooFar', 'A message can be scheduled up to 7 days ahead.'),
   'missing-text': () => translate('aero.later.missingText', 'Write the message after the time.')

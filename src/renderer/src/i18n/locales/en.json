@@ -36033,7 +36033,7 @@
       "scheduled": "Message scheduled for {{when}}",
       "sendNow": "Send now",
       "cancel": "Cancel",
-      "badTime": "Use /later 30m, /later 2h, /later 1h30 or /later 14:30, then the message.",
+      "badTime": "Use /later 30m, /later 2h, /later 1h30 (a delay) or /later 14:30 / 14h30 (a time), then the message.",
       "tooFar": "A message can be scheduled up to 7 days ahead.",
       "missingText": "Write the message after the time.",
       "textOnly": "Scheduled messages take plain text only. Remove attachments and chat mentions, then send it again.",

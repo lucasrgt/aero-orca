@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { aeroScheduledMessagesStore } from '../aero/aero-scheduled-messages-store'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import {
+  AERO_LATER_MAX_MS,
   parseAeroScheduledMessages,
   type AeroScheduledFinish
 } from '../../shared/aero/aero-later-command'
@@ -39,7 +40,12 @@ export function registerAeroScheduledMessagesHandlers(): void {
   ipcMain.handle('aeroScheduledMessages:add', (event, message: unknown) => {
     trusted(event)
     const [valid] = parseAeroScheduledMessages(JSON.stringify([message]))
-    return valid ? store.add(valid) : false
+    if (!valid || !valid.text.trim() || valid.runAt - Date.now() > AERO_LATER_MAX_MS) {
+      return false
+    }
+    // Retry state is main's own; a window only names the message and its time.
+    const { retryAt: _retry, firstTriedAt: _tried, ...fresh } = valid
+    return store.add(fresh)
   })
   ipcMain.handle('aeroScheduledMessages:remove', (event, id: unknown) => {
     trusted(event)
