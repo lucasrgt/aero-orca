@@ -51,6 +51,8 @@ import {
 } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
 import { useNow } from '@/lib/window-activity/use-now'
+import { AeroQuotaChip } from '@/components/aero/usage/AeroQuotaChip'
+import { aeroQuotaWindows } from '@/components/aero/usage/aero-quota-windows'
 
 const CALM_STALE_USAGE_MAX_AGE_MS = 30 * 60_000
 
@@ -369,6 +371,12 @@ export function ProviderSegment({
     !isUsageStatusNotice(p) &&
     (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS)
   const showBalance = isExtraUsageActive(p)
+  // Fork: plan windows read the AeroFortress way, the same two for every provider.
+  const aero = template || showBalance ? null : aeroQuotaWindows(p)
+  if (aero) {
+    const props = { p, mode, compact, display, hostLabel, measuring, className: chipClass }
+    return <AeroQuotaChip {...props} windows={aero} failed={isStale} />
+  }
   const showGroupedPools =
     mode === 'verbose' && groupedBuckets.length > 0 && groupedBuckets.length === sections.length
   const sectionPoolLabels =

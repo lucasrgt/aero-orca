@@ -35993,6 +35993,24 @@
         "idle": "idle",
         "sweep": "sweep"
       }
+    },
+    "quota": {
+      "sessionTag": "5h",
+      "weekTag": "wk",
+      "session": "Session (5h)",
+      "weekly": "Weekly",
+      "ended": "{{name}}: reset since the last reading",
+      "resets": "resets {{when}} (in {{left}})",
+      "spent": "spent",
+      "runsOut": "runs out ~{{at}} at this pace",
+      "lasts": "lasts until the reset at this pace",
+      "paceEven": "on the even pace for the week",
+      "paceAbove": "{{points}} pts above the even pace",
+      "paceBelow": "{{points}} pts below the even pace",
+      "stale": "Last real reading {{age}} ago, shown dimmed",
+      "monthTag": "mo",
+      "monthly": "Monthly",
+      "fable": "Fable (weekly)"
     }
   },
   "activityInbox": {
