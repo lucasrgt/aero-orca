@@ -1,6 +1,7 @@
 import { registerAeroKanbanHandlers } from '../aero-kanban'
 import { registerAeroUpdateHandlers } from '../aero-updates'
 import { registerAeroQuotaAlertHandlers } from '../aero-quota-alerts'
+import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-messages'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
 import { app, ipcMain } from 'electron'
@@ -141,6 +142,7 @@ export async function registerCoreHandlers(
     registerAeroKanbanHandlers(store, rateLimits)
     registerAeroUpdateHandlers()
     registerAeroQuotaAlertHandlers(store)
+    registerAeroScheduledMessagesHandlers()
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)
     registerAgentCliAutoUpdate(runtime)

@@ -1,6 +1,7 @@
 import { aeroAutonomyApi } from './api/aero/aero-autonomy-bridge'
 import { aeroUpdatesApi } from './api/aero/aero-updates-bridge'
 import { aeroQuotaAlertsApi } from './api/aero/aero-quota-alerts-bridge'
+import { aeroScheduledMessagesApi } from './api/aero/aero-scheduled-messages-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -128,6 +129,7 @@ const api = {
   aeroAutonomy: aeroAutonomyApi,
   aeroUpdates: aeroUpdatesApi,
   aeroQuotaAlerts: aeroQuotaAlertsApi,
+  aeroScheduledMessages: aeroScheduledMessagesApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,

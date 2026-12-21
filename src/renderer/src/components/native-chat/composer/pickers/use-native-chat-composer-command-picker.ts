@@ -12,6 +12,8 @@ import {
 } from './use-native-chat-resume-command'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
 import { useNativeChatSideChatCommand } from './use-native-chat-side-chat-command'
+// Fork: `/later <when> <message>` schedules the message for this chat.
+import { useAeroLaterCommand } from '../../../aero/scheduled-messages/use-aero-later-command'
 import { useNativeChatMentionNameMatches } from '../../native-chat-composer-room'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
@@ -127,6 +129,12 @@ export function useNativeChatComposerCommandPicker(
     setNotice
   })
   const side = useNativeChatSideChatCommand({ structuredTransport, picker, editor })
+  // A queued message's edit field is not a send to schedule.
+  const later = useAeroLaterCommand({
+    structuredTransport: mode === undefined ? structuredTransport : undefined,
+    editor
+  })
+  const { consume: laterConsume, matchesDraft: laterMatches } = later
   // `/btw` and `/resume` never collide, so each draft and pick has at most one owner.
   const { consume: sideConsume, matchesDraft: sideMatches, interceptPick: sideIntercept } = side
   const {
@@ -136,11 +144,20 @@ export function useNativeChatComposerCommandPicker(
   } = resume
   const orcaCommands = useMemo(
     (): NativeChatResumeCommand => ({
-      matchesDraft: (draft) => sideMatches(draft) || resumeMatches(draft),
-      consume: (draft) => sideConsume(draft) || resumeConsume(draft),
+      matchesDraft: (draft) => laterMatches(draft) || sideMatches(draft) || resumeMatches(draft),
+      consume: (draft) => laterConsume(draft) || sideConsume(draft) || resumeConsume(draft),
       interceptPick: (pick) => sideIntercept(resumeIntercept(pick))
     }),
-    [resumeConsume, resumeIntercept, resumeMatches, sideConsume, sideIntercept, sideMatches]
+    [
+      laterConsume,
+      laterMatches,
+      resumeConsume,
+      resumeIntercept,
+      resumeMatches,
+      sideConsume,
+      sideIntercept,
+      sideMatches
+    ]
   )
   return {
     picker,
