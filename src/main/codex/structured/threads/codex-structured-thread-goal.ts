@@ -34,6 +34,11 @@ export function codexThreadGoalRequests(
     return [clear]
   }
   if (change.kind === 'status') {
+    // Fork: without a status, so a budget never restarts a goal paused meanwhile.
+    if (change.tokenBudget !== undefined) {
+      const params = { threadId, origin: 'user', tokenBudget: change.tokenBudget }
+      return [{ method: 'thread/goal/set', params }]
+    }
     return [
       { method: 'thread/goal/set', params: { threadId, origin: 'user', status: change.status } }
     ]

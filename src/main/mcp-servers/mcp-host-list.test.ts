@@ -166,6 +166,24 @@ describe("a host's MCP server list", () => {
     expect(saved.workspaces).toEqual({ later: true, on: [], off: ['repo-x', 'repo-y'] })
   })
 
+  it('remembers the projects a server was limited to while it is off everywhere', async () => {
+    const folder = tempDir('mcp-host-list-')
+    const scope = { later: false, on: ['repo-1'], off: [] }
+    const nowhere = { later: false, on: [], off: [] }
+    const [added] = await addMcpServers(
+      [{ name: 'codegraph', command: 'npx', args: ['-y', 'codegraph'] }],
+      { nameGiven: true, workspaces: scope },
+      folder
+    )
+    await setMcpServerWorkspaces(added.id, nowhere, { base: scope, folder })
+    const [off] = await listMcpServers(folder)
+    expect(off).toMatchObject({ workspaces: nowhere, aeroScopeBeforeOff: scope })
+
+    const on = await setMcpServerWorkspaces(added.id, scope, { base: nowhere, folder })
+    expect(on.workspaces).toEqual(scope)
+    expect(on).not.toHaveProperty('aeroScopeBeforeOff')
+  })
+
   it('mints a new header credential and drops the old OAuth credential when adding headers to an OAuth server', async () => {
     const folder = tempDir('mcp-host-list-')
     const oauthId = newBotToolCredentialId()

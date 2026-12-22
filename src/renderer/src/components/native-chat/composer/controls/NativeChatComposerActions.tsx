@@ -24,12 +24,15 @@ import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
+import { AeroDraftCount } from '../../../aero/draft-count/AeroDraftCount'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
 export type NativeChatComposerActionsProps = {
+  /** Fork: whose draft the character count beside Send reads. */
+  draftScopeKey?: string
   editSession?: { cancel: () => void; saveBlockedReason?: string }
   attachDisabled: boolean
   dictationDisabled: boolean
@@ -79,6 +82,7 @@ export type NativeChatComposerActionsProps = {
 
 // Memoized: typing re-renders the composer per keystroke, and these controls rarely change with it.
 export const NativeChatComposerActions = memo(function NativeChatComposerActions({
+  draftScopeKey,
   editSession,
   attachDisabled,
   dictationDisabled,
@@ -326,38 +330,41 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       focusComposer={focusComposer}
       right={right}
       primary={
-        steerPreview && !editSession && (steerPreview === 'steer-queued' || !sendDisabled) ? (
-          <NativeChatComposerPrimaryButton
-            data-native-chat-steer-preview={steerPreview}
-            aria-label={steerPreviewLabel}
-            onClick={(event) => {
-              // As Send: the action can change between a double-click's presses (Steer, then Steer queued).
-              if (event.detail <= 1) {
-                onSteerPreview?.()
-              }
-            }}
-          >
-            {steerPreview === 'queue' ? (
-              <ListEnd className="size-4" />
-            ) : interruptsPreview ? (
-              <CircleStop className="size-4" />
-            ) : (
-              <CornerDownRight className="size-4" />
-            )}
-          </NativeChatComposerPrimaryButton>
-        ) : sendHint ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              {/* A disabled button gets no pointer events, so the wrapper carries the hover. */}
-              <span className="inline-flex">{sendButton}</span>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {sendHint}
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          sendButton
-        )
+        <>
+          {draftScopeKey ? <AeroDraftCount scopeKey={draftScopeKey} /> : null}
+          {steerPreview && !editSession && (steerPreview === 'steer-queued' || !sendDisabled) ? (
+            <NativeChatComposerPrimaryButton
+              data-native-chat-steer-preview={steerPreview}
+              aria-label={steerPreviewLabel}
+              onClick={(event) => {
+                // As Send: the action can change between a double-click's presses (Steer, then Steer queued).
+                if (event.detail <= 1) {
+                  onSteerPreview?.()
+                }
+              }}
+            >
+              {steerPreview === 'queue' ? (
+                <ListEnd className="size-4" />
+              ) : interruptsPreview ? (
+                <CircleStop className="size-4" />
+              ) : (
+                <CornerDownRight className="size-4" />
+              )}
+            </NativeChatComposerPrimaryButton>
+          ) : sendHint ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* A disabled button gets no pointer events, so the wrapper carries the hover. */}
+                <span className="inline-flex">{sendButton}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4}>
+                {sendHint}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            sendButton
+          )}
+        </>
       }
     />
   )

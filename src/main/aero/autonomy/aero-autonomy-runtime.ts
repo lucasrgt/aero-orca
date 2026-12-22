@@ -19,6 +19,7 @@ type Runtime = {
 }
 let runtime: Runtime | undefined
 let emergencyStop = false
+const emergencyStopListeners = new Set<() => void>()
 
 export function configureAeroAutonomyRuntime(value: Runtime): void {
   runtime = value
@@ -32,6 +33,12 @@ export function aeroAutonomyRuntime(): Runtime {
 export function setAeroAutonomyEmergencyStop(engaged: boolean): void {
   emergencyStop = engaged
   announceAeroAutonomyControlChange()
+  if (engaged) {
+    emergencyStopListeners.forEach((listener) => listener())
+  }
+}
+export function onAeroAutonomyEmergencyStop(listener: () => void): void {
+  emergencyStopListeners.add(listener)
 }
 export async function currentAeroAutonomyControl() {
   const state = await readAeroAutonomyControl(aeroAutonomyRuntime().dataDirectory)
