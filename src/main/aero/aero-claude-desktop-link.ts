@@ -1,6 +1,6 @@
 import { access, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type {
@@ -27,8 +27,9 @@ const PATH_FLAG = '--path'
 const WRITE_ATTEMPTS = 3
 /** Claude Desktop's Store app leaves this marker, with the package name after it, where its data used to be. */
 const MOVED_AWAY_MARKER = '.user-data-left.'
-const EntryArgs = lazyZodSchema(() =>
+const SavedEntry = lazyZodSchema(() =>
   z.looseObject({
+    command: z.string(),
     args: z.array(z.string()),
     env: z.record(z.string(), z.unknown()).optional()
   })
@@ -103,10 +104,48 @@ function serverFor(
   return { command, args, ...(env ? { env } : {}) }
 }
 
-function linkedProject(entry: unknown): string | null {
-  const args = EntryArgs.safeParse(entry).data?.args ?? []
-  const flag = args.indexOf(PATH_FLAG)
-  return flag === -1 ? null : (args[flag + 1] ?? null)
+/** The `--path` argument, in either spelling the CLI takes. */
+function pathArgument(
+  args: readonly string[]
+): { at: number; length: number; value: string | null } | null {
+  const at = args.findIndex((arg) => arg === PATH_FLAG || arg.startsWith(`${PATH_FLAG}=`))
+  if (at === -1) {
+    return null
+  }
+  return args[at] === PATH_FLAG
+    ? { at, length: 2, value: args[at + 1] ?? null }
+    : { at, length: 1, value: args[at]!.slice(PATH_FLAG.length + 1) }
+}
+
+const linkedProject = (entry: unknown): string | null =>
+  pathArgument(SavedEntry.safeParse(entry).data?.args ?? [])?.value ?? null
+
+/** Where the arguments after `aero mcp` start; -1 when the entry does not run it. */
+const ownArgsStart = (args: readonly string[]): number => {
+  const at = args.findIndex((arg, index) => arg === 'aero' && args[index + 1] === 'mcp')
+  return at === -1 ? -1 : at + 2
+}
+
+/** `fresh` over the saved entry: the user's own arguments (`--read-only`), env and keys stay. */
+function keepingEdits(saved: unknown, fresh: ClaudeDesktopServer): ClaudeDesktopServer {
+  const entry = SavedEntry.safeParse(saved).data
+  if (!entry) {
+    return fresh
+  }
+  const start = ownArgsStart(entry.args)
+  const own = start === -1 ? [] : entry.args.slice(start)
+  const path = pathArgument(own)
+  const freshStart = ownArgsStart(fresh.args)
+  const project = fresh.args.slice(freshStart)
+  const args = path
+    ? [...own.slice(0, path.at), ...project, ...own.slice(path.at + path.length)]
+    : [...project, ...own]
+  return {
+    ...entry,
+    command: fresh.command,
+    args: [...fresh.args.slice(0, freshStart), ...args],
+    env: { ...entry.env, ...fresh.env }
+  }
 }
 
 export async function readClaudeDesktopLink(
@@ -138,22 +177,24 @@ export async function readClaudeDesktopLink(
       projectPath !== null &&
       launcher !== null &&
       linked.length === files.length &&
-      linked.every((entry) => isDeepStrictEqual(entry, serverFor(host, launcher, projectPath))),
+      linked.every((entry) =>
+        isDeepStrictEqual(entry, keepingEdits(entry, serverFor(host, launcher, projectPath)))
+      ),
     ...(malformedFile ? { malformedFile } : {})
   }
 }
 
 /**
  * Writes one config through Orca's agent-config writer: atomic, `.bak` first, never over a newer save.
- * `entryFor` decides from the text about to be replaced; undefined leaves the file alone.
+ * `entryFor` decides from the entry about to be replaced; undefined leaves the file alone.
  */
 async function writeEntry(
   file: string,
-  entryFor: (before: string | null) => ClaudeDesktopServer | null | undefined
+  entryFor: (saved: unknown) => ClaudeDesktopServer | null | undefined
 ): Promise<boolean> {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const before = await readAgentConfigText(file)
-    const entry = entryFor(before)
+    const entry = entryFor(readAeroClaudeDesktopEntry(before, file))
     if (entry === undefined || (before === null && entry === null)) {
       return true
     }
@@ -172,7 +213,7 @@ async function writeEntry(
 
 async function applyEntry(
   host: ClaudeDesktopLinkHost,
-  entry: ClaudeDesktopServer | null
+  entryFor: (saved: unknown) => ClaudeDesktopServer | null
 ): Promise<AeroClaudeDesktopFailure | undefined> {
   const files = await configFiles(host)
   if (files.length === 0) {
@@ -181,10 +222,11 @@ async function applyEntry(
   try {
     // Every file is checked before the first write, so a bad one leaves them all as they were.
     for (const file of files) {
-      withAeroClaudeDesktopEntry(await readAgentConfigText(file), file, entry)
+      const text = await readAgentConfigText(file)
+      withAeroClaudeDesktopEntry(text, file, entryFor(readAeroClaudeDesktopEntry(text, file)))
     }
     for (const file of files) {
-      if (!(await writeEntry(file, () => entry))) {
+      if (!(await writeEntry(file, entryFor))) {
         return 'busy'
       }
     }
@@ -218,7 +260,11 @@ export async function linkClaudeDesktop(
     ))
   return resultOf(
     host,
-    runnable ? await applyEntry(host, serverFor(host, launcher, projectPath)) : 'no-launcher'
+    runnable
+      ? await applyEntry(host, (saved) =>
+          keepingEdits(saved, serverFor(host, launcher, projectPath))
+        )
+      : 'no-launcher'
   )
 }
 
@@ -226,12 +272,12 @@ export async function linkClaudeDesktop(
 export async function unlinkClaudeDesktop(
   host: ClaudeDesktopLinkHost
 ): Promise<AeroClaudeDesktopResult> {
-  return resultOf(host, await applyEntry(host, null))
+  return resultOf(host, await applyEntry(host, () => null))
 }
 
 /**
- * Points this profile's own entry at the host's launcher, keeping its project, so the link follows the
- * app through updates. Writes nothing when unlinked, already current, malformed or being saved.
+ * Points this profile's own entry at the host's launcher and changes nothing else in it, so the link
+ * follows the app through updates. Writes nothing when unlinked, already current, malformed or being saved.
  */
 export async function refreshClaudeDesktopLink(host: ClaudeDesktopLinkHost): Promise<void> {
   const { launcher } = host
@@ -239,12 +285,14 @@ export async function refreshClaudeDesktopLink(host: ClaudeDesktopLinkHost): Pro
     return
   }
   for (const file of await configFiles(host)) {
-    await writeEntry(file, (before) => {
-      const entry = readAeroClaudeDesktopEntry(before, file)
-      const project = linkedProject(entry)
-      const profile = EntryArgs.safeParse(entry).data?.env?.[USER_DATA_ENV]
-      return project !== null && profile === host.userDataPath
-        ? serverFor(host, launcher, project)
+    await writeEntry(file, (saved) => {
+      const entry = SavedEntry.safeParse(saved).data
+      // A command that is not the launcher itself is the user's own wrapper, left alone.
+      return entry &&
+        basename(entry.command) === basename(launcher) &&
+        ownArgsStart(entry.args) === 2 &&
+        entry.env?.[USER_DATA_ENV] === host.userDataPath
+        ? { ...entry, command: launcher }
         : undefined
     }).catch((error: unknown) => {
       console.warn('[aero] the Claude Desktop link was left as it was', error)

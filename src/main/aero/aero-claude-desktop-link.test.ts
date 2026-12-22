@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { withLinkedProject } from './aero-claude-desktop-project'
+import { withProjects } from './aero-claude-desktop-project'
 import {
   claudeDesktopConfigDirs,
   linkClaudeDesktop,
@@ -139,7 +139,7 @@ describe('the Claude Desktop link', () => {
 
   it('follows the app to a new launcher, and only where this profile is linked', async () => {
     await writeFile(file('classic'), USER_CONFIG)
-    const moved = { ...host, launcher: join(root, 'next-launcher') }
+    const moved = { ...host, launcher: join(root, 'next', 'orca-launcher') }
     await refreshClaudeDesktopLink(moved)
     expect(await read('classic')).toBe(USER_CONFIG)
     expect(await readdir(dir('store'))).toEqual([])
@@ -157,12 +157,38 @@ describe('the Claude Desktop link', () => {
     expect(await read('store')).toBe('{ "mcpServers": ')
   })
 
+  it('keeps the user’s edits to the entry through an app start and a new Connect', async () => {
+    const edited = {
+      command: host.launcher,
+      args: ['aero', 'mcp', '--read-only', '--path=/work/project', '--future'],
+      env: { ORCA_USER_DATA_PATH: dir('profile'), NODE_OPTIONS: '--max-old-space-size=512' },
+      disabled: true
+    }
+    const saved = async () => JSON.parse(await read('classic')).mcpServers['aero-orca']
+    await writeFile(file('classic'), JSON.stringify({ mcpServers: { 'aero-orca': edited } }))
+    const next = join(root, 'next', 'orca-launcher')
+    await mkdir(join(root, 'next'))
+    await writeFile(next, '')
+
+    await refreshClaudeDesktopLink({ ...host, launcher: next })
+    expect(await saved()).toEqual({ ...edited, command: next })
+
+    const { state } = await linkClaudeDesktop({ ...host, launcher: next }, '/work/second')
+    expect(await saved()).toEqual({
+      command: next,
+      args: ['aero', 'mcp', '--read-only', '--path', '/work/second', '--future'],
+      env: { ORCA_USER_DATA_PATH: dir('profile'), NODE_OPTIONS: '--max-old-space-size=512' },
+      disabled: true
+    })
+    expect(state).toMatchObject({ projectPath: '/work/second', current: true })
+  })
+
   it('recognises the linked repo when Orca knows it through a junction', async () => {
     const real = join(await realpath(root), 'project')
     await mkdir(real)
     await symlink(real, dir('alias'), 'junction')
     const repo = { id: 'repo-1', path: dir('alias'), displayName: 'p', badgeColor: '', addedAt: 0 }
     const { state } = await linkClaudeDesktop(host, real)
-    expect((await withLinkedProject(state, [repo], host.configDirs)).repoId).toBe('repo-1')
+    expect((await withProjects(state, [repo], [], { platform: 'linux' })).repoId).toBe('repo-1')
   })
 })

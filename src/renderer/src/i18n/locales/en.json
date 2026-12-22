@@ -36118,6 +36118,7 @@
       "older": "The connection was made by another build. Reconnect to refresh it.",
       "storeCopyRisk": "This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.",
       "description": "Claude Desktop can read and change this project’s knowledge, boards and lessons.",
+      "quitBeforeUpdate": "Quit it before updating Aero, since it keeps Aero’s files open.",
       "project": "Project",
       "connectedTo": "Connected to {{project}}",
       "notConnected": "Not connected",

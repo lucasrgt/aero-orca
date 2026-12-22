@@ -9,10 +9,13 @@ import {
   unlinkClaudeDesktop,
   type ClaudeDesktopLinkHost
 } from '../aero/aero-claude-desktop-link'
-import { withLinkedProject } from '../aero/aero-claude-desktop-project'
+import { withProjects } from '../aero/aero-claude-desktop-project'
 import { launcherOutsideInstall } from '../aero/updates/aero-cli-mirror'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
-import type { AeroClaudeDesktopResult } from '../../shared/aero/aero-claude-desktop'
+import type {
+  AeroClaudeDesktopResult,
+  AeroClaudeDesktopState
+} from '../../shared/aero/aero-claude-desktop'
 import type { Store } from '../persistence/loading-store/store'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
@@ -40,21 +43,32 @@ async function linkHost(): Promise<ClaudeDesktopLinkHost> {
 
 /** The link writes another app's config, so only a full-trust window's own click may ask for it. */
 export function registerAeroClaudeDesktopHandlers(store: Store): void {
+  const forSettings = async (
+    host: ClaudeDesktopLinkHost,
+    state: AeroClaudeDesktopState
+  ): Promise<AeroClaudeDesktopState> => {
+    // Still the installed launcher: this build has no mirror to run the server from.
+    const blocksUpdates =
+      host.platform === 'win32' &&
+      app.isPackaged &&
+      host.launcher === thisAppOrcaCliLauncher(host.userDataPath)
+    return {
+      ...(await withProjects(state, store.getRepos(), host.configDirs)),
+      ...(blocksUpdates ? { blocksUpdates } : {})
+    }
+  }
   const change = async (
     run: (host: ClaudeDesktopLinkHost) => Promise<AeroClaudeDesktopResult>
   ): Promise<AeroClaudeDesktopResult> => {
     const host = await linkHost()
     const result = await run(host)
-    return {
-      ...result,
-      state: await withLinkedProject(result.state, store.getRepos(), host.configDirs)
-    }
+    return { ...result, state: await forSettings(host, result.state) }
   }
   ipcMain.removeHandler('aeroClaudeDesktop:get')
   ipcMain.handle('aeroClaudeDesktop:get', async (event) => {
     trusted(event)
     const host = await linkHost()
-    return withLinkedProject(await readClaudeDesktopLink(host), store.getRepos(), host.configDirs)
+    return forSettings(host, await readClaudeDesktopLink(host))
   })
   ipcMain.removeHandler('aeroClaudeDesktop:link')
   ipcMain.handle('aeroClaudeDesktop:link', async (event, projectPath: unknown) => {

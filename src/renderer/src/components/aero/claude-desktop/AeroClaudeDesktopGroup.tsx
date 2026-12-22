@@ -115,16 +115,16 @@ export function AeroClaudeDesktopGroup(): React.JSX.Element {
         'The connection was made by another build. Reconnect to refresh it.'
       )
     }
-    if (state.storeCopyRisk) {
-      return t(
-        'aero.claudeDesktop.storeCopyRisk',
-        'This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.'
-      )
-    }
-    return t(
+    const access = t(
       'aero.claudeDesktop.description',
       'Claude Desktop can read and change this project’s knowledge, boards and lessons.'
     )
+    return state.blocksUpdates
+      ? `${access} ${t(
+          'aero.claudeDesktop.quitBeforeUpdate',
+          'Quit it before updating Aero, since it keeps Aero’s files open.'
+        )}`
+      : access
   }
 
   return (
@@ -135,6 +135,14 @@ export function AeroClaudeDesktopGroup(): React.JSX.Element {
       {state?.installed && projects.length > 0 ? (
         <SettingsRow
           label={t('aero.claudeDesktop.project', 'Project')}
+          description={
+            selected && state.storeCopyRiskRepoIds?.includes(selected.id)
+              ? t(
+                  'aero.claudeDesktop.storeCopyRisk',
+                  'This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.'
+                )
+              : undefined
+          }
           control={
             <Select value={selected?.id ?? ''} disabled={busy} onValueChange={setChosen}>
               <SelectTrigger

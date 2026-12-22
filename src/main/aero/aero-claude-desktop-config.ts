@@ -8,7 +8,13 @@ export const CLAUDE_DESKTOP_CONFIG_FILE = 'claude_desktop_config.json'
 export const AERO_CLAUDE_DESKTOP_SERVER = 'aero-orca'
 const SERVERS = 'mcpServers'
 
-export type ClaudeDesktopServer = { command: string; args: string[]; env?: Record<string, string> }
+/** Keys beyond these are the user's own, kept as they are. */
+export type ClaudeDesktopServer = {
+  command: string
+  args: string[]
+  env?: Record<string, unknown>
+  [key: string]: unknown
+}
 
 /** The file is not the JSON Claude Desktop reads, so Aero Orca neither guesses at it nor writes it. */
 export class ClaudeDesktopConfigError extends Error {
