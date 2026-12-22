@@ -21,6 +21,7 @@ import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroDecisionInbox } from './AeroDecisionInbox'
 import { useAeroDecisionInbox } from './aero-decision-inbox-store'
 import { aeroDecisionBadgeLabel } from './use-aero-board-badge'
+import { AeroInboxBell } from '../inbox/AeroInboxBell'
 
 export default function AeroBoardPanel(): React.JSX.Element {
   const t = useTranslate()
@@ -72,7 +73,8 @@ export default function AeroBoardPanel(): React.JSX.Element {
       <Tabs defaultValue="boards" className="min-h-0 flex-1 overflow-hidden">
         <div className="space-y-2 border-b border-border p-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-medium">{t('aero.kanban.title', 'Aero boards')}</h2>
+            <h2 className="mr-auto text-sm font-medium">{t('aero.kanban.title', 'Aero boards')}</h2>
+            <AeroInboxBell path={projectPath} />
             <Button
               variant="ghost"
               size="sm"

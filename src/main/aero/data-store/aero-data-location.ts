@@ -39,7 +39,7 @@ async function realOrSame(path: string): Promise<string> {
  * As git does, the pointer is believed only when the worktree's admin folder points back at this
  * folder: a copied or forged `.git` file cannot borrow another repo's store.
  */
-async function linkedWorktreePrimary(root: string): Promise<string | null> {
+export async function linkedWorktreePrimary(root: string): Promise<string | null> {
   try {
     const marker = join(root, '.git')
     if (!(await lstat(marker)).isFile()) {

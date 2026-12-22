@@ -36585,6 +36585,29 @@
       "criteria": "Concluída quando",
       "unreadable": "Não foi possível ler o arquivo da pipeline: {{reason}}",
       "dismiss": "Dispensar"
+    },
+    "inbox": {
+      "title": "Avisos dos agentes",
+      "bell": "Avisos dos agentes, {{count}} não lidos",
+      "readAll": "Marcar tudo como lido",
+      "empty": "Nada por aqui ainda. Os agentes e as rotinas deixam avisos sobre este projeto aqui.",
+      "unread": "Não lido",
+      "times": "{{count}} vezes",
+      "high": "importante",
+      "badge_one": "{{count}} aviso novo de um agente",
+      "badge_many": "{{count}} avisos novos dos agentes",
+      "badge_other": "{{count}} avisos novos dos agentes",
+      "noticeMany": "{{count}} avisos novos do Aero",
+      "system": "Notificação do sistema para avisos novos",
+      "systemDescription": "Os avisos sempre ficam no sino dos quadros do Aero. Ligado, um aviso novo também notifica você enquanto o Aero Orca está em segundo plano, se as notificações estiverem ligadas. Avisos de prioridade baixa nunca notificam.",
+      "settingsSearch": "Se um aviso deixado por um agente ou uma rotina também gera uma notificação do sistema.",
+      "wasteSummary": "{{opened}} arquivos abertos e {{worked}} alterados em {{area}} em um turno",
+      "wasteBody": "O agente procurou nesta área muito mais do que mexeu nela. Um CONTEXT.md curto ali, dizendo para que serve cada arquivo, evita essa busca da próxima vez.",
+      "keywords": {
+        "inbox": "avisos",
+        "notification": "notificação",
+        "bell": "sino"
+      }
     }
   },
   "mcpServers": {

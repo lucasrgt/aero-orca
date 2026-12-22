@@ -311,3 +311,22 @@ export function withAeroKanbanTriageClaim<T>(
   }
   return withAeroLock(repo, target, task, { timeoutMs: options.timeoutMs ?? 1000 })
 }
+
+/** Serialises writers of one project's inbox (`<directory>/<key>.lock`), the app and every `orca aero mcp`. */
+export function withAeroInboxLock<T>(
+  directory: string,
+  key: string,
+  task: () => Promise<T>,
+  options: AeroKnowledgeLockOptions = {}
+): Promise<T> {
+  const target: AeroLockTarget = {
+    prepare: async () => {
+      await mkdir(directory, { recursive: true })
+      return directory
+    },
+    lockFile: `${key}.lock`,
+    breakFile: `${key}.lock.break`,
+    subject: 'the inbox'
+  }
+  return withAeroLock(directory, target, task, options)
+}
