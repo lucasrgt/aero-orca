@@ -7,7 +7,11 @@ import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAgentOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { readString } from '../../../shared/aero/aero-kanban-tables'
 import { redactAeroStoreTextFor } from '../data-store/aero-data-location'
-import { prepareAeroAutopilotRun, copyAeroAutopilotGitIdentity } from './aero-autopilot-run-context'
+import {
+  prepareAeroAutopilotRun,
+  copyAeroAutopilotGitIdentity,
+  type AeroAutomaticRun
+} from './aero-autopilot-run-context'
 import {
   aeroAutopilotGitHubCredentialArgs,
   publishAeroAutopilotDraft,
@@ -25,6 +29,7 @@ import {
 export {
   reserveAeroAutopilotStart,
   isAeroAutopilotRunActive,
+  isAnyAeroAutopilotRunActive,
   stopAeroAutopilotRun,
   stopAllAeroAutopilotRuns
 } from './aero-autopilot-run-control'
@@ -264,12 +269,13 @@ export async function startAeroAutopilotRun(
   given: unknown,
   authorize: (path: string) => Promise<string>,
   dataDirectory: string,
-  launcher: string
+  launcher: string,
+  automatic?: AeroAutomaticRun
 ) {
   const release = reserveAeroAutopilotStart()
   let context: RunContext
   try {
-    context = await prepareAeroAutopilotRun(given, authorize, dataDirectory)
+    context = await prepareAeroAutopilotRun(given, authorize, dataDirectory, automatic)
   } finally {
     release()
   }

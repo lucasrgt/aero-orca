@@ -10,6 +10,9 @@ import {
   AeroAutonomyLevel,
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
+import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
+import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 const percentage = z.number().finite().min(0).max(100)
 export const AeroAutonomyMutation = z.discriminatedUnion('action', [
@@ -129,6 +132,13 @@ const ownerActivityMutation = z.strictObject({
   weekStartsAt: z.number().finite().nonnegative(),
   note: z.string().max(4000)
 })
+const dispatchMutation = lazyZodSchema(() =>
+  z.strictObject({
+    action: z.literal('dispatch'),
+    limits: AeroDispatchLimits.nullable(),
+    note: z.string().max(4000)
+  })
+)
 const emptyCredit = (): NonNullable<AeroAutonomyControl['credit']> => ({
   freePct: 100,
   approvedUntil: null,
@@ -148,6 +158,18 @@ export async function noteAeroOwnerActivity(
     ...week,
     note: ''
   })
+}
+
+/** Switches the automatic dispatcher of one project; its own path, so only a full-trust caller reaches it. */
+export async function setAeroDispatchLimits(
+  dataDirectory: string,
+  repo: string,
+  limits: AeroDispatchLimits | null
+): Promise<void> {
+  if (!repo) {
+    throw new Error('Choose a project before switching its automatic runs')
+  }
+  await changeControl(dataDirectory, repo, { action: 'dispatch', limits, note: '' })
 }
 
 export async function mutateAeroAutonomyControl(
@@ -176,10 +198,12 @@ async function changeControl(
   given: unknown,
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
-  const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
+  const input = z
+    .union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation])
+    .parse(given)
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   const { parent, root, assertRoot } = directory
-  return withFileTransactionLock(join(root, 'control'), async () => {
+  const changed = await withFileTransactionLock(join(root, 'control'), async () => {
     await assertRoot()
     const state = await readAeroAutonomyControl(parent)
     const at = new Date().toISOString(),
@@ -251,6 +275,16 @@ async function changeControl(
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
         break
+      case 'dispatch':
+        state.dispatch ??= {}
+        before = JSON.stringify(state.dispatch[key] ?? null)
+        after = JSON.stringify(input.limits)
+        if (input.limits) {
+          state.dispatch[key] = input.limits
+        } else {
+          delete state.dispatch[key]
+        }
+        break
       case 'report-only':
         state.reportOnly ??= {}
         before = String(state.reportOnly[key] === true)
@@ -276,4 +310,6 @@ async function changeControl(
     )
     return state
   })
+  announceAeroAutonomyControlChange()
+  return changed
 }

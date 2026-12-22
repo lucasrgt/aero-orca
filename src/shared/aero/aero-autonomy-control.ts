@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AERO_WEEK_MS, aeroCreditWindow } from './aero-credit-window'
+import { AeroDispatchLimits } from './aero-autopilot-dispatch'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
 
 export const AeroAutonomyLevel = z.enum(['off', 'suggest', 'pr', 'merge', 'deploy'])
@@ -25,6 +26,8 @@ export const AeroAutonomyControl = z.strictObject({
     .optional(),
   /** Projects whose decisions wait for the morning report instead of raising the inbox badge. */
   reportOnly: z.record(z.string(), z.boolean()).optional(),
+  /** Projects whose ready cards start by themselves, with the limits of each run; absent is off. */
+  dispatch: z.record(z.string(), AeroDispatchLimits).optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -37,7 +40,8 @@ export const AeroAutonomyControl = z.strictObject({
         'free-budget',
         'work-block',
         'owner-activity',
-        'report-only'
+        'report-only',
+        'dispatch'
       ]),
       repo: z.string(),
       note: z.string().max(4000),

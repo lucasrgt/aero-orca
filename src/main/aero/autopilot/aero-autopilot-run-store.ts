@@ -61,6 +61,17 @@ function processAlive(pid: number): boolean {
   }
 }
 
+/** True while a run, or one that was interrupted and not recovered, holds the only execution slot. */
+export async function isAeroAutopilotSlotHeld(dataDirectory: string): Promise<boolean> {
+  const root = join(await realpath(dataDirectory), 'aero-autopilot')
+  const raw = await readSlot(root)
+  if (raw === null) {
+    return false
+  }
+  const owner = LockOwner.parse(JSON.parse(raw))
+  return owner.phase !== 'allocating' || owner.hostname !== hostname() || processAlive(owner.pid)
+}
+
 export async function recoverAeroAutopilotSlot(
   dataDirectory: string,
   expectedId: string

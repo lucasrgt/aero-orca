@@ -36427,6 +36427,54 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dispensar"
+    },
+    "autonomy": {
+      "cardApproval": "Cada execução precisa da sua aprovação no card, a menos que as execuções automáticas estejam ligadas. A política do repositório pode reduzir a sua autorização, nunca aumentar."
+    },
+    "dispatch": {
+      "skip": {
+        "triage": "sem triagem ou especificação",
+        "blocked": "esperando outro card",
+        "ran": "já executados, repetir é com você",
+        "delivered": "já entregues",
+        "suggested": "sugestões a aceitar",
+        "cooldown": "nova tentativa em breve"
+      },
+      "state": {
+        "off": "Desligado. Os cards só rodam quando você aprova.",
+        "stopped": "Pausado: a autonomia do Aero está parada.",
+        "grant": "Aguardando: a sua autorização pessoal para este projeto está abaixo de “pr”.",
+        "policyMissing": "Aguardando: este projeto não tem .aerofortress/autopilot.toml.",
+        "policyInvalid": "Aguardando: a política do projeto não pode ser usada. {{detail}}",
+        "policyLevel": "Aguardando: a política do projeto só permite “{{detail}}”.",
+        "policySource": "Aguardando: a política do projeto não lista “kanban” como fonte de trabalho.",
+        "checks": "Aguardando: a política do projeto não tem comando de build ou teste para provar o trabalho.",
+        "budget": "Aguardando: defina antes o orçamento semanal.",
+        "usage": "Aguardando uma leitura recente do uso do Claude. {{detail}}",
+        "week": "Aguardando a sua primeira atividade no Claude nesta semana de cota.",
+        "ask": "Fora das janelas de crédito. Aprove um bloco de trabalho para rodar agora.",
+        "ceiling": "Aguardando: não há folga suficiente abaixo do teto de crédito atual.",
+        "window": "Aguardando: a janela de crédito fecha antes do fim de uma execução completa.",
+        "session": "Aguardando: a janela de 5 horas está quase esgotada.",
+        "busy": "Há uma execução em andamento. Roda um card por vez.",
+        "interrupted": "Aguardando: uma execução interrompida ainda ocupa a vaga. Recupere-a no card dela.",
+        "history": "Aguardando: não foi possível ler o histórico de execuções.",
+        "daily": "O limite de execuções de hoje na política foi atingido.",
+        "reserve": "Aguardando: o que resta da semana está reservado para você pela política.",
+        "refused": "Aguardando: {{detail}}",
+        "board": "Aguardando: o quadro indicado na política não existe.",
+        "empty": "A primeira coluna do quadro da política está vazia.",
+        "cards": "Nenhum card está pronto: {{list}}.",
+        "ready": "Próximo: “{{title}}”, em até um minuto."
+      },
+      "title": "Rodar cards prontos automaticamente",
+      "reading": "Lendo as execuções automáticas…",
+      "explain": "Usa a sua cota do Claude sem perguntar a cada card e abre um PR em rascunho para você avaliar. Neste nível, nunca faz merge.",
+      "minutes": "Minutos por execução",
+      "budget": "US$ por execução",
+      "saveLimits": "Salvar limites",
+      "lastRefused": "{{when}}: “{{title}}” não começou. {{reason}}",
+      "lastStart": "{{when}}: “{{title}}” começou."
     }
   },
   "mcpServers": {

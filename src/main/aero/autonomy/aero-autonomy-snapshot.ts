@@ -47,6 +47,9 @@ export async function readAeroAutonomySnapshot(
     freeCeiling: aeroAutonomyFreeCeiling(control, now),
     control,
     reading,
+    ...(reading.known && limits.claude?.session
+      ? { sessionPct: limits.claude.session.usedPercent }
+      : {}),
     grant: control.grants[key] ?? 'off',
     decision: decideAeroAutonomyStart({
       control,

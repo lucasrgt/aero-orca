@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
+import { useTranslate } from '@/i18n/use-translate'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import type {
+  AeroDispatchChange,
+  AeroDispatchStatus
+} from '../../../../../shared/aero/aero-autopilot-dispatch'
+import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
+import { aeroDispatchStateLine } from './aero-dispatch-state-line'
+
+const REFRESH_MS = 30_000
+const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
+
+/** Switches the automatic runs of one project and says why nothing is running. */
+export function AeroDispatchControl({ path }: { path: string }): React.JSX.Element {
+  const t = useTranslate(),
+    id = useId(),
+    revision = useRef(0)
+  const [status, setStatus] = useState<AeroDispatchStatus | null>(null)
+  const [draft, setDraft] = useState<{ minutes?: string; budget?: string }>({})
+  const [saving, setSaving] = useState(false),
+    [error, setError] = useState<string | null>(null),
+    [readError, setReadError] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const request = ++revision.current
+    try {
+      const next = await window.api.aeroAutonomy.dispatch({ path })
+      if (request === revision.current) {
+        setStatus(next)
+        setReadError(null)
+      }
+    } catch (reason) {
+      if (request === revision.current) {
+        setReadError(message(reason))
+      }
+    }
+  }, [path])
+  useAeroAutonomyChanges(load)
+  useEffect(() => {
+    void load()
+    return installWindowVisibilityInterval({
+      run: () => void load(),
+      intervalMs: REFRESH_MS,
+      slowWhileUnfocused: true
+    })
+  }, [load])
+
+  const minutes = draft.minutes ?? String(status?.limits.maxMinutes ?? '')
+  const budget = draft.budget ?? String(status?.limits.maxBudgetUsd ?? '')
+  const valid =
+    Number.isInteger(Number(minutes)) &&
+    Number(minutes) >= 1 &&
+    Number(minutes) <= 120 &&
+    Number(budget) >= 0.01 &&
+    Number(budget) <= 100
+  const edited =
+    status !== null &&
+    (Number(minutes) !== status.limits.maxMinutes || Number(budget) !== status.limits.maxBudgetUsd)
+
+  async function save(enabled: boolean) {
+    if (!status) {
+      return
+    }
+    const limits = valid
+      ? { maxMinutes: Number(minutes), maxBudgetUsd: Number(budget) }
+      : status.limits
+    const change: AeroDispatchChange = { enabled, ...limits }
+    const request = ++revision.current
+    setSaving(true)
+    setError(null)
+    await window.api.aeroAutonomy
+      .setDispatch({ path, change })
+      .then(
+        (next) => {
+          if (request === revision.current) {
+            setStatus(next)
+            setDraft(enabled ? {} : { minutes, budget })
+          }
+        },
+        (reason: unknown) => setError(message(reason))
+      )
+      .finally(() => {
+        setSaving(false)
+        announceAeroAutonomyChange()
+      })
+  }
+
+  const time = uiDateTimeFormat({ dateStyle: 'short', timeStyle: 'short' })
+  const { lastStart } = status ?? {}
+  return (
+    <div className="space-y-2 rounded-md border border-border p-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={`${id}-switch`} variant="dialog-field">
+          {t('aero.dispatch.title', 'Run ready cards automatically')}
+        </Label>
+        <Switch
+          id={`${id}-switch`}
+          aria-describedby={`${id}-state`}
+          checked={status?.enabled ?? false}
+          disabled={!status || saving || (!status.enabled && !valid)}
+          onCheckedChange={(enabled) => void save(enabled)}
+        />
+      </div>
+      <p id={`${id}-state`} role="status" className="break-words text-xs">
+        {status
+          ? aeroDispatchStateLine(t, status)
+          : t('aero.dispatch.reading', 'Reading the automatic runs…')}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'aero.dispatch.explain',
+          'Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.'
+        )}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-minutes`} variant="settings">
+            {t('aero.dispatch.minutes', 'Minutes per run')}
+          </Label>
+          <Input
+            id={`${id}-minutes`}
+            type="number"
+            min={1}
+            max={120}
+            step={1}
+            value={minutes}
+            disabled={!status || saving}
+            aria-invalid={status !== null && !valid}
+            onChange={(event) => setDraft({ ...draft, minutes: event.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-budget`} variant="settings">
+            {t('aero.dispatch.budget', 'USD per run')}
+          </Label>
+          <Input
+            id={`${id}-budget`}
+            type="number"
+            min={0.01}
+            max={100}
+            step={0.5}
+            value={budget}
+            disabled={!status || saving}
+            aria-invalid={status !== null && !valid}
+            onChange={(event) => setDraft({ ...draft, budget: event.target.value })}
+          />
+        </div>
+      </div>
+      {status?.enabled && edited && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!valid || saving}
+          onClick={() => void save(true)}
+        >
+          {t('aero.dispatch.saveLimits', 'Save run limits')}
+        </Button>
+      )}
+      {lastStart && (
+        <p className="break-words text-xs text-muted-foreground">
+          {lastStart.state === 'refused'
+            ? t('aero.dispatch.lastRefused', '{{when}}: “{{title}}” did not start. {{reason}}', {
+                when: time.format(new Date(lastStart.at)),
+                title: lastStart.title,
+                reason: lastStart.reason
+              })
+            : t('aero.dispatch.lastStart', '{{when}}: started “{{title}}”.', {
+                when: time.format(new Date(lastStart.at)),
+                title: lastStart.title
+              })}
+        </p>
+      )}
+      {(error ?? readError) && (
+        <p role="alert" className="break-words text-xs text-destructive">
+          {error ?? readError}
+        </p>
+      )}
+    </div>
+  )
+}

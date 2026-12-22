@@ -6,5 +6,7 @@ export const aeroAutonomyApi = {
   change: (args) => ipcRenderer.invoke('aeroAutonomy:change', args),
   decisions: (args) => ipcRenderer.invoke('aeroAutonomy:decisions', args),
   decide: (args) => ipcRenderer.invoke('aeroAutonomy:decide', args),
+  dispatch: (args) => ipcRenderer.invoke('aeroAutonomy:dispatch', args),
+  setDispatch: (args) => ipcRenderer.invoke('aeroAutonomy:setDispatch', args),
   reopenDecision: (args) => ipcRenderer.invoke('aeroAutonomy:reopenDecision', args)
 } satisfies AeroAutonomyPanelApi

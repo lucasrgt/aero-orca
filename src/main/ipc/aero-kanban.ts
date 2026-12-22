@@ -2,6 +2,7 @@ import type { RateLimitService } from '../rate-limits/service/rate-limit-service
 import { configureAeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-runtime'
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { registerAeroDecisionHandlers } from './aero-decisions'
+import { registerAeroAutopilotDispatchHandlers } from './aero-autopilot-dispatch'
 import { app, ipcMain } from 'electron'
 import {
   configureAeroStoreWatch,
@@ -41,6 +42,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   })
   app.once('will-quit', disposeAeroStoreWatches)
   registerAeroDecisionHandlers(store)
+  registerAeroAutopilotDispatchHandlers(store)
   ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
     getAeroEvaluationIntent(
       args,

@@ -35867,7 +35867,7 @@
       "effective": "Effective run level",
       "grant": "Personal authorization for this project",
       "saveGrant": "Save personal authorization",
-      "cardApproval": "Runs still need your card approval. The repository policy can lower your authorization, never raise it.",
+      "cardApproval": "Each run needs your card approval unless automatic runs are on. The repository policy can lower your authorization, never raise it.",
       "weekly": "Autonomy may spend up to this weekly percentage",
       "saveBudget": "Save weekly budget",
       "weeklyUsed": "Weekly quota used",
@@ -36098,6 +36098,51 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dismiss"
+    },
+    "dispatch": {
+      "title": "Run ready cards automatically",
+      "reading": "Reading the automatic runs…",
+      "explain": "Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.",
+      "minutes": "Minutes per run",
+      "budget": "USD per run",
+      "saveLimits": "Save run limits",
+      "lastRefused": "{{when}}: “{{title}}” did not start. {{reason}}",
+      "lastStart": "{{when}}: started “{{title}}”.",
+      "skip": {
+        "triage": "without triage or specification",
+        "blocked": "waiting for another card",
+        "ran": "already run, yours to repeat",
+        "delivered": "already delivered",
+        "suggested": "suggestions to accept",
+        "cooldown": "to be tried again soon"
+      },
+      "state": {
+        "off": "Off. Cards run only when you approve them.",
+        "stopped": "Paused: Aero autonomy is stopped.",
+        "grant": "Waiting: your personal authorization for this project is below “pr”.",
+        "policyMissing": "Waiting: this project has no .aerofortress/autopilot.toml.",
+        "policyInvalid": "Waiting: the project policy cannot be used. {{detail}}",
+        "policyLevel": "Waiting: the project policy allows only “{{detail}}”.",
+        "policySource": "Waiting: the project policy does not list “kanban” as a source of work.",
+        "checks": "Waiting: the project policy has no build or test command to prove the work.",
+        "budget": "Waiting: set the weekly budget first.",
+        "usage": "Waiting for a fresh Claude usage reading. {{detail}}",
+        "week": "Waiting for your own first Claude activity of this quota week.",
+        "ask": "Outside the credit windows. Approve a work block to run now.",
+        "ceiling": "Waiting: there is not enough room below the current credit ceiling.",
+        "window": "Waiting: the credit window closes before a full run would end.",
+        "session": "Waiting: the 5-hour window is almost used up.",
+        "busy": "A run is in progress. One card runs at a time.",
+        "interrupted": "Waiting: an interrupted run still holds the slot. Recover it from its card.",
+        "history": "Waiting: the run history cannot be read.",
+        "daily": "Today’s limit of runs in the policy was reached.",
+        "reserve": "Waiting: what is left of the week is reserved for you by the policy.",
+        "refused": "Waiting: {{detail}}",
+        "board": "Waiting: the board named in the policy is missing.",
+        "empty": "The first column of the policy board is empty.",
+        "cards": "No card is ready: {{list}}.",
+        "ready": "Next: “{{title}}”, within a minute."
+      }
     }
   },
   "activityInbox": {

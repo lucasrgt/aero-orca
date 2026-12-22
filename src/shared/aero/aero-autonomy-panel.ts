@@ -1,3 +1,4 @@
+import type { AeroDispatchChange, AeroDispatchStatus } from './aero-autopilot-dispatch'
 import type { AeroCreditWindow } from './aero-credit-window'
 import type { AeroDecisionInbox, AeroDecisionInput } from './aero-decisions'
 import type {
@@ -20,6 +21,8 @@ export type AeroAutonomySnapshot = {
   control: AeroAutonomyControl
   grant: AeroAutonomyLevel
   reading: AeroAutonomyReading
+  /** Usage of the 5-hour window in the same reading, when it has one. */
+  sessionPct?: number
   decision: {
     window: AeroCreditWindow
     allowed: boolean
@@ -36,5 +39,7 @@ export type AeroAutonomyPanelApi = {
   change: (args: { path?: string; change: AeroAutonomyChange }) => Promise<AeroAutonomySnapshot>
   decisions: (args: { path: string }) => Promise<AeroDecisionInbox>
   decide: (args: { path: string; decision: AeroDecisionInput }) => Promise<AeroDecisionInbox>
+  dispatch: (args: { path: string }) => Promise<AeroDispatchStatus>
+  setDispatch: (args: { path: string; change: AeroDispatchChange }) => Promise<AeroDispatchStatus>
   reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { probeDirectory } from '../aero-workspace-files'
 import { readAeroNyaJudgeSettings } from '../../../cli/aero/aero-nya-judge-config'
+import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
 import { bindAeroClaudeAccount, type AeroUsageService } from './aero-claude-binding'
 import { aeroAutopilotGitEnvironment } from '../autopilot/aero-autopilot-git'
 import {
@@ -30,6 +31,7 @@ export function aeroAutonomyRuntime(): Runtime {
 }
 export function setAeroAutonomyEmergencyStop(engaged: boolean): void {
   emergencyStop = engaged
+  announceAeroAutonomyControlChange()
 }
 export async function currentAeroAutonomyControl() {
   const state = await readAeroAutonomyControl(aeroAutonomyRuntime().dataDirectory)
