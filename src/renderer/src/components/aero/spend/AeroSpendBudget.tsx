@@ -77,15 +77,17 @@ function CapsForm({
   const t = useTranslate()
   const [daily, setDaily] = useState(caps.daily?.toString() ?? '')
   const [agent, setAgent] = useState(caps.agent?.toString() ?? '')
-  const next = { daily: parseCap(daily), agent: parseCap(agent) }
-  const changed = next.daily !== caps.daily || next.agent !== caps.agent
+  const [loop, setLoop] = useState(caps.loop?.toString() ?? '')
+  const next = { daily: parseCap(daily), agent: parseCap(agent), loop: parseCap(loop) }
+  const changed = next.daily !== caps.daily || next.agent !== caps.agent || next.loop !== caps.loop
   return (
     <form
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
-        if (next.daily !== undefined && next.agent !== undefined) {
-          onSave({ ...caps, daily: next.daily, agent: next.agent })
+        const { daily: day, agent: card, loop: each } = next
+        if (day !== undefined && card !== undefined && each !== undefined) {
+          onSave({ daily: day, agent: card, loop: each })
         }
       }}
     >
@@ -101,11 +103,17 @@ function CapsForm({
         disabled={busy}
         onChange={setAgent}
       />
+      <CapField
+        label={t('aero.spend.loop', 'Each chat loop, per day (US$)')}
+        value={loop}
+        disabled={busy}
+        onChange={setLoop}
+      />
       <Button
         type="submit"
         size="sm"
         variant="outline"
-        disabled={busy || !changed || next.daily === undefined || next.agent === undefined}
+        disabled={busy || !changed || Object.values(next).includes(undefined)}
       >
         {t('aero.spend.save', 'Save dollar budgets')}
       </Button>
@@ -183,7 +191,7 @@ export function AeroSpendBudget(): React.JSX.Element {
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'aero.spend.explain',
-                    'A run that would pass a limit does not start, and a run that starts may spend only what is left. Counts the cost Claude reports for each Autopilot agent. Your chats, including messages sent with /later, are never blocked.'
+                    'An Autopilot agent may spend only what is left. A loop’s turn always finishes, and the next one waits when a limit is used up. Counts Claude’s costs: what it reports for Autopilot, and an estimate from tokens for loops. Loops of other agents are not counted. Your own messages, including /later, are never blocked.'
                   )}
                 </p>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={reset}>

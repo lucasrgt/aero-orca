@@ -24,6 +24,8 @@ function settingLabel(key: string, t: Translate): string {
       return t('aero.state.setting.newChatDialog', 'Dialog when creating a chat')
     case 'quickCapture':
       return t('aero.state.setting.quickCapture', 'Quick capture shortcut')
+    case 'loopRotation':
+      return t('aero.state.setting.loopRotation', 'Loops clear a full chat and go on')
     case 'agentModes.noHesitation':
       return t('aero.state.setting.noHesitation', 'No Hesitation mode')
     case 'agentModes.autoDecide':

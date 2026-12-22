@@ -70,6 +70,7 @@ const ScheduledMessage = z.strictObject({
 export const AeroStateSections = z.strictObject({
   window: AeroWindowSettings,
   quickCapture: z.boolean(),
+  loopRotation: z.boolean(),
   agentModes: AgentModes,
   autonomy: AeroAutonomyTransfer,
   dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),

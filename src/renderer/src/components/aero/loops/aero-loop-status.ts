@@ -39,8 +39,14 @@ export function aeroLoopStatus(loop: AeroChatLoop, now: number, t: Translate): s
   if (phase.kind === 'turn') {
     return t('aero.loop.running', 'Running')
   }
-  if (phase.until <= now) {
+  if (phase.until <= now && phase.why !== 'budget') {
     return t('aero.loop.nextFree', 'Next turn when the chat is free')
+  }
+  if (phase.why === 'budget') {
+    return t(
+      'aero.loop.waitBudget',
+      'Dollar budget used, continues tomorrow or once you raise it in Autonomy'
+    )
   }
   const when = aeroLaterWhen(phase.until, now)
   return phase.why === 'limit'

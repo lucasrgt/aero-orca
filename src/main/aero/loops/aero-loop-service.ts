@@ -24,6 +24,7 @@ import {
 import { aeroLoopChat, newAeroLoopOperationId } from './aero-loop-chat'
 import { AeroLoopDriver } from './aero-loop-driver'
 import { readAeroLoopRotation } from './aero-loop-rotation'
+import { isAeroLoopOverBudget, trackAeroLoopTurns } from './aero-loop-spend'
 import { AeroLoopsStore } from './aero-loops-store'
 
 const FILE = 'aero-chat-loops.json'
@@ -54,9 +55,15 @@ async function openLoops(): Promise<Service> {
     chat,
     globalStop,
     rotation: readAeroLoopRotation,
+    overBudget: (loop) => isAeroLoopOverBudget(loop.sessionId, loop.id),
     now: Date.now,
     mintOperationId: newAeroLoopOperationId
   })
+  trackAeroLoopTurns(
+    (sessionId) =>
+      store.read().find((loop) => loop.sessionId === sessionId && loop.phase.kind === 'turn')?.id ??
+      null
+  )
   return { store, driver }
 }
 

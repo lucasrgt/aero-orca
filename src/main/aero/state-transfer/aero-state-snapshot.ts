@@ -17,6 +17,8 @@ export type AeroStateHost = {
   dataDirectory: string
   readQuickCapture: () => boolean
   setQuickCapture: (enabled: boolean) => Promise<unknown>
+  readLoopRotation: () => Promise<boolean>
+  setLoopRotation: (enabled: boolean) => Promise<unknown>
   readAgentModes: () => AeroAgentModes
   writeAgentModes: (modes: AeroAgentModes) => Promise<unknown>
   readScheduled: () => AeroScheduledMessage[]
@@ -36,6 +38,7 @@ export async function snapshotAeroState(
     sections: {
       window,
       quickCapture: host.readQuickCapture(),
+      loopRotation: await host.readLoopRotation(),
       agentModes: host.readAgentModes(),
       autonomy: aeroAutonomyTransferOf(await readAeroAutonomyControl(host.dataDirectory)),
       dataStores: await readAeroDataStoreEntries(host.dataDirectory),

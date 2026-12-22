@@ -36487,7 +36487,8 @@
         "repeat": "repetir",
         "context": "contexto",
         "rotation": "rotação"
-      }
+      },
+      "waitBudget": "Orçamento em dólar esgotado, continua amanhã ou quando você o aumentar em Autonomia"
     },
     "goalBudget": {
       "set": "Orçamento de tokens",
@@ -36577,8 +36578,9 @@
       "held": "{{amount}} de hoje é o limite de {{count}} execuções ainda em andamento ou paradas sem informar o custo.",
       "held_one": "{{amount}} de hoje é o limite de uma execução ainda em andamento ou parada sem informar o custo.",
       "title": "Orçamentos em dólar",
-      "explain": "Uma execução que passaria de um limite não começa, e a que começa só pode gastar o que resta. Conta o custo que o Claude informa para cada agente do Autopilot. Seus chats, inclusive mensagens enviadas com /later, nunca são bloqueados.",
-      "reset": "Recomeçar a contagem de hoje"
+      "explain": "Um agente do Autopilot só pode gastar o que resta. O turno de um loop sempre termina, e o próximo espera quando um limite acaba. Conta os custos do Claude: o que ele informa no Autopilot e uma estimativa pelos tokens nos loops. Loops de outros agentes não são contados. Suas próprias mensagens, inclusive /later, nunca são bloqueadas.",
+      "reset": "Recomeçar a contagem de hoje",
+      "loop": "Cada loop de chat, por dia (US$)"
     },
     "returns": {
       "title": "Uso do pacote de conhecimento",
@@ -36646,7 +36648,8 @@
         "freePct": "Orçamento da janela livre (%)",
         "capDaily": "Orçamento em dólar por dia",
         "capLoop": "Orçamento em dólar por loop",
-        "capAgent": "Orçamento em dólar por agente"
+        "capAgent": "Orçamento em dólar por agente",
+        "loopRotation": "Loops limpam um chat cheio e continuam"
       },
       "on": "ligado",
       "off": "desligado",

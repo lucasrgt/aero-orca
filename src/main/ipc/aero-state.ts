@@ -11,6 +11,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { z } from 'zod'
 import { readAeroAgentModes, writeAeroAgentModes } from '../aero/aero-agent-modes-store'
 import { readAeroQuickCaptureState, setAeroQuickCaptureEnabled } from '../aero/aero-quick-capture'
+import { readAeroLoopRotation, setAeroLoopRotation } from '../aero/loops/aero-loop-rotation'
 import {
   applyAeroStateImport,
   previewAeroStateImport
@@ -48,6 +49,8 @@ function stateHost(): AeroStateHost {
     dataDirectory: app.getPath('userData'),
     readQuickCapture: () => readAeroQuickCaptureState().enabled,
     setQuickCapture: setAeroQuickCaptureEnabled,
+    readLoopRotation: readAeroLoopRotation,
+    setLoopRotation: setAeroLoopRotation,
     readAgentModes: readAeroAgentModes,
     writeAgentModes: writeAeroAgentModes,
     readScheduled: () => scheduled.read(),

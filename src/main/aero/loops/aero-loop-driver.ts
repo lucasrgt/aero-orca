@@ -6,6 +6,7 @@ import {
   aeroLoopAfterError,
   aeroLoopEffect,
   aeroLoopGloballyStopped,
+  aeroLoopOverBudget,
   aeroLoopRotated,
   aeroLoopRotating,
   stepAeroLoop
@@ -18,6 +19,8 @@ export type AeroLoopDriverDeps = {
   globalStop: () => Promise<boolean>
   /** Whether a loop may clear a nearly full chat and go on from a handoff. */
   rotation: () => Promise<boolean>
+  /** Whether the dollar budgets are spent. Rejects while they cannot be read: nothing is sent then. */
+  overBudget: (loop: AeroChatLoop) => Promise<boolean>
   now: () => number
   mintOperationId: (now: number) => string
 }
@@ -139,6 +142,18 @@ export class AeroLoopDriver {
     if (next !== loop) {
       const newMessage =
         next.phase.kind === 'turn' && (loop.phase.kind !== 'turn' || next.turn !== loop.turn)
+      if (newMessage && next.phase.kind === 'turn') {
+        const { retry } = next.phase
+        const over = await this.deps.overBudget(loop)
+        if (store.get(id) !== loop) {
+          return true
+        }
+        if (over) {
+          this.resuming.delete(id)
+          store.update(id, () => aeroLoopOverBudget(loop, retry, now))
+          return false
+        }
+      }
       // The first message goes to the chat as the user left it.
       if (newMessage && next.turn > 1) {
         const handoff = (await this.deps.rotation()) ? await chat.handoff(loop) : null

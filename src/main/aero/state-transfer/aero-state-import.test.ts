@@ -44,12 +44,17 @@ beforeEach(async () => {
   await mkdir(dataDirectory)
   let quickCapture = true
   let modes = defaultAeroAgentModes()
+  let rotation = false
   const scheduled = new AeroScheduledMessagesStore(null, () => undefined)
   host = {
     dataDirectory,
     readQuickCapture: () => quickCapture,
     setQuickCapture: async (enabled) => {
       quickCapture = enabled
+    },
+    readLoopRotation: async () => rotation,
+    setLoopRotation: async (enabled) => {
+      rotation = enabled
     },
     readAgentModes: () => modes,
     writeAgentModes: async (next) => {

@@ -126,6 +126,16 @@ export async function settleAeroSpend(
   })
 }
 
+/** Adds spend that is only known afterwards, as a chat turn's: it holds back the next one. */
+export async function recordAeroSpend(
+  dataDirectory: string,
+  { surface, key, usd }: SpendTarget & { usd: number }
+): Promise<void> {
+  await transact(dataDirectory, (entries) => {
+    entries.push({ id: randomUUID(), at: Date.now(), surface, key, maxUsd: usd, usd })
+  })
+}
+
 /** Drops the reservation of a run whose agent never started. */
 export async function releaseAeroSpend(dataDirectory: string, id: string): Promise<void> {
   await transact(dataDirectory, (entries) => {

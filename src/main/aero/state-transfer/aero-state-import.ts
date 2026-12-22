@@ -48,6 +48,7 @@ function settingValues(sections: AeroStateSections): [string, AeroStateValue][] 
     ['sessionStrip', window.sessionStrip],
     ['newChatDialog', window.newChatDialog],
     ['quickCapture', sections.quickCapture],
+    ['loopRotation', sections.loopRotation],
     ...group('agentModes', agentModes),
     ['autonomy.weeklyPct', autonomy.weeklyPct],
     ['autonomy.freePct', autonomy.freePct],
@@ -253,6 +254,9 @@ export async function applyAeroStateImport(
     await host.writeAgentModes(next.agentModes)
     if (next.quickCapture !== current.quickCapture) {
       await host.setQuickCapture(next.quickCapture)
+    }
+    if (next.loopRotation !== current.loopRotation) {
+      await host.setLoopRotation(next.loopRotation)
     }
     for (const message of next.scheduled) {
       host.addScheduled(message)
