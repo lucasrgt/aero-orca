@@ -7,9 +7,9 @@ import { readAeroAutopilotSettings } from './aero-import-autopilot-schema'
  * AeroFortress reads the whole file with serde: a wrong type or a `null` anywhere makes it ignore the
  * file and use its defaults, so the import does the same (no grants, reserve 40 and margin 1). Rules: an
  * invalid value is never repaired (AeroFortress clamps, the import skips it, and an invalid reserve or
- * margin skips both budgets). `enabled` is AeroFortress's UNATTENDED master switch; Orca has only
- * user-started runs, which AeroFortress also allowed with the switch off, so the budgets are carried
- * whatever `enabled` says.
+ * margin skips both budgets). `enabled` is AeroFortress's UNATTENDED master switch; Orca switches
+ * automatic runs per project and starts them off, so an import never makes work start by itself. The
+ * budgets also bound the runs you start, so they are carried whatever `enabled` says.
  */
 
 export type AutonomySettingStatus = 'carried' | 'converted' | 'skipped'
@@ -57,15 +57,16 @@ const KNOWN_CREDIT = new Set([
 // Settings Aero Orca cannot hold: the reason says why, and what Orca does instead.
 const NO_EQUIVALENT: Record<string, string> = {
   night_window:
-    'No equivalent: Orca has no unattended dispatcher, so there is no legacy night window',
+    'No equivalent: automatic runs in Orca follow the credit windows, not the legacy night window',
   idle_minutes: 'No equivalent: Orca does not start work from your idle time',
   session_max_pct:
-    'No equivalent: Orca stops a run only when the Claude session quota is exhausted',
-  max_run_minutes: 'No equivalent: Orca sets the time limit of each run when you start it',
+    'No equivalent: Orca starts automatic runs only below 85% of the 5-hour window (yours differs unless it is 85)',
+  max_run_minutes:
+    'No equivalent: Orca sets the time limit per run, or per project for automatic runs',
   digest_enabled: 'No equivalent: the morning digest is not ported',
   digest_time: 'No equivalent: the morning digest is not ported',
   issue_repos: 'No equivalent: Orca does not file accepted suggestions as GitHub issues',
-  priority: 'No equivalent: Orca runs the cards you start, not a repository order',
+  priority: 'No equivalent: automatic runs take projects in the order they have in Orca',
   // The fixed Orca windows, so the receipt shows how they differ from the AeroFortress value.
   'credit.weekday_pace_pct':
     "No equivalent: Orca's weekday pace is fixed at 20 points per weekday (yours differs unless it is 20)",
@@ -188,7 +189,7 @@ export function planAeroAutonomySettings(
       status: 'skipped',
       value: settings.enabled ? 'on' : 'off',
       reason:
-        'No equivalent (Orca has no unattended dispatcher): Orca runs only the cards you start, which AeroFortress allowed with the switch off too. The budgets below are carried either way'
+        'Never carried: Orca switches automatic runs per project, and an import leaves them off. Turn them on in the Autonomy tab. The budgets below are carried either way'
     })
   }
   const credit = settings.credit ?? {}

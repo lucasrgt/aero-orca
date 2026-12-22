@@ -8,6 +8,7 @@ import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-ha
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import type { AeroAutopilotRunInput } from '../../../shared/aero/aero-autopilot-run'
 import { readStoredAeroOutcome } from '../../../shared/aero/aero-kanban-outcome'
+import { aeroFactsOf, type AeroFact } from '../../../shared/aero/aero-facts'
 
 const RunInput = z.strictObject({
   path: z.string().refine(isAbsolute),
@@ -23,27 +24,44 @@ export function parseAeroAutopilotRunInput(given: unknown): AeroAutopilotRunInpu
   return RunInput.parse(given)
 }
 
+const COVERED_FIELDS = [
+  'id',
+  'title',
+  'desc',
+  'priority',
+  'category',
+  'subtasks',
+  'attachments',
+  'knowledge',
+  'pipeline',
+  'blocked_by',
+  'spec',
+  'clarifications',
+  'readiness',
+  'effort'
+]
+const coveredFields = (card: AeroTomlTable) =>
+  COVERED_FIELDS.map((field) => ({
+    field,
+    value: card[field] === undefined ? null : aeroTomlToJson(card[field])
+  }))
+
 export function aeroAutopilotCardFingerprint(card: AeroTomlTable): string {
-  const fields = [
-    'id',
-    'title',
-    'desc',
-    'priority',
-    'category',
-    'subtasks',
-    'attachments',
-    'knowledge',
-    'pipeline',
-    'blocked_by',
-    'spec',
-    'clarifications',
-    'readiness',
-    'effort'
-  ]
-  const text = JSON.stringify(
-    fields.map((field) => [field, card[field] === undefined ? null : aeroTomlToJson(card[field])])
-  )
+  const text = JSON.stringify(coveredFields(card).map(({ field, value }) => [field, value]))
   return createHash('sha256').update(text).digest('hex')
+}
+
+/** Everything the fingerprint covers, except what is empty and the hashes of the text itself. */
+export function aeroAutopilotCardFacts(card: AeroTomlTable): AeroFact[] {
+  const textHash = aeroKanbanCardTextHash(card)
+  return coveredFields(card)
+    .flatMap(({ field, value }) => aeroFactsOf(value, field))
+    .filter(({ value }) => value !== '' && value !== textHash)
+}
+
+/** What an agent is told of a card: the very list the owner reads, so nothing left off the screen gets in. */
+export function aeroAutopilotApprovedCard(card: AeroTomlTable): Record<string, string> {
+  return Object.fromEntries(aeroAutopilotCardFacts(card).map(({ key, value }) => [key, value]))
 }
 
 export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = false) {

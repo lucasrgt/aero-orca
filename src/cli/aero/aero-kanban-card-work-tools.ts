@@ -52,6 +52,7 @@ export const aeroKanbanCardWorkHandlers: Record<string, AeroKanbanToolHandler> =
     if (board === undefined || findAeroKanbanCard(board, cardId) === undefined) {
       throw new AeroKanbanError(AERO_KANBAN_CARD_NOT_FOUND)
     }
+    const { askApp } = context
     const profile = context.autonomyDirectory?.()
     const now = () => context.clock().getTime()
     await runAeroKanbanTriage({
@@ -63,9 +64,9 @@ export const aeroKanbanCardWorkHandlers: Record<string, AeroKanbanToolHandler> =
       judge: context.judge,
       now: context.clock,
       skipCurrent: true,
-      turn: (task) => withAeroAgentTriageTurn(profile, location.repo, now(), task),
-      admit: () => admitAeroAgentTriage(profile, location.repo, now()),
-      grant: () => currentAeroTriageGrant(profile, location.repo)
+      turn: (task) => withAeroAgentTriageTurn(askApp, profile, location.repo, now(), task),
+      admit: () => admitAeroAgentTriage(askApp, location.repo, now()),
+      grant: () => currentAeroTriageGrant(askApp, location.repo)
     })
     const triaged = await store.read(stem)
     if (triaged === undefined) {

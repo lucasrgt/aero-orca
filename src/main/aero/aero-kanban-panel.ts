@@ -8,7 +8,7 @@ import { suggestsAeroKanbanSplit } from '../../shared/aero/aero-kanban-refinemen
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
 import { aeroAutopilotPanelFields } from './autopilot/aero-autopilot-approval'
-import { isAeroAutopilotRunActive } from './autopilot/aero-autopilot-run'
+import { isAeroAutopilotRunActive } from './autopilot/aero-autopilot-run-control'
 
 export async function readAeroKanbanPanel(
   given: unknown,

@@ -1,5 +1,6 @@
 import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
 import { watchAeroAutonomyRun } from '../autonomy/aero-autonomy-watch'
+import { guardAeroAuthority, type AeroAuthorityGuard } from '../autonomy/aero-authority-guard'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -7,13 +8,10 @@ import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAgentOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { readString } from '../../../shared/aero/aero-kanban-tables'
 import { redactAeroStoreTextFor } from '../data-store/aero-data-location'
-import { prepareAeroAutopilotRun, copyAeroAutopilotGitIdentity } from './aero-autopilot-run-context'
-import {
-  aeroAutopilotGitHubCredentialArgs,
-  publishAeroAutopilotDraft,
-  readAeroAutopilotRemoteRef
-} from './aero-autopilot-delivery'
-import { resolveAeroAutopilotCommit, runAeroAutopilotGit } from './aero-autopilot-git'
+import { prepareAeroAutopilotRun, type AeroAutomaticRun } from './aero-autopilot-run-context'
+import { publishAeroAutopilotDraft, readAeroAutopilotRemoteRef } from './aero-autopilot-delivery'
+import { resolveAeroAutopilotCommit } from './aero-autopilot-git'
+import { createAeroAutopilotWorktree } from './aero-autopilot-worktree'
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { runAeroAutopilotAgent } from './aero-autopilot-agent'
 import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
@@ -24,18 +22,23 @@ import {
 } from './aero-autopilot-run-control'
 export {
   reserveAeroAutopilotStart,
-  isAeroAutopilotRunActive,
   stopAeroAutopilotRun,
   stopAllAeroAutopilotRuns
 } from './aero-autopilot-run-control'
 
 type RunContext = Awaited<ReturnType<typeof prepareAeroAutopilotRun>>
-async function execute(context: RunContext, launcher: string, control: AeroRunControl) {
+async function execute(
+  context: RunContext,
+  launcher: string,
+  control: AeroRunControl,
+  authority: AeroAuthorityGuard
+) {
   const { source, slot, input, base, branch, remote, policy } = context
   const seed = join(slot.directory, 'repository')
   const worktree = join(slot.directory, 'worktree')
   const record: Record<string, unknown> = { ...context.initialReceipt }
   let assertHostIntegrity = async () => {
+    await authority.assertIntact()
     await slot.assertOwned()
   }
   const phase = async (state: string) => {
@@ -51,6 +54,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
     record.state = state
     await slot.write(record)
   }
+  const endsAt = Date.now() + input.maxMinutes * 60_000
   const deadline = setTimeout(
     () => control.abort.abort(new Error('Autopilot time limit reached')),
     input.maxMinutes * 60_000
@@ -65,6 +69,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       slot.lockPath
     ])
     assertHostIntegrity = async () => {
+      await authority.assertIntact()
       await slot.assertOwned()
       await assertAeroAutopilotSnapshot(hostControls)
     }
@@ -73,35 +78,19 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       userConfigPath(),
       join(homedir(), '.gitconfig')
     ])
-    await runAeroAutopilotGit(source, [
-      'clone',
-      '--no-local',
-      '--no-hardlinks',
-      '--no-checkout',
-      '--',
+    await createAeroAutopilotWorktree({
       source,
-      seed
-    ])
-    await assertAeroAutopilotSnapshot(sourceBefore)
-    await assertHostIntegrity()
-    control.abort.signal.throwIfAborted()
-    await runAeroAutopilotGit(seed, ['remote', 'remove', 'origin'])
-    await runAeroAutopilotGit(seed, [
-      ...(await aeroAutopilotGitHubCredentialArgs()),
-      'fetch',
-      remote.pushUrl,
-      base
-    ])
-    control.abort.signal.throwIfAborted()
-    await copyAeroAutopilotGitIdentity(source, seed)
-    await runAeroAutopilotGit(seed, ['config', '--local', 'gc.auto', '0'])
-    await runAeroAutopilotGit(seed, [
-      'config',
-      '--local',
-      'core.hooksPath',
-      process.platform === 'win32' ? 'NUL' : '/dev/null'
-    ])
-    await runAeroAutopilotGit(seed, ['worktree', 'add', '-b', branch, worktree, base])
+      seed,
+      worktree,
+      base,
+      branch,
+      pushUrl: remote.pushUrl,
+      signal: control.abort.signal,
+      intact: async () => {
+        await assertAeroAutopilotSnapshot(sourceBefore)
+        await assertHostIntegrity()
+      }
+    })
     await assertAeroAutopilotSnapshot(sourceBefore)
     await phase('running')
     let assertAgentIntegrity = async () => {}
@@ -126,9 +115,9 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
         record.attachments = attachments
         await slot.write(record)
         await context.assertPolicy()
-        if (!control.publishing) {
-          await context.autonomy.assertAllowed()
-        }
+        await context.autonomy.assertAllowed()
+        const hashes = attachments.map((file) => file.sha256)
+        await context.automatic?.assertSpend((endsAt - Date.now()) / 60_000, hashes)
         const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
           await context.store.boardPath(context.stem),
           ...paths,
@@ -144,7 +133,10 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
           await assertAeroAutopilotSnapshot(worktreeSnapshot)
         }
       }
-    }).finally(() => assertAgentIntegrity())
+    }).finally(async () => {
+      await authority.assertIntact()
+      await assertAgentIntegrity()
+    })
     record.summary = result.summary
     await phase('verifying')
     const head = await resolveAeroAutopilotCommit(worktree, 'HEAD')
@@ -200,6 +192,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       title: readString(context.card, 'title'),
       summary: result.summary,
       fullyProven: verification.fully_proven,
+      mayMerge: context.initialReceipt.level_cap === 'merge',
       onPublished: async (event) => {
         Object.assign(record, event)
         await slot.write(record)
@@ -247,6 +240,14 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       .catch(() => {})
   } finally {
     clearTimeout(deadline)
+    const tampering = await authority.release()
+    if (tampering && record.state !== 'failed') {
+      record.state = 'failed'
+      record.reason = tampering.message
+      await context
+        .update('failed', tampering.message, typeof record.pr === 'string' ? record.pr : '', false)
+        .catch(() => {})
+    }
     record.finished_at = new Date().toISOString()
     try {
       await slot.write(record)
@@ -264,12 +265,18 @@ export async function startAeroAutopilotRun(
   given: unknown,
   authorize: (path: string) => Promise<string>,
   dataDirectory: string,
-  launcher: string
+  launcher: string,
+  automatic?: AeroAutomaticRun
 ) {
   const release = reserveAeroAutopilotStart()
+  let authority: AeroAuthorityGuard | undefined
   let context: RunContext
   try {
-    context = await prepareAeroAutopilotRun(given, authorize, dataDirectory)
+    authority = await guardAeroAuthority(dataDirectory)
+    context = await prepareAeroAutopilotRun(given, authorize, dataDirectory, automatic)
+  } catch (error) {
+    await authority?.release()
+    throw error
   } finally {
     release()
   }
@@ -281,7 +288,8 @@ export async function startAeroAutopilotRun(
     control
   )
   const dispose = await watchAeroAutonomyRun(context.autonomy, control)
-  const completed = execute(context, launcher, control).finally(() => {
+  authority.watch(control.abort)
+  const completed = execute(context, launcher, control, authority).finally(() => {
     dispose()
     releaseActive()
   })

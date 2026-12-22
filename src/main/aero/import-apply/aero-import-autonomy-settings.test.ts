@@ -19,7 +19,7 @@ it('carries the reserve as both budgets whether or not the master switch was on'
   }
   const off = plan({ enabled: false, credit: { reserve_pct: 30, margin_pct: 2 } })
   expect(line(off.report, 'enabled')).toMatchObject({ status: 'skipped', value: 'off' })
-  expect(line(off.report, 'enabled')?.reason).toContain('no unattended dispatcher')
+  expect(line(off.report, 'enabled')?.reason).toContain('leaves them off')
 })
 
 it('explains the free-window ceiling as a deliberate tightening', () => {

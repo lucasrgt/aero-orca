@@ -912,6 +912,9 @@ final class Provider {
     }
 
     private func rejectBlockedApp(_ app: AppDescriptor) throws {
+        if isOwnApp(pid: app.pid, bundleId: app.bundleId) {
+            throw ProviderError.coded("app_blocked", "app '\(app.name)' is blocked for safety")
+        }
         if let bundle = app.bundleId, blockedBundleIds.contains(bundle) {
             throw ProviderError.coded("app_blocked", "app '\(bundle)' is blocked for safety")
         }
@@ -929,7 +932,7 @@ final class Provider {
             throw ProviderError.coded("app_not_found", "app '\(query)' is not running and no installed app has that name, bundle ID or path")
         }
         if let bundleId = Bundle(url: url)?.bundleIdentifier {
-            if blockedBundleIds.contains(bundleId) {
+            if blockedBundleIds.contains(bundleId) || isOwnApp(pid: 0, bundleId: bundleId) {
                 throw ProviderError.coded("app_blocked", "app '\(bundleId)' is blocked for safety")
             }
             // Why: a path or display-name query misses the running check above, and windowless menu bar apps aren't listed.
@@ -1706,6 +1709,15 @@ final class Provider {
     }
 }
 
+// Fork: the app's own windows approve unattended work, so an agent must never drive them.
+private func isOwnApp(pid: pid_t, bundleId: String?) -> Bool {
+    guard let own = ProcessInfo.processInfo.environment["ORCA_COMPUTER_APP_PID"].flatMap({ pid_t($0) }) else {
+        return false
+    }
+    let ownBundleId = NSRunningApplication(processIdentifier: own)?.bundleIdentifier
+    return pid == own || (ownBundleId != nil && ownBundleId == bundleId)
+}
+
 private let blockedBundleIds: Set<String> = [
     "com.1password.1password",
     "com.1password.safari",
@@ -1715,6 +1727,7 @@ private let blockedBundleIds: Set<String> = [
     "com.nordsec.nordpass",
     "me.proton.pass.electron",
     "me.proton.pass.catalyst",
+    "com.stablyai.orca", // Fork: this app; see isOwnApp.
 ]
 
 private func requiredString(_ params: [String: JSONValue], _ key: String) throws -> String {

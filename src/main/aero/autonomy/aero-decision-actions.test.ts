@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -84,13 +84,6 @@ afterEach(async () => {
 })
 
 test('a credit approval is the work-block mutation bound to the account and reset, and reopening ends it', async () => {
-  const file = join(data, 'aero-autonomy', 'decisions.json')
-  await writeFile(file, 'not json')
-  await expect(decideAeroInboxItem(services(), root, approve())).rejects.toThrow('invalid')
-  expect(await approvedUntil()).toBe(null)
-  expect(await readFile(file, 'utf8')).toBe('not json')
-  await rm(file)
-
   const entry = await decideAeroInboxItem(services(), root, approve())
   const control = await readAeroAutonomyControl(data)
   expect(entry).toMatchObject({ kind: 'credit', repo: '', choice: 'approve', until: resetsAt })

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configureAeroAutonomyRuntime } from '../autonomy/aero-autonomy-runtime'
+import { readAeroArming } from '../autopilot/aero-autonomy-arming'
 import { mutateAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import type * as CuratorModel from './aero-curator-model'
 import type { AeroUsageService } from '../autonomy/aero-claude-binding'
@@ -258,6 +259,27 @@ describe('the knowledge curator', () => {
     }
     const file = await readAeroCurator(data)
     expect(file.roots.map(([, { proposals }]) => proposals.length)).toEqual(Array(25).fill(1))
+  })
+  it('is switched on only here or by the review after a start, never by a file', async () => {
+    await switchAeroCurator({ path: root, enabled: false }, allow)
+    await grant()
+    await budget()
+    const forged = JSON.stringify({
+      version: 1,
+      enabled: { [process.platform === 'win32' ? root.toLowerCase() : root]: true }
+    })
+    await writeFile(join(data, 'aero-autonomy', 'curator-switch.json'), forged)
+    await turn()
+    expect(model.runs).toBe(0)
+    expect((await state()).enabled).toBe(false)
+    // The same file found by an app start, on a profile with nothing else to resume.
+    const other = join(data, 'other')
+    await mkdir(join(other, 'aero-autonomy'), { recursive: true })
+    await writeFile(join(other, 'aero-autonomy', 'curator-switch.json'), forged)
+    expect(await readAeroArming(other)).toMatchObject({
+      waiting: true,
+      projects: [{ level: 'off', curator: true }]
+    })
   })
   it('forgets what waits in a deleted worktree only', async () => {
     const roots = {
