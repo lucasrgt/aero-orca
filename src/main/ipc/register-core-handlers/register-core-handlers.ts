@@ -10,6 +10,7 @@ import { registerAeroGoalBudgetHandlers } from '../aero-goal-budget'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
 import { registerAeroPipelineHandlers } from '../aero-pipeline'
 import { registerAeroInboxHandlers } from '../aero-inbox'
+import { registerAeroPhoneHandlers } from '../aero-phone'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
 import { app, ipcMain } from 'electron'
@@ -159,6 +160,7 @@ export async function registerCoreHandlers(
     registerAeroClaudeDesktopHandlers(store)
     registerAeroPipelineHandlers(store)
     registerAeroInboxHandlers(store)
+    registerAeroPhoneHandlers(store, runtime)
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)
     registerAgentCliAutoUpdate(runtime)
