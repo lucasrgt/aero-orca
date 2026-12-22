@@ -80,3 +80,31 @@ export function aeroQuotaCrossings(
   }
   return { crossings, fired: next }
 }
+
+/** The fullest window of one provider at or over its threshold, for the chat's near-limit strip. */
+export function aeroQuotaNearLimit(
+  state: RateLimitState,
+  provider: string,
+  settings: AeroQuotaAlertSettings,
+  now: number
+): AeroQuotaCrossing | null {
+  const p = Object.values(state).find((v) => isProvider(v) && v.provider === provider)
+  if (!isProvider(p) || p.buckets?.length || (p.status !== 'ok' && p.status !== 'fetching')) {
+    return null
+  }
+  if (aeroQuotaReadingStale(p, now)) {
+    return null
+  }
+  let best: AeroQuotaCrossing | null = null
+  for (const [kind, window] of windowsOf(p)) {
+    const limit = kind === 'session' ? settings.session : settings.weekly
+    if (!window || limit >= AERO_QUOTA_ALERT_OFF || aeroQuotaWindowEnded(window, now)) {
+      continue
+    }
+    const used = clampUsedPercent(window.usedPercent)
+    if (used >= limit && (!best || used > clampUsedPercent(best.window.usedPercent))) {
+      best = { provider: p.provider, kind, window }
+    }
+  }
+  return best
+}

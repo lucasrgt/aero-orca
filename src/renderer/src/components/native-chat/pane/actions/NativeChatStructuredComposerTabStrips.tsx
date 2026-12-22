@@ -8,6 +8,7 @@ import { NativeChatComposerTrayStack } from '../../composer/tray/NativeChatCompo
 import { NativeChatQueuedMessageList } from '../../queue/NativeChatQueuedMessageList'
 // Fork: the chat's `/later` messages sit above its queue.
 import { AeroScheduledMessageStrip } from '../../../aero/scheduled-messages/AeroScheduledMessageStrip'
+import { AeroQuotaNearLimitStrip } from '../../../aero/quota-near-limit/AeroQuotaNearLimitStrip'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 type QueuedMessagesProps = Parameters<typeof NativeChatQueuedMessageList>[0]
@@ -39,6 +40,9 @@ export function NativeChatStructuredComposerTrayStack(props: {
           target={props.pane.target}
           focusComposer={props.focusComposer}
         />
+      )}
+      {props.hideTabStrips ? null : (
+        <AeroQuotaNearLimitStrip agent={props.queue.editAttachTo?.agent} />
       )}
       <AeroScheduledMessageStrip sessionId={props.transport.sessionId} />
       <NativeChatQueuedMessageList {...props.queue} />

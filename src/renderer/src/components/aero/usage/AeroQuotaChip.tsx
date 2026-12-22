@@ -128,7 +128,8 @@ function QuotaWindowText({
   )
 }
 
-function windowTitleLine(
+/** One window's full line: name, percent, reset with day, pace. Shared with the chat strip. */
+export function aeroQuotaWindowLine(
   kind: AeroQuotaKind,
   window: RateLimitWindow,
   now: number,
@@ -214,7 +215,7 @@ export function AeroQuotaChip({
     : [
         getProviderDisplayName(p.provider),
         ...windows.map(({ kind, window }) =>
-          windowTitleLine(kind, window, now, display, t, locale)
+          aeroQuotaWindowLine(kind, window, now, display, t, locale)
         ),
         stale
           ? t('aero.quota.stale', 'Last real reading {{age}} ago, shown dimmed', {

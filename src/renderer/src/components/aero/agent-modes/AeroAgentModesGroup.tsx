@@ -14,7 +14,9 @@ import { AERO_AGENT_MODES_ANCHOR } from './aero-agent-modes-search'
 function useAeroAgentModes(): [AeroAgentModes, (patch: Partial<AeroAgentModes>) => void] {
   const [modes, setModes] = useState(defaultAeroAgentModes)
   const current = useRef(modes)
-  current.current = modes
+  useEffect(() => {
+    current.current = modes
+  }, [modes])
   // Only the latest toggle's answer may set the switches; an older one arriving last is stale.
   const request = useRef(0)
   useEffect(() => {
