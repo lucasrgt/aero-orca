@@ -4,6 +4,7 @@ import { ensureAeroStoreWatch } from './data-store/aero-data-store-watch'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { readString, readStrings, readTables } from '../../shared/aero/aero-kanban-tables'
 import { isAeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
+import { suggestsAeroKanbanSplit } from '../../shared/aero/aero-kanban-refinement'
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
 import { aeroAutopilotPanelFields } from './autopilot/aero-autopilot-approval'
@@ -72,6 +73,12 @@ export async function readAeroKanbanPanel(
                     : typeof card.readiness.estimate_min === 'number'
                       ? card.readiness.estimate_min
                       : 0,
+                splitInto: readStrings(card.readiness, 'split_into'),
+                splitSuggested:
+                  readString(card, 'split_from') === '' &&
+                  readStrings(card.readiness, 'split_into').length === 0 &&
+                  isAeroTomlTable(card.spec) &&
+                  suggestsAeroKanbanSplit(readStrings(card.spec, 'assumptions')),
                 stale:
                   readString(card.readiness, 'text_hash') === '' ||
                   readString(card.readiness, 'text_hash') !== aeroKanbanCardTextHash(card)
@@ -108,13 +115,25 @@ export async function readAeroKanbanPanel(
           kind: readString(item, 'kind'),
           note: readString(item, 'note')
         })),
+        ...(readString(card, 'split_from') === ''
+          ? {}
+          : { splitFrom: readString(card, 'split_from') }),
         blockedBy: readStrings(card, 'blocked_by'),
         blocks: readStrings(card, 'blocks'),
         clarifications: readTables(card, 'clarifications').map((question) => ({
           id: readString(question, 'id'),
           question: readString(question, 'question'),
           answer: readString(question, 'answer'),
-          options: readStrings(question, 'options')
+          options: readStrings(question, 'options'),
+          ...(isAeroTomlTable(question.tr)
+            ? {
+                tr: {
+                  lang: readString(question.tr, 'lang'),
+                  question: readString(question.tr, 'question'),
+                  options: readStrings(question.tr, 'options')
+                }
+              }
+            : {})
         })),
         subtasks: readTables(card, 'subtasks').map((subtask) => ({
           title: readString(subtask, 'title'),

@@ -1,0 +1,41 @@
+{
+  "manifestVersion": 2,
+  "id": "frutiger-aero",
+  "publisher": "lucasrgt",
+  "name": "Frutiger Aero",
+  "version": "1.0.0",
+  "execution": "data",
+  "description": "Sky blue, aqua and grass green over glass, light and dark, with matching terminal colors.",
+  "license": "MIT",
+  "repository": "https://github.com/lucasrgt/aero-orca",
+  "engines": {
+    "orca": ">=1.4.245"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "id": "frutiger-aero-light",
+        "title": "Frutiger Aero Light",
+        "path": "themes/frutiger-aero-light.json"
+      },
+      {
+        "id": "frutiger-aero-dark",
+        "title": "Frutiger Aero Dark",
+        "path": "themes/frutiger-aero-dark.json"
+      }
+    ],
+    "terminalThemes": [
+      {
+        "id": "frutiger-aero-light",
+        "title": "Frutiger Aero Light",
+        "path": "terminal/frutiger-aero-light.json"
+      },
+      {
+        "id": "frutiger-aero-dark",
+        "title": "Frutiger Aero Dark",
+        "path": "terminal/frutiger-aero-dark.json"
+      }
+    ]
+  },
+  "capabilities": []
+}

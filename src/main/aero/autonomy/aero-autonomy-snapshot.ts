@@ -1,12 +1,12 @@
 import { aeroAutonomyRepoKey, isAeroAutonomyArmed } from './aero-autonomy-store'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from './aero-autonomy-runtime'
 import {
-  aeroClaudeWeeklyReading,
   aeroAutonomyFreeCeiling,
   aeroAutonomyPace,
   decideAeroAutonomyStart
 } from '../../../shared/aero/aero-autonomy-control'
 import { currentAeroClaudeBinding } from './aero-claude-binding'
+import { verifiedAeroClaudeReading } from './aero-published-usage'
 import type { AeroAutonomyReading } from '../../../shared/aero/aero-autonomy-control'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
@@ -25,13 +25,11 @@ export async function readAeroAutonomySnapshot(
   const limits = await runtime.rateLimits.getState()
   let reading: AeroAutonomyReading
   try {
-    const current = await currentAeroClaudeBinding(runtime.rateLimits)
-    current.assertReading(limits.claude)
-    const expected =
-      current.binding.route === 'account' && current.binding.accountId
-        ? current.binding.accountId
-        : { key: current.binding.key, system: true as const }
-    reading = aeroClaudeWeeklyReading(limits.claude, Date.now(), expected)
+    reading = verifiedAeroClaudeReading(
+      await currentAeroClaudeBinding(runtime.rateLimits),
+      limits.claude,
+      Date.now()
+    )
   } catch (error) {
     reading = { known: false, reason: error instanceof Error ? error.message : String(error) }
   }

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import {
   currentAeroDataLocation,
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
-import { prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
+import { prepareAeroGitLockDirectory, prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
 
 const ACQUIRE_TIMEOUT_MS = 5000
 /** A holder that is provably alive (same host) or unverifiable (another host) is trusted this long. */
@@ -18,6 +18,8 @@ const UNREADABLE_LIMIT_MS = 30_000
 const BREAK_LIMIT_MS = 10_000
 const FIRST_DELAY_MS = 15
 const MAX_DELAY_MS = 250
+/** A triage waits minutes for its judge; only a holder that cannot be probed is given up on by age. */
+const TRIAGE_LIMIT_MS = 10 * 60_000
 const RELEASE_READ_TRIES = 4
 const RELEASE_READ_DELAY_MS = 25
 
@@ -31,6 +33,8 @@ type AeroLockTarget = {
   lockFile: string
   breakFile: string
   subject: string
+  busy?: string
+  limitMs?: number
 }
 
 const KNOWLEDGE_LOCK: AeroLockTarget = {
@@ -193,7 +197,8 @@ async function breakStale(
   path: string,
   breakPath: string,
   token: string,
-  stale: { raw: string }
+  stale: { raw: string },
+  limitMs?: number
 ): Promise<boolean> {
   if (!(await tryCreate(breakPath, token))) {
     // A crashed breaker's lock expires; a live one is simply waited out.
@@ -208,7 +213,7 @@ async function breakStale(
   }
   try {
     const current = await readLock(path)
-    if (current && current.raw === stale.raw && (await isStale(path, current))) {
+    if (current && current.raw === stale.raw && (await isStale(path, current, limitMs))) {
       await unlink(path).catch(() => {})
     }
   } finally {
@@ -239,13 +244,19 @@ async function withAeroLock<T>(
   let delay = FIRST_DELAY_MS
   while (!(await tryCreate(path, token))) {
     const held = await readLock(path)
-    if (held && (await isStale(path, held))) {
+    if (held && (await isStale(path, held, target.limitMs))) {
       // Retry at once only after actually going through the break; a busy break lock means wait.
-      if ((await breakStale(path, breakPath, token, held)) && Date.now() < deadline) {
+      if (
+        (await breakStale(path, breakPath, token, held, target.limitMs)) &&
+        Date.now() < deadline
+      ) {
         continue
       }
     }
     if (Date.now() >= deadline) {
+      if (target.busy !== undefined) {
+        throw new Error(target.busy)
+      }
       const holder = held?.content ? ` (pid ${held.content.pid} on ${held.content.hostname})` : ''
       throw new Error(`${target.subject} is locked by another process${holder}; try again`)
     }
@@ -275,4 +286,28 @@ export function withAeroNyaScarsLock<T>(
   options: AeroKnowledgeLockOptions = {}
 ): Promise<T> {
   return withAeroLock(root, NYA_SCARS_LOCK, task, options)
+}
+
+/**
+ * Holds the one triage a card may have at a time, across the app and every `orca aero mcp`, so two
+ * processes never pay for the same answer. The claim lives in the git dir (the data folder of a
+ * project without git), never where `git status` would show it for minutes.
+ */
+export function withAeroKanbanTriageClaim<T>(
+  repo: string,
+  card: { stem: string; id: string },
+  task: () => Promise<T>,
+  options: AeroKnowledgeLockOptions = {}
+): Promise<T> {
+  const key = createHash('sha256').update(`${card.stem}\0${card.id}`).digest('hex').slice(0, 24)
+  const target: AeroLockTarget = {
+    prepare: async () =>
+      (await prepareAeroGitLockDirectory(repo)) ?? ensureKnowledgeLockDirectory(repo),
+    lockFile: `.triage-${key}.lock`,
+    breakFile: `.triage-${key}.lock.break`,
+    subject: 'this triage',
+    busy: 'a triage of this card is already running',
+    limitMs: TRIAGE_LIMIT_MS
+  }
+  return withAeroLock(repo, target, task, { timeoutMs: options.timeoutMs ?? 1000 })
 }
