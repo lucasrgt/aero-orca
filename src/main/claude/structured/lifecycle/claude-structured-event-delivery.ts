@@ -9,8 +9,9 @@ import type {
 import type { ClaudeStructuredSessionEvent } from './claude-structured-session-event'
 import { claudeAuthRetryStatus } from '../journal/claude-assistant-failures'
 import { cancelClaudeTurn } from '../turns/claude-structured-control-actions'
-// Fork: a goal's token budget counts what its session spends.
+// Fork: a goal's token budget and a loop's dollar budget count what their session spends.
 import { observeAeroClaudeGoalUsage } from '../../../aero/goals/aero-goal-budget-service'
+import { observeAeroLoopSpend } from '../../../aero/loops/aero-loop-spend'
 import { CLAUDE_STOP_GRACE_MS } from '../turns/claude-request-end-wait'
 
 /** The turn each session last interrupted for a rejected credential, so one turn interrupts once. */
@@ -75,6 +76,7 @@ export function emitClaudeStructuredSessionEvent({
     session?.backgroundTasks.clear()
   } else if (event.type === 'message') {
     observeAeroClaudeGoalUsage(event.sessionId, event.message)
+    observeAeroLoopSpend(event.sessionId, event.message)
     session?.childWork.observe(event.message, session.translator?.childToolOwner)
     session?.backgroundTasks.observe(event.message, event.startsTurn === true)
   } else if (event.type === 'prompt-cancelled') {

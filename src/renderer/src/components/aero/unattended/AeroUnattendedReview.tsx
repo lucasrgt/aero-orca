@@ -1,6 +1,7 @@
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { AeroArming } from '../../../../../shared/aero/aero-autonomy-arming'
+import { formatApiSpendUsd } from '../../../../../shared/agent-usage/display/api-spend-format'
 import { AeroArmingProjectCard } from './AeroArmingProjectCard'
 import { AeroChangedMark } from './AeroFactRow'
 import { AeroNotSandboxNote } from './AeroNotSandboxNote'
@@ -8,7 +9,19 @@ import { AeroNotSandboxNote } from './AeroNotSandboxNote'
 /** Exactly what one click puts in force. */
 export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.JSX.Element {
   const t = useTranslate()
-  const { weeklyPct, temporary, freePct, approvedUntil, opener, projects } = arming
+  const locale = useIntlLocale()
+  const {
+    weeklyPct,
+    temporary,
+    freePct,
+    approvedUntil,
+    spendCaps,
+    spendResetAt,
+    opener,
+    projects
+  } = arming
+  const cap = (usd: number | null) =>
+    usd === null ? t('aero.unattended.noDollarLimit', 'no limit') : formatApiSpendUsd(usd, locale)
   const mark = (name: string) => arming.changed?.includes(name) && <AeroChangedMark />
   const dateTime = uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' })
   const weekday = uiDateTimeFormat({ weekday: 'short' })
@@ -68,6 +81,39 @@ export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.
                 when: dateTime.format(approvedUntil)
               })}
               {mark('approvedUntil')}
+            </li>
+          )}
+        </ul>
+      </section>
+      <section className="space-y-1.5">
+        <h3 className="text-xs font-semibold">
+          {t('aero.unattended.dollarsTitle', 'Dollars it may spend per day')}
+        </h3>
+        <ul className="space-y-1 text-xs">
+          <li>
+            {t('aero.unattended.dollarsDaily', 'Everything Aero runs: {{cap}}.', {
+              cap: cap(spendCaps.daily)
+            })}
+            {mark('spendCaps.daily')}
+          </li>
+          <li>
+            {t('aero.unattended.dollarsAgent', 'Each card’s Autopilot agent: {{cap}}.', {
+              cap: cap(spendCaps.agent)
+            })}
+            {mark('spendCaps.agent')}
+          </li>
+          <li>
+            {t('aero.unattended.dollarsLoop', 'Each chat loop: {{cap}}.', {
+              cap: cap(spendCaps.loop)
+            })}
+            {mark('spendCaps.loop')}
+          </li>
+          {spendResetAt !== null && (
+            <li>
+              {t('aero.unattended.dollarsReset', 'Counted again from {{when}}.', {
+                when: dateTime.format(spendResetAt)
+              })}
+              {mark('spendResetAt')}
             </li>
           )}
         </ul>

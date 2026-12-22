@@ -10,6 +10,7 @@ import {
   readAeroAutonomyControl,
   setAeroDispatchLimits
 } from '../autonomy/aero-autonomy-store'
+import { reserveAeroSpend, setAeroSpendCaps } from '../autonomy/aero-spend-ledger'
 import {
   aeroReadyCardToml,
   aeroSnapshotOf,
@@ -105,6 +106,20 @@ test('cards start one per tick by priority and the same text never starts twice,
   await dispatcher().tick()
   expect(started).toEqual(['high', 'low'])
   expect((await dispatcher().status(root)).reason).toEqual({ code: 'cards', skipped: { ran: 2 } })
+})
+
+test('a used up dollar budget starts nothing and costs no card its try', async () => {
+  await setAeroSpendCaps(data, { daily: 5, loop: null, agent: null })
+  await reserveAeroSpend(data, { surface: 'agent', key: 'by hand', maxUsd: 5 })
+  await dispatcher().tick()
+  expect(started).toEqual([])
+  expect((await dispatcher().status(root)).reason).toEqual({
+    code: 'refused',
+    detail: expect.stringContaining('$5.00 of $5.00')
+  })
+  await setAeroSpendCaps(data, { daily: 6, loop: null, agent: null })
+  await dispatcher().tick()
+  expect(started).toEqual(['high'])
 })
 
 test('what an approved card can tell an agent is only what the owner saw', async () => {

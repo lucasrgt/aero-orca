@@ -38,6 +38,10 @@ export async function postFeedback(
   timeoutMs = FEEDBACK_REQUEST_TIMEOUT_MS,
   readResponse?: (response: Response) => Promise<void>
 ): Promise<Response> {
+  // Fork: a crash report never reaches upstream; aero-crash opens an issue on the fork instead.
+  if (body.submissionType === 'crash') {
+    throw new Error('Crash reports are not sent from this build.')
+  }
   const controller = new AbortController()
   // Bound IPC even when the endpoint stays silent.
   const timeout = setTimeout(() => controller.abort(), timeoutMs)

@@ -19,6 +19,7 @@ let data: string, root: string, file: string
 async function startApp() {
   vi.resetModules()
   const store = await import('../autonomy/aero-autonomy-store')
+  const spend = await import('../autonomy/aero-spend-ledger')
   const { guardAeroAuthority } = await import('../autonomy/aero-authority-guard')
   const { armAeroAutonomy, readAeroArming } = await import('./aero-autonomy-arming')
   const { configureAeroCardHold, confirmAeroHeldCards } = await import('./aero-autopilot-card-hold')
@@ -48,6 +49,7 @@ async function startApp() {
   })
   return {
     ...store,
+    ...spend,
     guardAeroAuthority,
     dispatcher,
     started,
@@ -198,6 +200,31 @@ test('a free limit loosened in the file needs the review, also with nothing gran
   expect(await next.arming()).toMatchObject({ waiting: true, freePct: 100, projects: [] })
   // The owner's own way back to the default leaves nothing to resume.
   await free(100)
+  expect((await (await startApp()).arming()).waiting).toBe(false)
+})
+
+test('a dollar cap loosened in the file holds here, and after a restart waits for the review', async () => {
+  const app = await startApp()
+  const card = { surface: 'agent' as const, key: 'card' }
+  await app.setAeroSpendCaps(data, { daily: 5, loop: null, agent: null })
+  await app.reserveAeroSpend(data, { ...card, maxUsd: 5 })
+  const first = await startApp()
+  await first.arm((await first.arming()).digest)
+
+  const loosened = (await readFile(file, 'utf8')).replace('"daily": 5', '"daily": null')
+  await writeFile(file, loosened)
+  await expect(first.assertAeroSpendAllowed(data, card)).rejects.toThrow('$5.00 of $5.00')
+
+  const next = await startApp()
+  expect(await next.arming()).toMatchObject({
+    waiting: true,
+    spendCaps: { daily: null },
+    changed: ['spendCaps.daily'],
+    projects: []
+  })
+  await expect(next.assertAeroSpendAllowed(data, card)).rejects.toThrow('wait for you to resume')
+  // The owner's own way back to no cap leaves nothing to resume.
+  await next.setAeroSpendCaps(data, { daily: null, loop: null, agent: null })
   expect((await (await startApp()).arming()).waiting).toBe(false)
 })
 

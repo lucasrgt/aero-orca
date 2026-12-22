@@ -5,6 +5,7 @@ const MINUTE_MS = 60_000
 /** Past the reset, so the chat's own usage-limit continuation, when on, goes first. */
 const LIMIT_SLACK_MS = 2 * MINUTE_MS
 const MAX_IDLE_MINUTES = 15
+const BUDGET_RECHECK_MS = 5 * MINUTE_MS
 const MAX_BACKOFF_MINUTES = 10
 const MAX_ERRORS = 8
 /** The host refuses an unseen operation id after a day; a fresh one is needed before that. */
@@ -170,7 +171,7 @@ export function stepAeroLoop(
     return view.turns.length > 0
       ? judged()
       : env.now >= phase.until
-        ? nextTurn(loop, env, phase.why !== 'idle')
+        ? nextTurn(loop, env, phase.why === 'budget' ? phase.retry === true : phase.why !== 'idle')
         : loop
   }
   switch (view.message) {
@@ -191,6 +192,14 @@ export function stepAeroLoop(
     case 'held':
     case 'withdrawn':
       return loop
+  }
+}
+
+/** A raised budget or a new day lets it go on, so it looks again soon. */
+export function aeroLoopOverBudget(loop: AeroChatLoop, retry: boolean, now: number): AeroChatLoop {
+  return {
+    ...loop,
+    phase: { kind: 'waiting', why: 'budget', until: now + BUDGET_RECHECK_MS, retry }
   }
 }
 
