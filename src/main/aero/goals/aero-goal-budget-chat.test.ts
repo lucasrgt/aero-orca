@@ -79,7 +79,10 @@ it('stops the running turn of a spent Claude goal, then clears the goal', async 
   await turn('completed')
   await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(2))
   // Sent is not cleared: the goal still reads as active.
-  await new Promise((resolve) => setTimeout(resolve, 600))
+  const reads = await current.host.journalReads(SESSION)
+  for (let round = 0; round < 5; round += 1) {
+    expect((await reads.threadGoalSource()).goal?.status).toBe('active')
+  }
   expect(read).toBe(false)
   await goal('goal-cleared', { state: 'cleared' })
   await cleared
