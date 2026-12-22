@@ -5,6 +5,8 @@
 @import './terminal.css';
 @import './text-shimmer.css';
 @import '../../../shared/styles/scrollbar-sleek.css';
+/* Fork: highlights of the Frutiger Aero theme. */
+@import '../components/aero/themes/aero-glass.css';
 
 @font-face {
   font-family: 'Geist';

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AeroQuestionAnswer } from './AeroQuestionAnswer'
+import { retriageAnsweredAeroCard } from './aero-card-triage-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -113,8 +114,8 @@ export function AeroCardDossier({
           busy={busy}
           onAnswer={(answer) => {
             // Through the decisions inbox, so an answer given here is logged like one given there.
-            void run(() =>
-              window.api.aeroAutonomy.decide({
+            void run(async () => {
+              await window.api.aeroAutonomy.decide({
                 path,
                 decision: {
                   kind: 'question',
@@ -125,7 +126,12 @@ export function AeroCardDossier({
                   comment: ''
                 }
               })
-            )
+              void retriageAnsweredAeroCard({ path, board, card: card.id }).then(() => {
+                if (alive.current) {
+                  void onChanged()
+                }
+              })
+            })
           }}
         />
       ))}

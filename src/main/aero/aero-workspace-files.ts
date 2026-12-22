@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { lstat, open, readdir, realpath, type FileHandle } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import type { AeroParseResult } from '../../shared/aero/aero-parse-result'
@@ -17,7 +18,12 @@ export type AeroParseFile<T> = (
 export type AeroGuardedRead =
   | { status: 'missing' }
   | { status: 'skipped'; reason: string }
-  | { status: 'read'; text: string }
+  /** `invalidUtf8`: `text` has replacement characters where bytes were lost; never write it back. */
+  | { status: 'read'; text: string; invalidUtf8?: true }
+
+export type AeroGuardedBytes =
+  | Exclude<AeroGuardedRead, { status: 'read' }>
+  | { status: 'read'; bytes: Buffer }
 
 export type AeroProbe =
   | { status: 'missing' }
@@ -49,6 +55,10 @@ export async function resolveAeroRepoRoot(repoPath: string): Promise<string> {
   }
 }
 
+function tooLarge(maxBytes: number): string {
+  return `is larger than ${maxBytes / (1024 * 1024)} MB; skipped`
+}
+
 function comparable(path: string): string {
   return process.platform === 'win32' ? path.toLowerCase() : path
 }
@@ -64,7 +74,12 @@ function isInside(root: string, candidate: string): boolean {
  * a symlink (the repo could point it anywhere) is skipped, and so is anything that resolves outside.
  * The reasons never carry file content, nor where a link points.
  */
-async function probe(root: string, path: string, kind: 'directory' | 'file'): Promise<AeroProbe> {
+async function probe(
+  root: string,
+  path: string,
+  kind: 'directory' | 'file',
+  maxBytes = AERO_MAX_FILE_BYTES
+): Promise<AeroProbe> {
   let entry
   try {
     entry = await lstat(path)
@@ -83,8 +98,8 @@ async function probe(root: string, path: string, kind: 'directory' | 'file'): Pr
       reason: `is not a ${kind === 'directory' ? 'directory' : 'regular file'}; skipped`
     }
   }
-  if (kind === 'file' && entry.size > AERO_MAX_FILE_BYTES) {
-    return { status: 'skipped', reason: 'is larger than 4 MB; skipped' }
+  if (kind === 'file' && entry.size > maxBytes) {
+    return { status: 'skipped', reason: tooLarge(maxBytes) }
   }
   let real
   try {
@@ -108,13 +123,17 @@ export function probeFile(root: string, file: string): Promise<AeroProbe> {
 }
 
 /**
- * Reads a fixed file as UTF-8 text once `probe` trusts it. The handle is checked after it is open
+ * Reads a fixed file once `probe` trusts it. The handle is checked after it is open
  * (same device and inode as the `lstat`, regular, within the cap), so a swap between the check and
  * the read cannot redirect it, and the read is bounded by the cap whatever the file grows to.
  * Other read failures propagate.
  */
-export async function readGuardedFile(root: string, file: string): Promise<AeroGuardedRead> {
-  const result = await probe(root, file, 'file')
+export async function readGuardedBytes(
+  root: string,
+  file: string,
+  maxBytes: number
+): Promise<AeroGuardedBytes> {
+  const result = await probe(root, file, 'file', maxBytes)
   if (result.status !== 'ok') {
     return result
   }
@@ -131,11 +150,11 @@ export async function readGuardedFile(root: string, file: string): Promise<AeroG
     ) {
       return { status: 'skipped', reason: 'changed while it was being read; skipped' }
     }
-    if (opened.size > BigInt(AERO_MAX_FILE_BYTES)) {
-      return { status: 'skipped', reason: 'is larger than 4 MB; skipped' }
+    if (opened.size > BigInt(maxBytes)) {
+      return { status: 'skipped', reason: tooLarge(maxBytes) }
     }
     // One byte past the size detects a file that grew after the check; never more than the cap.
-    const buffer = Buffer.allocUnsafe(Math.min(Number(opened.size) + 1, AERO_MAX_FILE_BYTES + 1))
+    const buffer = Buffer.allocUnsafe(Math.min(Number(opened.size) + 1, maxBytes + 1))
     let length = 0
     while (length < buffer.length) {
       const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length)
@@ -147,7 +166,7 @@ export async function readGuardedFile(root: string, file: string): Promise<AeroG
     if (length > Number(opened.size)) {
       return { status: 'skipped', reason: 'changed while it was being read; skipped' }
     }
-    return { status: 'read', text: buffer.toString('utf8', 0, length) }
+    return { status: 'read', bytes: buffer.subarray(0, length) }
   } catch (error) {
     if (isAbsentCode(errorCode(error))) {
       return { status: 'missing' }
@@ -156,6 +175,18 @@ export async function readGuardedFile(root: string, file: string): Promise<AeroG
   } finally {
     await handle?.close()
   }
+}
+
+/** `readGuardedBytes` for a harness file: at most 4 MB of UTF-8 text. */
+export async function readGuardedFile(root: string, file: string): Promise<AeroGuardedRead> {
+  const read = await readGuardedBytes(root, file, AERO_MAX_FILE_BYTES)
+  return read.status === 'read'
+    ? {
+        status: 'read',
+        text: read.bytes.toString('utf8'),
+        ...(isUtf8(read.bytes) ? {} : { invalidUtf8: true as const })
+      }
+    : read
 }
 
 /**

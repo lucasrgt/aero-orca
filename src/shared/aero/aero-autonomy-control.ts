@@ -207,6 +207,37 @@ export function aeroAutonomyPace(
   })
 }
 
+/** What the credit windows and ceilings say about spending now; no reasons means it may be spent. */
+export function aeroAutonomyCredit(
+  control: AeroAutonomyControl,
+  reading: AeroAutonomyReading,
+  now: number
+) {
+  const window = aeroAutonomyWindow(control, reading, now)
+  const reasons: string[] = []
+  if (window.kind === 'unknown') {
+    reasons.push('The credit window cannot be verified')
+  } else if (window.kind === 'waiting-for-week') {
+    reasons.push('Autonomy waits for your own activity in this quota week')
+  } else if (window.kind === 'ask') {
+    reasons.push('Approve a work block before autonomy runs outside its credit windows')
+  }
+  if (!reading.known) {
+    reasons.push(reading.reason)
+  } else {
+    if (reading.resetsAt <= now) {
+      reasons.push('The quota window reset; obtain a new reading before spending')
+    }
+    if (reading.sessionExhausted) {
+      reasons.push('The Claude session quota is exhausted')
+    }
+    if (window.ceiling !== null && reading.usedPct >= window.ceiling) {
+      reasons.push('The weekly autonomy ceiling has been reached')
+    }
+  }
+  return { window, reasons }
+}
+
 export function decideAeroAutonomyStart(input: {
   control: AeroAutonomyControl
   policyLevel: string
@@ -227,7 +258,8 @@ export function decideAeroAutonomyStart(input: {
       )
     ]
   const configuredCeiling = aeroAutonomyCeiling(input.control.budget, input.now)
-  const window = aeroAutonomyWindow(input.control, input.reading, input.now)
+  const credit = aeroAutonomyCredit(input.control, input.reading, input.now)
+  const window = credit.window
   const ceiling = window.ceiling
   const reasons: string[] = []
   if (input.control.stop.engaged) {
@@ -244,26 +276,7 @@ export function decideAeroAutonomyStart(input: {
   }
   // Credit reasons alone pause for credit; anything above withdraws the owner's authorization.
   const authorized = reasons.length === 0
-  if (window.kind === 'unknown') {
-    reasons.push('The credit window cannot be verified')
-  } else if (window.kind === 'waiting-for-week') {
-    reasons.push('Autonomy waits for your own activity in this quota week')
-  } else if (window.kind === 'ask') {
-    reasons.push('Approve a work block before autonomy runs outside its credit windows')
-  }
-  if (!input.reading.known) {
-    reasons.push(input.reading.reason)
-  } else {
-    if (input.reading.resetsAt <= input.now) {
-      reasons.push('The quota window reset; obtain a new reading before spending')
-    }
-    if (input.reading.sessionExhausted) {
-      reasons.push('The Claude session quota is exhausted')
-    }
-    if (ceiling !== null && input.reading.usedPct >= ceiling) {
-      reasons.push('The weekly autonomy ceiling has been reached')
-    }
-  }
+  reasons.push(...credit.reasons)
   return {
     window,
     allowed: reasons.length === 0,

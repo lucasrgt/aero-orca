@@ -157,6 +157,7 @@ function setPluginTokens(root: PluginThemeRoot, tokens: Record<string, string>):
   appliedPluginTokens.set(root, Object.keys(tokens))
   // Why: main.css keeps pane-matched tab strips off plugin themes, whose tab contrast is checked over --tab-bar/--card.
   root.toggleAttribute?.('data-plugin-app-theme', Object.keys(tokens).length > 0)
+  root.toggleAttribute?.('data-aero-glass', false)
 }
 
 function documentBuiltIns(): Record<string, string> {
@@ -235,6 +236,8 @@ function paintPluginTokens(
     ...themeAccentButtonTokens(safe, builtIns, probe),
     ...chromeSeamBorderTokens(safe, base, builtIns, probe)
   })
+  // Fork: aero-glass.css paints the Frutiger Aero highlights.
+  root.toggleAttribute?.('data-aero-glass', id.startsWith('plugin:lucasrgt.frutiger-aero/'))
   return safe
 }
 

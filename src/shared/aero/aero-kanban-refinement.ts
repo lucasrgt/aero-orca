@@ -1,20 +1,16 @@
 // A card's refinement, as kanban.rs and autopilot.rs keep it: the spec (a story and Given/When/Then
 // criteria, proposed by a triage or written by the user, plus the triage's own assumptions), the
 // clarifying questions (each with 2-4 clickable options), and the readiness verdict a triage computes
-// from eight yes/no checks. The verdict and the score are computed here, never taken from the judge.
+// from eight yes/no checks (aero-kanban-verdict.ts).
 import type { AeroKanbanDocument } from './aero-kanban-document'
 import { newAeroKanbanClarificationId } from './aero-kanban-identifiers'
-import {
-  AERO_KANBAN_MAX_QUESTION_CHARS,
-  aeroKanbanQuestionAsAssumption,
-  cleanAeroKanbanAssumptions,
-  cleanAeroKanbanQuestion,
-  normalizedAeroKanbanQuestion,
-  tidyAeroKanbanText,
-  type AeroKanbanCleanQuestion,
-  type AeroKanbanProposedQuestion
-} from './aero-kanban-questions'
+import { cleanAeroKanbanAssumptions, normalizedAeroKanbanQuestion } from './aero-kanban-questions'
 import { aeroKanbanKeyOrder } from './aero-kanban-schema'
+import {
+  aeroKanbanSplitChildren,
+  cleanAeroKanbanSplit,
+  splitAeroKanbanCard
+} from './aero-kanban-split'
 import {
   AeroKanbanError,
   capChars,
@@ -25,44 +21,22 @@ import {
 } from './aero-kanban-tables'
 import { aeroKanbanCardTextHash, trimLikeRust } from './aero-kanban-text-hash'
 import { isAeroTomlTable, type AeroTomlTable } from './aero-toml-document-writer'
+import {
+  AERO_KANBAN_MAX_QUESTIONS,
+  resolveAeroKanbanAnswer,
+  type AeroKanbanAssumptions,
+  type AeroKanbanCriterion,
+  type AeroKanbanTriageAnswer,
+  type AeroKanbanVerdict
+} from './aero-kanban-verdict'
 
 /** Most acceptance criteria a spec keeps. */
 export const AERO_KANBAN_MAX_CRITERIA = 6
-/** Most open questions a triage leaves on a card. */
-export const AERO_KANBAN_MAX_QUESTIONS = 2
 export const AERO_KANBAN_MAX_STORY_CHARS = 600
 export const AERO_KANBAN_MAX_CRITERION_CHARS = 400
-/** Most cards a split makes, and the fewest (one is not a split). */
-const MAX_SPLIT = 4
-const MIN_SPLIT = 2
-/** Zero-based indexes of the blocker checks (2, 4 and 6 in the rubric's numbering). */
-const BLOCKERS = [1, 3, 5] as const
 const CARD_ORDER = aeroKanbanKeyOrder('card')
 const SPEC_ORDER = aeroKanbanKeyOrder('spec')
 const READINESS_ORDER = aeroKanbanKeyOrder('readiness')
-
-export type AeroKanbanCriterion = { given: string; when: string; then: string }
-export type AeroKanbanRisk = 'low' | 'medium' | 'high'
-export type AeroKanbanVerdict =
-  | 'ready'
-  | 'ready-with-plan-gate'
-  | 'needs-clarification'
-  | 'human'
-  | 'split'
-
-/** What a judge may say about a card (autopilot.rs `ModelTriage`), with the eight checks read strictly. */
-export type { AeroKanbanProposedQuestion }
-
-export type AeroKanbanTriageAnswer = {
-  checks: boolean[]
-  assumptions: string[]
-  questions: AeroKanbanProposedQuestion[]
-  split: { title: string; desc: string }[]
-  story: string
-  acceptance: AeroKanbanCriterion[]
-  risk: AeroKanbanRisk
-  estimateMin: number
-}
 
 /** kanban.rs `clean_criteria`: trim, cap, drop incomplete criteria (all three parts are needed), cap the count. */
 export function cleanAeroKanbanCriteria(
@@ -79,84 +53,60 @@ export function cleanAeroKanbanCriteria(
     .slice(0, AERO_KANBAN_MAX_CRITERIA)
 }
 
-/**
- * autopilot.rs `verdict_for`: any failed blocker wins (`needs-clarification`), then the pass count
- * decides: 7-8 `ready`, 5-6 `ready-with-plan-gate`, fewer `human`.
- */
-export function aeroKanbanVerdict(checks: readonly boolean[]): {
-  verdict: AeroKanbanVerdict
-  score: number
-} {
-  if (checks.length !== 8 || checks.some((check) => typeof check !== 'boolean')) {
-    throw new AeroKanbanError('a readiness verdict needs exactly eight yes/no checks')
-  }
-  const score = checks.filter(Boolean).length
-  const verdict = BLOCKERS.some((index) => !checks[index])
-    ? 'needs-clarification'
-    : score >= 7
-      ? 'ready'
-      : score >= 5
-        ? 'ready-with-plan-gate'
-        : 'human'
-  return { verdict, score }
+/** What a triage does with a card that is too big: cut it, or only record why it was not cut. */
+export type AeroKanbanSplitPlan = 'split' | 'suggest' | { failed: string }
+
+const SPLIT_SUGGESTION = 'Too big for one run; worth splitting into: '
+
+/** Whether a triage (Orca's or AeroFortress's) found this card worth splitting and left it whole. */
+export function suggestsAeroKanbanSplit(assumptions: readonly string[]): boolean {
+  return assumptions.some((assumption) => assumption.startsWith(SPLIT_SUGGESTION))
 }
 
 /**
- * autopilot.rs `drop_answered` + `resolve`: a question the card already answers is never put again; a
- * question is asked only when a blocker failed and it offers 2-4 options (at most two are asked); any
- * other question becomes an assumption on its recommended option; a failed blocker with nothing left
- * to ask is `human`. A card too big for one run that cannot be cut here records where to cut it.
+ * autopilot.rs `triage_once`, the split: cuts the card, or returns the note to record as an assumption
+ * (`split_declined_note`, `split_failed_note`).
  */
-function resolveAnswer(card: AeroTomlTable, answer: AeroKanbanTriageAnswer, splitParent: boolean) {
-  const answered = readTables(card, 'clarifications')
-    .filter((clarification) => trimLikeRust(readString(clarification, 'answer')) !== '')
-    .map((clarification) => normalizedAeroKanbanQuestion(readString(clarification, 'question')))
-  const proposed = answer.questions.filter(
-    (question) =>
-      !answered.includes(
-        normalizedAeroKanbanQuestion(
-          tidyAeroKanbanText(question.question, AERO_KANBAN_MAX_QUESTION_CHARS)
-        )
-      )
-  )
-  const computed = aeroKanbanVerdict(answer.checks)
-  let verdict = computed.verdict
-  const blocking = verdict === 'needs-clarification'
-  const assumptions = [...answer.assumptions]
-  const questions: AeroKanbanCleanQuestion[] = []
-  for (const raw of proposed) {
-    const clean = cleanAeroKanbanQuestion(raw)
-    if (clean !== undefined && blocking && questions.length < AERO_KANBAN_MAX_QUESTIONS) {
-      questions.push(clean)
-    } else {
-      assumptions.push(clean === undefined ? raw.question : aeroKanbanQuestionAsAssumption(clean))
+function splitOrNote(
+  document: AeroKanbanDocument,
+  card: AeroTomlTable,
+  answer: AeroKanbanTriageAnswer,
+  judged: string,
+  stamp: string,
+  plan: AeroKanbanSplitPlan
+): string | undefined {
+  const pieces = cleanAeroKanbanSplit(answer.split)
+  if (pieces.length === 0) {
+    return undefined
+  }
+  if (plan === 'suggest' || readString(card, 'split_from') !== '') {
+    return `${SPLIT_SUGGESTION}${pieces.map((piece) => piece.title).join('; ')}.`
+  }
+  const failed = (reason: string): string => `Too big for one run; not split now (${reason}).`
+  if (plan !== 'split') {
+    return failed(plan.failed)
+  }
+  try {
+    splitAeroKanbanCard(document, readString(card, 'id'), judged, pieces, stamp)
+    return undefined
+  } catch (error) {
+    if (error instanceof AeroKanbanError) {
+      return failed(error.message)
     }
-  }
-  if (blocking && questions.length === 0) {
-    verdict = 'human'
-  }
-  const pieces = answer.split
-    .map((piece) => tidyAeroKanbanText(piece.title, 120))
-    .filter(Boolean)
-    .slice(0, MAX_SPLIT)
-  if (!splitParent && pieces.length >= MIN_SPLIT) {
-    // autopilot.rs `split_declined_note`: this app does not cut cards yet, so the cut is recorded
-    assumptions.unshift(`Too big for one run; worth splitting into: ${pieces.join('; ')}.`)
-  }
-  return {
-    verdict,
-    score: computed.score,
-    questions,
-    assumptions: cleanAeroKanbanAssumptions(assumptions)
+    throw error
   }
 }
 
-function setSpecAssumptions(spec: AeroTomlTable, assumptions: string[]): void {
+function setSpecAssumptions(spec: AeroTomlTable, { items, tr }: AeroKanbanAssumptions): void {
+  const { assumptions, assumptionsTr } = cleanAeroKanbanAssumptions(items, tr)
   delete spec.assumptions_tr
   if (assumptions.length > 0) {
     setKnownKey(spec, 'assumptions', assumptions, SPEC_ORDER)
   } else {
     delete spec.assumptions
+  }
+  if (assumptionsTr) {
+    setKnownKey(spec, 'assumptions_tr', { ...assumptionsTr }, SPEC_ORDER)
   }
 }
 
@@ -165,8 +115,9 @@ function setSpecAssumptions(spec: AeroTomlTable, assumptions: string[]): void {
  * `textHash`, the text the judge saw), the spec proposal unless the user wrote the spec (the triage's
  * assumptions are refreshed either way), and the questions. Answered clarifications are always kept;
  * the open ones are replaced by the new questions, except that a question asked again in the same
- * words keeps its id and date. A card already cut into pieces stays a split parent whatever the judge
- * says, so it never runs itself. A new verdict needs a new plan-gate approval, so none is carried over.
+ * words keeps its id and date. A card too big for one run is cut into smaller ones when `split` allows
+ * it. A card cut into pieces stays a split parent whatever the judge says, so it never runs itself. A
+ * new verdict needs a new plan-gate approval, so none is carried over. Returns the card's pieces.
  */
 export function applyAeroKanbanTriage(
   document: AeroKanbanDocument,
@@ -174,25 +125,32 @@ export function applyAeroKanbanTriage(
   answer: AeroKanbanTriageAnswer,
   textHash: string,
   stamp: string,
-  newId: () => string = newAeroKanbanClarificationId
-): void {
+  options: { split?: AeroKanbanSplitPlan; newId?: () => string } = {}
+): string[] {
+  const newId = options.newId ?? newAeroKanbanClarificationId
   const card = readTables(document.tree, 'card').find(
     (candidate) => readString(candidate, 'id') === cardId
   )
   if (card === undefined) {
     throw new AeroKanbanError('the card disappeared while it was being triaged')
   }
-  const children = readTables(document.tree, 'card')
-    .filter((candidate) => readString(candidate, 'split_from') === cardId)
-    .map((candidate) => readString(candidate, 'id'))
-  const resolved = resolveAnswer(card, answer, children.length > 0)
+  const judged = textHash === '' ? aeroKanbanCardTextHash(card) : textHash
+  const resolved = resolveAeroKanbanAnswer(card, answer)
+  const { items, tr } = resolved.assumptions
+  if (aeroKanbanSplitChildren(document, cardId).length === 0) {
+    const note = splitOrNote(document, card, answer, judged, stamp, options.split ?? 'suggest')
+    if (note !== undefined) {
+      items.unshift(note)
+      tr?.items.unshift(note)
+    }
+  }
+  const children = aeroKanbanSplitChildren(document, cardId)
   let verdict: AeroKanbanVerdict = resolved.verdict
   let questions = resolved.questions
   if (children.length > 0) {
     verdict = 'split'
     questions = []
   }
-  const judged = textHash === '' ? aeroKanbanCardTextHash(card) : textHash
 
   const previousSpec = isAeroTomlTable(card.spec) ? card.spec : undefined
   const story = capChars(answer.story, AERO_KANBAN_MAX_STORY_CHARS)
@@ -203,7 +161,7 @@ export function applyAeroKanbanTriage(
     setKnownKey(card, 'spec', carryUnknownKeys(spec, previousSpec, 'spec'), CARD_ORDER)
   } else if (previousSpec !== undefined) {
     setSpecAssumptions(previousSpec, resolved.assumptions)
-  } else if (resolved.assumptions.length > 0) {
+  } else if (items.length > 0) {
     const spec: AeroTomlTable = { story: '', refined_at: stamp, text_hash: judged, acceptance: [] }
     setSpecAssumptions(spec, resolved.assumptions)
     setKnownKey(card, 'spec', spec, CARD_ORDER)
@@ -245,6 +203,9 @@ export function applyAeroKanbanTriage(
     setKnownKey(entry, 'options', question.options, order)
     setKnownKey(entry, 'recommended', BigInt(question.recommended), order)
     delete entry.tr
+    if (question.tr) {
+      setKnownKey(entry, 'tr', { ...question.tr }, order)
+    }
     next.push(entry)
   }
   if (next.length > 0) {
@@ -275,6 +236,7 @@ export function applyAeroKanbanTriage(
   const previous = isAeroTomlTable(card.readiness) ? card.readiness : undefined
   setKnownKey(card, 'readiness', carryUnknownKeys(readiness, previous, 'readiness'), CARD_ORDER)
   delete card.readiness_error
+  return children
 }
 
 /**
