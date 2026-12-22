@@ -1,6 +1,11 @@
-import type { AeroParseResult } from './aero-parse-result'
+import { aeroFailure, type AeroParseResult } from './aero-parse-result'
 import { AeroPipelineAttestFileSchema, AeroPipelineRunFileSchema } from './aero-pipeline'
 import { parseAeroTomlDocument } from './aero-toml-document'
+
+/** The `error` of files past these limits: the main process parses them, and the strip lists every entry. */
+export const AERO_PIPELINE_TOO_LARGE = 'too-large'
+export const AERO_PIPELINE_MAX_BYTES = 512 * 1024
+const MAX_ENTRIES = 2000
 
 const AERO_PIPELINE_STATUSES = [
   'pending',
@@ -42,7 +47,7 @@ export type AeroPipelineReading = {
   run: AeroPipelineProgress | null
   /** The later of the run's heartbeat and the file's own write time (epoch ms). */
   updatedAt: number | null
-  /** Why a pipeline file that exists could not be read. */
+  /** Why a pipeline file that exists could not be read, or `AERO_PIPELINE_TOO_LARGE`. */
   error: string | null
 }
 
@@ -62,18 +67,33 @@ export function parseAeroPipelineProgress(
   runRaw: string,
   ledgerRaw: string | null
 ): AeroParseResult<AeroPipelineProgress> {
+  if (runRaw.length + (ledgerRaw?.length ?? 0) > AERO_PIPELINE_MAX_BYTES) {
+    return aeroFailure(AERO_PIPELINE_TOO_LARGE)
+  }
   const parsed = parseAeroTomlDocument(runRaw, AeroPipelineRunFileSchema)
   if (!parsed.ok) {
     return parsed
   }
   const { run, phase, criteria } = parsed.value
+  const entries = phase.reduce(
+    (total, entry) => total + 1 + entry.step.length + entry.sensor.length,
+    criteria.length
+  )
+  if (entries > MAX_ENTRIES) {
+    return aeroFailure(AERO_PIPELINE_TOO_LARGE)
+  }
   const ledger =
     ledgerRaw === null ? null : parseAeroTomlDocument(ledgerRaw, AeroPipelineAttestFileSchema)
   const proofs = ledger?.ok && ledger.value.run_id === run.id ? ledger.value.attest : []
-  const verdict = (phaseId: string, id: string): AeroPipelineVerdict => {
-    const proof = proofs.find((entry) => entry.phase === phaseId && entry.sensor === id)
-    return proof ? (proof.ok ? 'pass' : 'fail') : 'pending'
+  const verdicts = new Map<string, AeroPipelineVerdict>()
+  for (const proof of proofs) {
+    const key = `${proof.phase}\0${proof.sensor}`
+    if (!verdicts.has(key)) {
+      verdicts.set(key, proof.ok ? 'pass' : 'fail')
+    }
   }
+  const verdict = (phaseId: string, id: string): AeroPipelineVerdict =>
+    verdicts.get(`${phaseId}\0${id}`) ?? 'pending'
   const heartbeat = Date.parse(run.heartbeat)
   return {
     ok: true,

@@ -1,6 +1,8 @@
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  AERO_PIPELINE_MAX_BYTES,
+  AERO_PIPELINE_TOO_LARGE,
   parseAeroPipelineProgress,
   type AeroPipelineReading
 } from '../../shared/aero/aero-pipeline-progress'
@@ -16,27 +18,28 @@ export async function readAeroPipeline(root: string): Promise<AeroPipelineReadin
     return EMPTY
   }
   const file = join(location.dataDir, 'pipeline.toml')
-  const run = await readGuardedFile(location.guard, file)
-  if (run.status === 'missing') {
-    return { ...EMPTY, present: true }
-  }
-  const written = await lstat(file).then(
-    (entry) => entry.mtimeMs,
-    () => null
+  const ledgerFile = join(location.dataDir, 'pipeline.attest.toml')
+  const [entry, ledgerEntry] = await Promise.all(
+    [file, ledgerFile].map((path) => lstat(path).catch(() => null))
   )
+  const written = entry?.mtimeMs ?? null
   const failed = (reason: string): AeroPipelineReading => ({
     present: true,
     run: null,
     updatedAt: written,
     error: redactAeroStoreText(location, reason)
   })
+  if (entry && entry.size + (ledgerEntry?.size ?? 0) > AERO_PIPELINE_MAX_BYTES) {
+    return failed(AERO_PIPELINE_TOO_LARGE)
+  }
+  const run = await readGuardedFile(location.guard, file)
+  if (run.status === 'missing') {
+    return { ...EMPTY, present: true }
+  }
   if (run.status === 'skipped') {
     return failed(run.reason)
   }
-  const ledger = await readGuardedFile(
-    location.guard,
-    join(location.dataDir, 'pipeline.attest.toml')
-  )
+  const ledger = await readGuardedFile(location.guard, ledgerFile)
   const parsed = parseAeroPipelineProgress(run.text, ledger.status === 'read' ? ledger.text : null)
   if (!parsed.ok) {
     return failed(parsed.issues[0] ?? 'invalid file')

@@ -8,7 +8,10 @@ import { formatUiNarrowRelativeTime } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useNow } from '@/lib/window-activity/use-now'
-import type { AeroPipelineReading } from '../../../../../shared/aero/aero-pipeline-progress'
+import {
+  AERO_PIPELINE_TOO_LARGE,
+  type AeroPipelineReading
+} from '../../../../../shared/aero/aero-pipeline-progress'
 import type { NativeChatImageRuntimeContext } from '../../native-chat/media/images/native-chat-image-runtime-context'
 import { AeroPipelineDetails } from './AeroPipelineDetails'
 import {
@@ -58,9 +61,12 @@ export function AeroPipelineRow({
     </Tooltip>
   )
   if (!run) {
-    const problem = t('aero.pipeline.unreadable', 'The pipeline file cannot be read: {{reason}}', {
-      reason: reading.error ?? ''
-    })
+    const problem =
+      reading.error === AERO_PIPELINE_TOO_LARGE
+        ? t('aero.pipeline.tooLarge', 'The pipeline files are too large to show')
+        : t('aero.pipeline.unreadable', 'The pipeline file cannot be read: {{reason}}', {
+            reason: reading.error ?? ''
+          })
     return (
       <div data-composer-tray-row="" data-aero-pipeline="error" className="flex items-center">
         <Workflow aria-hidden className="ml-3 size-4 shrink-0" />

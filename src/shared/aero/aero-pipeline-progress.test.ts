@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAeroPipelineProgress } from './aero-pipeline-progress'
+import { AERO_PIPELINE_TOO_LARGE, parseAeroPipelineProgress } from './aero-pipeline-progress'
 
 const RUN = `
 [run]
@@ -96,6 +96,24 @@ describe('parseAeroPipelineProgress', () => {
     expect(verdicts(ledger('run-2'))).toEqual(['pass', 'pending', 'fail'])
     expect(verdicts(ledger('run-1'))).toEqual(['pending', 'pending', 'pending'])
     expect(verdicts('run_id = "run-2"\n[[attest')).toEqual(['pending', 'pending', 'pending'])
+  })
+
+  it('refuses files past its limits instead of parsing them in the main process', () => {
+    const tooLarge = { ok: false, issues: [AERO_PIPELINE_TOO_LARGE] }
+    const run = (sensors: number) =>
+      `[[phase]]\nid = "p"\n${'[[phase.sensor]]\nid = "s"\n'.repeat(sensors)}`
+    expect(parseAeroPipelineProgress(run(1999), null).ok).toBe(true)
+    expect(parseAeroPipelineProgress(run(2000), null)).toEqual(tooLarge)
+    expect(parseAeroPipelineProgress(RUN, '#'.repeat(512 * 1024))).toEqual(tooLarge)
+  })
+
+  it('keeps the first of two proofs of one sensor', () => {
+    const twice = '[[attest]]\nphase = "red"\nsensor = "lint"\n'
+    expect(verdicts(`run_id = "run-2"\n${twice}ok = false\n${twice}ok = true`)).toEqual([
+      'pending',
+      'fail',
+      'pending'
+    ])
   })
 
   it('reports a file that is not a pipeline instead of throwing', () => {

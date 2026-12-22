@@ -36397,7 +36397,8 @@
       "phases": "Phases",
       "criteria": "Done when",
       "unreadable": "The pipeline file cannot be read: {{reason}}",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "tooLarge": "The pipeline files are too large to show"
     },
     "inbox": {
       "title": "Notes from agents",
@@ -36419,7 +36420,11 @@
         "inbox": "inbox",
         "notification": "notification",
         "bell": "bell"
-      }
+      },
+      "unreadable": "The notes of this project cannot be read. Their file is kept as it is.",
+      "bellUnreadable": "Notes from agents cannot be read",
+      "setAside": "Earlier notes could not be read and were set aside",
+      "readFailed": "The notes could not be marked read. Try again."
     }
   },
   "activityInbox": {

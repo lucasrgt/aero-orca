@@ -36726,7 +36726,8 @@
       "phases": "Fases",
       "criteria": "Concluída quando",
       "unreadable": "Não foi possível ler o arquivo da pipeline: {{reason}}",
-      "dismiss": "Dispensar"
+      "dismiss": "Dispensar",
+      "tooLarge": "Os arquivos da pipeline são grandes demais para mostrar"
     },
     "inbox": {
       "title": "Avisos dos agentes",
@@ -36749,7 +36750,11 @@
         "inbox": "avisos",
         "notification": "notificação",
         "bell": "sino"
-      }
+      },
+      "unreadable": "Não foi possível ler os avisos deste projeto. O arquivo deles foi mantido como está.",
+      "bellUnreadable": "Não foi possível ler os avisos dos agentes",
+      "setAside": "Não foi possível ler os avisos anteriores, que foram guardados à parte",
+      "readFailed": "Não foi possível marcar os avisos como lidos. Tente de novo."
     },
     "decisions": {
       "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
