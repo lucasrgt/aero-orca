@@ -1,4 +1,4 @@
-import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain } from 'electron'
 import { z } from 'zod'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
@@ -21,8 +21,8 @@ import { mainI18n } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { aeroDecisionServices } from './aero-decisions'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
-import { isFullTrustUIRenderer } from './ui'
 
 const LOOK_MS = 60_000
 const MAX_LOOK_MS = 15 * 60_000
@@ -39,12 +39,6 @@ export const aeroPhoneNotices = createAeroInboxNotices(
   ({ title, body }) => void desk?.note(title, body).catch(() => undefined),
   () => chosen !== null
 )
-
-function trusted(event: IpcMainInvokeEvent): void {
-  if (!isFullTrustUIRenderer(event.sender)) {
-    throw new Error('Unauthorized Aero phone sender')
-  }
-}
 
 /** Aero's decisions, automations and Stop, in the owner's private chat with a connected Telegram bot. */
 export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeService): void {
@@ -142,11 +136,11 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     ipcMain.removeHandler(`aeroPhone:${channel}`)
   }
   ipcMain.handle('aeroPhone:get', (event) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     return state()
   })
   ipcMain.handle('aeroPhone:choose', async (event, given: unknown) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     const id = ChooseInput.parse(given)
     await ready
     const ownerUserId = id === null ? null : runtime.telegramHost?.getCredential(id)?.ownerUserId
