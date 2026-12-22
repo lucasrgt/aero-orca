@@ -1,0 +1,146 @@
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import type { AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
+import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  HOST_TEST_NOW,
+  HOST_TEST_SESSION as SESSION,
+  HOST_TEST_THREAD as THREAD
+} from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
+import {
+  createQueuedMessageTestRig,
+  type QueuedMessageTestRig
+} from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { eventually } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
+import { aeroLoopChat, newAeroLoopOperationId } from './aero-loop-chat'
+import { AeroLoopDriver } from './aero-loop-driver'
+import { AeroLoopsStore } from './aero-loops-store'
+
+let rig: QueuedMessageTestRig
+let now: number
+let store: AeroLoopsStore
+let driver: AeroLoopDriver
+
+function boot(): void {
+  store = new AeroLoopsStore(join(rig.root, 'aero-chat-loops.json'), () => {})
+  driver = new AeroLoopDriver({
+    store,
+    chat: aeroLoopChat(() => rig.host),
+    globalStop: async () => false,
+    now: () => now,
+    mintOperationId: newAeroLoopOperationId
+  })
+}
+
+const LOOP: AeroChatLoop = {
+  id: 'loop',
+  sessionId: SESSION,
+  prompt: 'fix the next failing test',
+  max: 5,
+  turn: 0,
+  createdAt: HOST_TEST_NOW,
+  phase: { kind: 'waiting', why: 'idle', until: 0 },
+  paused: null,
+  seenTurn: null,
+  idleStreak: 0,
+  errorStreak: 0
+}
+
+beforeEach(async () => {
+  now = HOST_TEST_NOW
+  rig = await createQueuedMessageTestRig({ restartable: true, now: () => now })
+  boot()
+  store.add(LOOP)
+})
+afterEach(() => rig.dispose())
+
+/** The nth message the scripted agent was handed. */
+async function handed(count: number): Promise<string> {
+  await eventually(() => expect(rig.dispatch).toHaveBeenCalledTimes(count))
+  return rig.dispatch.mock.calls[count - 1]![0].clientMessageId
+}
+
+async function turn(id: string, reply: string | null): Promise<void> {
+  const fence = rig.store.requireWritableRecord(SESSION).lease.runtimeFence
+  const identity = { provider: 'codex' as const, threadId: THREAD, turnId: id }
+  const turnItemId = `turn-${id}`
+  await rig.settleAccepted(id, id)
+  const row = {
+    kind: 'turn' as const,
+    turnId: turnItemId,
+    startedAt: now,
+    userItemId: agentJournalSubmissionKey(id)
+  }
+  await rig
+    .journal()
+    .appendItem(
+      { ...identity, ordinal: 0 },
+      { ...row, state: 'running' },
+      { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+    )
+  if (reply === null) {
+    return
+  }
+  const running = await (await rig.host.journalReads(SESSION)).runningTurn({ root: true })
+  await rig
+    .journal()
+    .appendItem(
+      { ...identity, ordinal: 1 },
+      { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: reply }] },
+      { fence, turnScope: { kind: 'turn', turnItemId: running!.item.itemId } }
+    )
+  await rig
+    .journal()
+    .appendItem(
+      { ...identity, ordinal: 0 },
+      { ...row, state: 'completed', outcome: 'success', completedAt: now },
+      { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+    )
+}
+
+it('loops a real chat until its last line says stop', async () => {
+  await driver.tick()
+  const first = await handed(1)
+  await driver.tick()
+  await turn(first, 'one fixed\n⟦LOOP-CONTINUE⟧')
+  await driver.tick()
+  const second = await handed(2)
+  expect(second).not.toBe(first)
+  await turn(second, 'all green\n⟦LOOP-STOP⟧')
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({ turn: 2, phase: { kind: 'ended', why: 'done' } })
+  expect(rig.dispatch).toHaveBeenCalledTimes(2)
+})
+
+it('after a crash mid-turn, waits, then repeats that turn once', async () => {
+  await driver.tick()
+  await turn(await handed(1), null)
+  await store.saved()
+  await rig.crashRestartHostFromDisk()
+  boot()
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({ turn: 1, phase: { kind: 'waiting', why: 'error' } })
+  expect(rig.dispatch).toHaveBeenCalledTimes(1)
+  now += 60_000
+  await driver.tick()
+  await handed(2)
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({ turn: 1, phase: { kind: 'turn', retry: true } })
+  expect(rig.dispatch).toHaveBeenCalledTimes(2)
+})
+
+it('a message the chat took before the app died is not sent again', async () => {
+  await driver.tick()
+  const first = await handed(1)
+  await store.saved()
+  // The crash fell between the send and saving that it was sent.
+  store.update('loop', (loop) => ({ ...loop, phase: { ...loop.phase, sent: false } as never }))
+  await store.saved()
+  boot()
+  await driver.tick()
+  await turn(first, '⟦LOOP-STOP⟧')
+  await driver.tick()
+  expect(store.get('loop')?.phase).toEqual({ kind: 'ended', why: 'done' })
+  expect(rig.dispatch).toHaveBeenCalledTimes(1)
+})
