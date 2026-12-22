@@ -1,7 +1,18 @@
 import { isAeroAutopilotTestPath } from './aero-autopilot-proof'
+import { readAeroNamedTestResult } from './aero-autopilot-test-output'
 
-export function isAeroAutopilotBug(category: string, title: string): boolean {
-  return /\bbug|\bfix\b/i.test(`${category} ${title}`)
+/** autopilot_runner.rs `is_bug_card` without its title words: the category, the pipeline or a label. */
+export function isAeroAutopilotBug(card: {
+  category: string
+  pipeline: string
+  desc: string
+}): boolean {
+  const labels = card.desc.split('\n').find((line) => /^\s*labels:/i.test(line)) ?? ''
+  return (
+    /(?:^|[^a-z])(?:bugs?|bug-?fix|hot-?fix|defect|regression)(?:$|[^a-z])/i.test(card.category) ||
+    card.pipeline.trim() === 'bugfix' ||
+    /[,:\s]bug(?:[,\s]|$)/i.test(labels)
+  )
 }
 
 /** autopilot_runner.rs `is_test_path`: wider than a binding's test file, so fixtures travel with their test. */
@@ -38,25 +49,37 @@ export function splitAeroAutopilotRegressionChanges(diff: string): {
   return { restored, removed }
 }
 
-/** Why the run without the fix is not a RED, or '' when the tests failed on their own terms. */
-export function aeroAutopilotRedVerdict(check: {
-  status: 'pass' | 'fail' | 'timeout'
-  code: number | null
-  tail: string
-}): string {
+type TestRun = { status: 'pass' | 'fail' | 'timeout'; detail: string; output: string }
+
+/**
+ * Why a run without the fix is not a RED, or '' when one of the bound tests failed on an assertion. A
+ * missing module, script or runner fails the command too, and says nothing about the bug.
+ */
+export function aeroAutopilotRedVerdict(check: TestRun, tests: readonly string[]): string {
   if (check.status === 'pass') {
     return 'the regression test also passes without the fix'
   }
   if (check.status === 'timeout') {
     return 'the tests timed out without the fix'
   }
-  // cmd.exe translates this message; Portuguese Windows is covered by the second spelling.
-  const missingRunner =
-    /is not recognized as an internal or external command|reconhecido como um comando interno|command not found/i
-  return check.code === null ||
-    check.code === 0 ||
-    [126, 127, 9009].includes(check.code) ||
-    missingRunner.test(check.tail)
-    ? 'the test runner could not run without the fix, which is not a failing test'
+  if (check.detail) {
+    return `the tests without the fix prove nothing: ${check.detail}`
+  }
+  const results = tests.map((name) => readAeroNamedTestResult(check.output, name))
+  if (results.includes('assertion')) {
+    return ''
+  }
+  return results.includes('other-failure')
+    ? 'without the fix the regression test stops on an error, not on a failed assertion'
+    : 'the test output without the fix does not show the bound regression test failing'
+}
+
+/** Why a run with the fix is not a GREEN, or ''. */
+export function aeroAutopilotGreenVerdict(check: TestRun, tests: readonly string[]): string {
+  if (check.status !== 'pass') {
+    return `the tests did not pass again with the fix${check.detail ? `: ${check.detail}` : ''}`
+  }
+  return tests.every((name) => readAeroNamedTestResult(check.output, name) === 'skipped')
+    ? 'the regression test is skipped with the fix'
     : ''
 }

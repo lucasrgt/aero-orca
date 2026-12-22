@@ -36102,7 +36102,7 @@
     "dispatch": {
       "title": "Run ready cards automatically",
       "reading": "Reading the automatic runs…",
-      "explainMerge": "Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery with green CI is merged without asking you.",
+      "explainMerge": "Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.",
       "explain": "Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.",
       "minutes": "Minutes per run",
       "budget": "USD per run",
@@ -36138,6 +36138,7 @@
         "session": "Waiting: the 5-hour window is almost used up.",
         "busy": "A run is in progress. One card runs at a time.",
         "interrupted": "Waiting: an interrupted run still holds the slot. Recover it from its card.",
+        "merging": "Waiting: a delivery of this project is about to be merged, and the next run starts from it.",
         "history": "Waiting: the run history cannot be read.",
         "daily": "Today’s limit of runs in the policy was reached.",
         "reserve": "Waiting: what is left of the week is reserved for you by the policy.",

@@ -1,8 +1,17 @@
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
-import type { AeroDispatchStatus } from '../../../shared/aero/aero-autopilot-dispatch'
+import type {
+  AeroDispatchCard,
+  AeroDispatchStatus
+} from '../../../shared/aero/aero-autopilot-dispatch'
 import type { AeroAutopilotRunInput } from '../../../shared/aero/aero-autopilot-run'
 import { advanceAeroAutoMerges, type AeroAutoMergeServices } from './aero-autopilot-auto-merge'
-import { readAeroDispatchView, type AeroDispatchView } from './aero-autopilot-dispatch-gather'
+import { aeroAutonomyRepoKey, readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
+import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
+import {
+  readAeroDispatchView,
+  type AeroDispatchOwnRun,
+  type AeroDispatchView
+} from './aero-autopilot-dispatch-gather'
 import {
   claimAeroDispatchStart,
   readAeroDispatchLedger,
@@ -41,11 +50,44 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
       services.now()
     )
 
-  /** Re-read right before money or a remote branch is touched: the owner may have changed their mind. */
-  const assertAllowed = async (root: string, merge: boolean): Promise<void> => {
+  const refused = 'Automatic work is no longer allowed in this project'
+  /** Re-read right before a remote branch is touched: the owner may have changed their mind. */
+  const assertMergeAllowed = async (root: string): Promise<void> => {
     const current = await view(root)
-    if (current.stopped || !current.enabled || services.closing() || (merge && !current.merges)) {
-      throw new Error('Automatic work is no longer allowed in this project')
+    if (current.stopped || !current.enabled || services.closing() || !current.merges) {
+      throw new Error(refused)
+    }
+  }
+
+  const automaticRun = (current: AeroDispatchView, card: AeroDispatchCard): AeroAutomaticRun => {
+    const { root, limits } = current
+    const assertGates = async (own: AeroDispatchOwnRun): Promise<void> => {
+      const { decision } = await readAeroDispatchView(
+        services.dataDirectory,
+        root,
+        await services.readSnapshot(root),
+        services.now(),
+        own
+      )
+      if (services.closing() || !decision.card) {
+        const { code, detail } = decision.reason
+        throw new Error(`${refused} (${detail ? `${code}: ${detail}` : code})`)
+      }
+    }
+    return {
+      levelCap: current.merges ? 'merge' : 'pr',
+      assertStart: () => assertGates({ card, limits, started: false }),
+      assertSpend: (minutesLeft) =>
+        assertGates({ card, limits: { ...limits, maxMinutes: minutesLeft }, started: true }),
+      assertEnabled: async () => {
+        const control = await readAeroAutonomyControl(services.dataDirectory)
+        if (!control.dispatch?.[aeroAutonomyRepoKey(root)]) {
+          throw new AeroAutonomyPause(
+            'stopped',
+            'Automatic runs were switched off for this project'
+          )
+        }
+      }
     }
   }
 
@@ -61,7 +103,8 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
         board: current.board,
         card: card.id,
         title: card.title,
-        fingerprint: card.fingerprint
+        fingerprint: card.fingerprint,
+        levelCap: current.merges ? 'merge' : 'pr'
       },
       services.now()
     )
@@ -79,10 +122,7 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
           note: '',
           ...current.limits
         },
-        {
-          levelCap: current.merges ? 'merge' : 'pr',
-          assertAllowed: () => assertAllowed(current.root, false)
-        }
+        automaticRun(current, card)
       )
       result = { run: id }
     } catch (error) {
@@ -115,7 +155,7 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
               !(await isAeroAutopilotSlotHeld(services.dataDirectory))
             ) {
               await advanceAeroAutoMerges(
-                { ...services, assertAllowed: (path) => assertAllowed(path, true) },
+                { ...services, assertAllowed: assertMergeAllowed },
                 current
               )
               current = await view(root)

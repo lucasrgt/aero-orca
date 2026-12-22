@@ -36,6 +36,7 @@ const open: AeroDispatchInputs = {
   admission: { allowed: true, reasons: [] },
   runActive: false,
   slotHeld: false,
+  merging: false,
   runsToday: 3,
   dailyRuns: 4,
   weeklyReservePct: 20,
@@ -62,6 +63,7 @@ test('every gate refuses on its own and names itself', () => {
     [{ reading: { ...known, sessionExhausted: true } }, 'session'],
     [{ runActive: true }, 'busy'],
     [{ slotHeld: true }, 'interrupted'],
+    [{ merging: true }, 'merging'],
     [{ runsToday: null }, 'history'],
     [{ runsToday: 4 }, 'daily'],
     [{ weeklyReservePct: 70 }, 'reserve'],
@@ -86,30 +88,64 @@ test('the highest priority wins, then the earliest card, and skipped cards never
   expect(pickAeroDispatchCard(cards).card?.id).toBe('first')
 })
 
-test('an automatic merge needs the verified commit on an unmoved base with every check passed', () => {
-  const facts: AeroAutoMergeFacts = {
-    state: 'OPEN',
-    sameDelivery: true,
-    baseMoved: false,
-    mergeable: 'MERGEABLE',
-    checks: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }]
-  }
-  const rule = { requireCi: true, strategy: 'merge', waitedMs: 0, timeoutMs: 60_000 }
-  const kind = (change: Partial<AeroAutoMergeFacts>, rules: Partial<typeof rule> = {}) =>
-    decideAeroAutoMerge({ ...facts, ...change }, { ...rule, ...rules }).kind
+const facts: AeroAutoMergeFacts = {
+  state: 'OPEN',
+  isDraft: false,
+  sameDelivery: true,
+  baseMoved: false,
+  changesRequested: false,
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'CLEAN',
+  checks: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }]
+}
+const rule = {
+  requireCi: true,
+  strategy: 'merge',
+  waitedMs: 0,
+  timeoutMs: 60_000,
+  readyForMs: null as number | null
+}
+const kind = (change: Partial<AeroAutoMergeFacts>, rules: Partial<typeof rule> = {}) =>
+  decideAeroAutoMerge({ ...facts, ...change }, { ...rule, ...rules }).kind
+const done = (conclusion: string) => ({ status: 'COMPLETED', conclusion })
+
+test('an automatic merge needs a check that ran and passed, never only skipped ones', () => {
   expect(kind({})).toBe('merge')
-  expect(kind({ checks: [] })).toBe('wait')
+  expect(kind({ checks: [done('SUCCESS'), done('SKIPPED')] })).toBe('merge')
+  for (const checks of [
+    [],
+    [done('SKIPPED')],
+    [done('SKIPPED'), done('NEUTRAL')],
+    [done('SUCCESS'), { status: 'IN_PROGRESS', conclusion: '' }],
+    [{ state: 'PENDING' }]
+  ]) {
+    expect([checks, kind({ checks })]).toEqual([checks, 'wait'])
+    expect(kind({ checks }, { waitedMs: 60_000 })).toBe('stop')
+  }
   expect(kind({ checks: [] }, { requireCi: false })).toBe('merge')
-  expect(kind({ checks: [{ status: 'IN_PROGRESS' }] })).toBe('wait')
-  expect(kind({ checks: [{ status: 'IN_PROGRESS' }] }, { waitedMs: 60_000 })).toBe('stop')
-  expect(
-    kind({ checks: [{ status: 'IN_PROGRESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }] })
-  ).toBe('stop')
+  expect(kind({ checks: [{ status: 'IN_PROGRESS' }, done('FAILURE')] })).toBe('stop')
   expect(kind({ checks: [{ state: 'ERROR' }] })).toBe('stop')
+})
+
+test('a draft is made ready before its checks are waited for, unless something already says no', () => {
+  const draft = { isDraft: true, mergeStateStatus: 'DRAFT' }
+  expect(kind({ ...draft, checks: [done('SKIPPED')] })).toBe('ready')
+  expect(kind({ ...draft, checks: [] })).toBe('ready')
+  expect(kind({ ...draft, checks: [done('FAILURE')] })).toBe('stop')
+  expect(kind({ ...draft, changesRequested: true })).toBe('stop')
+  // The checks of the draft are still the only ones listed right after it became ready.
+  expect(kind({}, { readyForMs: 5_000 })).toBe('wait')
+  expect(kind({}, { readyForMs: 60_000 })).toBe('merge')
+})
+
+test('an automatic merge needs the verified commit, an unmoved base and no objection', () => {
   expect(kind({ sameDelivery: false })).toBe('stop')
   expect(kind({ state: 'MERGED', sameDelivery: false })).toBe('stop')
   expect(kind({ state: 'CLOSED' })).toBe('stop')
   expect(kind({ baseMoved: true })).toBe('stop')
+  expect(kind({ changesRequested: true })).toBe('stop')
   expect(kind({ mergeable: 'CONFLICTING' })).toBe('stop')
   expect(kind({}, { strategy: 'squash' })).toBe('stop')
+  expect(kind({ mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' })).toBe('wait')
+  expect(kind({ mergeStateStatus: 'BLOCKED' })).toBe('wait')
 })

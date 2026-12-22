@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import { AeroOpenerRefusedError } from './aero-window-opener'
 import { runAeroAutopilotContainedProcess } from '../autopilot/aero-autopilot-process'
 
 const Reply = lazyZodSchema(() =>
@@ -12,10 +13,13 @@ const Reply = lazyZodSchema(() =>
 
 /** window_scheduler.rs `PING_PROMPT`: one turn on the smallest model, without tools, hooks or MCP. */
 export async function sendAeroOpenerRequest(env: NodeJS.ProcessEnv): Promise<void> {
+  const program = await resolveCliCommandAsync('claude').catch((error: unknown) => {
+    throw new AeroOpenerRefusedError(error instanceof Error ? error.message : String(error))
+  })
   const cwd = await mkdtemp(join(tmpdir(), 'aero-window-opener-'))
   try {
     const result = await runAeroAutopilotContainedProcess({
-      program: await resolveCliCommandAsync('claude'),
+      program,
       args: [
         '-p',
         '--output-format',
@@ -49,9 +53,13 @@ export async function sendAeroOpenerRequest(env: NodeJS.ProcessEnv): Promise<voi
       output = null
     }
     const reply = Reply.safeParse(output)
-    if (result.code !== 0 || !reply.success || reply.data.is_error) {
-      const detail = reply.success ? reply.data.result : result.stderr
-      throw new Error(detail?.trim().slice(-300) || 'Claude returned no result')
+    if (reply.success && reply.data.is_error) {
+      throw new AeroOpenerRefusedError(
+        reply.data.result?.trim().slice(-300) || 'Claude refused the request'
+      )
+    }
+    if (result.code !== 0 || !reply.success) {
+      throw new Error(result.stderr.trim().slice(-300) || 'Claude returned no result')
     }
   } finally {
     await rm(cwd, { recursive: true, force: true }).catch(() => {})

@@ -37,3 +37,20 @@ test.each(['ignore', 'inherit'])(
     }
   }
 )
+
+// The child must be started and contained first, which is slow on a loaded Windows runner.
+test('cut output and a killed command are reported as proving nothing, whatever the exit code', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aero-autopilot-check-'))
+  try {
+    await writeFile(
+      join(root, 'long.cjs'),
+      "process.stdout.write('x'.repeat(3 * 1024 * 1024), () => process.exit(0))"
+    )
+    const cut = await runAeroAutopilotCheck(root, root, 'test', 'node long.cjs')
+    expect(cut).toMatchObject({ status: 'fail', detail: expect.stringContaining('was cut') })
+    const killed = await runAeroAutopilotCheck(root, root, 'test', 'exit 137')
+    expect(killed).toMatchObject({ status: 'fail', detail: expect.stringContaining('killed') })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}, 60_000)

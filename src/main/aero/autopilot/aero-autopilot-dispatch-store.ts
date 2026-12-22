@@ -3,9 +3,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 import { openAeroAutonomyDirectory } from '../autonomy/aero-autonomy-store'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAuthorityFile, writeAeroAuthorityFile } from '../autonomy/aero-authority-guard'
 
 /** A start that failed before spending anything may be tried again after this. */
 export const AERO_DISPATCH_RETRY_MS = 15 * 60_000
@@ -19,6 +18,8 @@ const Start = lazyZodSchema(() =>
     card: z.string(),
     title: z.string(),
     fingerprint: z.string(),
+    /** What the grant and the policy allowed at the start; a merge trusts this, not the run receipt. */
+    levelCap: z.enum(['pr', 'merge']),
     at: z.string(),
     state: z.enum(['claimed', 'started', 'refused']),
     reason: z.string(),
@@ -31,7 +32,11 @@ const Merge = lazyZodSchema(() =>
     source: z.string(),
     card: z.string(),
     title: z.string(),
-    firstSeen: z.number().finite(),
+    /** Time observed waiting; sleep and closed hours do not count against the limit. */
+    waitedMs: z.number().finite().nonnegative(),
+    seenAt: z.number().finite(),
+    /** When this app marked the draft ready. */
+    readyAt: z.number().finite().optional(),
     attempts: z.number().int().nonnegative(),
     state: z.enum(['waiting', 'stopped', 'merged']),
     reason: z.string(),
@@ -52,7 +57,7 @@ export type AeroDispatchMergeRecord = z.infer<typeof Merge>
 /** A damaged ledger is an error, never an empty one: it is what stops a second start of a card. */
 export async function readAeroDispatchLedger(dataDirectory: string): Promise<AeroDispatchLedger> {
   const { root } = await openAeroAutonomyDirectory(dataDirectory)
-  const reading = await readGuardedFile(root, join(root, 'dispatch.json'))
+  const reading = await readAeroAuthorityFile(root, 'dispatch')
   if (reading.status === 'missing') {
     return { version: 1, starts: [], merges: [] }
   }
@@ -73,9 +78,7 @@ async function change<T>(
     ledger.starts = ledger.starts.slice(-KEEP)
     ledger.merges = ledger.merges.slice(-KEEP)
     await assertRoot()
-    await writePluginFileAtomically(join(root, 'dispatch.json'), JSON.stringify(ledger, null, 2), {
-      mode: 0o600
-    })
+    await writeAeroAuthorityFile(root, 'dispatch', JSON.stringify(ledger, null, 2))
     return result
   })
 }
@@ -110,7 +113,7 @@ export function aeroDispatchStartBlock(
  */
 export function claimAeroDispatchStart(
   dataDirectory: string,
-  start: StartKey & { title: string },
+  start: StartKey & Pick<AeroDispatchStartRecord, 'title' | 'levelCap'>,
   now: number
 ): Promise<string | null> {
   return change(dataDirectory, (ledger) => {

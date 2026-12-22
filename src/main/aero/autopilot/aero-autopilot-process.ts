@@ -30,7 +30,7 @@ process.stdin.on('end', () => {
   child.once('close', code => {
     ending = true;
     if (process.connected) process.disconnect();
-    process.exitCode = code === null ? 1 : code;
+    process.exitCode = code === null ? 137 : code;
   });
 });
 `

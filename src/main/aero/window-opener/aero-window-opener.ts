@@ -32,9 +32,14 @@ export type AeroOpenerServices = {
     account: AeroOpenerAccount
     env: NodeJS.ProcessEnv
     limits: ProviderRateLimits | null
+    /** Throws when the login or its reading is no longer the one that was bound. */
+    assertCurrent: () => Promise<void>
   }>
   send: (env: NodeJS.ProcessEnv) => Promise<void>
 }
+
+/** The request certainly opened no window: it never left, or Claude answered with an error. */
+export class AeroOpenerRefusedError extends Error {}
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -106,9 +111,16 @@ export function createAeroWindowOpener(services: AeroOpenerServices) {
       return
     }
     try {
+      await bound.assertCurrent()
+    } catch (error) {
+      await settle('skipped', 'account', message(error), true)
+      return
+    }
+    try {
       await services.send(bound.env)
     } catch (error) {
-      await settle('failed', 'error', message(error), true)
+      // After a timeout the window may be open, so the guard stays until it would have ended.
+      await settle('failed', 'error', message(error), error instanceof AeroOpenerRefusedError)
       return
     }
     await settle('sent', '')

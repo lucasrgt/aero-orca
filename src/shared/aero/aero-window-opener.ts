@@ -126,7 +126,12 @@ export function decideAeroOpener(input: {
   if (!limits || limits.provider !== 'claude' || limits.status !== 'ok') {
     return { kind: 'wait', code: 'usage', until: now }
   }
-  if ((limits.weekly?.usedPercent ?? 0) >= 100) {
+  // An unknown week may be a spent one, and a request then would come out of extra credit.
+  const week = limits.weekly?.usedPercent
+  if (week === undefined || !Number.isFinite(week)) {
+    return { kind: 'wait', code: 'usage', until: now }
+  }
+  if (week >= 100) {
     return { kind: 'skip', code: 'week' }
   }
   const { session } = limits

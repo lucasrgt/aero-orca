@@ -47,6 +47,14 @@ export type AeroDispatchView = {
   waiting: boolean
 }
 
+/** The dispatcher's own start or run: its gates are asked again, without counting itself. */
+export type AeroDispatchOwnRun = {
+  card: AeroDispatchCard
+  limits: AeroDispatchLimits
+  /** Its slot and receipt already exist. */
+  started: boolean
+}
+
 const DELIVERED = ['review', 'merged', 'discarded']
 const ACTIVE = ['starting', 'running', 'verifying', 'publishing', 'stopping']
 
@@ -156,7 +164,8 @@ export async function readAeroDispatchView(
   dataDirectory: string,
   root: string,
   snapshot: AeroAutonomySnapshot,
-  now: number
+  now: number,
+  own?: AeroDispatchOwnRun
 ): Promise<AeroDispatchView> {
   const limits = snapshot.control.dispatch?.[aeroAutonomyRepoKey(root)]
   const { text, policy, problem } = await readPolicy(root)
@@ -173,12 +182,14 @@ export async function readAeroDispatchView(
   midnight.setHours(0, 0, 0, 0)
   const enabled = limits !== undefined
   const runnable = enabled && problem === undefined
-  const cards = runnable
-    ? await readCards(root, board, text, await readAeroDispatchLedger(dataDirectory), now)
-    : []
+  const ledger = runnable ? await readAeroDispatchLedger(dataDirectory) : null
+  const cards = own ? [own.card] : ledger ? await readCards(root, board, text, ledger, now) : []
+  const runsToday = runnable
+    ? await countAeroAutopilotRuns(dataDirectory, root, midnight.getTime()).catch(() => null)
+    : 0
   const decision = decideAeroDispatch({
     enabled,
-    limits: limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
+    limits: own?.limits ?? limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
     stopped: snapshot.control.stop.engaged,
     granted: levels.indexOf(snapshot.grant) >= levels.indexOf('pr'),
     ...(problem ? { policyProblem: problem } : {}),
@@ -188,12 +199,12 @@ export async function readAeroDispatchView(
     reading: snapshot.reading,
     sessionPct: snapshot.sessionPct ?? null,
     admission: snapshot.decision,
-    runActive: isAnyAeroAutopilotRunActive(),
+    runActive: !own && isAnyAeroAutopilotRunActive(),
     // An unreadable slot or history is a refusal, never a free slot or an empty day.
-    slotHeld: await isAeroAutopilotSlotHeld(dataDirectory).catch(() => true),
-    runsToday: runnable
-      ? await countAeroAutopilotRuns(dataDirectory, root, midnight.getTime()).catch(() => null)
-      : 0,
+    slotHeld: !own?.started && (await isAeroAutopilotSlotHeld(dataDirectory).catch(() => true)),
+    merging:
+      ledger?.merges.some((merge) => merge.source === root && merge.state === 'waiting') ?? false,
+    runsToday: runsToday === null ? null : Math.max(0, runsToday - (own?.started ? 1 : 0)),
     dailyRuns: policy?.daily_runs ?? 0,
     weeklyReservePct: policy?.weekly_reserve_pct ?? 100,
     cards,

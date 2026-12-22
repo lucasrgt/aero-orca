@@ -6,6 +6,7 @@ import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { proveAeroAutopilotRed } from './aero-autopilot-red-proof'
 import {
   aeroAutopilotRedVerdict,
+  isAeroAutopilotBug,
   splitAeroAutopilotRegressionChanges
 } from '../../../shared/aero/aero-autopilot-regression'
 
@@ -31,67 +32,127 @@ async function commit(message: string): Promise<string> {
   return git(['rev-parse', 'HEAD'])
 }
 
-async function prove(head: string, build = 'node -e "0"', intact = async () => {}) {
+const NAME = 'the value is fixed'
+const BOUND = [{ index: 1, test_path: 'tests/fix.test.cjs', test_name: NAME }]
+/** A test file for `node --test`; the body runs inside the bound test. */
+const testFile = (body: string, before = '') =>
+  `const test = require('node:test'); const assert = require('node:assert')
+${before}
+test('${NAME}', () => { ${body} })
+`
+const ASSERT_FIXED = "assert.strictEqual(require('../value.cjs'), 'fixed')"
+
+async function prove(
+  head: string,
+  options: Partial<Parameters<typeof proveAeroAutopilotRed>[0]> = {}
+) {
+  const candidate = await mkdtemp(join(root, 'candidate-'))
+  await runAeroAutopilotGit(root, ['clone', '--quiet', repo, candidate])
+  await runAeroAutopilotGit(candidate, ['checkout', '--quiet', '--detach', head])
   return proveAeroAutopilotRed({
     root: repo,
+    candidate,
     scratch: await mkdtemp(join(root, 'scratch-')),
     base,
     head,
-    build,
-    test: 'node tests/fix.test.cjs',
-    intact
+    bindings: BOUND,
+    build: 'node -e "0"',
+    test: 'node --test tests/fix.test.cjs',
+    intact: async () => {},
+    ...options
   })
 }
 
-// Real git clones and test processes are slow on a loaded Windows runner.
-test('a regression test proves a fix only when it fails over the base code', async () => {
+async function fixWith(body: string, before = ''): Promise<string> {
   await writeFile(join(repo, 'value.cjs'), "module.exports = 'fixed'\n")
-  await writeFile(join(repo, 'added.cjs'), '')
-  await rm(join(repo, 'tests', 'old.test.cjs'))
-  await writeFile(
-    join(repo, 'tests', 'fix.test.cjs'),
-    "if (require('../value.cjs') !== 'fixed') process.exit(1)\n"
-  )
-  const head = await commit('Fix with a regression test')
-  expect(await prove(head)).toEqual({ proof: 'red-green', detail: '' })
-}, 60_000)
+  await writeFile(join(repo, 'added.cjs'), "module.exports = 'fixed'\n")
+  await writeFile(join(repo, 'tests', 'fix.test.cjs'), testFile(body, before))
+  return commit('Fix with a regression test')
+}
 
 // Real git clones and test processes are slow on a loaded Windows runner.
-test('a test that passes without the fix, a broken build and an untested fix stay unproven', async () => {
+test('a regression test proves a fix when it fails on an assertion over the base code, twice', async () => {
+  await rm(join(repo, 'tests', 'old.test.cjs'))
+  const head = await fixWith(ASSERT_FIXED)
+  expect(await prove(head)).toEqual({ proof: 'red-green', detail: '' })
+  // The same failing test proves nothing while no criterion names it.
+  expect((await prove(head, { bindings: [] })).detail).toContain('no criterion is bound')
+}, 90_000)
+
+// Real git clones and test processes are slow on a loaded Windows runner.
+test('a missing module or script without the fix is not a failing test', async () => {
+  const outside = await fixWith(
+    "assert.strictEqual(added, 'fixed')",
+    "const added = require('../added.cjs')"
+  )
+  expect(await prove(outside)).toMatchObject({ proof: 'unproven' })
+  const inside = await fixWith("assert.strictEqual(require('../added.cjs'), 'fixed')")
+  expect((await prove(inside)).detail).toContain('not on a failed assertion')
+  // The script exists only with the fix, as when package.json gains it.
+  const head = await fixWith(ASSERT_FIXED)
+  expect(
+    await prove(head, { test: 'node added.cjs && node --test tests/fix.test.cjs' })
+  ).toMatchObject({
+    proof: 'unproven'
+  })
+}, 90_000)
+
+// Real git clones and test processes are slow on a loaded Windows runner.
+test('a vacuous test, a broken build, an untested fix, a flaky test and a kill stay unproven', async () => {
   await writeFile(join(repo, 'value.cjs'), "module.exports = 'fixed'\n")
   const untested = await commit('Fix without a test')
   expect((await prove(untested)).detail).toContain('no regression test')
-  await writeFile(join(repo, 'tests', 'fix.test.cjs'), 'process.exit(0)\n')
-  const vacuous = await commit('Vacuous test')
+  const vacuous = await fixWith('')
   expect((await prove(vacuous)).detail).toContain('also passes without the fix')
-  await writeFile(join(repo, 'tests', 'fix.test.cjs'), 'process.exit(1)\n')
-  const broken = await commit('Failing test')
-  expect((await prove(broken, 'node -e "process.exit(3)"')).detail).toContain('build fails')
-}, 60_000)
+  const real = await fixWith(ASSERT_FIXED)
+  expect((await prove(real, { build: 'node -e "process.exit(3)"' })).detail).toContain(
+    'build fails'
+  )
+  // Fails on its first run in each checkout only.
+  const flaky = await fixWith(
+    "const fs = require('node:fs'); const first = !fs.existsSync('ran'); fs.writeFileSync('ran', ''); assert.ok(!first)"
+  )
+  expect((await prove(flaky)).detail).toContain('did not pass again with the fix')
+  const killed = await fixWith("process.kill(process.pid, 'SIGKILL')")
+  expect(await prove(killed)).toMatchObject({ proof: 'unproven' })
+}, 120_000)
 
 // Real git clones and test processes are slow on a loaded Windows runner.
 test('an aborted or tampered run is never read as a failing test', async () => {
-  await writeFile(join(repo, 'tests', 'fix.test.cjs'), 'process.exit(1)\n')
-  const head = await commit('Failing test')
+  const head = await fixWith(ASSERT_FIXED)
   let calls = 0
   await expect(
-    prove(head, 'node -e "0"', async () => {
-      if (++calls === 3) {
-        throw new Error('Stopped')
+    prove(head, {
+      intact: async () => {
+        if (++calls === 3) {
+          throw new Error('Stopped')
+        }
       }
     })
   ).rejects.toThrow('Stopped')
 }, 60_000)
 
-test('a runner that never started is not a RED', () => {
-  expect(aeroAutopilotRedVerdict({ status: 'fail', code: 1, tail: '1 failed' })).toBe('')
+test('cut output, a kill and a runner that never started are not a RED', () => {
+  const failing = `✖ ${NAME} (1ms)\n  AssertionError [ERR_ASSERTION]: no`
+  const red = { status: 'fail' as const, detail: '', output: failing }
+  expect(aeroAutopilotRedVerdict(red, [NAME])).toBe('')
   for (const check of [
-    { status: 'fail' as const, code: null, tail: '' },
-    { status: 'fail' as const, code: 127, tail: '' },
-    { status: 'fail' as const, code: 1, tail: "'jest' não é reconhecido como um comando interno" },
-    { status: 'timeout' as const, code: null, tail: '' }
+    { ...red, detail: 'its output was cut' },
+    { ...red, status: 'timeout' as const },
+    { ...red, status: 'pass' as const },
+    { ...red, output: "'jest' não é reconhecido como um comando interno" }
   ]) {
-    expect(aeroAutopilotRedVerdict(check)).not.toBe('')
+    expect(aeroAutopilotRedVerdict(check, [NAME])).not.toBe('')
   }
   expect(() => splitAeroAutopilotRegressionChanges('R100\0a\0b\0')).toThrow('unexpected change')
+})
+
+test('the category decides that a card is a bug, not words of its title', () => {
+  const card = { category: '', pipeline: '', desc: '' }
+  expect(isAeroAutopilotBug(card)).toBe(false)
+  expect(isAeroAutopilotBug({ ...card, category: 'Bug' })).toBe(true)
+  expect(isAeroAutopilotBug({ ...card, category: 'bugfix' })).toBe(true)
+  expect(isAeroAutopilotBug({ ...card, category: 'debugger' })).toBe(false)
+  expect(isAeroAutopilotBug({ ...card, pipeline: 'bugfix' })).toBe(true)
+  expect(isAeroAutopilotBug({ ...card, desc: 'x\nLabels: ui, bug' })).toBe(true)
 })

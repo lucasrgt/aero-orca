@@ -17,15 +17,23 @@ import {
   type AeroDispatchMergeRecord
 } from './aero-autopilot-dispatch-store'
 import type { AeroAutomaticMerge } from './aero-autopilot-evaluation'
-import type { AeroEvaluationPullRequest } from './aero-autopilot-evaluation-github'
+import {
+  AeroGitHubUnavailableError,
+  AeroMergeNotReadyError,
+  aeroEvaluationChangesRequested,
+  type AeroEvaluationPullRequest
+} from './aero-autopilot-evaluation-github'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
 import { readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 
-/** A merge refused this many times is left to the owner: retrying would flip the PR in and out of draft. */
+/** A merge refused this many times is left to the owner. */
 const MAX_ATTEMPTS = 3
+/** The most one look adds to the time waited; a longer gap means nobody was looking. */
+const MAX_STEP_MS = 2 * 60_000
 
 const Receipt = lazyZodSchema(() =>
   z.object({
+    state: z.literal('review'),
     automatic: z.literal(true),
     level_cap: z.literal('merge'),
     repository: z.string(),
@@ -45,12 +53,15 @@ export type AeroAutoMergeServices = {
     repository: string,
     number: string
   ) => Promise<AeroEvaluationPullRequest>
+  /** Takes the draft out of draft after checking that the base branch may be merged into. */
+  markReady: (root: string, repository: string, number: string, base: string) => Promise<void>
   evaluate: (input: AeroAutopilotEvaluationInput, automatic: AeroAutomaticMerge) => Promise<unknown>
   /** Refuses once Stop, the switch or the merge level no longer allows this. */
   assertAllowed: (root: string) => Promise<void>
   now: () => number
 }
 
+const numberOf = (receipt: { pr: string }) => receipt.pr.slice(receipt.pr.lastIndexOf('/') + 1)
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 async function judge(
@@ -58,7 +69,8 @@ async function judge(
   view: AeroDispatchView,
   receipt: z.infer<typeof Receipt>,
   fingerprint: string,
-  waitedMs: number
+  waitedMs: number,
+  readyForMs: number | null
 ): Promise<AeroAutoMergeVerdict> {
   const { policy } = view
   if (!view.merges || !policy) {
@@ -70,87 +82,143 @@ async function judge(
   const timeoutMs = policy.merge.ci_timeout_min * 60_000
   let pr: AeroEvaluationPullRequest
   try {
-    pr = await services.readPullRequest(
-      view.root,
-      receipt.repository,
-      receipt.pr.slice(receipt.pr.lastIndexOf('/') + 1)
-    )
+    pr = await services.readPullRequest(view.root, receipt.repository, numberOf(receipt))
   } catch (error) {
     return { kind: waitedMs >= timeoutMs ? 'stop' : 'wait', reason: message(error) }
   }
   return decideAeroAutoMerge(
     {
       state: pr.state,
+      isDraft: pr.isDraft,
       sameDelivery:
         pr.url === receipt.pr &&
         pr.headRefOid === receipt.verification.verified_sha &&
         pr.headRefName === receipt.branch &&
         pr.baseRefName === receipt.base_branch,
       baseMoved: pr.baseRefOid !== receipt.base_sha,
+      changesRequested: aeroEvaluationChangesRequested(pr),
       mergeable: pr.mergeable,
+      mergeStateStatus: pr.mergeStateStatus,
       checks: pr.statusCheckRollup ?? []
     },
     {
       requireCi: policy.merge.require_ci,
       strategy: policy.merge.strategy,
       waitedMs,
-      timeoutMs
+      timeoutMs,
+      readyForMs
     }
   )
 }
 
+/** Moves one delivery a step. False when it is not, or no longer, the dispatcher's to merge. */
 async function advance(
   services: AeroAutoMergeServices,
   view: AeroDispatchView,
   card: AeroTomlTable,
   run: string
-): Promise<void> {
+): Promise<boolean> {
   const { dataDirectory } = services
+  const id = readString(card, 'id'),
+    now = services.now()
+  const ledger = await readAeroDispatchLedger(dataDirectory)
+  // The receipt sits next to the run; only the guarded ledger says this run was started to be merged.
+  const started = ledger.starts.some(
+    (start) =>
+      start.run === run &&
+      start.state === 'started' &&
+      start.levelCap === 'merge' &&
+      start.source === view.root &&
+      start.board === view.board &&
+      start.card === id
+  )
+  if (!started) {
+    return false
+  }
   const read = Receipt.safeParse(await readAeroAutopilotRunReceipt(dataDirectory, run))
   if (!read.success) {
-    return
+    return false
   }
-  const previous = (await readAeroDispatchLedger(dataDirectory)).merges.find(
-    (merge) => merge.run === run
-  )
+  const receipt = read.data
+  const previous = ledger.merges.find((merge) => merge.run === run)
   if (previous && previous.state !== 'waiting') {
-    return
+    return false
   }
   const saved = await readAeroEvaluationRecord(dataDirectory, run)
   // Any evaluation the owner began is theirs to finish.
   if (saved && saved.automatic !== true) {
-    return
+    return false
   }
-  const id = readString(card, 'id'),
-    now = services.now()
-  const record: AeroDispatchMergeRecord = previous ?? {
-    run,
-    source: view.root,
-    card: id,
-    title: readString(card, 'title'),
-    firstSeen: now,
-    attempts: 0,
-    state: 'waiting',
-    reason: '',
-    at: ''
-  }
+  const record: AeroDispatchMergeRecord = previous
+    ? {
+        ...previous,
+        waitedMs: previous.waitedMs + Math.min(Math.max(0, now - previous.seenAt), MAX_STEP_MS),
+        seenAt: now
+      }
+    : {
+        run,
+        source: view.root,
+        card: id,
+        title: readString(card, 'title'),
+        waitedMs: 0,
+        seenAt: now,
+        attempts: 0,
+        state: 'waiting',
+        reason: '',
+        at: ''
+      }
   const save = (change: Partial<AeroDispatchMergeRecord>) =>
     recordAeroDispatchMerge(
       dataDirectory,
       Object.assign(record, change, { at: new Date(services.now()).toISOString() })
     )
+  const timeoutMs = (view.policy?.merge.ci_timeout_min ?? 0) * 60_000
+  /** An outage or an undecided GitHub is no refusal: it only waits, inside the same time limit. */
+  const fail = (error: unknown) => {
+    const undecided =
+      error instanceof AeroGitHubUnavailableError || error instanceof AeroMergeNotReadyError
+    const attempts = undecided ? record.attempts - 1 : record.attempts
+    return save({
+      attempts,
+      state:
+        attempts >= MAX_ATTEMPTS || (undecided && record.waitedMs >= timeoutMs)
+          ? 'stopped'
+          : 'waiting',
+      reason: message(error).slice(0, 2000)
+    })
+  }
   const fingerprint = aeroAutopilotCardFingerprint(card)
-  const verdict = await judge(services, view, read.data, fingerprint, now - record.firstSeen)
-  if (verdict.kind !== 'merge') {
-    const state = verdict.kind === 'stop' ? 'stopped' : 'waiting'
-    if (!previous || record.state !== state || record.reason !== verdict.reason) {
-      await save({ state, reason: verdict.reason })
-    }
-    return
+  const verdict = await judge(
+    services,
+    view,
+    receipt,
+    fingerprint,
+    record.waitedMs,
+    record.readyAt === undefined ? null : now - record.readyAt
+  )
+  if (verdict.kind === 'stop' || verdict.kind === 'wait') {
+    await save({ state: verdict.kind === 'stop' ? 'stopped' : 'waiting', reason: verdict.reason })
+    return true
   }
   // Counted before the attempt, so a crash inside it cannot reset the limit.
   await save({ attempts: record.attempts + 1, reason: '' })
   try {
+    if (verdict.kind === 'ready') {
+      await services.assertAllowed(view.root)
+      await services.markReady(
+        view.root,
+        receipt.repository,
+        numberOf(receipt),
+        receipt.base_branch
+      )
+      await save({
+        attempts: record.attempts - 1,
+        waitedMs: 0,
+        readyAt: services.now(),
+        reason: verdict.reason
+      })
+      return true
+    }
     await services.evaluate(
       {
         path: view.root,
@@ -166,11 +234,9 @@ async function advance(
     )
     await save({ state: 'merged' })
   } catch (error) {
-    await save({
-      state: record.attempts >= MAX_ATTEMPTS ? 'stopped' : 'waiting',
-      reason: message(error).slice(0, 2000)
-    })
+    await fail(error)
   }
+  return true
 }
 
 /** Moves every automatic, fully proven delivery of a project one step towards its merge. The caller
@@ -183,7 +249,11 @@ export async function advanceAeroAutoMerges(
     return
   }
   const document = await createAeroKanbanStore(view.root).read(view.board)
-  for (const card of document ? readTables(document.tree, 'card') : []) {
+  if (!document) {
+    return
+  }
+  const pursued = new Set<string>()
+  for (const card of readTables(document.tree, 'card')) {
     const outcome = readStoredAeroOutcome(card)
     if (
       !isAeroTomlTable(card.autopilot_run) ||
@@ -194,10 +264,25 @@ export async function advanceAeroAutoMerges(
     ) {
       continue
     }
+    const run = readString(card.autopilot_run, 'id')
     try {
-      await advance(services, view, card, readString(card.autopilot_run, 'id'))
+      if (await advance(services, view, card, run)) {
+        pursued.add(run)
+      }
     } catch (error) {
+      pursued.add(run)
       console.error('[aero] An automatic merge could not advance', error)
+    }
+  }
+  // A delivery the owner settled or reopened must not hold back new starts for ever.
+  for (const merge of (await readAeroDispatchLedger(services.dataDirectory)).merges) {
+    if (merge.source === view.root && merge.state === 'waiting' && !pursued.has(merge.run)) {
+      await recordAeroDispatchMerge(services.dataDirectory, {
+        ...merge,
+        state: 'stopped',
+        reason: "The delivery is now the owner's to decide",
+        at: new Date(services.now()).toISOString()
+      })
     }
   }
 }

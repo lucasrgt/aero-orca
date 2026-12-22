@@ -8,8 +8,7 @@ import {
   aeroOpenerWindowEnd
 } from '../../../shared/aero/aero-window-opener'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
-import { readGuardedFile } from '../aero-workspace-files'
+import { readAeroAuthorityFile, writeAeroAuthorityFile } from '../autonomy/aero-authority-guard'
 import { openAeroAutonomyDirectory } from '../autonomy/aero-autonomy-store'
 
 const Account = lazyZodSchema(() => z.strictObject({ key: z.string().min(1), email: z.string() }))
@@ -32,7 +31,7 @@ export type AeroOpenerAccount = z.infer<typeof Account>
 /** A damaged state is an error, never a fresh one: it is what stops a second request. */
 export async function readAeroOpenerState(dataDirectory: string): Promise<AeroOpenerState> {
   const { root } = await openAeroAutonomyDirectory(dataDirectory)
-  const reading = await readGuardedFile(root, join(root, 'window-opener.json'))
+  const reading = await readAeroAuthorityFile(root, 'window-opener')
   if (reading.status === 'missing') {
     return {
       version: 1,
@@ -56,11 +55,7 @@ async function change<T>(dataDirectory: string, apply: (state: AeroOpenerState) 
     const state = await readAeroOpenerState(dataDirectory)
     const result = apply(state)
     await assertRoot()
-    await writePluginFileAtomically(
-      join(root, 'window-opener.json'),
-      JSON.stringify(state, null, 2),
-      { mode: 0o600 }
-    )
+    await writeAeroAuthorityFile(root, 'window-opener', JSON.stringify(state, null, 2))
     return result
   })
 }

@@ -35,6 +35,7 @@ export type AeroDispatchCode =
   | 'session'
   | 'busy'
   | 'interrupted'
+  | 'merging'
   | 'history'
   | 'daily'
   | 'reserve'
@@ -86,6 +87,8 @@ export type AeroDispatchInputs = {
   admission: { allowed: boolean; reasons: string[] }
   runActive: boolean
   slotHeld: boolean
+  /** A delivery of this project waits to be merged; a run now would be verified on an older base. */
+  merging: boolean
   /** Runs of this project started today, or null when the history cannot be read. */
   runsToday: number | null
   dailyRuns: number
@@ -167,6 +170,9 @@ export function decideAeroDispatch(input: AeroDispatchInputs): AeroDispatchDecis
   }
   if (input.slotHeld) {
     return no('interrupted')
+  }
+  if (input.merging) {
+    return no('merging')
   }
   if (input.runsToday === null) {
     return no('history')

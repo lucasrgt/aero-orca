@@ -1,12 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { readGuardedFile } from '../aero-workspace-files'
-import {
-  mutateAeroAutonomyControl,
-  openAeroAutonomyDirectory,
-  writeAeroArchivedJson
-} from './aero-autonomy-store'
+import { readAeroAuthorityFile, writeAeroArchivedJson } from './aero-authority-guard'
+import { mutateAeroAutonomyControl, openAeroAutonomyDirectory } from './aero-autonomy-store'
 import { setAeroAutonomyEmergencyStop } from './aero-autonomy-runtime'
 import { AeroDecisionEntry, AeroDecisionLog } from '../../../shared/aero/aero-decisions'
 
@@ -15,7 +11,7 @@ type AeroDecisionRecord = Omit<AeroDecisionEntry, 'id' | 'at' | 'reopenedAt'>
 const KEPT_AFTER_ARCHIVE = 200
 
 async function readLog(parent: string): Promise<DecisionLog> {
-  const reading = await readGuardedFile(parent, join(parent, 'aero-autonomy', 'decisions.json'))
+  const reading = await readAeroAuthorityFile(join(parent, 'aero-autonomy'), 'decisions')
   if (reading.status === 'missing') {
     return { version: 1, entries: [] }
   }

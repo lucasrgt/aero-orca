@@ -16,10 +16,16 @@ import {
   setAeroDispatchLimits
 } from '../autonomy/aero-autonomy-store'
 import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
+import type { AeroAutomaticRun } from './aero-autopilot-run-context'
 import {
   createAeroAutopilotDispatcher,
   type AeroDispatchServices
 } from './aero-autopilot-dispatcher'
+import { claimAeroDispatchStart, settleAeroDispatchStart } from './aero-autopilot-dispatch-store'
+import {
+  AeroGitHubUnavailableError,
+  AeroMergeNotReadyError
+} from './aero-autopilot-evaluation-github'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 
@@ -51,8 +57,9 @@ function dispatcher(overrides: Partial<AeroDispatchServices> = {}) {
     start: (input, automatic) => start(input, automatic),
     evaluate: (input, automatic) => evaluate(input, automatic),
     readPullRequest: async () => {
-      throw new Error('offline')
+      throw new AeroGitHubUnavailableError('offline')
     },
+    markReady: async () => {},
     readSnapshot: async (project) => {
       const state = await readAeroAutonomyControl(data),
         repoKey = aeroAutonomyRepoKey(project)
@@ -214,30 +221,81 @@ test('Stop, the switch and a damaged start record all keep cards from starting',
   expect(started).toEqual([])
 })
 
-test('Stop pressed while the account is being read refuses the start', async () => {
-  let refusal = ''
+test('every gate is asked again on the reading taken right before the start and the spending', async () => {
+  const refusals: string[] = []
+  const usedPct = { value: 10 }
+  const attempt = async (change: () => Promise<unknown>, phase: 'start' | 'spend') => {
+    await rm(join(data, 'aero-autonomy', 'dispatch.json'), { force: true })
+    start = async (_input, automatic) => {
+      const assert = () =>
+        phase === 'start' ? automatic.assertStart() : automatic.assertSpend(LIMITS.maxMinutes)
+      await assert()
+      await change()
+      await assert().catch((error: Error) => refusals.push(error.message))
+      throw new Error('Not started')
+    }
+    const readSnapshot: AeroDispatchServices['readSnapshot'] = async (project) => {
+      const state = await readAeroAutonomyControl(data),
+        repoKey = aeroAutonomyRepoKey(project),
+        current = { ...reading(), usedPct: usedPct.value }
+      return {
+        control: state,
+        reading: current,
+        grant: state.grants[repoKey] ?? 'off',
+        decision: decideAeroAutonomyStart({
+          control: state,
+          reading: current,
+          repoKey,
+          policyLevel: 'merge',
+          cardCap: 'pr',
+          now
+        })
+      }
+    }
+    await dispatcher({ readSnapshot }).tick()
+  }
+  await attempt(() => control({ action: 'stop', engaged: true }), 'start')
+  await control({ action: 'stop', engaged: false })
+  await attempt(() => control({ action: 'free-budget', pct: 11 }), 'start')
+  await control({ action: 'free-budget', pct: 95 })
+  // The weekly quota was spent by somebody else while the worktree was being prepared.
+  await attempt(async () => (usedPct.value = 96), 'spend')
+  usedPct.value = 10
+  await attempt(async () => {
+    await setAeroDispatchLimits(data, root, null)
+  }, 'spend')
+  expect(refusals.map((reason) => /\((\w+)/.exec(reason)?.[1])).toEqual([
+    'stopped',
+    'ceiling',
+    'ceiling',
+    'off'
+  ])
+})
+
+test('switching automatic runs off stops the run already under way', async () => {
+  let run: AeroAutomaticRun | undefined
   start = async (_input, automatic) => {
-    await control({ action: 'stop', engaged: true })
-    await automatic.assertAllowed().catch((error: Error) => {
-      refusal = error.message
-    })
-    throw new Error(refusal)
+    run = automatic
+    return { id: randomUUID() }
   }
   await dispatcher().tick()
-  expect(refusal).toContain('no longer allowed')
+  await run!.assertEnabled()
+  await setAeroDispatchLimits(data, root, null)
+  await expect(run!.assertEnabled()).rejects.toMatchObject({ state: 'stopped' })
 })
 
 const SHA = 'a'.repeat(40),
   BASE = 'b'.repeat(40),
   PR = 'https://github.com/fixture/project/pull/7'
 
-async function deliver(automatic: boolean): Promise<string> {
+async function deliver(automatic: boolean, claimed = automatic, others = ''): Promise<string> {
   const run = randomUUID()
   await writeBoard(
-    cardToml(
-      'done',
-      'low',
-      `[card.outcome]
+    others +
+      cardToml(
+        'done',
+        'low',
+        `[card.outcome]
 status = "completed"
 summary = "s"
 pr = "${PR}"
@@ -248,13 +306,14 @@ id = "${run}"
 state = "review"
 level_cap = "merge"
 `
-    )
+      )
   )
   await mkdir(join(data, 'aero-autopilot', run), { recursive: true })
   await writeFile(
     join(data, 'aero-autopilot', run, 'run.json'),
     JSON.stringify({
       id: run,
+      state: 'review',
       automatic,
       level_cap: automatic ? 'merge' : 'pr',
       source: root,
@@ -268,18 +327,28 @@ level_cap = "merge"
       verification: { verified_sha: SHA, fully_proven: true }
     })
   )
+  if (claimed) {
+    const key = { source: root, board: 'autopilot', card: 'done', title: 'Task done' }
+    const fingerprint = await fingerprintOf('done')
+    const claim = await claimAeroDispatchStart(
+      data,
+      { ...key, fingerprint, levelCap: 'merge' },
+      now
+    )
+    await settleAeroDispatchStart(data, claim!, { run })
+  }
   return run
 }
 const readPullRequest: AeroDispatchServices['readPullRequest'] = async () => ({
   url: PR,
   state: 'OPEN',
-  isDraft: true,
+  isDraft: false,
   headRefOid: SHA,
   headRefName: 'autopilot/done',
   baseRefOid: BASE,
   baseRefName: 'main',
   mergeable: 'MERGEABLE',
-  mergeStateStatus: 'DRAFT',
+  mergeStateStatus: 'CLEAN',
   mergeCommit: null,
   statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }]
 })
@@ -294,7 +363,12 @@ test('only an automatic delivery at merge level merges, without a CI waiver, and
   await deliver(false)
   await dispatcher({ readPullRequest }).tick()
   expect(merges).toEqual([])
+  // A run that rewrote its own receipt still has no start of that level in the guarded record.
+  await deliver(true, false)
+  await dispatcher({ readPullRequest }).tick()
+  expect(merges).toEqual([])
 
+  await rm(join(data, 'aero-autonomy', 'dispatch.json'), { force: true })
   await deliver(true)
   for (let tick = 0; tick < 5; tick++) {
     await dispatcher({ readPullRequest }).tick()
@@ -330,4 +404,78 @@ test('lowering the grant stops a waiting merge and an evaluation the owner began
   await dispatcher({ readPullRequest }).tick()
   expect(merges).toBe(0)
   expect((await dispatcher().status(root)).lastMerge).toMatchObject({ state: 'stopped' })
+})
+
+const minute = async (tick: () => Promise<unknown>, times = 1) => {
+  for (let index = 0; index < times; index++) {
+    now += 60_000
+    vi.setSystemTime(now)
+    await tick()
+  }
+}
+
+test('a draft becomes ready once, its checks are waited for, and no card starts meanwhile', async () => {
+  let pr = await readPullRequest('', '', '')
+  pr = { ...pr, isDraft: true, statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SKIPPED' }] }
+  const readied: string[] = []
+  let merges = 0
+  evaluate = async () => {
+    merges++
+  }
+  await deliver(true, true, cardToml('next', 'high'))
+  const app = dispatcher({
+    readPullRequest: async () => pr,
+    markReady: async (_root, _repository, number, base) => {
+      readied.push(`${number} ${base}`)
+      pr = { ...pr, isDraft: false, mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }
+    }
+  })
+  await app.tick()
+  await minute(app.tick, 5)
+  expect(readied).toEqual(['7 main'])
+  pr = { ...pr, statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }] }
+  await minute(app.tick, 5)
+  expect([merges, started]).toEqual([0, []])
+  expect(await app.status(root)).toMatchObject({
+    reason: { code: 'merging' },
+    lastMerge: { state: 'waiting' }
+  })
+  pr = { ...pr, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }
+  await minute(app.tick)
+  expect([merges, started]).toEqual([1, ['next']])
+})
+
+test('an outage or an undecided GitHub is retried, also after a night asleep', async () => {
+  let failure: Error | undefined = new AeroGitHubUnavailableError('timeout'),
+    merges = 0
+  evaluate = async () => {
+    if (failure) {
+      throw failure
+    }
+    merges++
+  }
+  await deliver(true)
+  const offline = dispatcher()
+  await offline.tick()
+  now += 12 * 60 * 60_000
+  vi.setSystemTime(now)
+  await offline.tick()
+  expect((await offline.status(root)).lastMerge).toMatchObject({ state: 'waiting' })
+  const app = dispatcher({ readPullRequest })
+  await minute(app.tick, 4)
+  failure = new AeroMergeNotReadyError('undecided')
+  await minute(app.tick, 4)
+  expect((await app.status(root)).lastMerge).toMatchObject({ state: 'waiting' })
+  failure = undefined
+  await minute(app.tick)
+  expect(merges).toBe(1)
+})
+
+test('a delivery the owner settled by hand stops holding back new cards', async () => {
+  await deliver(true)
+  await dispatcher().tick()
+  expect((await dispatcher().status(root)).reason).toEqual({ code: 'merging' })
+  await writeBoard(cardToml('next', 'high'))
+  await dispatcher().tick()
+  expect(started).toEqual(['next'])
 })

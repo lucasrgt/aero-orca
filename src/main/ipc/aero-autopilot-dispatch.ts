@@ -1,4 +1,4 @@
-import { app, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain, powerMonitor } from 'electron'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { Store } from '../persistence/loading-store/store'
@@ -16,13 +16,16 @@ import { setAeroDispatchLimits } from '../aero/autonomy/aero-autonomy-store'
 import { createAeroWakeTimer } from '../aero/aero-wake-timer'
 import { createAeroAutopilotDispatcher } from '../aero/autopilot/aero-autopilot-dispatcher'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
-import { readAeroEvaluationPullRequest } from '../aero/autopilot/aero-autopilot-evaluation-github'
+import {
+  markAeroPullRequestReady,
+  readAeroEvaluationPullRequest
+} from '../aero/autopilot/aero-autopilot-evaluation-github'
 import { startAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
 import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
-import { isFullTrustUIRenderer } from './ui'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 
 const TICK_MS = 60_000
 const IDLE_MAX_MS = 10 * 60_000
@@ -32,12 +35,6 @@ const StatusInput = lazyZodSchema(() =>
 const ChangeInput = lazyZodSchema(() =>
   StatusInput.extend({ change: AeroDispatchLimits.extend({ enabled: z.boolean() }) })
 )
-
-function trusted(event: IpcMainInvokeEvent): void {
-  if (!isFullTrustUIRenderer(event.sender)) {
-    throw new Error('Unauthorized Aero automatic run sender')
-  }
-}
 
 /** The automatic dispatcher: `aeroAutonomy:dispatch`, `aeroAutonomy:setDispatch` and its timer. */
 export function registerAeroAutopilotDispatchHandlers(store: Store): void {
@@ -79,7 +76,8 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     },
     evaluate: (input, automatic) =>
       evaluateAeroAutopilotDelivery(input, authorize, dataDirectory, automatic),
-    readPullRequest: readAeroEvaluationPullRequest
+    readPullRequest: readAeroEvaluationPullRequest,
+    markReady: markAeroPullRequestReady
   })
   let delay = TICK_MS
   const timer = createAeroWakeTimer('The Autopilot dispatcher', async () => {
@@ -92,7 +90,7 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     timer.wake()
   }
   ipcMain.handle('aeroAutonomy:dispatch', async (event, given: unknown) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     const status = await dispatcher.status(await source(StatusInput.parse(given).path))
     if (status.reason.code === 'ready') {
       wake()
@@ -100,7 +98,7 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     return status
   })
   ipcMain.handle('aeroAutonomy:setDispatch', async (event, given: unknown) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     const input = ChangeInput.parse(given)
     const root = await source(input.path)
     const { enabled, ...limits } = input.change

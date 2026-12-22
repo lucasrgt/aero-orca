@@ -1,4 +1,4 @@
-import { app, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain, powerMonitor } from 'electron'
 import { z } from 'zod'
 import { AeroOpenerSchedule } from '../../shared/aero/aero-window-opener'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -18,18 +18,12 @@ import { createAeroWindowOpener } from '../aero/window-opener/aero-window-opener
 import { sendAeroOpenerRequest } from '../aero/window-opener/aero-window-opener-request'
 import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
-import { isFullTrustUIRenderer } from './ui'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 
 const Change = lazyZodSchema(() =>
   z.strictObject({ enabled: z.boolean(), schedule: AeroOpenerSchedule })
 )
 const accountOf = ({ key, login }: AeroClaudeBinding) => ({ key, email: login.email })
-
-function trusted(event: IpcMainInvokeEvent): void {
-  if (!isFullTrustUIRenderer(event.sender)) {
-    throw new Error('Unauthorized Aero window opener sender')
-  }
-}
 
 /** The 5-hour window opener: `aeroAutonomy:opener`, `aeroAutonomy:setOpener` and its timer. */
 export function registerAeroWindowOpenerHandlers(): void {
@@ -41,11 +35,16 @@ export function registerAeroWindowOpenerHandlers(): void {
     stopped: async () => (await currentAeroAutonomyControl()).stop.engaged,
     currentAccount: async () => accountOf((await currentAeroClaudeBinding(usage())).binding),
     bind: async () => {
-      const { binding, env, limits } = await bindAeroClaudeAccount(
+      const { binding, env, limits, assertCurrent } = await bindAeroClaudeAccount(
         usage(),
         aeroAutopilotGitEnvironment()
       )
-      return { account: accountOf(binding), env, limits }
+      return {
+        account: accountOf(binding),
+        env,
+        limits,
+        assertCurrent: async () => assertCurrent((await usage().getState()).claude)
+      }
     },
     send: async (env) => {
       await sendAeroOpenerRequest(env)
@@ -53,13 +52,13 @@ export function registerAeroWindowOpenerHandlers(): void {
     }
   })
   ipcMain.handle('aeroAutonomy:opener', (event) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     return opener.status()
   })
   const timer = createAeroWakeTimer('The window opener', opener.tick)
   const wake = () => timer.wake()
   ipcMain.handle('aeroAutonomy:setOpener', async (event, given: unknown) => {
-    trusted(event)
+    assertAeroTrustedSender(event)
     const status = await opener.configure(Change.parse(given))
     wake()
     return status

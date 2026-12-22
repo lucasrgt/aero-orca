@@ -105,7 +105,11 @@ export async function verifyAeroAutopilotCandidate(input: {
   const specStale =
     card.spec.edited !== true && readString(card.spec, 'text_hash') !== aeroKanbanCardTextHash(card)
   const verdict = stale || specStale ? 'stale' : readString(card.readiness, 'verdict')
-  const bug = isAeroAutopilotBug(readString(card, 'category'), readString(card, 'title'))
+  const bug = isAeroAutopilotBug({
+    category: readString(card, 'category'),
+    pipeline: readString(card, 'pipeline'),
+    desc: readString(card, 'desc')
+  })
   const scratch = await mkdtemp(join(tmpdir(), 'aero-autopilot-verify-'))
   const fresh = join(scratch, 'checkout')
   const checks: AeroAutopilotCheck[] = []
@@ -181,21 +185,28 @@ export async function verifyAeroAutopilotCandidate(input: {
         if (!command.trim()) {
           continue
         }
-        checks.push(await runAeroAutopilotCheck(fresh, scratch, name, command, input.signal))
+        const { output: _output, ...check } = await runAeroAutopilotCheck(
+          fresh,
+          scratch,
+          name,
+          command,
+          input.signal
+        )
+        checks.push(check)
         await intact()
         if (checks.at(-1)?.status !== 'pass') {
           break
         }
       }
     }
-    if (bug && checks.some((check) => check.name === 'e2e' && check.status === 'pass')) {
-      regressionProof = 'e2e-green'
-    } else if (bug && checks.some((check) => check.name === 'test' && check.status === 'pass')) {
+    if (bug && checks.some((check) => check.name === 'test' && check.status === 'pass')) {
       const red = await proveAeroAutopilotRed({
         root,
+        candidate: fresh,
         scratch,
         base,
         head,
+        bindings: input.bindings,
         build: policy.checks.build,
         test: policy.checks.test,
         intact,

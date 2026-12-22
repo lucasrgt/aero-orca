@@ -3,14 +3,13 @@ import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
-import { AERO_MAX_FILE_BYTES, readGuardedFile } from '../aero-workspace-files'
 import {
   AeroAutonomyControl,
   AeroAutonomyLevel,
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
 import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
+import { readAeroAuthorityFile, writeAeroArchivedJson } from './aero-authority-guard'
 import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
@@ -61,50 +60,9 @@ export async function openAeroAutonomyDirectory(dataDirectory: string) {
   return { parent, root, assertRoot }
 }
 
-/**
- * Writes `<name>.json` atomically. Past half the guarded-read cap, the oldest items of `list` (part
- * of what `serialize` writes) first move to `<archive>-<time>-<uuid>.json`, never away: all but the
- * newest `keep`, then more until the file is under a quarter of the cap, so it is not archived again
- * on the next write.
- */
-export async function writeAeroArchivedJson(
-  directory: { root: string; assertRoot: () => Promise<void> },
-  name: string,
-  archive: string,
-  list: unknown[],
-  keep: number,
-  serialize: () => string
-): Promise<void> {
-  let text = serialize()
-  if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES / 2) {
-    const archived = list.splice(0, Math.max(0, list.length - keep))
-    text = serialize()
-    let excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
-    while (excess > 0 && list.length > 0) {
-      let count = 0
-      for (let freed = 0; count < list.length && freed < excess; count++) {
-        freed += Buffer.byteLength(JSON.stringify(list[count]))
-      }
-      archived.push(...list.splice(0, Math.max(1, count)))
-      text = serialize()
-      excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
-    }
-    if (archived.length > 0) {
-      await directory.assertRoot()
-      await writePluginFileAtomically(
-        join(directory.root, `${archive}-${Date.now()}-${randomUUID()}.json`),
-        JSON.stringify(archived, null, 2),
-        { mode: 0o600 }
-      )
-    }
-  }
-  await directory.assertRoot()
-  await writePluginFileAtomically(join(directory.root, `${name}.json`), text, { mode: 0o600 })
-}
-
 export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
   const parent = await realpath(dataDirectory)
-  const reading = await readGuardedFile(parent, join(parent, 'aero-autonomy', 'control.json'))
+  const reading = await readAeroAuthorityFile(join(parent, 'aero-autonomy'), 'control')
   if (reading.status === 'missing') {
     return defaultAeroAutonomyControl()
   }

@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { createAeroWindowOpener, type AeroOpenerServices } from './aero-window-opener'
+import {
+  AeroOpenerRefusedError,
+  createAeroWindowOpener,
+  type AeroOpenerServices
+} from './aero-window-opener'
 
 const MINUTE = 60_000
 // 2026-12-07 is a Monday.
@@ -12,7 +16,8 @@ const schedule = { days: [1, 2, 3, 4, 5], times: ['06:00', '08:00', '11:00'] }
 const owner = { key: 'owner', email: 'owner@example.com' }
 
 let data: string, now: number, stopped: boolean, sent: number[]
-let session: ProviderRateLimits['session'], services: AeroOpenerServices
+let session: ProviderRateLimits['session'], weekly: ProviderRateLimits['weekly']
+let services: AeroOpenerServices
 const window5h = (resetsAt: number | null, usedPercent = 10) => ({
   usedPercent,
   windowMinutes: 300,
@@ -29,6 +34,7 @@ beforeEach(async () => {
   stopped = false
   sent = []
   session = null
+  weekly = { ...window5h(at(6, 0, 11)), windowMinutes: 10_080 }
   services = {
     dataDirectory: data,
     now: () => now,
@@ -42,10 +48,11 @@ beforeEach(async () => {
         provider: 'claude',
         status: 'ok',
         session,
-        weekly: null,
+        weekly,
         updatedAt: now,
         error: null
-      }
+      },
+      assertCurrent: async () => {}
     }),
     send: async () => {
       sent.push(now)
@@ -136,7 +143,51 @@ test('another account, an unverified reading or a damaged record sends nothing',
   expect((await opener().status()).last).toMatchObject({ outcome: 'waiting', code: 'account' })
   session = window5h(null, 40)
   await opener().tick()
+  session = null
+  weekly = null
+  await opener().configure({ enabled: true, schedule: { ...schedule, times: ['06:10'] } })
+  now = at(6, 10)
+  await opener().tick()
+  expect((await opener().status()).last).toMatchObject({ outcome: 'waiting', code: 'usage' })
   await writeFile(join(data, 'aero-autonomy', 'window-opener.json'), '{')
   await expect(opener().tick()).rejects.toThrow()
   expect(sent).toEqual([])
+})
+
+test('a timeout may have opened the window, so only a definite refusal frees it', async () => {
+  await opener().configure({ enabled: true, schedule })
+  const failing = (error: Error) =>
+    opener({
+      send: async () => {
+        sent.push(now)
+        throw error
+      }
+    })
+  now = at(6)
+  await failing(new Error('Claude did not answer in time')).tick()
+  now = at(8)
+  await opener().tick()
+  expect(sent).toEqual([at(6)])
+  now = at(11)
+  await failing(new AeroOpenerRefusedError('Credit balance is too low')).tick()
+  expect(sent).toEqual([at(6), at(11)])
+  await opener().configure({ enabled: true, schedule: { ...schedule, times: ['11:30'] } })
+  now = at(11, 30)
+  await opener().tick()
+  expect(sent).toEqual([at(6), at(11), at(11, 30)])
+})
+
+test('an account that changed after it was read is not used', async () => {
+  await opener().configure({ enabled: true, schedule })
+  now = at(6)
+  await opener({
+    bind: async () => ({
+      ...(await services.bind()),
+      assertCurrent: async () => {
+        throw new Error('The Claude account changed')
+      }
+    })
+  }).tick()
+  expect(sent).toEqual([])
+  expect((await opener().status()).last).toMatchObject({ outcome: 'skipped', code: 'account' })
 })

@@ -115,7 +115,7 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
         {status?.merges
           ? t(
               'aero.dispatch.explainMerge',
-              'Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery with green CI is merged without asking you.'
+              'Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.'
             )
           : t(
               'aero.dispatch.explain',

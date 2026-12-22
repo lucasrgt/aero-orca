@@ -99,6 +99,11 @@ export function aeroDispatchStateLine(t: Translate, status: AeroDispatchStatus):
         'aero.dispatch.state.interrupted',
         'Waiting: an interrupted run still holds the slot. Recover it from its card.'
       )
+    case 'merging':
+      return t(
+        'aero.dispatch.state.merging',
+        'Waiting: a delivery of this project is about to be merged, and the next run starts from it.'
+      )
     case 'history':
       return t('aero.dispatch.state.history', 'Waiting: the run history cannot be read.')
     case 'daily':

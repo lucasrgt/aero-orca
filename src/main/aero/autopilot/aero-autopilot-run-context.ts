@@ -29,8 +29,12 @@ import { moveAeroKanbanCard } from '../../../shared/aero/aero-kanban-card-ops'
 export type AeroAutomaticRun = {
   /** `merge` lets a fully proven delivery merge by itself. */
   levelCap: 'pr' | 'merge'
-  /** Refuses the start when the owner switched it off while the account was being read. */
-  assertAllowed: () => Promise<void>
+  /** Runs every gate again on the reading just taken, before the run exists. */
+  assertStart: () => Promise<void>
+  /** Runs them once more when the agent is about to spend, with the time the run still has. */
+  assertSpend: (minutesLeft: number) => Promise<void>
+  /** Refuses as soon as automatic runs are switched off for the project. */
+  assertEnabled: () => Promise<void>
 }
 
 export async function aeroAutopilotDependenciesDone(
@@ -54,6 +58,16 @@ export async function aeroAutopilotDependenciesDone(
   return true
 }
 
+function assertCardCanRun(card: AeroTomlTable): void {
+  const state = isAeroTomlTable(card.autopilot_run) ? readString(card.autopilot_run, 'state') : ''
+  if (['starting', 'running', 'verifying', 'publishing', 'stopping'].includes(state)) {
+    throw new Error('This card already has an active or interrupted Autopilot run')
+  }
+  if (['review', 'merged', 'discarded'].includes(state)) {
+    throw new Error('Review the existing Autopilot delivery before approving another run')
+  }
+}
+
 export async function prepareAeroAutopilotRun(
   given: unknown,
   authorize: (path: string) => Promise<string>,
@@ -71,20 +85,7 @@ export async function prepareAeroAutopilotRun(
   if (!card || aeroAutopilotCardFingerprint(card) !== input.fingerprint) {
     throw new Error('The card changed; review it again before approving a run')
   }
-  if (
-    isAeroTomlTable(card.autopilot_run) &&
-    ['starting', 'running', 'verifying', 'publishing', 'stopping'].includes(
-      readString(card.autopilot_run, 'state')
-    )
-  ) {
-    throw new Error('This card already has an active or interrupted Autopilot run')
-  }
-  if (
-    isAeroTomlTable(card.autopilot_run) &&
-    ['review', 'merged', 'discarded'].includes(readString(card.autopilot_run, 'state'))
-  ) {
-    throw new Error('Review the existing Autopilot delivery before approving another run')
-  }
+  assertCardCanRun(card)
   const reading = await readAeroAutopilotPolicyFile(source)
   if (reading.status !== 'read') {
     throw new Error('Autopilot requires a readable repository policy')
@@ -93,7 +94,17 @@ export async function prepareAeroAutopilotRun(
   if (stem !== slugifyAeroKanban(policy.board) || !policy.sources.includes('kanban')) {
     throw new Error('This board is not enabled by the repository Autopilot policy')
   }
-  const autonomy = await prepareAeroAutonomyAdmission(source, policy.level)
+  const admission = await prepareAeroAutonomyAdmission(source, policy.level)
+  // The watcher and every phase before publishing ask this.
+  const autonomy = automatic
+    ? {
+        ...admission,
+        assertAllowed: async () => {
+          await automatic.assertEnabled()
+          return admission.assertAllowed()
+        }
+      }
+    : admission
   if (!(await aeroAutopilotDependenciesDone(store, card))) {
     throw new Error('Resolve the card dependencies before running Autopilot')
   }
@@ -107,7 +118,7 @@ export async function prepareAeroAutopilotRun(
   if (!base) {
     throw new Error('The Autopilot base branch does not exist on origin')
   }
-  await automatic?.assertAllowed()
+  await automatic?.assertStart()
   const slot = await createAeroAutopilotRunStore(dataDirectory, source)
   const branch = `autopilot/${slugifyAeroKanban(input.card).slice(0, 100)}-${slot.id.slice(0, 8)}`
   const startedAt = new Date().toISOString()
@@ -150,6 +161,10 @@ export async function prepareAeroAutopilotRun(
       }
       if (requireCurrent && aeroAutopilotCardFingerprint(current) !== input.fingerprint) {
         throw new Error('The approved card changed; Autopilot stopped')
+      }
+      if (state === 'starting') {
+        // Another window or machine may have started or delivered this card since it was read.
+        assertCardCanRun(current)
       }
       if (
         requireCurrent &&
@@ -220,6 +235,7 @@ export async function prepareAeroAutopilotRun(
   }
   return {
     input,
+    automatic,
     autonomy,
     initialReceipt,
     source,

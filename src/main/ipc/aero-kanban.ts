@@ -22,6 +22,7 @@ import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/a
 import { recoverAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-recovery'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { z } from 'zod'
 import { isAbsolute } from 'node:path'
 
@@ -52,7 +53,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
       app.getPath('userData')
     )
   )
-  ipcMain.handle('aeroKanban:recoverRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:recoverRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const source = await recoverAeroAutopilotRun(
       args,
       (path) => resolveAuthorizedPath(path, store),
@@ -60,7 +62,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     )
     return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
   })
-  ipcMain.handle('aeroKanban:approveAndRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:approveAndRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const userData = app.getPath('userData')
     const launcher = thisAppOrcaCliLauncher(userData)
     if (!launcher) {
@@ -76,7 +79,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
       resolveAuthorizedPath(path, store)
     )
   })
-  ipcMain.handle('aeroKanban:stopRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:stopRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const input = z
       .strictObject({ path: z.string().refine(isAbsolute), board: z.string(), card: z.string() })
       .parse(args)
@@ -87,16 +91,20 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     stopAeroAutopilotRun(source, input.board, input.card)
     return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
   })
-  ipcMain.handle('aeroKanban:triage', (_event, args: unknown) =>
-    triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
-  )
-  ipcMain.handle('aeroKanban:saveSpec', (_event, args: unknown) =>
-    saveAeroKanbanSpecPanel(args, (path) => resolveAuthorizedPath(path, store))
-  )
-  ipcMain.handle('aeroKanban:attachment', (_event, args: unknown) =>
-    mutateAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
-  )
-  ipcMain.handle('aeroKanban:mutate', (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:triage', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
+  })
+  ipcMain.handle('aeroKanban:saveSpec', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return saveAeroKanbanSpecPanel(args, (path) => resolveAuthorizedPath(path, store))
+  })
+  ipcMain.handle('aeroKanban:attachment', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return mutateAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
+  })
+  ipcMain.handle('aeroKanban:mutate', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     // Answers are decisions: the renderer sends them to `aeroAutonomy:decide`, which logs them.
     if (
       args !== null &&

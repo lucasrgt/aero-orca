@@ -89,6 +89,7 @@ export async function evaluateAeroAutopilotDelivery(
             automatic
               ? {
                   ...context,
+                  automatic: true,
                   assertCurrent: async () => {
                     await context.assertCurrent()
                     await automatic.assertAllowed()
