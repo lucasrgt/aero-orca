@@ -71,6 +71,8 @@ function installStaged({ options, staged, log }) {
     installDir: options.installDir
   })
   rmSync(join(options.workDir, 'staged.json'), { force: true })
+  // Same record the app's own swap leaves: opening the app never reinstalls a build the user rolled back.
+  writeFileSync(join(options.workDir, 'applied.txt'), staged.sha)
   // The running app only swaps a folder that is the default install dir or carries this marker.
   writeFileSync(
     join(installDir, AERO_INSTALL_MARKER_NAME),
