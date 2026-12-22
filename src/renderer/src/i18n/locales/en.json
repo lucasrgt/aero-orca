@@ -36086,14 +36086,19 @@
     },
     "sessionStrip": {
       "title": "Agent tabs across projects",
-      "searchDescription": "A row of tabs above the workspace with every agent of every project.",
+      "searchDescription": "A row of tabs above the workspace with the agents running in any project and the chats you keep.",
       "keywords": {
         "tabs": "tabs",
         "projects": "projects",
         "running": "running"
       },
       "enable": "Show the agent tab strip",
-      "enableDescription": "Every agent of every project as a tab above the workspace, with its state; click one to jump to it."
+      "enableDescription": "Agents running or waiting for you in any project, as tabs above the workspace; click one to jump to it. Right-click a tab to keep it there while it is idle.",
+      "showIdle": "Show idle agents too",
+      "showIdleDescription": "Lists every open agent, not only the ones running, waiting or kept.",
+      "keep": "Keep in Agent Strip",
+      "unkeep": "Stop Keeping in Agent Strip",
+      "empty": "No agents running"
     },
     "quickCapture": {
       "title": "Quick capture",

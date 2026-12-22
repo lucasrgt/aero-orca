@@ -36415,14 +36415,19 @@
     },
     "sessionStrip": {
       "title": "Abas de agentes de todos os projetos",
-      "searchDescription": "Uma linha de abas acima do workspace com todos os agentes de todos os projetos.",
+      "searchDescription": "Uma linha de abas acima do workspace com os agentes rodando em qualquer projeto e os chats que você mantém.",
       "keywords": {
         "tabs": "abas",
         "projects": "projetos",
         "running": "rodando"
       },
       "enable": "Mostrar a faixa de abas de agentes",
-      "enableDescription": "Cada agente de cada projeto vira uma aba acima do workspace, com o estado dele; clique para ir até ele."
+      "enableDescription": "Agentes rodando ou esperando você em qualquer projeto, como abas acima do workspace; clique para ir até ele. Clique com o botão direito em uma aba para mantê-la ali mesmo parada.",
+      "showIdle": "Mostrar também os agentes parados",
+      "showIdleDescription": "Lista todos os agentes abertos, não só os que estão rodando, esperando ou mantidos.",
+      "keep": "Manter na faixa de agentes",
+      "unkeep": "Tirar da faixa de agentes",
+      "empty": "Nenhum agente rodando"
     },
     "quickCapture": {
       "title": "Captura rápida",

@@ -17,6 +17,8 @@ import { useAllowAutoClose } from './use-allow-auto-close'
 import { CloseSplitPaneMenuItem } from '../pane-actions/CloseSplitPaneMenuItem'
 import { ToggleTabGroupMaximizeMenuItem } from '../pane-actions/ToggleTabGroupMaximizeMenuItem'
 import { TabColorPickerRow } from './TabColorPickerRow'
+import { AeroKeepInStripMenuItem } from '../../aero/session-strip/AeroKeepInStripMenuItem'
+import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
 
 type SortableTabContextMenuProps = {
   tab: Pick<TerminalTab, 'id' | 'worktreeId' | 'color'>
@@ -145,6 +147,7 @@ export function SortableTabContextMenu({
             : t('auto.components.tab.bar.SortableTabContextMenu.60f958ec75', 'Pin Tab')}
         </ContextMenuItem>
       ) : null}
+      {nativeChat ? <AeroKeepInStripMenuItem paneKey={chatPaneKey(nativeChat.sessionId)} /> : null}
       {onAllowAutoClose ? (
         <ContextMenuItem onSelect={onAllowAutoClose}>
           <Timer className="size-3.5 shrink-0" />

@@ -1,41 +1,44 @@
-const KEY = 'aero.sessionStrip.v1'
-const listeners = new Set<() => void>()
-// Holds the choice when storage refuses it, so the switch still works this session.
-let unsaved: boolean | null = null
+import { createAeroStoredPref } from './aero-stored-pref'
 
-export function readAeroSessionStripEnabled(): boolean {
-  if (unsaved !== null) {
-    return unsaved
-  }
+const MAX_KEPT = 100
+
+const formatSwitch = (on: boolean): string => (on ? 'on' : 'off')
+
+export const aeroSessionStripEnabled = createAeroStoredPref(
+  'aero.sessionStrip.v1',
+  (stored) => stored !== 'off',
+  formatSwitch
+)
+
+/** Idle agents too, as the strip showed before it listed only running ones. */
+export const aeroSessionStripShowsIdle = createAeroStoredPref(
+  'aero.sessionStripIdle.v1',
+  (stored) => stored === 'on',
+  formatSwitch
+)
+
+function parseKept(stored: string | null): ReadonlySet<string> {
   try {
-    return localStorage.getItem(KEY) !== 'off'
+    const keys: unknown = JSON.parse(stored ?? '[]')
+    return new Set(
+      Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : []
+    )
   } catch {
-    return true
+    return new Set()
   }
 }
 
-export function setAeroSessionStripEnabled(enabled: boolean): void {
-  try {
-    localStorage.setItem(KEY, enabled ? 'on' : 'off')
-    unsaved = null
-  } catch {
-    unsaved = enabled
-  }
-  for (const listener of listeners) {
-    listener()
-  }
-}
+/** Pane keys the user keeps in the strip. A closed chat stays listed, so reopening it brings it back. */
+export const aeroSessionStripKept = createAeroStoredPref<ReadonlySet<string>>(
+  'aero.sessionStripKept.v1',
+  parseKept,
+  (kept) => JSON.stringify([...kept].slice(-MAX_KEPT))
+)
 
-export function subscribeAeroSessionStrip(listener: () => void): () => void {
-  listeners.add(listener)
-  const onStorage = (event: StorageEvent): void => {
-    if (event.key === KEY) {
-      listener()
-    }
+export function toggleAeroSessionStripKept(paneKey: string): void {
+  const kept = new Set(aeroSessionStripKept.read())
+  if (!kept.delete(paneKey)) {
+    kept.add(paneKey)
   }
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener('storage', onStorage)
-  }
+  aeroSessionStripKept.write(kept)
 }
