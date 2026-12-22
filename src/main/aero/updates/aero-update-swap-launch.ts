@@ -45,6 +45,17 @@ function waitForHelper(startedPath: string): boolean {
   return true
 }
 
+/** The script goes first, so a helper that starts late finds nothing to run; its folder may still be in use. */
+function discardHelper(folder: string): void {
+  for (const path of [join(folder, AERO_HELPER_FILE_NAME), folder]) {
+    try {
+      rmSync(path, { recursive: true, force: true })
+    } catch {
+      // A stray temp folder is harmless; the error that led here matters more.
+    }
+  }
+}
+
 /**
  * Starts the helper that waits for this process to exit, swaps the staged build in and reopens the app.
  * Returns once the helper is running on its own; throws, with nothing left behind, when it cannot start.
@@ -89,10 +100,10 @@ export function launchAeroSwap(paths: AeroUpdatePaths, sha: string, waitSeconds:
       throw new Error('The update helper did not start')
     }
   } catch (error) {
-    if (folder) {
-      rmSync(folder, { recursive: true, force: true })
-    }
     rmSync(lockDir, { recursive: true, force: true })
+    if (folder) {
+      discardHelper(folder)
+    }
     throw error
   }
 }

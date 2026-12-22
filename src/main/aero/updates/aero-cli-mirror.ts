@@ -58,6 +58,7 @@ async function buildMirror(launcher: string): Promise<string | null> {
   if (!workDir || !commit || launcher.toLowerCase() !== inside.toLowerCase()) {
     return null
   }
+  await access(inside)
   const root = join(workDir, MIRROR_DIR_NAME)
   const name = commit.slice(0, 12)
   const mirrored = join(root, name, 'resources', 'bin', 'orca.exe')
@@ -90,7 +91,8 @@ let mirror: Promise<string | null> | null = null
  * Falls back to the launcher it was given, as in a dev run.
  */
 export async function launcherOutsideInstall(launcher: string): Promise<string> {
-  if (process.platform !== 'win32') {
+  // Packaged Electron only: a dev run (defaultApp) or a plain Node server has no install folder to swap.
+  if (process.platform !== 'win32' || !process.versions.electron || process.defaultApp) {
     return launcher
   }
   mirror ??= buildMirror(launcher).catch((error: unknown) => {

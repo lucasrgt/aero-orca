@@ -8,7 +8,7 @@
 1 src/main/aero/aero-quick-capture.ts # one small settings file, read once per run and cached
 1 src/main/aero/aero-scheduled-messages-store.ts # one small settings file, read once per run and cached
 2 src/main/aero/updates/aero-update-on-launch.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
-8 src/main/aero/updates/aero-update-swap-launch.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
+8 src/main/aero/updates/aero-update-swap-launch.ts # one-shot: before any window, or on the Restart button (at most 5 s if the helper cannot start)
 1 src/main/agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup.ts # one-shot hook install/status read: lstat of the rolling .bak only when a crash NUL-filled the hook config (#53927)
 2 src/main/agent-hooks/installation/configuration/hook-config-write-path.ts
 5 src/main/agent-hooks/installation/configuration/hooks-json-write.ts

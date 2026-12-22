@@ -19,7 +19,7 @@
 5 src/main/aero/aero-quick-capture.ts # one small settings file, read once per run and cached
 2 src/main/aero/autopilot/aero-autopilot-process.ts # phase shutdown: async native snapshots; cached addon capability inspection reads its binary once (independent reviewer approved)
 7 src/main/aero/updates/aero-update-on-launch.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
-2 src/main/aero/updates/aero-update-swap-launch.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
+3 src/main/aero/updates/aero-update-swap-launch.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
 1 src/main/aero/updates/aero-updater.ts # one-shot: runs before any window, or as the app quits, to hand over to the update helper
 1 src/main/agent-hooks/first-work/first-work-generation-target.ts
 1 src/main/agent-hooks/installation/bare-shell-plugin-agent-presence.ts
