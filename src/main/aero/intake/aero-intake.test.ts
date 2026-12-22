@@ -4,10 +4,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { parseAeroGitHubIssues } from '../../../shared/aero/intake/aero-intake-signals'
 import {
+  isAeroAutonomyArmed,
   mutateAeroAutonomyControl,
   noteAeroOwnerActivity,
   readAeroAutonomyControl
 } from '../autonomy/aero-autonomy-store'
+import { armAeroAutonomy, readAeroArming } from '../autopilot/aero-autonomy-arming'
 import {
   aeroReadyCardToml,
   aeroSnapshotOf,
@@ -172,6 +174,23 @@ test('what another process writes to the record neither switches it on nor forge
   await createAeroIntake(services()).tick()
   expect(prompts).toEqual([])
   expect((await readAeroIntake(data)).dismissed[key]).toEqual(['gh:#1'])
+})
+
+test('after an app start a saved switch waits until the owner resumes it', async () => {
+  await setAeroSuggestions(data, root, true)
+  const saved = await readFile(join(data, 'aero-autonomy', 'intake.json'), 'utf8')
+  const restarted = await mkdtemp(join(tmpdir(), 'aero-intake-restarted-'))
+  try {
+    await mkdir(join(restarted, 'aero-autonomy'))
+    await writeFile(join(restarted, 'aero-autonomy', 'intake.json'), saved)
+    const arming = await readAeroArming(restarted)
+    expect(arming).toMatchObject({ waiting: true, projects: [{ suggests: true }] })
+    expect(await isAeroAutonomyArmed(restarted)).toBe(false)
+    await armAeroAutonomy(restarted, arming.digest)
+    expect(await isAeroAutonomyArmed(restarted)).toBe(true)
+  } finally {
+    await rm(restarted, { recursive: true, force: true })
+  }
 })
 
 test('a damaged record stops everything instead of reading as empty', async () => {
