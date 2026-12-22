@@ -38,15 +38,15 @@
     "--chart-3": "#e39a12",
     "--chart-4": "#12a19a",
     "--chart-5": "#7b63c7",
-    "--diff-added": "#2f7a1e",
-    "--diff-removed": "#b3261e",
-    "--git-decoration-added": "#2f7a1e",
-    "--git-decoration-untracked": "#2f7a1e",
-    "--git-decoration-modified": "#8f5200",
-    "--git-decoration-deleted": "#b3261e",
-    "--git-decoration-renamed": "#07629a",
-    "--git-decoration-copied": "#07629a",
-    "--git-decoration-ignored": "#5f7a88"
+    "--diff-added": "#226114",
+    "--diff-removed": "#a01f18",
+    "--git-decoration-added": "#226114",
+    "--git-decoration-untracked": "#226114",
+    "--git-decoration-modified": "#7d4700",
+    "--git-decoration-deleted": "#a01f18",
+    "--git-decoration-renamed": "#065584",
+    "--git-decoration-copied": "#065584",
+    "--git-decoration-ignored": "#3e5866"
   },
   "tokenColors": [
     {

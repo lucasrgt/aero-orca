@@ -13,6 +13,8 @@ export type AeroCardTriage = {
 
 const IDLE: AeroCardTriage = { busy: false }
 const triages = new Map<string, AeroCardTriage>()
+/** Cards answered while a triage ran: its verdict missed the answer, so one more follows it. */
+const answeredMeanwhile = new Set<string>()
 const listeners = new Set<() => void>()
 
 function keyOf({ path, board, card }: AeroCardTarget): string {
@@ -37,29 +39,39 @@ export async function triageAeroCard(target: AeroCardTarget, split = false): Pro
     return
   }
   update(target, { busy: true })
-  await window.api.aeroKanban.triage({ ...target, split }).then(
-    () => update(target, IDLE),
-    (reason: unknown) => update(target, { busy: false, error: reasonOf(reason) })
+  const result = await window.api.aeroKanban.triage({ ...target, split }).then(
+    () => IDLE,
+    (reason: unknown) => ({ busy: false, error: reasonOf(reason) })
   )
+  await settle(target, result)
+}
+
+async function settle(target: AeroCardTarget, result: AeroCardTriage): Promise<void> {
+  update(target, result)
+  if (answeredMeanwhile.delete(keyOf(target))) {
+    await retriageAnsweredAeroCard(target)
+  }
 }
 
 /** After a stored answer: the main process judges the card again when nothing is left to answer. */
 export async function retriageAnsweredAeroCard(target: AeroCardTarget): Promise<void> {
   if (triages.get(keyOf(target))?.busy) {
+    answeredMeanwhile.add(keyOf(target))
     return
   }
   update(target, { busy: true })
-  await window.api.aeroKanban.retriageAnswered(target).then(
-    (result) =>
-      update(
-        target,
-        result === 'triaged' || result === 'open-questions'
-          ? IDLE
-          : { busy: false, afterAnswer: result }
-      ),
-    (reason: unknown) =>
-      update(target, { busy: false, afterAnswer: 'failed', error: reasonOf(reason) })
+  const result = await window.api.aeroKanban.retriageAnswered(target).then(
+    (outcome): AeroCardTriage =>
+      outcome === 'triaged' || outcome === 'open-questions'
+        ? IDLE
+        : { busy: false, afterAnswer: outcome },
+    (reason: unknown): AeroCardTriage => ({
+      busy: false,
+      afterAnswer: 'failed',
+      error: reasonOf(reason)
+    })
   )
+  await settle(target, result)
 }
 
 export function useAeroCardTriage(target: AeroCardTarget | null): AeroCardTriage {

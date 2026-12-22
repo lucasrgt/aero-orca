@@ -1,6 +1,7 @@
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import {
   configureAeroAutonomyRuntime,
+  publishAeroUsage,
   currentAeroAutonomyControl
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
@@ -35,7 +36,9 @@ const triageServices = () => ({
 })
 
 export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
-  configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
+  const autonomy = { dataDirectory: app.getPath('userData'), rateLimits }
+  configureAeroAutonomyRuntime(autonomy)
+  app.once('will-quit', publishAeroUsage(autonomy))
   registerAeroAutonomyHandlers(store)
   // An external store is outside the project watcher: tell the windows watching the project when it changes.
   const watchedRoot = (root: string) =>

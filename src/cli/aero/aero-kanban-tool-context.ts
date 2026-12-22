@@ -5,6 +5,7 @@ import {
 import { AeroKanbanError } from '../../shared/aero/aero-kanban-tables'
 import { viewAeroKanbanBoard } from '../../shared/aero/aero-kanban-view'
 import type { PinnedAeroDataLocation } from '../../main/aero/data-store/aero-data-location'
+import type { AeroJudge } from './aero-judge-process'
 import type { AeroKanbanStore } from './aero-kanban-store'
 import type { AeroKanbanToolArgs } from './aero-kanban-tool-arguments'
 
@@ -12,9 +13,12 @@ export type AeroKanbanToolContext = {
   store: AeroKanbanStore
   location: PinnedAeroDataLocation
   now: () => string
+  clock: () => Date
   answerVia: 'app' | 'agent'
   /** Orca's profile folder, where the user's Stop and grants are; read only when a tool needs them. */
   autonomyDirectory?: () => string
+  /** Replaces the user's own judge. */
+  judge?: () => Promise<AeroJudge>
 }
 export type AeroKanbanToolHandler = (
   context: AeroKanbanToolContext,

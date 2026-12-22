@@ -17,10 +17,22 @@ export async function prepareAeroNyaLockDirectory(root: string): Promise<string>
       `.nya ${store.status === 'skipped' ? store.reason : 'does not exist; this repository is not initialized (run nya init)'}`
     )
   }
-  const gitDirectory = resolve(
-    root,
-    await runAeroNyaGit(root, ['rev-parse', '--git-common-dir'], { trim: true })
+  return lockFolderIn(
+    await runAeroNyaGit(root, ['rev-parse', '--git-common-dir'], { trim: true }),
+    root
   )
+}
+
+/** The same folder for a lock that needs no `.nya`; undefined for a project that is not in git. */
+export async function prepareAeroGitLockDirectory(root: string): Promise<string | undefined> {
+  const gitDirectory = await runAeroNyaGit(root, ['rev-parse', '--git-common-dir'], {
+    trim: true
+  }).catch(() => undefined)
+  return gitDirectory === undefined ? undefined : lockFolderIn(gitDirectory, root)
+}
+
+async function lockFolderIn(commonDirectory: string, root: string): Promise<string> {
+  const gitDirectory = resolve(root, commonDirectory)
   const directory = join(gitDirectory, LOCK_FOLDER)
   await mkdir(directory, { recursive: true })
   const entry = await lstat(directory)

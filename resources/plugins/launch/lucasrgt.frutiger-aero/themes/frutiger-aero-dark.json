@@ -46,7 +46,7 @@
     "--git-decoration-deleted": "#ff8f87",
     "--git-decoration-renamed": "#7cd0f7",
     "--git-decoration-copied": "#7cd0f7",
-    "--git-decoration-ignored": "#7f9fb0"
+    "--git-decoration-ignored": "#91afbf"
   },
   "tokenColors": [
     {

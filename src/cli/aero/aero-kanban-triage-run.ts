@@ -3,7 +3,8 @@
 import { join } from 'node:path'
 import type { AeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { readGuardedFile } from '../../main/aero/aero-workspace-files'
-import type { AeroAutonomyLevel } from '../../shared/aero/aero-autonomy-control'
+import { AeroAutonomyLevel } from '../../shared/aero/aero-autonomy-control'
+import { hasActiveAeroAutopilotRun } from '../../shared/aero/aero-autopilot-run'
 import {
   absentAeroAutopilotReading,
   parseAeroAutopilotPolicy,
@@ -17,7 +18,7 @@ import {
   type AeroKanbanSplitPlan
 } from '../../shared/aero/aero-kanban-refinement'
 import { cleanAeroKanbanSplit } from '../../shared/aero/aero-kanban-split'
-import { AeroKanbanError } from '../../shared/aero/aero-kanban-tables'
+import { AeroKanbanError, readString } from '../../shared/aero/aero-kanban-tables'
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import {
   aeroKanbanTriageContext,
@@ -26,9 +27,11 @@ import {
 } from '../../shared/aero/aero-kanban-triage'
 import { aeroKanbanTriageSchema } from '../../shared/aero/aero-kanban-triage-schema'
 import type { AeroKanbanTriageAnswer } from '../../shared/aero/aero-kanban-verdict'
+import { isAeroTomlTable, type AeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
 import { withAeroNyaOutputSchema } from '../../shared/aero/aero-nya-judge'
 import { createAeroJudge, type AeroJudge } from './aero-judge-process'
 import type { AeroKanbanStore } from './aero-kanban-store'
+import { withAeroKanbanTriageClaim } from './aero-knowledge-lock'
 import { readAeroUserJudgeConfig } from './aero-nya-judge-config'
 import { runAeroNyaGit } from './aero-nya-git'
 
@@ -37,8 +40,14 @@ const TRIAGE_TIMEOUT_SECONDS = 180
 const NO_JUDGE =
   'triage needs a judge: run `nya setup --judge claude|codex|hermes`. It is read only from your own configuration, never from a repository.'
 
-/** Cards being triaged by this process: at most one triage per card at a time (autopilot.rs `in_flight`). */
-const inFlight = new Set<string>()
+const MEASURED_JUDGE =
+  'a triage an agent asks for needs the built-in Claude judge, so its quota can be measured; ask the user to press Triage on the card'
+/** autopilot.rs `triage_waiting`: as long as the triage that is running may still take. */
+const WAIT_MS = TRIAGE_TIMEOUT_SECONDS * 1000 + 5000
+const LINK_RETRY_DELAYS_MS = [0, 250, 1000]
+
+/** What a triage may spend: with `env`, only the built-in Claude judge, run in that environment. */
+export type AeroKanbanTriageAdmission = { env?: NodeJS.ProcessEnv }
 
 export type AeroKanbanTriageRequest = {
   store: AeroKanbanStore
@@ -47,8 +56,17 @@ export type AeroKanbanTriageRequest = {
   cardId: string
   /** The language of the translations (`aeroKanbanLanguage`); absent for English. */
   language?: string
-  /** What the user granted this project; a card is cut only from `suggest` up, as in AeroFortress. */
-  grant: AeroAutonomyLevel
+  /**
+   * What the user grants this project now, `off` while Stop is engaged; a card is cut only from
+   * `suggest` up, as in AeroFortress. Read again after the judge, which can take minutes.
+   */
+  grant: () => Promise<AeroAutonomyLevel>
+  /** Asked right before the judge; undefined (or an error) spends nothing. */
+  admit?: () => Promise<AeroKanbanTriageAdmission | undefined>
+  /** Wait for a triage of this card that is running, instead of refusing. */
+  wait?: boolean
+  /** Leave a card alone while its verdict still matches its text. */
+  skipCurrent?: boolean
   /** The user asked for this card to be cut, whatever the level. */
   splitRequested?: boolean
   judge?: () => Promise<AeroJudge>
@@ -68,12 +86,18 @@ export async function hasAeroKanbanJudge(): Promise<boolean> {
  * The judge the user configured for themselves (the file NYA_CONFIG names, else nya/config.toml in
  * the user's config directory). A repository can never pick the command that reads its cards.
  */
-async function resolveUserTriageJudge(schema: Record<string, unknown>): Promise<AeroJudge> {
+async function resolveUserTriageJudge(
+  schema: Record<string, unknown>,
+  env: NodeJS.ProcessEnv | undefined
+): Promise<AeroJudge> {
   const config = await readAeroUserJudgeConfig()
   if (config === undefined) {
     throw new AeroKanbanError(NO_JUDGE)
   }
-  return createAeroJudge(config, TRIAGE_TIMEOUT_SECONDS, schema)
+  if (env !== undefined && (config.judge !== 'claude' || config.command.length > 0)) {
+    throw new AeroKanbanError(MEASURED_JUDGE)
+  }
+  return createAeroJudge(config, TRIAGE_TIMEOUT_SECONDS, schema, { env })
 }
 
 /** The repo's policy: its proof commands are context for the judge, its level a ceiling for a split. */
@@ -111,10 +135,39 @@ async function askJudge(judge: AeroJudge, prompt: string, language: string | und
   }
 }
 
+/** A triage rewrites text the user approved for the run, which would end a run already paid for. */
+function assertNoActiveRun(card: AeroTomlTable | undefined): void {
+  if (card && hasActiveAeroAutopilotRun(card)) {
+    throw new AeroKanbanError(
+      'Autopilot is running this card: wait for the run to end, stop it, or recover it before a triage'
+    )
+  }
+}
+
+/** Links the pieces of a cut card on their blockers' boards, for when the cut could not do it itself. */
+async function linkPieces(
+  store: AeroKanbanStore,
+  stem: string,
+  pieces: readonly string[]
+): Promise<void> {
+  for (const delay of LINK_RETRY_DELAYS_MS) {
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    try {
+      await store.transact({ required: [stem], all: true }, (boards) => ({
+        changed: mirrorAeroKanbanBlockers(boards, stem, pieces),
+        result: undefined
+      }))
+      return
+    } catch {
+      // the verdict is stored; the next triage of the card tries the links again
+    }
+  }
+}
+
 /**
- * Stores the answer in one locked transaction, the pieces of a split and their links included, so a
- * card is never left half cut. A split that cannot be written (a blocker's board that may not be
- * rewritten, say) is recorded as a note instead of losing the triage.
+ * Stores the answer in one locked transaction, the pieces of a split and their links included. A split
+ * that cannot be written (a blocker's board that may not be rewritten, say) is recorded as a note
+ * instead of losing the triage; one that was only half written gets its missing links afterwards.
  */
 async function storeAnswer(
   request: AeroKanbanTriageRequest,
@@ -124,66 +177,102 @@ async function storeAnswer(
 ): Promise<void> {
   const { store, stem, cardId } = request
   const stamp = aeroKanbanTimestamp((request.now ?? (() => new Date()))())
-  const write = (split: AeroKanbanSplitPlan, all: boolean) =>
-    store.transact({ required: [stem], all }, (boards) => {
+  const write = async (split: AeroKanbanSplitPlan, all: boolean) => {
+    const { result } = await store.transact({ required: [stem], all }, (boards) => {
       const current = boards.get(stem)
       if (current === undefined) {
         throw new AeroKanbanError('the board disappeared while the card was being triaged')
       }
+      assertNoActiveRun(findAeroKanbanCard(current, cardId))
       const pieces = applyAeroKanbanTriage(current, cardId, answer, textHash, stamp, { split })
-      return {
-        changed: [stem, ...mirrorAeroKanbanBlockers(boards, stem, pieces)],
-        result: undefined
-      }
+      return { changed: [stem, ...mirrorAeroKanbanBlockers(boards, stem, pieces)], result: pieces }
     })
-  if (!maySplit || cleanAeroKanbanSplit(answer.split).length === 0) {
-    await write('suggest', false)
-    return
+    return result
   }
-  try {
-    await write('split', true)
-  } catch (error) {
-    await write({ failed: reasonOf(error) }, false)
+  if (maySplit && cleanAeroKanbanSplit(answer.split).length > 0) {
+    try {
+      await write('split', true)
+      return
+    } catch (error) {
+      await linkPieces(store, stem, await write({ failed: reasonOf(error) }, false))
+      return
+    }
   }
+  const pieces = await write('suggest', false)
+  if (pieces.length > 0) {
+    await linkPieces(store, stem, pieces)
+  }
+}
+
+/** Whether the stored verdict still judges the card's text (`readiness.stale` is false). */
+function isCurrent(card: AeroTomlTable): boolean {
+  return (
+    isAeroTomlTable(card.readiness) &&
+    readString(card.readiness, 'text_hash') === aeroKanbanCardTextHash(card)
+  )
 }
 
 /**
  * Asks the judge for the eight checks and a spec proposal, computes the verdict here, and stores the
  * readiness, the proposal and the questions through the board's locked transaction. The readiness is
  * bound to the text the judge saw, so an edit made while it thinks leaves the result stale. A failure
- * leaves the card as it was.
+ * leaves the card as it was. False when `admit` declined.
  */
-export async function runAeroKanbanTriage(request: AeroKanbanTriageRequest): Promise<void> {
+export async function runAeroKanbanTriage(request: AeroKanbanTriageRequest): Promise<boolean> {
+  const { location, stem, cardId, wait } = request
+  return withAeroKanbanTriageClaim(
+    location.repo,
+    { stem, id: cardId },
+    () => triageClaimedCard(request),
+    wait ? { timeoutMs: WAIT_MS } : {}
+  )
+}
+
+async function triageClaimedCard(request: AeroKanbanTriageRequest): Promise<boolean> {
   const { store, location, stem, cardId, language } = request
-  const key = `${location.repo}\0${stem}\0${cardId}`
-  if (inFlight.has(key)) {
-    throw new AeroKanbanError('a triage of this card is already running')
+  const document = await store.read(stem)
+  const card = document && findAeroKanbanCard(document, cardId)
+  if (document === undefined || card === undefined) {
+    throw new AeroKanbanError(`card '${cardId}' not found on board '${stem}'`)
   }
-  inFlight.add(key)
-  try {
-    const document = await store.read(stem)
-    const card = document && findAeroKanbanCard(document, cardId)
-    if (document === undefined || card === undefined) {
-      throw new AeroKanbanError(`card '${cardId}' not found on board '${stem}'`)
-    }
-    if (card.suggested === true) {
-      throw new AeroKanbanError(
-        'this card is a suggestion: accept or dismiss it first, it is not triaged until then'
-      )
-    }
+  if (card.suggested === true) {
+    throw new AeroKanbanError(
+      'this card is a suggestion: accept or dismiss it first, it is not triaged until then'
+    )
+  }
+  assertNoActiveRun(card)
+  if (request.skipCurrent && isCurrent(card)) {
+    return true
+  }
+  const admission = request.admit ? await request.admit() : {}
+  if (admission === undefined) {
+    return false
+  }
+  const readLevels = async () => {
     const policy = await readPolicy(location)
-    const proof = policy.valid ? policy.policy.checks : absentAeroAutopilotReading().policy.checks
-    const commits = await readCommitSubjects(location.repo)
-    const context = aeroKanbanTriageContext(document.tree, cardId, commits)
-    const prompt = buildAeroKanbanTriagePrompt(card, proof, context, language)
-    const textHash = aeroKanbanCardTextHash(card)
-    const judge = await (request.judge?.() ??
-      resolveUserTriageJudge(aeroKanbanTriageSchema(language)))
-    const answer = await askJudge(judge, prompt, language)
-    const maySplit =
-      request.splitRequested === true || (request.grant !== 'off' && policy.level !== 'off')
-    await storeAnswer(request, answer, textHash, maySplit)
-  } finally {
-    inFlight.delete(key)
+    // a level this version does not know allows nothing
+    const ceiling = AeroAutonomyLevel.catch('off').parse(policy.level)
+    return { policy, levels: [await request.grant(), ceiling] }
   }
+  const before = await readLevels()
+  const { policy } = before
+  const proof = policy.valid ? policy.policy.checks : absentAeroAutopilotReading().policy.checks
+  const commits = await readCommitSubjects(location.repo)
+  const context = aeroKanbanTriageContext(document.tree, cardId, commits)
+  const prompt = buildAeroKanbanTriagePrompt(card, proof, context, language)
+  const textHash = aeroKanbanCardTextHash(card)
+  const judge = await (request.judge?.() ??
+    resolveUserTriageJudge(aeroKanbanTriageSchema(language), admission.env))
+  const answer = await askJudge(judge, prompt, language)
+  const after = await readLevels()
+  const rank = (level: AeroAutonomyLevel) => AeroAutonomyLevel.options.indexOf(level)
+  const lowered = after.levels.some((level, index) => rank(level) < rank(before.levels[index]))
+  const granted = after.levels.every((level) => level !== 'off')
+  await storeAnswer(
+    request,
+    answer,
+    textHash,
+    !lowered && (request.splitRequested === true || granted)
+  )
+  return true
 }

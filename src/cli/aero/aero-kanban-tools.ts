@@ -42,6 +42,7 @@ import {
   type AeroKanbanToolHandler
 } from './aero-kanban-tool-context'
 import { aeroKanbanCardWorkHandlers } from './aero-kanban-card-work-tools'
+import type { AeroJudge } from './aero-judge-process'
 import type { AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 export type AeroKanbanTools = {
@@ -251,6 +252,7 @@ export function createAeroKanbanTools(
     now?: () => Date
     answerVia?: 'app' | 'agent'
     autonomyDirectory?: () => string
+    judge?: () => Promise<AeroJudge>
     authorizeRoot?: (path: string) => Promise<string>
   } = {}
 ): AeroKanbanTools {
@@ -258,12 +260,15 @@ export function createAeroKanbanTools(
   const contextOf = (): Promise<AeroKanbanToolContext> => {
     context ??= (async () => {
       const location = await locateAeroKanbanData(root, options.authorizeRoot)
+      const clock = options.now ?? (() => new Date())
       return {
         store: createAeroKanbanStore(location, options.lock),
         location,
         answerVia: options.answerVia ?? 'agent',
         autonomyDirectory: options.autonomyDirectory,
-        now: () => aeroKanbanTimestamp((options.now ?? (() => new Date()))())
+        judge: options.judge,
+        clock,
+        now: () => aeroKanbanTimestamp(clock())
       }
     })()
     return context

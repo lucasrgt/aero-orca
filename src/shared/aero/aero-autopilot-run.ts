@@ -1,4 +1,16 @@
 import { z } from 'zod'
+import { readString } from './aero-kanban-tables'
+import { isAeroTomlTable, type AeroTomlTable } from './aero-toml-document-writer'
+
+const ACTIVE_RUN_STATES = ['starting', 'running', 'verifying', 'publishing', 'stopping']
+
+/** Whether an Autopilot run of this card has not ended: any change to what it approved stops it. */
+export function hasActiveAeroAutopilotRun(card: AeroTomlTable): boolean {
+  return (
+    isAeroTomlTable(card.autopilot_run) &&
+    ACTIVE_RUN_STATES.includes(readString(card.autopilot_run, 'state'))
+  )
+}
 
 export type AeroAutopilotRunState = {
   id: string

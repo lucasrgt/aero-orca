@@ -229,4 +229,51 @@ describe('the Triage button', () => {
     expect(card.readiness).toMatchObject({ verdict: 'ready', stale: false })
     expect(card.clarifications).toEqual([expect.objectContaining({ answer: 'CSV' })])
   })
+
+  it('judges an answer given during a triage once that triage ends', async () => {
+    const control = defaultAeroAutonomyControl()
+    control.grants[aeroAutonomyRepoKey(root)] = 'suggest'
+    const ready = JSON.stringify({ checks: Array.from({ length: 8 }, () => true), risk: 'low' })
+    const target = { path: root, board: 'work', card: cardId }
+    await triageAeroKanbanPanel(target, ALLOW, {
+      judge: async () => async () =>
+        JSON.stringify({
+          checks: [true, false, true, true, true, true, true, true],
+          questions: [{ q: 'Which format?', options: ['CSV', 'JSON'], recommended: 0 }],
+          risk: 'low'
+        })
+    })
+    const id = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards[0].clarifications?.[0].id
+    const answer = Promise.withResolvers<string>()
+    const judging = Promise.withResolvers<void>()
+    const running = triageAeroKanbanPanel(target, ALLOW, {
+      judge: async () => () => {
+        judging.resolve()
+        return answer.promise
+      }
+    })
+    await judging.promise
+    await createAeroKanbanTools(root).call('kanban_card_answer', {
+      board: 'work',
+      card: cardId,
+      answers: [{ id, answer: 'CSV' }]
+    })
+    const prompts: string[] = []
+    const again = () =>
+      retriageAnsweredAeroKanbanCard(target, ALLOW, {
+        control: async () => control,
+        judge: async () => async (prompt) => {
+          prompts.push(prompt)
+          return ready
+        }
+      })
+    const waiting = [again(), again()]
+    answer.resolve(ready)
+    expect((await running).boards[0].cards[0].readiness?.stale).toBe(true)
+    await expect(Promise.all(waiting)).resolves.toEqual(['triaged', 'triaged'])
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain('CSV')
+    const [card] = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards
+    expect(card.readiness?.stale).toBe(false)
+  })
 })

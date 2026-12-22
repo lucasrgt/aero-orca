@@ -1,8 +1,8 @@
 // Storing a file on a card (kanban.rs `attach_file`): the bytes go under kanban/attachments/<card>, the
 // reference goes on the card, and neither is left without the other.
 import { randomUUID } from 'node:crypto'
-import { open, stat, unlink } from 'node:fs/promises'
-import { basename, extname, isAbsolute } from 'node:path'
+import { unlink } from 'node:fs/promises'
+import { extname } from 'node:path'
 import type { AeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { readGuardedFile } from '../../main/aero/aero-workspace-files'
 import { requireAeroKanbanCard } from '../../shared/aero/aero-kanban-card-ops'
@@ -12,7 +12,6 @@ import {
   parseAeroKanbanDocument,
   type AeroKanbanDocument
 } from '../../shared/aero/aero-kanban-document'
-import { AERO_KANBAN_ATTACHMENT_MAX_BYTES } from '../../shared/aero/aero-kanban-panel'
 import { aeroKanbanKeyOrder } from '../../shared/aero/aero-kanban-schema'
 import { AeroKanbanError, readTables, setKnownKey } from '../../shared/aero/aero-kanban-tables'
 import { writeAeroGuardedFile } from './aero-item-file-writer'
@@ -31,7 +30,6 @@ const DOCUMENTS = [
   '.xlsx',
   '.html'
 ]
-const TOO_LARGE = 'an attachment is a file of at most 16 MB'
 
 function attachmentKind(extension: string): string {
   if (IMAGES.includes(extension)) {
@@ -107,47 +105,5 @@ export async function attachAeroKanbanFile(
     // the bytes were stored under a fresh unique name no card points to yet, so they can go
     await unlink(written).catch(() => {})
     throw error
-  }
-}
-
-/** The bytes of an existing regular file, bounded whatever the file grows to while it is read. */
-export async function readAeroKanbanAttachmentSource(
-  source: string
-): Promise<{ name: string; bytes: Uint8Array }> {
-  // a UNC or device path would make Windows reach the network or a device just by opening it
-  if (!isAbsolute(source) || /^[\\/]{2}/.test(source)) {
-    throw new AeroKanbanError('src must be the absolute path of an existing local file')
-  }
-  const found = await stat(source).catch(() => undefined)
-  // checked before opening, since opening a pipe would wait for its writer
-  if (!found?.isFile()) {
-    throw new AeroKanbanError('src is not an existing regular file')
-  }
-  const handle = await open(source, 'r').catch((error: NodeJS.ErrnoException) => {
-    throw new AeroKanbanError(`src could not be opened (${error.code ?? 'error'})`)
-  })
-  try {
-    const info = await handle.stat()
-    if (!info.isFile()) {
-      throw new AeroKanbanError('src is not a regular file')
-    }
-    if (info.size > AERO_KANBAN_ATTACHMENT_MAX_BYTES) {
-      throw new AeroKanbanError(TOO_LARGE)
-    }
-    const buffer = Buffer.alloc(info.size + 1)
-    let length = 0
-    while (length < buffer.length) {
-      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length)
-      if (bytesRead === 0) {
-        break
-      }
-      length += bytesRead
-    }
-    if (length > info.size) {
-      throw new AeroKanbanError('src changed while it was being read; try again')
-    }
-    return { name: basename(source), bytes: buffer.subarray(0, length) }
-  } finally {
-    await handle.close()
   }
 }
