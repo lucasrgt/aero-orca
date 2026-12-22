@@ -9,6 +9,7 @@ import {
   substituteAeroNyaJudgeArgs,
   type AeroNyaJudgeSetup
 } from '../../shared/aero/aero-nya-judge-command'
+import { CLAUDE_FILE_MENTIONS_OFF } from '../../shared/aero/aero-claude-file-mentions'
 import type { AeroNyaJudgeConfig } from '../../shared/aero/aero-nya'
 
 /** One question to a judge CLI: the prompt goes in, its whole stdout comes back. */
@@ -43,7 +44,10 @@ async function runAeroJudgeProcess(
     const schemaJson = JSON.stringify(schema)
     await writeFile(schemaPath, schemaJson, 'utf8')
     const [program, ...args] = substituteAeroNyaJudgeArgs(setup.command, schemaPath, schemaJson)
-    const env: NodeJS.ProcessEnv = { ...(options.env ?? process.env) }
+    const env: NodeJS.ProcessEnv = {
+      ...(options.env ?? process.env),
+      [CLAUDE_FILE_MENTIONS_OFF]: '1'
+    }
     if (setup.isolateHome) {
       await copyCodexCredentials(working)
       env.CODEX_HOME = working
