@@ -16,6 +16,7 @@ export type AeroRadarBlock =
   | { code: 'account'; detail: string }
   | {
       code:
+        | 'running'
         | 'inactive'
         | 'waiting'
         | 'full'

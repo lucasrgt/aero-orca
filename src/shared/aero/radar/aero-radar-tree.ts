@@ -122,23 +122,26 @@ export const newAeroRadarFinding = (
   fields: Partial<AeroRadarFinding> & Pick<AeroRadarFinding, 'id' | 'title'>
 ): AeroRadarFinding => ({ ...Finding.parse({ id: fields.id, title: fields.title }), ...fields })
 
-/** Drops old rounds and, past the cap, the oldest discarded findings that nothing hangs from. */
+/** The discarded findings that may go: not the newest ones, and nothing hangs from them. */
+function spareFindings({ findings }: AeroRadarTree): AeroRadarFinding[] {
+  const parents = new Set(findings.map((finding) => finding.parent))
+  return findings
+    .filter((finding) => finding.decision === 'discard')
+    .slice(0, -AERO_RADAR_KNOWN_DISCARDED)
+    .filter((finding) => !parents.has(finding.id))
+}
+
+export const isAeroRadarTreeFull = (tree: AeroRadarTree): boolean =>
+  tree.findings.length >= AERO_RADAR_MAX_FINDINGS && spareFindings(tree).length === 0
+
+/** Drops old rounds and, past the cap, the oldest discarded findings. */
 export function trimAeroRadarTree(tree: AeroRadarTree): AeroRadarTree {
-  const rounds = tree.rounds.slice(-KEEP_ROUNDS)
-  const excess = tree.findings.length - AERO_RADAR_MAX_FINDINGS
-  if (excess <= 0) {
-    return { findings: tree.findings, rounds }
+  const excess = Math.max(0, tree.findings.length - AERO_RADAR_MAX_FINDINGS)
+  const dropped = new Set(spareFindings(tree).slice(0, excess))
+  return {
+    findings: tree.findings.filter((finding) => !dropped.has(finding)),
+    rounds: tree.rounds.slice(-KEEP_ROUNDS)
   }
-  const parents = new Set(tree.findings.map((finding) => finding.parent))
-  const dropped = new Set(
-    tree.findings
-      .filter((finding) => finding.decision === 'discard')
-      .slice(0, -AERO_RADAR_KNOWN_DISCARDED)
-      .filter((finding) => !parents.has(finding.id))
-      .slice(0, excess)
-      .map((finding) => finding.id)
-  )
-  return { findings: tree.findings.filter((finding) => !dropped.has(finding.id)), rounds }
 }
 
 /** The owner's decision. `deeper` makes a finding that was already dug wait for another dig. */

@@ -44,13 +44,12 @@ export function aeroRadarToday(rounds: readonly AeroRadarRound[], now: Date) {
   }
 }
 
-/** Rounds on disk plus those this process started and the file does not show, by id. */
+/** Rounds on disk plus those of this session, whose own copy wins over an edited file. */
 export function mergeAeroRadarRounds(
   saved: readonly AeroRadarRound[],
-  remembered: Iterable<AeroRadarRound>
+  remembered: ReadonlyMap<string, AeroRadarRound>
 ): AeroRadarRound[] {
-  const known = new Set(saved.map((round) => round.id))
-  return [...saved, ...[...remembered].filter((round) => !known.has(round.id))].toSorted(
+  return [...saved.filter(({ id }) => !remembered.has(id)), ...remembered.values()].toSorted(
     (a, b) => aeroRadarTime(a.at) - aeroRadarTime(b.at)
   )
 }

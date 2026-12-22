@@ -4,8 +4,7 @@ import type { AeroRadarWork } from './aero-radar-next-work'
 import type { AeroRadarSettings } from './aero-radar-settings'
 import type { AeroRadarDecision, AeroRadarFinding, AeroRadarRound } from './aero-radar-tree'
 
-export type AeroRadarCard = Omit<AeroRadarFinding, 'parent' | 'decided_at' | 'created_at'> & {
-  parent: string
+export type AeroRadarCard = AeroRadarFinding & {
   heat: AeroRadarHeat
   /** 1 = the hottest; null once discarded. */
   rank: number | null
@@ -17,12 +16,15 @@ export type AeroRadarState = {
   settingsDamaged: boolean
   /** Switched on or inside a weekly window, and resumed in this app session. */
   active: boolean
-  /** Saved as on, but nobody resumed it since the app started. */
+  /** Saved as on, but paused until the owner resumes it: after a start of the app, or when turned off
+   *  with weekly windows left. */
   waitsForResume: boolean
   running: { origin: AeroRadarWork['origin']; title: string | null; manual: boolean } | null
   next: { origin: AeroRadarWork['origin']; title: string | null }
   /** Why the next round does not start right now. */
   blocked: AeroRadarBlock | null
+  /** The same for a round the owner starts by hand. */
+  manualBlocked: AeroRadarBlock | null
   today: { rounds: number; scans: number; autoDigs: number; boards: number }
   last: Pick<AeroRadarRound, 'at' | 'origin' | 'finding_count' | 'error'> | null
   /** The findings could not be read: nothing runs and the file is left alone. */
@@ -35,17 +37,15 @@ export type AeroRadarState = {
 
 export type AeroRadarApi = {
   get: () => Promise<AeroRadarState>
-  save: (settings: AeroRadarSettings) => Promise<AeroRadarState>
-  /** Only the switch, so turning it off never depends on the rest of the form. */
-  setActive: (active: boolean) => Promise<AeroRadarState>
-  resume: () => Promise<AeroRadarState>
-  runNow: () => Promise<AeroRadarState>
-  stop: () => Promise<AeroRadarState>
-  decide: (args: {
-    id: string
-    decision: AeroRadarDecision
-    note: string
-  }) => Promise<AeroRadarState>
+  /** Never resumes what waits for the owner. */
+  save: (settings: AeroRadarSettings) => Promise<void>
+  /** On also resumes the weekly windows; off stops a running round and pauses them. */
+  setActive: (active: boolean) => Promise<void>
+  resume: () => Promise<void>
+  /** Answers once the round started, or with why it did not. */
+  runNow: () => Promise<AeroRadarBlock | null>
+  stop: () => Promise<void>
+  decide: (args: { id: string; decision: AeroRadarDecision; note: string }) => Promise<void>
   report: (day: string) => Promise<string>
   onChanged: (listener: () => void) => () => void
 }

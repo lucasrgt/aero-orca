@@ -4,14 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   aeroAutonomyCeiling,
-  aeroClaudeWeeklyReading,
   type AeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
 import { runGenerationRequest } from '../../text-generation/agent-generation-request'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from '../autonomy/aero-autonomy-runtime'
-import { bindAeroClaudeAccount } from '../autonomy/aero-claude-binding'
+import { bindAeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import { readAeroCurator } from './aero-curator-store'
 
 /** A refusal to spend, with the outcome the page shows for it. */
@@ -72,28 +71,18 @@ export async function runAeroCuratorModel(input: {
   prompt: string
   signal: AbortSignal
 }): Promise<string> {
-  const services = aeroAutonomyRuntime().rateLimits
   const [cwd, account] = await Promise.all([
     curatorFolder(),
-    bindAeroClaudeAccount(services, process.env, { recent: true }).catch((error: unknown) => {
+    bindAeroUnattendedClaude(process.env).catch((error: unknown) => {
       throw new AeroCuratorRefusal('usage', error instanceof Error ? error.message : String(error))
     })
   ])
   // Read again here: the Stop, the switch or the grant can change while the account was being resolved.
   const control = await assertAeroCuratorAllowed(input.project, input.automatic)
   if (input.automatic) {
-    const { binding } = account
     const now = Date.now()
-    const reading = aeroClaudeWeeklyReading(
-      account.limits,
-      now,
-      binding.route === 'account' && binding.accountId
-        ? binding.accountId
-        : { key: binding.key, system: true }
-    )
+    const { reading } = account.usage(now)
     if (!reading.known) {
-      // The next turn finds the reading this asks for.
-      services.requestUsageReading('claude', { notWithinMs: 60_000 })
       throw new AeroCuratorRefusal('usage', reading.reason)
     }
     if (reading.sessionExhausted) {
