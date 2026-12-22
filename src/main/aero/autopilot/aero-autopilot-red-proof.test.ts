@@ -133,26 +133,41 @@ test('an aborted or tampered run is never read as a failing test', async () => {
 }, 60_000)
 
 test('cut output, a kill and a runner that never started are not a RED', () => {
-  const failing = `✖ ${NAME} (1ms)\n  AssertionError [ERR_ASSERTION]: no`
+  const failing = `✖ ${NAME} (1ms)\n  AssertionError [ERR_ASSERTION]: no\n      at tests/fix.test.cjs:4:9`
   const red = { status: 'fail' as const, detail: '', output: failing }
-  expect(aeroAutopilotRedVerdict(red, [NAME])).toBe('')
+  expect(aeroAutopilotRedVerdict(red, [{ path: 'tests/fix.test.cjs', name: NAME }])).toBe('')
   for (const check of [
     { ...red, detail: 'its output was cut' },
     { ...red, status: 'timeout' as const },
     { ...red, status: 'pass' as const },
     { ...red, output: "'jest' não é reconhecido como um comando interno" }
   ]) {
-    expect(aeroAutopilotRedVerdict(check, [NAME])).not.toBe('')
+    expect(aeroAutopilotRedVerdict(check, [{ path: 'tests/fix.test.cjs', name: NAME }])).not.toBe(
+      ''
+    )
   }
   expect(() => splitAeroAutopilotRegressionChanges('R100\0a\0b\0')).toThrow('unexpected change')
 })
 
-test('the category decides that a card is a bug, not words of its title', () => {
-  const card = { category: '', pipeline: '', desc: '' }
+test('a card is a bug by its category, pipeline, label or title, in English and Portuguese', () => {
+  const card = { title: 'Add a dark theme', category: '', pipeline: '', desc: '' }
   expect(isAeroAutopilotBug(card)).toBe(false)
   expect(isAeroAutopilotBug({ ...card, category: 'Bug' })).toBe(true)
   expect(isAeroAutopilotBug({ ...card, category: 'bugfix' })).toBe(true)
   expect(isAeroAutopilotBug({ ...card, category: 'debugger' })).toBe(false)
   expect(isAeroAutopilotBug({ ...card, pipeline: 'bugfix' })).toBe(true)
   expect(isAeroAutopilotBug({ ...card, desc: 'x\nLabels: ui, bug' })).toBe(true)
+  for (const title of [
+    'Fix the login redirect',
+    '[Bug] Login loops',
+    'Login has a bug',
+    'Corrigir o redirecionamento do login',
+    'Correção do login',
+    'Login com erro ao salvar'
+  ]) {
+    expect([title, isAeroAutopilotBug({ ...card, title })]).toEqual([title, true])
+  }
+  for (const title of ['Prefix every label', 'Adicionar tema escuro', 'Tolerar ferrolhos']) {
+    expect([title, isAeroAutopilotBug({ ...card, title })]).toEqual([title, false])
+  }
 })

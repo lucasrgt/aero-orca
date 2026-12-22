@@ -5,7 +5,11 @@ import {
   type AeroDispatchCard,
   type AeroDispatchInputs
 } from './aero-autopilot-dispatch'
-import { decideAeroAutoMerge, type AeroAutoMergeFacts } from './aero-autopilot-auto-merge'
+import {
+  aeroCheckList,
+  decideAeroAutoMerge,
+  type AeroAutoMergeFacts
+} from './aero-autopilot-auto-merge'
 
 const NOW = 1_800_000_000_000
 const card = (id: string, priority = '', skip?: AeroDispatchCard['skip']): AeroDispatchCard => ({
@@ -102,11 +106,18 @@ const rule: Parameters<typeof decideAeroAutoMerge>[1] = {
   requireCi: true,
   strategy: 'merge',
   waitedMs: 0,
+  requiredChecks: [],
   timeoutMs: 60_000,
-  readyForMs: null
+  wasReady: true,
+  readyForMs: 60_000,
+  previousChecks: null
 }
 const kind = (change: Partial<AeroAutoMergeFacts>, rules: Partial<typeof rule> = {}) =>
-  decideAeroAutoMerge({ ...facts, ...change }, { ...rule, ...rules }).kind
+  decideAeroAutoMerge(
+    { ...facts, ...change },
+    // By default the previous look listed the same checks.
+    { ...rule, previousChecks: aeroCheckList(change.checks ?? facts.checks), ...rules }
+  ).kind
 const done = (conclusion: string) => ({ status: 'COMPLETED', conclusion })
 
 test('an automatic merge needs a check that ran and passed, never only skipped ones', () => {
@@ -129,13 +140,21 @@ test('an automatic merge needs a check that ran and passed, never only skipped o
 
 test('a draft is made ready before its checks are waited for, unless something already says no', () => {
   const draft = { isDraft: true, mergeStateStatus: 'DRAFT' }
-  expect(kind({ ...draft, checks: [done('SKIPPED')] })).toBe('ready')
-  expect(kind({ ...draft, checks: [] })).toBe('ready')
-  expect(kind({ ...draft, checks: [done('FAILURE')] })).toBe('stop')
-  expect(kind({ ...draft, changesRequested: true })).toBe('stop')
+  const fresh = { wasReady: false }
+  expect(kind({ ...draft, checks: [done('SKIPPED')] }, fresh)).toBe('ready')
+  expect(kind({ ...draft, checks: [] }, fresh)).toBe('ready')
+  expect(kind({ ...draft, checks: [done('FAILURE')] }, fresh)).toBe('stop')
+  expect(kind({ ...draft, changesRequested: true }, fresh)).toBe('stop')
   // The checks of the draft are still the only ones listed right after it became ready.
   expect(kind({}, { readyForMs: 5_000 })).toBe('wait')
   expect(kind({}, { readyForMs: 60_000 })).toBe('merge')
+  // A check that was not listed at the last look means that more may still come.
+  const lint = { name: 'lint', ...done('SUCCESS') },
+    e2e = { name: 'e2e', ...done('SUCCESS') }
+  expect(kind({ checks: [lint, e2e] }, { previousChecks: aeroCheckList([lint]) })).toBe('wait')
+  expect(kind({ checks: [lint] }, { requiredChecks: ['lint', 'e2e'] })).toBe('wait')
+  expect(kind({ checks: [lint, e2e] }, { requiredChecks: ['lint', 'e2e'] })).toBe('merge')
+  expect(kind({ checks: [lint] }, { requireCi: false, requiredChecks: ['e2e'] })).toBe('wait')
 })
 
 test('an automatic merge needs the verified commit, an unmoved base and no objection', () => {

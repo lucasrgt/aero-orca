@@ -43,6 +43,7 @@ async function load(root: string): Promise<Map<AeroAuthorityFile, string | null>
       }
     }
   }
+  armWhenNothingWaits(root, known)
   return known
 }
 
@@ -150,20 +151,17 @@ function isEmptyProposal(control: string | null, opener: string | null): boolean
   )
 }
 
-/** Unattended work is allowed in this app session: the owner resumed it, or there was nothing saved. */
-export async function isAeroAuthorityArmed(root: string): Promise<boolean> {
-  if (armed.has(root)) {
-    return true
-  }
-  const known = await load(root)
+/** A profile that starts with nothing to resume is armed at once: from here on only the owner adds. */
+function armWhenNothingWaits(root: string, known: Map<AeroAuthorityFile, string | null>): void {
   const control = known.get('control'),
     opener = known.get('window-opener')
   if (
+    armed.has(root) ||
     control === undefined ||
     opener === undefined ||
     AERO_AUTHORITY_FILES.some((name) => !known.has(name))
   ) {
-    return false
+    return
   }
   try {
     if (isEmptyProposal(control, opener)) {
@@ -172,6 +170,11 @@ export async function isAeroAuthorityArmed(root: string): Promise<boolean> {
   } catch {
     // A damaged file is reported by whoever reads it; it never arms anything.
   }
+}
+
+/** Unattended work is allowed in this app session: the owner resumed it, or there was nothing saved. */
+export async function isAeroAuthorityArmed(root: string): Promise<boolean> {
+  await load(root)
   return armed.has(root)
 }
 

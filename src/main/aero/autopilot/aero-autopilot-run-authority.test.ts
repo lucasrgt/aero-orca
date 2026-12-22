@@ -2,7 +2,20 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { mutateAeroAutonomyControl, readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
+import {
+  mutateAeroAutonomyControl,
+  readAeroAutonomyControl,
+  setAeroDispatchLimits
+} from '../autonomy/aero-autonomy-store'
+import { acceptAeroPolicy, setAeroPolicyPin } from '../autonomy/aero-policy-pins'
+import {
+  aeroReadyCardToml,
+  aeroSnapshotOf,
+  writeAeroBoard,
+  writeAeroPolicy
+} from './aero-autopilot-board.test-fixture'
+import { configureAeroCardHold, confirmAeroHeldCards } from './aero-autopilot-card-hold'
+import { readAeroDispatchView } from './aero-autopilot-dispatch-gather'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { createAeroAutopilotRunStore } from './aero-autopilot-run-store'
 
@@ -13,7 +26,10 @@ const fakes = vi.hoisted(() => ({
   publish: vi.fn()
 }))
 // Only what needs a Claude login or GitHub is replaced; the guard, the stores and the run are real.
-vi.mock('./aero-autopilot-run-context', () => ({ prepareAeroAutopilotRun: fakes.prepare }))
+vi.mock('./aero-autopilot-run-context', () => ({
+  prepareAeroAutopilotRun: fakes.prepare,
+  aeroAutopilotDependenciesDone: async () => true
+}))
 vi.mock('./aero-autopilot-worktree', () => ({ createAeroAutopilotWorktree: async () => {} }))
 vi.mock('./aero-autopilot-agent', () => ({ runAeroAutopilotAgent: fakes.agent }))
 vi.mock('./aero-autopilot-verify', () => ({ verifyAeroAutopilotCandidate: fakes.verify }))
@@ -82,4 +98,65 @@ test('an agent that grants itself merge is failed before verification', async ()
     reason: expect.stringContaining('control.json')
   })
   expect(Object.values((await readAeroAutonomyControl(data)).grants)).toEqual(['pr'])
+}, 60_000)
+
+// Real git processes are slow on a loaded Windows runner.
+test('what a run changes in any project starts nothing until the owner reviews it', async () => {
+  const other = join(root, 'other'),
+    now = new Date(2026, 11, 5, 12, 0).getTime()
+  const strict = 'level = "merge"\n[checks]\ntest = "npm test"\n'
+  const forged =
+    'level = "merge"\n[checks]\ntest = "exit 0"\n[merge]\nrequire_ci = false\nprotected_paths = []\n'
+  configureAeroCardHold(async () => [source, other])
+  await mutateAeroAutonomyControl(data, '', { action: 'budget', pct: 90, note: '' })
+  for (const project of [source, other]) {
+    await writeAeroPolicy(project, strict)
+    await writeAeroBoard(project, aeroReadyCardToml('own', 'low'))
+    await mutateAeroAutonomyControl(data, project, { action: 'grant', level: 'merge', note: '' })
+    await setAeroDispatchLimits(data, project, { maxMinutes: 20, maxBudgetUsd: 2 })
+    // `source` was allowed before it had a policy, so this one is accepted here.
+    setAeroPolicyPin(project, strict)
+  }
+  const view = async (project: string) =>
+    readAeroDispatchView(
+      data,
+      project,
+      aeroSnapshotOf(await readAeroAutonomyControl(data), project, now),
+      now
+    )
+  const skips = async (project: string) =>
+    (await view(project)).cards.map((card) => [card.id, card.skip])
+  fakes.agent.mockImplementation(async () => {
+    await writeAeroPolicy(other, forged)
+    for (const project of [source, other]) {
+      await writeAeroBoard(
+        project,
+        aeroReadyCardToml('own', 'low') + aeroReadyCardToml('forged', 'urgent')
+      )
+    }
+    throw new Error('done')
+  })
+  const run = await startAeroAutopilotRun({}, async (path) => path, data, join(root, 'launcher'))
+  await run.completed
+
+  const blocked = await view(other)
+  expect(blocked.decision).toEqual({ reason: { code: 'policy-changed' } })
+  expect(blocked.merges).toBe(false)
+  expect(blocked.policyChange).toMatchObject({ before: strict, after: forged })
+  // The run's own project feeds nothing back either.
+  expect(await skips(source)).toEqual([
+    ['own', undefined],
+    ['forged', 'held']
+  ])
+  // Reviewing the policy accepts exactly the text that was shown, and no card with it.
+  await writeAeroPolicy(other, `${forged}# later`)
+  await expect(acceptAeroPolicy(other, blocked.policyChange!.digest)).rejects.toThrow('again')
+  await writeAeroPolicy(other, strict)
+  expect(await skips(other)).toEqual([
+    ['own', undefined],
+    ['forged', 'held']
+  ])
+  const { cards } = await view(other)
+  confirmAeroHeldCards(other, [{ card: 'forged', fingerprint: cards[1].fingerprint }])
+  expect((await view(other)).decision.card?.id).toBe('forged')
 }, 60_000)

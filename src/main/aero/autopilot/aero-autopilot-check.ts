@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { aeroCredentialFreeEnv } from './aero-autopilot-agent-env'
 import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
 import { runAeroAutopilotContainedProcess } from './aero-autopilot-process'
 
@@ -30,7 +31,10 @@ export async function runAeroAutopilotCheck(
     program: windows ? script : '/bin/sh',
     args: windows ? [] : [script],
     cwd: root,
-    env: { ...aeroAutopilotGitEnvironment(), ORCA_BACKGROUND_LAUNCH: '1' },
+    env: {
+      ...aeroCredentialFreeEnv(aeroAutopilotGitEnvironment(), scratch),
+      ORCA_BACKGROUND_LAUNCH: '1'
+    },
     timeoutMs: 20 * 60 * 1000,
     maxOutputBytes: 2 * 1024 * 1024,
     killOnOutputLimit: true,

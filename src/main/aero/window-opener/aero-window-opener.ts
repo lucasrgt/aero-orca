@@ -25,6 +25,8 @@ export type AeroOpenerServices = {
   now: () => number
   /** The app is quitting or installing an update. */
   closing: () => boolean
+  /** The owner resumed unattended work in this app session. */
+  armed: () => Promise<boolean>
   stopped: () => Promise<boolean>
   currentAccount: () => Promise<AeroOpenerAccount>
   /** Selects the login a request would use and reads its quota, freshly. */
@@ -48,7 +50,8 @@ export function createAeroWindowOpener(services: AeroOpenerServices) {
   let ticking = false,
     retry = { slot: '', at: 0 }
 
-  const allowed = async () => !services.closing() && !(await services.stopped())
+  const allowed = async () =>
+    !services.closing() && (await services.armed()) && !(await services.stopped())
 
   const pass = async (): Promise<void> => {
     const state = await readAeroOpenerState(dataDirectory)
@@ -148,6 +151,7 @@ export function createAeroWindowOpener(services: AeroOpenerServices) {
       schedule: state.schedule,
       ...(state.account ? { account: state.account.email } : {}),
       stopped: await services.stopped(),
+      paused: !(await services.armed()),
       ...(state.enabled && next !== undefined ? { next } : {}),
       ...(state.last ? { last: state.last } : {})
     }

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -15,7 +15,7 @@ const at = (hour: number, minute = 0, day = 7) => new Date(2026, 11, day, hour, 
 const schedule = { days: [1, 2, 3, 4, 5], times: ['06:00', '08:00', '11:00'] }
 const owner = { key: 'owner', email: 'owner@example.com' }
 
-let data: string, now: number, stopped: boolean, sent: number[]
+let data: string, now: number, stopped: boolean, armed: boolean, sent: number[]
 let session: ProviderRateLimits['session'], weekly: ProviderRateLimits['weekly']
 let services: AeroOpenerServices
 const window5h = (resetsAt: number | null, usedPercent = 10) => ({
@@ -32,6 +32,7 @@ beforeEach(async () => {
   data = await mkdtemp(join(tmpdir(), 'aero-window-opener-test-'))
   now = at(5)
   stopped = false
+  armed = true
   sent = []
   session = null
   weekly = { ...window5h(at(6, 0, 11)), windowMinutes: 10_080 }
@@ -39,6 +40,7 @@ beforeEach(async () => {
     dataDirectory: data,
     now: () => now,
     closing: () => false,
+    armed: async () => armed,
     stopped: async () => stopped,
     currentAccount: async () => owner,
     bind: async () => ({
@@ -101,6 +103,18 @@ test('a crash while sending never sends that time again', async () => {
   expect((await opener().status()).last?.outcome).toBe('sending')
 })
 
+test('nothing is sent after an app start until the owner resumes it', async () => {
+  await opener().configure({ enabled: true, schedule })
+  now = at(6)
+  armed = false
+  await opener().tick()
+  expect(sent).toEqual([])
+  expect((await opener().status()).paused).toBe(true)
+  armed = true
+  await opener().tick()
+  expect(sent).toEqual([at(6)])
+})
+
 test('Stop holds the request, also when pressed while the quota is being read', async () => {
   await opener().configure({ enabled: true, schedule })
   now = at(6)
@@ -149,8 +163,10 @@ test('another account, an unverified reading or a damaged record sends nothing',
   now = at(6, 10)
   await opener().tick()
   expect((await opener().status()).last).toMatchObject({ outcome: 'waiting', code: 'usage' })
-  await writeFile(join(data, 'aero-autonomy', 'window-opener.json'), '{')
-  await expect(opener().tick()).rejects.toThrow()
+  const damaged = join(data, 'damaged')
+  await mkdir(join(damaged, 'aero-autonomy'), { recursive: true })
+  await writeFile(join(damaged, 'aero-autonomy', 'window-opener.json'), '{')
+  await expect(opener({ dataDirectory: damaged }).tick()).rejects.toThrow()
   expect(sent).toEqual([])
 })
 

@@ -18,6 +18,7 @@ import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
+import { aeroCredentialFreeEnv } from './aero-autopilot-agent-env'
 import { runAeroAutopilotCheck, type AeroAutopilotCheck } from './aero-autopilot-check'
 import {
   readAeroAutopilotGitFacts,
@@ -106,6 +107,7 @@ export async function verifyAeroAutopilotCandidate(input: {
     card.spec.edited !== true && readString(card.spec, 'text_hash') !== aeroKanbanCardTextHash(card)
   const verdict = stale || specStale ? 'stale' : readString(card.readiness, 'verdict')
   const bug = isAeroAutopilotBug({
+    title: readString(card, 'title'),
     category: readString(card, 'category'),
     pipeline: readString(card, 'pipeline'),
     desc: readString(card, 'desc')
@@ -168,7 +170,7 @@ export async function verifyAeroAutopilotCandidate(input: {
             resolveJudge: () =>
               resolveAeroNyaJudge(source, {
                 signal: input.signal,
-                env: input.judgeEnv,
+                env: input.judgeEnv && aeroCredentialFreeEnv(input.judgeEnv, scratch),
                 quotaBound: Boolean(input.judgeEnv)
               })
           }

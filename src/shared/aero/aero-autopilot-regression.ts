@@ -1,8 +1,12 @@
 import { isAeroAutopilotTestPath } from './aero-autopilot-proof'
-import { readAeroNamedTestResult } from './aero-autopilot-test-output'
+import { readAeroNamedTestResult, type AeroBoundTest } from './aero-autopilot-test-output'
 
-/** autopilot_runner.rs `is_bug_card` without its title words: the category, the pipeline or a label. */
+const PORTUGUESE_BUG =
+  /(?<!\p{L})(?:corrig\p{L}*|corre[cç](?:ão|ao|ões|oes)|consert\p{L}*|arrum\p{L}*|quebrad\p{L}*|erros?|defeitos?|falhas?|regress(?:ão|ao))(?!\p{L})/iu
+
+/** autopilot_runner.rs `is_bug_card`, also in Portuguese: a wrong yes only asks for more proof. */
 export function isAeroAutopilotBug(card: {
+  title: string
   category: string
   pipeline: string
   desc: string
@@ -11,7 +15,9 @@ export function isAeroAutopilotBug(card: {
   return (
     /(?:^|[^a-z])(?:bugs?|bug-?fix|hot-?fix|defect|regression)(?:$|[^a-z])/i.test(card.category) ||
     card.pipeline.trim() === 'bugfix' ||
-    /[,:\s]bug(?:[,\s]|$)/i.test(labels)
+    /[,:\s]bug(?:[,\s]|$)/i.test(labels) ||
+    /^\s*(?:fix|bug|hot-?fix)|[\s[]bug/i.test(card.title) ||
+    PORTUGUESE_BUG.test(card.title.normalize('NFC'))
   )
 }
 
@@ -55,7 +61,7 @@ type TestRun = { status: 'pass' | 'fail' | 'timeout'; detail: string; output: st
  * Why a run without the fix is not a RED, or '' when one of the bound tests failed on an assertion. A
  * missing module, script or runner fails the command too, and says nothing about the bug.
  */
-export function aeroAutopilotRedVerdict(check: TestRun, tests: readonly string[]): string {
+export function aeroAutopilotRedVerdict(check: TestRun, tests: readonly AeroBoundTest[]): string {
   if (check.status === 'pass') {
     return 'the regression test also passes without the fix'
   }
@@ -65,7 +71,7 @@ export function aeroAutopilotRedVerdict(check: TestRun, tests: readonly string[]
   if (check.detail) {
     return `the tests without the fix prove nothing: ${check.detail}`
   }
-  const results = tests.map((name) => readAeroNamedTestResult(check.output, name))
+  const results = tests.map((test) => readAeroNamedTestResult(check.output, test))
   if (results.includes('assertion')) {
     return ''
   }
@@ -75,11 +81,11 @@ export function aeroAutopilotRedVerdict(check: TestRun, tests: readonly string[]
 }
 
 /** Why a run with the fix is not a GREEN, or ''. */
-export function aeroAutopilotGreenVerdict(check: TestRun, tests: readonly string[]): string {
+export function aeroAutopilotGreenVerdict(check: TestRun, tests: readonly AeroBoundTest[]): string {
   if (check.status !== 'pass') {
     return `the tests did not pass again with the fix${check.detail ? `: ${check.detail}` : ''}`
   }
-  return tests.every((name) => readAeroNamedTestResult(check.output, name) === 'skipped')
+  return tests.every((test) => readAeroNamedTestResult(check.output, test) === 'skipped')
     ? 'the regression test is skipped with the fix'
     : ''
 }

@@ -8,27 +8,29 @@ import {
   normalizeAeroAutopilotTestPath,
   type AeroAutopilotBinding
 } from '../../../shared/aero/aero-autopilot-proof'
-import { readAeroNamedTestResult } from '../../../shared/aero/aero-autopilot-test-output'
+import {
+  readAeroNamedTestResult,
+  type AeroBoundTest
+} from '../../../shared/aero/aero-autopilot-test-output'
 import { runAeroAutopilotCheck } from './aero-autopilot-check'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 
 export type AeroAutopilotRedProof = { proof: 'red-green' | 'unproven'; detail: string }
 
-/** The names of the bound tests that live in a file the fix added or changed. */
+/** The bound tests that live in a file the fix added or changed. */
 function boundTests(
   bindings: readonly AeroAutopilotBinding[],
   changed: readonly string[]
-): string[] {
-  const names = bindings
-    .filter((binding) => {
-      try {
-        return changed.includes(normalizeAeroAutopilotTestPath(binding.test_path))
-      } catch {
-        return false
-      }
-    })
-    .map((binding) => binding.test_name.trim())
-  return [...new Set(names.filter(Boolean))]
+): AeroBoundTest[] {
+  return bindings.flatMap((binding) => {
+    const name = binding.test_name.trim()
+    try {
+      const path = normalizeAeroAutopilotTestPath(binding.test_path)
+      return name && changed.includes(path) ? [{ path, name }] : []
+    } catch {
+      return []
+    }
+  })
 }
 
 /**
@@ -106,7 +108,7 @@ export async function proveAeroAutopilotRed(input: {
   }
   const first = await run(red)
   // From here on only the tests that failed on an assertion count, so the same one must do it twice.
-  const failed = tests.filter((name) => readAeroNamedTestResult(first.output, name) === 'assertion')
+  const failed = tests.filter((test) => readAeroNamedTestResult(first.output, test) === 'assertion')
   const detail =
     aeroAutopilotRedVerdict(first, tests) ||
     aeroAutopilotGreenVerdict(await run(input.candidate), failed) ||
