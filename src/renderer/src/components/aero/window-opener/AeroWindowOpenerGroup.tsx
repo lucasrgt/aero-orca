@@ -4,6 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import { Button } from '@/components/ui/button'
 import { SettingsGroup } from '../../settings/section-layout/SettingsGroup'
 import { SettingsRow, SettingsSwitchRow } from '../../settings/form-controls/SettingsFormControls'
 import {
@@ -11,6 +12,8 @@ import {
   type AeroOpenerChange,
   type AeroOpenerStatus
 } from '../../../../../shared/aero/aero-window-opener'
+import { useAeroAutonomyChanges } from '../board/aero-decision-inbox-store'
+import { setAeroUnattendedReviewOpen } from '../unattended/aero-unattended-review-store'
 import { AeroWindowOpenerTimes } from './AeroWindowOpenerTimes'
 import { AERO_WINDOW_OPENER_ANCHOR } from './aero-window-opener-search'
 import { aeroOpenerLastLine, aeroOpenerStateLine } from './aero-window-opener-state-line'
@@ -37,15 +40,16 @@ export function AeroWindowOpenerGroup(): React.JSX.Element {
       setError(message(reason))
     }
   }, [])
+  const load = useCallback(() => void read(window.api.aeroAutonomy.opener()), [read])
+  useAeroAutonomyChanges(load)
   useEffect(() => {
-    const load = () => void read(window.api.aeroAutonomy.opener())
     load()
     return installWindowVisibilityInterval({
       run: load,
       intervalMs: REFRESH_MS,
       slowWhileUnfocused: true
     })
-  }, [read])
+  }, [load])
 
   const schedule = status?.schedule ?? AERO_OPENER_DEFAULT_SCHEDULE,
     enabled = status?.enabled ?? false,
@@ -75,6 +79,11 @@ export function AeroWindowOpenerGroup(): React.JSX.Element {
         note={
           <div className="space-y-1 text-xs">
             {status && <p role="status">{aeroOpenerStateLine(t, status)}</p>}
+            {status?.enabled && status.paused && (
+              <Button size="sm" variant="outline" onClick={() => setAeroUnattendedReviewOpen(true)}>
+                {t('aero.unattended.review', 'Review and resume')}
+              </Button>
+            )}
             {status?.last && (
               <p className="break-words text-muted-foreground">
                 {aeroOpenerLastLine(t, status.last)}

@@ -6,9 +6,9 @@ import { RuntimeClientError } from '../runtime/connection/types'
 const TIMEOUT_MS = 15_000
 
 /** The controls the running app holds in memory. The saved file is a proposal and never pays. */
-export async function askAeroAppCredit(directory: string, repo: string): Promise<AeroAgentCredit> {
+export async function askAeroAppCredit(repo: string): Promise<AeroAgentCredit> {
   // null, null: this machine's app, whatever remote environment the shell selects
-  const client = new RuntimeClient(directory, TIMEOUT_MS, null, null)
+  const client = new RuntimeClient(undefined, TIMEOUT_MS, null, null)
   let credit: AeroAgentCredit
   try {
     credit = (await client.call<AeroAgentCredit>('aero.agentCredit', { repo })).result

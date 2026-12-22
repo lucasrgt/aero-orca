@@ -10,19 +10,21 @@ import {
   aeroAutonomyCredit,
   type AeroAutonomyLevel
 } from '../../shared/aero/aero-autonomy-control'
+import type { AeroAgentCredit } from '../../shared/aero/aero-agent-credit'
 import { AeroKanbanError } from '../../shared/aero/aero-kanban-tables'
-import { askAeroAppCredit } from './aero-app-credit'
 import type { AeroKanbanTriageAdmission } from './aero-kanban-triage-run'
+
+/** What the running app answers for a project; refuses when it is closed or not resumed. */
+export type AeroAppCredit = (repo: string) => Promise<AeroAgentCredit>
 
 const ASK_THE_USER = 'the user can still press Triage on the card'
 
 /** The grant of this project now; `off` while Stop is engaged or the controls cannot be read. */
 export async function currentAeroTriageGrant(
-  directory: string | undefined,
+  askApp: AeroAppCredit | undefined,
   repo: string
 ): Promise<AeroAutonomyLevel> {
-  const control =
-    directory && (await askAeroAppCredit(directory, repo).catch(() => undefined))?.control
+  const control = (await askApp?.(repo).catch(() => undefined))?.control
   return !control || control.stop.engaged
     ? 'off'
     : (control.grants[aeroAutonomyRepoKey(repo)] ?? 'off')
@@ -30,16 +32,16 @@ export async function currentAeroTriageGrant(
 
 /** Refuses, with the reason, a triage the user's controls do not pay for. */
 export async function admitAeroAgentTriage(
-  directory: string | undefined,
+  askApp: AeroAppCredit | undefined,
   repo: string,
   now: number
 ): Promise<AeroKanbanTriageAdmission> {
-  if (directory === undefined) {
+  if (askApp === undefined) {
     throw new AeroKanbanError(
-      'this caller cannot read the autonomy controls, so no card is triaged'
+      'this caller cannot ask the app for the autonomy controls, so no card is triaged'
     )
   }
-  const { control, usage } = await askAeroAppCredit(directory, repo)
+  const { control, usage } = await askApp(repo)
   if (control.stop.engaged) {
     throw new AeroKanbanError('the user stopped all Aero autonomy, so no card is triaged')
   }

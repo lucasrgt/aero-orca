@@ -36150,7 +36150,8 @@
         "ran": "already run, yours to repeat",
         "delivered": "already delivered",
         "suggested": "suggestions to accept",
-        "cooldown": "to be tried again soon"
+        "cooldown": "to be tried again soon",
+        "held": "waiting for you to confirm them"
       },
       "state": {
         "off": "Off. Cards run only when you approve them.",
@@ -36178,8 +36179,14 @@
         "board": "Waiting: the board named in the policy is missing.",
         "empty": "The first column of the policy board is empty.",
         "cards": "No card is ready: {{list}}.",
-        "ready": "Next: “{{title}}”, within a minute."
-      }
+        "ready": "Next: “{{title}}”, within a minute.",
+        "policyChanged": "Waiting: the project policy changed since you resumed. Review the change."
+      },
+      "reviewPolicy": "Review the policy change",
+      "acceptPolicy": "Accept this policy",
+      "heldTitle": "These cards became ready or changed while an agent was running. Open each one, then let it run:",
+      "confirmCard": "Let it run",
+      "confirmCardNamed": "Let “{{title}}” run"
     },
     "windowOpener": {
       "title": "Claude 5-hour window",
@@ -36200,7 +36207,8 @@
       "state": {
         "off": "Off. Nothing is sent.",
         "stopped": "Paused: Aero autonomy is stopped.",
-        "next": "Next: {{when}}, with {{account}}."
+        "next": "Next: {{when}}, with {{account}}.",
+        "paused": "Paused since Aero Orca started. Nothing is sent until you review and resume it."
       },
       "last": {
         "sent": "{{when}}: window opened.",
@@ -36315,6 +36323,44 @@
     },
     "draftCount": {
       "tip": "{{chars}} characters, about {{tokens}} tokens"
+    },
+    "unattended": {
+      "notSandbox": "This is not a sandbox: the agent runs as you on this computer. It starts without your GitHub, Git and SSH logins, and the app itself pushes and opens the PR, but it could still look for keys and logins stored in your user account.",
+      "paused": "Paused since Aero Orca started. Nothing runs by itself until you review and resume it.",
+      "review": "Review and resume",
+      "title": "Resume unattended work?",
+      "description": "Everything that runs by itself pauses each time Aero Orca starts. This is what was saved. Check it: resuming puts exactly this in force until the app closes.",
+      "reading": "Reading what was saved…",
+      "notNow": "Not now",
+      "resume": "Resume",
+      "stopped": "Stop is engaged. It stays engaged after you resume, and nothing runs until you release it.",
+      "budgetTitle": "Weekly Claude quota it may use",
+      "noBudget": "No weekly budget is set, so no run can start.",
+      "weekly": "Up to {{pct}}% of the week.",
+      "temporary": "Up to {{pct}}% until {{when}}.",
+      "free": "Up to {{pct}}% in the free window (Fri 17:00 – Sun 04:00).",
+      "approved": "Approved to work until {{when}}.",
+      "openerTitle": "Claude 5-hour window",
+      "opener": "Sends a very small request with {{account}} on {{days}} at {{times}}.",
+      "projectsTitle": "Projects",
+      "noProjects": "No project is authorized.",
+      "none": "none",
+      "merges": "Runs ready cards and merges proven deliveries without asking you.",
+      "automatic": "Runs ready cards without asking and opens draft PRs. It does not merge.",
+      "manual": "Runs only the cards you approve one by one.",
+      "level": "Your authorization",
+      "limits": "Each run",
+      "limitsValue": "up to {{minutes}} min and US${{budget}}",
+      "policy": "Project policy",
+      "test": "Test command",
+      "build": "Build command",
+      "ci": "Before a merge",
+      "ciRequired": "the CI must pass",
+      "ciNotRequired": "the CI is not required",
+      "protected": "Protected paths",
+      "policyMissing": "missing, so nothing can run",
+      "policyInvalid": "cannot be used, so nothing can run",
+      "cards": "Ready cards"
     }
   },
   "activityInbox": {

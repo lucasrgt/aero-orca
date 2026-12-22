@@ -1,0 +1,96 @@
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
+import { useTranslate } from '@/i18n/use-translate'
+import type { AeroArming } from '../../../../../shared/aero/aero-autonomy-arming'
+import { AeroArmingProjectCard } from './AeroArmingProjectCard'
+import { AeroNotSandboxNote } from './AeroNotSandboxNote'
+
+/** Exactly what one click puts in force. */
+export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.JSX.Element {
+  const t = useTranslate()
+  const { weeklyPct, temporary, freePct, approvedUntil, opener, projects } = arming
+  const dateTime = uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' })
+  const weekday = uiDateTimeFormat({ weekday: 'short' })
+  // 2023-01-01 was a Sunday.
+  const days = opener?.schedule.days.map((day) => weekday.format(new Date(2023, 0, 1 + day)))
+  return (
+    <div className="space-y-4">
+      {arming.stopped && (
+        <p role="status" className="text-xs font-medium">
+          {t(
+            'aero.unattended.stopped',
+            'Stop is engaged. It stays engaged after you resume, and nothing runs until you release it.'
+          )}
+        </p>
+      )}
+      <section className="space-y-1.5">
+        <h3 className="text-xs font-semibold">
+          {t('aero.unattended.budgetTitle', 'Weekly Claude quota it may use')}
+        </h3>
+        <ul className="space-y-1 text-xs">
+          <li>
+            {weeklyPct === null
+              ? t('aero.unattended.noBudget', 'No weekly budget is set, so no run can start.')
+              : t('aero.unattended.weekly', 'Up to {{pct}}% of the week.', { pct: weeklyPct })}
+          </li>
+          {temporary && (
+            <li>
+              {t('aero.unattended.temporary', 'Up to {{pct}}% until {{when}}.', {
+                pct: temporary.pct,
+                when: dateTime.format(temporary.until)
+              })}
+            </li>
+          )}
+          <li>
+            {t(
+              'aero.unattended.free',
+              'Up to {{pct}}% in the free window (Fri 17:00 – Sun 04:00).',
+              {
+                pct: freePct
+              }
+            )}
+          </li>
+          {approvedUntil !== null && (
+            <li>
+              {t('aero.unattended.approved', 'Approved to work until {{when}}.', {
+                when: dateTime.format(approvedUntil)
+              })}
+            </li>
+          )}
+        </ul>
+      </section>
+      {opener && (
+        <section className="space-y-1.5">
+          <h3 className="text-xs font-semibold">
+            {t('aero.unattended.openerTitle', 'Claude 5-hour window')}
+          </h3>
+          <p className="text-xs [overflow-wrap:anywhere]">
+            {t(
+              'aero.unattended.opener',
+              'Sends a very small request with {{account}} on {{days}} at {{times}}.',
+              {
+                account: opener.account || '—',
+                days: days?.join(', '),
+                times: opener.schedule.times.join(', ')
+              }
+            )}
+          </p>
+        </section>
+      )}
+      <section className="space-y-1.5">
+        <h3 className="text-xs font-semibold">{t('aero.unattended.projectsTitle', 'Projects')}</h3>
+        {projects.length > 0 ? (
+          <ul className="space-y-2">
+            {projects.map((project) => (
+              <AeroArmingProjectCard key={project.path} project={project} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {t('aero.unattended.noProjects', 'No project is authorized.')}
+          </p>
+        )}
+      </section>
+      <AeroNotSandboxNote />
+    </div>
+  )
+}

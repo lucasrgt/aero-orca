@@ -10,6 +10,7 @@ type Translate = ReturnType<typeof useTranslate>
 
 function skippedCards(t: Translate, skipped: AeroDispatchReason['skipped'] = {}): string {
   const names = {
+    held: t('aero.dispatch.skip.held', 'waiting for you to confirm them'),
     triage: t('aero.dispatch.skip.triage', 'without triage or specification'),
     blocked: t('aero.dispatch.skip.blocked', 'waiting for another card'),
     ran: t('aero.dispatch.skip.ran', 'already run, yours to repeat'),
@@ -34,6 +35,11 @@ export function aeroDispatchStateLine(t: Translate, status: AeroDispatchStatus):
       return t(
         'aero.dispatch.state.grant',
         'Waiting: your personal authorization for this project is below “pr”.'
+      )
+    case 'policy-changed':
+      return t(
+        'aero.dispatch.state.policyChanged',
+        'Waiting: the project policy changed since you resumed. Review the change.'
       )
     case 'policy-missing':
       return t(

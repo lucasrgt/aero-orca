@@ -12,6 +12,9 @@ import type {
 } from '../../../../../shared/aero/aero-autopilot-dispatch'
 import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
 import { aeroDispatchStateLine } from './aero-dispatch-state-line'
+import { AeroHeldCards } from './AeroHeldCards'
+import { AeroPolicyReview } from './AeroPolicyReview'
+import { AeroNotSandboxNote } from '../unattended/AeroNotSandboxNote'
 
 const REFRESH_MS = 30_000
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
@@ -62,24 +65,16 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
     status !== null &&
     (Number(minutes) !== status.limits.maxMinutes || Number(budget) !== status.limits.maxBudgetUsd)
 
-  async function save(enabled: boolean) {
-    if (!status) {
-      return
-    }
-    const limits = valid
-      ? { maxMinutes: Number(minutes), maxBudgetUsd: Number(budget) }
-      : status.limits
-    const change: AeroDispatchChange = { enabled, ...limits }
+  async function apply(changed: Promise<AeroDispatchStatus>, onSaved?: () => void) {
     const request = ++revision.current
     setSaving(true)
     setError(null)
-    await window.api.aeroAutonomy
-      .setDispatch({ path, change })
+    await changed
       .then(
         (next) => {
           if (request === revision.current) {
             setStatus(next)
-            setDraft(enabled ? {} : { minutes, budget })
+            onSaved?.()
           }
         },
         (reason: unknown) => setError(message(reason))
@@ -89,9 +84,21 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
         announceAeroAutonomyChange()
       })
   }
+  async function save(enabled: boolean) {
+    if (!status) {
+      return
+    }
+    const limits = valid
+      ? { maxMinutes: Number(minutes), maxBudgetUsd: Number(budget) }
+      : status.limits
+    const change: AeroDispatchChange = { enabled, ...limits }
+    await apply(window.api.aeroAutonomy.setDispatch({ path, change }), () =>
+      setDraft(enabled ? {} : { minutes, budget })
+    )
+  }
 
   const time = uiDateTimeFormat({ dateStyle: 'short', timeStyle: 'short' })
-  const { lastStart, lastMerge } = status ?? {}
+  const { lastStart, lastMerge, policyChange, held } = status ?? {}
   return (
     <div className="space-y-2 rounded-md border border-border p-2">
       <div className="flex items-center justify-between gap-2">
@@ -111,6 +118,28 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
           ? aeroDispatchStateLine(t, status)
           : t('aero.dispatch.reading', 'Reading the automatic runs…')}
       </p>
+      {policyChange && (
+        <AeroPolicyReview
+          key={policyChange.digest}
+          change={policyChange}
+          saving={saving}
+          onAccept={(digest) => void apply(window.api.aeroAutonomy.acceptPolicy({ path, digest }))}
+        />
+      )}
+      {held && held.length > 0 && (
+        <AeroHeldCards
+          held={held}
+          saving={saving}
+          onConfirm={(cards) =>
+            void apply(
+              window.api.aeroAutonomy.confirmCards({
+                path,
+                cards: cards.map(({ card, fingerprint }) => ({ card, fingerprint }))
+              })
+            )
+          }
+        />
+      )}
       <p className="text-xs text-muted-foreground">
         {status?.merges
           ? t(
@@ -122,6 +151,7 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
               'Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.'
             )}
       </p>
+      <AeroNotSandboxNote />
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label htmlFor={`${id}-minutes`} variant="settings">

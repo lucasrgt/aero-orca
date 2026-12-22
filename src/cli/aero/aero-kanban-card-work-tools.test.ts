@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { aeroAutonomyRepoKey } from '../../main/aero/autonomy/aero-autonomy-store'
 import {
   defaultAeroAutonomyControl,
@@ -22,22 +22,12 @@ import type { AeroAgentCredit } from '../../shared/aero/aero-agent-credit'
 import type { ProviderRateLimits } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import { withAeroKanbanTriageClaim } from './aero-knowledge-lock'
 import { runAeroNyaGit } from './aero-nya-git'
-import type * as AeroAppCredit from './aero-app-credit'
+import { askAeroAppCredit } from './aero-app-credit'
 import { createAeroKanbanStore } from './aero-kanban-store'
 import { runAeroKanbanTriage } from './aero-kanban-triage-run'
 import { resolveAeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { readTables } from '../../shared/aero/aero-kanban-tables'
 import { createAeroKanbanTools, type AeroKanbanTools } from './aero-kanban-tools'
-
-// Stands in for the running app once a test gives it controls; without them the real call is made.
-const appCredit = vi.hoisted(() => ({ answer: undefined as (() => unknown) | undefined }))
-vi.mock('./aero-app-credit', async (original) => {
-  const real = await original<typeof AeroAppCredit>()
-  return {
-    askAeroAppCredit: async (...given: Parameters<typeof real.askAeroAppCredit>) =>
-      appCredit.answer ? appCredit.answer() : real.askAeroAppCredit(...given)
-  }
-})
 
 type Card = {
   id: string
@@ -67,10 +57,12 @@ const HOUR = 60 * 60_000
 const NOW = new Date(2026, 0, 14, 12).getTime()
 const RESETS_AT = NOW + 48 * HOUR
 const savedConfig = process.env.NYA_CONFIG
+const savedProfile = process.env.ORCA_USER_DATA_PATH
 let root: string
 let profile: string
 let asked: number
 let usage: AeroAgentCredit['usage']
+let app: (repo: string) => Promise<AeroAgentCredit>
 let whileJudging: () => Promise<void>
 let tools: AeroKanbanTools
 
@@ -101,7 +93,7 @@ async function control(level: AeroAutonomyLevel, given: Controls = {}): Promise<
 }
 
 function answerWith(control: AeroAutonomyControl): void {
-  appCredit.answer = () => ({ armed: true, control, usage })
+  app = async () => ({ armed: true, control, usage })
 }
 
 /** The app's own check of a reading of the bound account. */
@@ -123,12 +115,15 @@ beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'aero-card-work-')))
   profile = await realpath(await mkdtemp(join(tmpdir(), 'aero-card-work-profile-')))
   asked = 0
-  appCredit.answer = undefined
+  // nothing listens in this empty profile, as when the app is closed
+  process.env.ORCA_USER_DATA_PATH = profile
+  app = askAeroAppCredit
   whileJudging = async () => {}
   await mkdir(join(root, '.aerofortress'))
   await publishUsage(10)
   tools = createAeroKanbanTools(root, {
     autonomyDirectory: () => profile,
+    askApp: (repo) => app(repo),
     now: () => new Date(NOW),
     judge: async () => async () => {
       asked += 1
@@ -139,6 +134,11 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  if (savedProfile === undefined) {
+    delete process.env.ORCA_USER_DATA_PATH
+  } else {
+    process.env.ORCA_USER_DATA_PATH = savedProfile
+  }
   if (savedConfig === undefined) {
     delete process.env.NYA_CONFIG
   } else {
@@ -249,6 +249,7 @@ describe('a triage an agent asks for', () => {
     await writeFile(process.env.NYA_CONFIG, 'schema = 1\njudge = "codex"\n', 'utf8')
     const own = createAeroKanbanTools(root, {
       autonomyDirectory: () => profile,
+      askApp: (repo) => app(repo),
       now: () => new Date(NOW)
     })
     await expect(own.call('kanban_card_triage', { board: 'work', card })).rejects.toThrow(

@@ -16,6 +16,12 @@ export function aeroOpenerStateLine(t: Translate, status: AeroOpenerStatus): str
   if (status.stopped) {
     return t('aero.windowOpener.state.stopped', 'Paused: Aero autonomy is stopped.')
   }
+  if (status.paused) {
+    return t(
+      'aero.windowOpener.state.paused',
+      'Paused since Aero Orca started. Nothing is sent until you review and resume it.'
+    )
+  }
   return t('aero.windowOpener.state.next', 'Next: {{when}}, with {{account}}.', {
     when: status.next === undefined ? '—' : time(status.next),
     account: status.account ?? '—'

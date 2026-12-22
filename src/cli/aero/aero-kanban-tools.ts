@@ -42,6 +42,7 @@ import {
   type AeroKanbanToolHandler
 } from './aero-kanban-tool-context'
 import { aeroKanbanCardWorkHandlers } from './aero-kanban-card-work-tools'
+import type { AeroAppCredit } from './aero-kanban-triage-credit'
 import type { AeroJudge } from './aero-judge-process'
 import type { AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
@@ -252,6 +253,7 @@ export function createAeroKanbanTools(
     now?: () => Date
     answerVia?: 'app' | 'agent'
     autonomyDirectory?: () => string
+    askApp?: AeroAppCredit
     judge?: () => Promise<AeroJudge>
     authorizeRoot?: (path: string) => Promise<string>
   } = {}
@@ -266,6 +268,7 @@ export function createAeroKanbanTools(
         location,
         answerVia: options.answerVia ?? 'agent',
         autonomyDirectory: options.autonomyDirectory,
+        askApp: options.askApp,
         judge: options.judge,
         clock,
         now: () => aeroKanbanTimestamp(clock())

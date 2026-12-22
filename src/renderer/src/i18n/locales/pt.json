@@ -36469,7 +36469,8 @@
         "ran": "já executados, repetir é com você",
         "delivered": "já entregues",
         "suggested": "sugestões a aceitar",
-        "cooldown": "nova tentativa em breve"
+        "cooldown": "nova tentativa em breve",
+        "held": "esperando a sua confirmação"
       },
       "state": {
         "off": "Desligado. Os cards só rodam quando você aprova.",
@@ -36497,7 +36498,8 @@
         "board": "Aguardando: o quadro indicado na política não existe.",
         "empty": "A primeira coluna do quadro da política está vazia.",
         "cards": "Nenhum card está pronto: {{list}}.",
-        "ready": "Próximo: “{{title}}”, em até um minuto."
+        "ready": "Próximo: “{{title}}”, em até um minuto.",
+        "policyChanged": "Em espera: a política do projeto mudou depois que você retomou. Revise a mudança."
       },
       "title": "Rodar cards prontos automaticamente",
       "reading": "Lendo as execuções automáticas…",
@@ -36510,7 +36512,12 @@
       "lastStart": "{{when}}: “{{title}}” começou.",
       "merged": "{{when}}: “{{title}}” foi mesclado.",
       "mergeWaiting": "“{{title}}” espera o merge. {{reason}}",
-      "mergeStopped": "“{{title}}” não foi mesclado e fica para você avaliar. {{reason}}"
+      "mergeStopped": "“{{title}}” não foi mesclado e fica para você avaliar. {{reason}}",
+      "reviewPolicy": "Revisar a mudança na política",
+      "acceptPolicy": "Aceitar esta política",
+      "heldTitle": "Estes cartões ficaram prontos ou mudaram enquanto um agente rodava. Abra cada um e depois libere:",
+      "confirmCard": "Liberar",
+      "confirmCardNamed": "Liberar “{{title}}”"
     },
     "windowOpener": {
       "title": "Janela de 5 horas do Claude",
@@ -36523,7 +36530,8 @@
       "state": {
         "off": "Desligado. Nada é enviado.",
         "stopped": "Pausado: a autonomia do Aero está parada.",
-        "next": "Próximo: {{when}}, com {{account}}."
+        "next": "Próximo: {{when}}, com {{account}}.",
+        "paused": "Pausado desde que o Aero Orca abriu. Nada é enviado até você revisar e retomar."
       },
       "last": {
         "sent": "{{when}}: janela aberta.",
@@ -36649,6 +36657,44 @@
     },
     "decisions": {
       "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
+    },
+    "unattended": {
+      "notSandbox": "Isto não é um ambiente isolado: o agente roda como você neste computador. Ele começa sem os seus logins do GitHub, do Git e do SSH, e é o próprio app que envia o código e abre o PR, mas ele ainda poderia procurar chaves e logins guardados na sua conta de usuário.",
+      "paused": "Pausado desde que o Aero Orca abriu. Nada roda sozinho até você revisar e retomar.",
+      "review": "Revisar e retomar",
+      "title": "Retomar o trabalho automático?",
+      "description": "Tudo o que roda sozinho fica pausado cada vez que o Aero Orca abre. Isto é o que estava salvo. Confira: ao retomar, é exatamente isto que passa a valer até o app fechar.",
+      "reading": "Lendo o que estava salvo…",
+      "notNow": "Agora não",
+      "resume": "Retomar",
+      "stopped": "A parada está acionada. Ela continua acionada depois de retomar, e nada roda até você liberar.",
+      "budgetTitle": "Cota semanal do Claude que ele pode usar",
+      "noBudget": "Não há orçamento semanal definido, então nenhuma execução começa.",
+      "weekly": "Até {{pct}}% da semana.",
+      "temporary": "Até {{pct}}% até {{when}}.",
+      "free": "Até {{pct}}% na janela livre (sex. 17:00 – dom. 04:00).",
+      "approved": "Trabalho aprovado até {{when}}.",
+      "openerTitle": "Janela de 5 horas do Claude",
+      "opener": "Envia um pedido bem pequeno com {{account}}: {{days}}, às {{times}}.",
+      "projectsTitle": "Projetos",
+      "noProjects": "Nenhum projeto está autorizado.",
+      "none": "nenhum",
+      "merges": "Executa os cartões prontos e faz o merge das entregas comprovadas sem perguntar.",
+      "automatic": "Executa os cartões prontos sem perguntar e abre PRs em rascunho. Não faz merge.",
+      "manual": "Executa só os cartões que você aprovar um a um.",
+      "level": "Sua autorização",
+      "limits": "Cada execução",
+      "limitsValue": "até {{minutes}} min e US${{budget}}",
+      "policy": "Política do projeto",
+      "test": "Comando de teste",
+      "build": "Comando de build",
+      "ci": "Antes de um merge",
+      "ciRequired": "a CI precisa passar",
+      "ciNotRequired": "a CI não é exigida",
+      "protected": "Caminhos protegidos",
+      "policyMissing": "não existe, então nada pode rodar",
+      "policyInvalid": "não pode ser usada, então nada pode rodar",
+      "cards": "Cartões prontos"
     }
   },
   "mcpServers": {
