@@ -36321,7 +36321,21 @@
       "attachmentFile": "Anexo · até 16 MB",
       "attachFile": "Anexar arquivo",
       "detachFile": "Desanexar",
-      "detachKeepsFile": "Desanexar remove a referência e mantém o arquivo armazenado."
+      "detachKeepsFile": "Desanexar remove a referência e mantém o arquivo armazenado.",
+      "retriageFailed": "Sua resposta foi salva, mas não foi possível triar o card de novo: {{error}}",
+      "retriageStopped": "Sua resposta foi salva. A autonomia está parada, então o card não foi triado de novo.",
+      "retriageNoJudge": "Sua resposta foi salva. Nenhum juiz está configurado, então o card não foi triado de novo.",
+      "retriageNotGranted": "Sua resposta foi salva. Use Triar de novo no card para ter um novo veredito, ou defina este projeto como Suggest ou acima na aba Autonomy para que isso aconteça depois da sua última resposta.",
+      "splitFrom": "Parte de: {{card}}",
+      "splitInto": "Dividido em",
+      "splitHelp": "A triagem achou este card grande demais para uma única execução. Dividir consulta o juiz de novo e põe as partes na primeira coluna; este card continua no lugar e mantém seus vínculos.",
+      "splitCard": "Dividir em cards",
+      "previewLoading": "Carregando prévia…",
+      "previewTruncated": "Só os primeiros 128 KB são exibidos.",
+      "previewMissing": "O arquivo armazenado não está mais lá.",
+      "previewUnsupported": "Este arquivo não tem prévia.",
+      "showPreview": "Prévia",
+      "hidePreview": "Ocultar prévia"
     },
     "quota": {
       "sessionTag": "5h",
@@ -36670,6 +36684,9 @@
     },
     "draftCount": {
       "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
+    },
+    "decisions": {
+      "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
     }
   },
   "mcpServers": {

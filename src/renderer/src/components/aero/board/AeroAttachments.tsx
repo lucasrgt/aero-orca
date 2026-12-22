@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
+import { AeroAttachmentPreview } from './AeroAttachmentPreview'
 import {
   AERO_KANBAN_ATTACHMENT_MAX_BYTES,
   type AeroKanbanPanelApi,
@@ -35,6 +36,7 @@ export function AeroAttachments({
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [previewed, setPreviewed] = useState<string | null>(null)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -105,17 +107,37 @@ export function AeroAttachments({
         <div key={attachment.path} className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <span className="break-all text-sm">{attachment.name}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                void run(attachment.path)
-              }}
-            >
-              {t('aero.kanban.detachFile', 'Detach')}
-            </Button>
+            <div className="flex shrink-0 gap-1">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={previewed === attachment.path}
+                onClick={() => setPreviewed(previewed === attachment.path ? null : attachment.path)}
+              >
+                {previewed === attachment.path
+                  ? t('aero.kanban.hidePreview', 'Hide preview')
+                  : t('aero.kanban.showPreview', 'Preview')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  void run(attachment.path)
+                }}
+              >
+                {t('aero.kanban.detachFile', 'Detach')}
+              </Button>
+            </div>
           </div>
+          {previewed === attachment.path && (
+            <AeroAttachmentPreview
+              path={path}
+              board={board}
+              card={card.id}
+              attachment={attachment}
+            />
+          )}
           {attachment.note && (
             <p className="whitespace-pre-wrap break-words text-xs">{attachment.note}</p>
           )}

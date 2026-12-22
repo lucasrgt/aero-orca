@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import { aeroAssumptionsFor } from '../../../../../shared/aero/aero-kanban-assumptions'
+import { aeroAssumptionsFor } from '../../../../../shared/aero/aero-kanban-translation'
 import type { AeroKanbanPanelCard } from '../../../../../shared/aero/aero-kanban-panel'
 
 type Criterion = { id: string; given: string; when: string; then: string }

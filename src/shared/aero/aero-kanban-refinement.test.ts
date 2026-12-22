@@ -3,14 +3,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseAeroKanbanDocument, type AeroKanbanDocument } from './aero-kanban-document'
-import {
-  aeroKanbanVerdict,
-  applyAeroKanbanTriage,
-  saveAeroKanbanSpec,
-  type AeroKanbanTriageAnswer
-} from './aero-kanban-refinement'
+import { applyAeroKanbanTriage, saveAeroKanbanSpec } from './aero-kanban-refinement'
 import { readString, readTables } from './aero-kanban-tables'
 import { aeroKanbanCardTextHash } from './aero-kanban-text-hash'
+import { aeroKanbanVerdict, type AeroKanbanTriageAnswer } from './aero-kanban-verdict'
 import { viewAeroKanbanBoard } from './aero-kanban-view'
 import {
   isAeroTomlTable,
@@ -98,7 +94,7 @@ describe('a triage stored on a card', () => {
       }),
       judged,
       STAMP,
-      () => 'qnew'
+      { newId: () => 'qnew' }
     )
     expect(card.readiness).toEqual({
       verdict: 'needs-clarification',
@@ -193,7 +189,7 @@ describe('a triage stored on a card', () => {
       }),
       'hash',
       STAMP,
-      () => 'qnew'
+      { newId: () => 'qnew' }
     )
     expect(readTables(card, 'clarifications')).toEqual([
       {
@@ -290,23 +286,53 @@ describe('a triage stored on a card', () => {
     expect(tableOf(parent.spec).assumptions).toBeUndefined()
   })
 
-  it('records where a too-big card should be cut, since this app does not cut cards', () => {
-    const card = freshCard()
-    applyAeroKanbanTriage(
-      boardWith(card),
-      'export-1',
-      answer({
-        split: [
-          { title: 'Back end', desc: '' },
-          { title: 'Front end', desc: '' }
-        ]
-      }),
-      'hash',
-      STAMP
+  it('cuts a too-big card into new cards at the end of the board and leaves every other byte as it was', () => {
+    const source = fixture('kanban-real-autopilot-trimmed.toml')
+    const read = () => parseAeroKanbanDocument(source, 'autopilot')
+    const cards = readTables(read().tree, 'card')
+    const parents = new Set(cards.map((card) => readString(card, 'split_from')))
+    const parent = cards.find(
+      (card) => readString(card, 'split_from') === '' && !parents.has(readString(card, 'id'))
     )
-    expect(tableOf(card.spec).assumptions).toEqual([
+    const id = readString(tableOf(parent), 'id')
+    const pieces = [
+      { title: 'Back end', desc: 'The API' },
+      { title: 'Front end', desc: '' }
+    ]
+    const triage = (document: AeroKanbanDocument, split: 'split' | 'suggest') =>
+      applyAeroKanbanTriage(document, id, answer({ split: pieces }), '', STAMP, { split })
+
+    const whole = read()
+    expect(triage(whole, 'suggest')).toEqual([])
+    const kept = readTables(whole.tree, 'card').find((card) => readString(card, 'id') === id)
+    expect(tableOf(tableOf(kept).spec).assumptions).toContain(
       'Too big for one run; worth splitting into: Back end; Front end.'
+    )
+
+    const cut = read()
+    const ids = triage(cut, 'split')
+    const written = parseAeroKanbanDocument(renderAeroTomlDocument(cut.tree), 'autopilot')
+    const after = readTables(written.tree, 'card')
+    expect(after.slice(cards.length).map((card) => readString(card, 'id'))).toEqual(ids)
+    expect(after.slice(cards.length)).toEqual([
+      expect.objectContaining({ title: 'Back end', desc: 'The API', split_from: id }),
+      expect.objectContaining({ title: 'Front end', split_from: id })
     ])
+    expect(tableOf(after[cards.indexOf(tableOf(parent))].readiness)).toMatchObject({
+      verdict: 'split',
+      split_into: ids
+    })
+    // put back what the triage may write on the parent, and the board is the original again
+    written.tree.card = after
+      .slice(0, cards.length)
+      .map((card) => (readString(card, 'id') === id ? tableOf(parent) : card))
+    expect(renderAeroTomlDocument(written.tree)).toBe(renderAeroTomlDocument(read().tree))
+    // the pieces are final: the same answer never cuts the card, or a piece, again
+    expect(triage(cut, 'split')).toEqual(ids)
+    expect(
+      applyAeroKanbanTriage(cut, ids[0], answer({ split: pieces }), '', STAMP, { split: 'split' })
+    ).toEqual([])
+    expect(readTables(cut.tree, 'card')).toHaveLength(cards.length + 2)
   })
 })
 

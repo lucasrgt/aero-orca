@@ -7,8 +7,10 @@ export const aeroKanbanApi = {
   stopRun: (args) => ipcRenderer.invoke('aeroKanban:stopRun', args),
   recoverRun: (args) => ipcRenderer.invoke('aeroKanban:recoverRun', args),
   triage: (args) => ipcRenderer.invoke('aeroKanban:triage', args),
+  retriageAnswered: (args) => ipcRenderer.invoke('aeroKanban:retriageAnswered', args),
   saveSpec: (args) => ipcRenderer.invoke('aeroKanban:saveSpec', args),
   attachment: (args) => ipcRenderer.invoke('aeroKanban:attachment', args),
+  attachmentPreview: (args) => ipcRenderer.invoke('aeroKanban:attachmentPreview', args),
   mutate: (args) => ipcRenderer.invoke('aeroKanban:mutate', args),
   list: (args) => ipcRenderer.invoke('aeroKanban:list', args)
 } satisfies AeroKanbanPanelApi

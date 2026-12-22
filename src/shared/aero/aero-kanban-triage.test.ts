@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AeroTomlTable } from './aero-toml-document-writer'
 import {
-  AERO_KANBAN_TRIAGE_SCHEMA,
   aeroKanbanTriageContext,
   buildAeroKanbanTriagePrompt,
   parseAeroKanbanTriageAnswer
 } from './aero-kanban-triage'
+import { aeroKanbanTriageSchema } from './aero-kanban-triage-schema'
 
 const NO_PROOF = { build: '', test: '', e2e: '', doctor: '' }
 const EIGHT = [true, true, true, true, true, true, true, true]
@@ -97,7 +97,7 @@ describe('a judge answer', () => {
   })
 
   it('is asked for in a schema that never lets the judge return a verdict or a score', () => {
-    expect(AERO_KANBAN_TRIAGE_SCHEMA.required).toEqual([
+    expect(aeroKanbanTriageSchema().required).toEqual([
       'checks',
       'spec',
       'assumptions',
@@ -106,9 +106,9 @@ describe('a judge answer', () => {
       'risk',
       'estimate_min'
     ])
-    expect(AERO_KANBAN_TRIAGE_SCHEMA.properties).toHaveProperty('checks')
-    expect(AERO_KANBAN_TRIAGE_SCHEMA.properties).not.toHaveProperty('verdict')
-    expect(AERO_KANBAN_TRIAGE_SCHEMA.properties).not.toHaveProperty('score')
+    expect(aeroKanbanTriageSchema().properties).toHaveProperty('checks')
+    expect(aeroKanbanTriageSchema().properties).not.toHaveProperty('verdict')
+    expect(aeroKanbanTriageSchema().properties).not.toHaveProperty('score')
   })
 })
 

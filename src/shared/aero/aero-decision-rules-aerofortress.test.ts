@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { aeroAssumptionsFor } from './aero-kanban-assumptions'
+import { aeroAssumptionsFor } from './aero-kanban-translation'
 import { deriveAeroPendingDecisions } from './aero-decision-rules'
 import { doneAeroKanbanColumn, resolveAeroKanbanLanes } from './aero-kanban-lanes'
 import type { AeroKanbanPanelCard } from './aero-kanban-panel'
