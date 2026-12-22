@@ -36454,6 +36454,20 @@
       "connected": "Claude Desktop conectado a {{project}}",
       "reconnect": "Reconectar",
       "connect": "Conectar"
+    },
+    "systemTools": {
+      "keywords": {
+        "codegraph": "codegraph",
+        "openSrc": "opensrc",
+        "chromeDevtools": "chrome devtools"
+      },
+      "title": "Ferramentas do sistema",
+      "description": "Vale para novos chats em todos os projetos.",
+      "turnedOn": "{{name}} ligado",
+      "turnedOff": "{{name}} desligado",
+      "codegraph": "Encontra símbolos, quem chama e o impacto sem varrer arquivos. Indexe cada projeto uma vez com “npx @colbymchenry/codegraph init”.",
+      "chromeDevtools": "Inspeciona e controla uma janela real do Chrome: console, rede, página e desempenho.",
+      "openSrc": "Orienta os chats do Claude e do Codex a ler o código-fonte real de uma dependência, baixado com npx, em vez de adivinhar a API."
     }
   },
   "mcpServers": {

@@ -36,7 +36,7 @@ function useAeroAgentModes(): [AeroAgentModes, (patch: Partial<AeroAgentModes>) 
     setModes(next)
     // Main saves the file every new chat reads; a refused save shows the switch as it was.
     void window.api.aeroAgentModes
-      ?.set(next)
+      ?.set(patch)
       .then((saved) => mine === request.current && setModes(saved))
       .catch(() => mine === request.current && setModes(before))
   }, [])
