@@ -10,6 +10,11 @@
       "pluginKey": "stablyai.orca-vscode-default-themes",
       "path": "stablyai.orca-vscode-default-themes",
       "contentHash": "ce11b29f4c21bedeaa3613e7ce9c4a6863f800e6945754ad1e36d04e24991139"
+    },
+    {
+      "pluginKey": "lucasrgt.frutiger-aero",
+      "path": "lucasrgt.frutiger-aero",
+      "contentHash": "6048224945e238f080a725b002951d43d7f9bde56e29b378fe59b4727e7e096f"
     }
   ]
 }
