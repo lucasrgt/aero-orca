@@ -36131,7 +36131,17 @@
       "notSaved": "The loop could not be saved, so it is off.",
       "desktopOnly": "Start loops from the Aero desktop app.",
       "tooLong": "A loop prompt takes up to 20,000 characters.",
-      "textOnly": "Loops take plain text only. Remove attachments and chat mentions, then send it again."
+      "textOnly": "Loops take plain text only. Remove attachments and chat mentions, then send it again.",
+      "rotating": "Clearing the full chat, then going on",
+      "settingsTitle": "Chat loops",
+      "settingsSearch": "Whether a /repeat loop clears a nearly full chat and goes on from a handoff.",
+      "rotation": "Continue long loops in a cleared chat",
+      "rotationDescription": "When a /repeat loop fills about 75% of its context, clears the chat between turns and goes on with a handoff that keeps your messages. Off, the agent compacts the chat on its own.",
+      "keywords": {
+        "repeat": "repeat",
+        "context": "context",
+        "rotation": "rotation"
+      }
     }
   },
   "activityInbox": {

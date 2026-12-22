@@ -29,24 +29,30 @@ const LOOP: AeroChatLoop = {
 let root: string
 let now: number
 let stopEngaged: boolean
+let full: boolean
 /** A chat that, like the host, takes each operation id once. */
 let chat: AeroLoopChat & {
   view: AeroLoopChatView
   delivered: string[]
   texts: string[]
   dieAfterDelivery: boolean
+  cleared: string[]
+  clears: boolean
 }
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'aero-loops-'))
   now = START
   stopEngaged = false
+  full = false
   let minted: string | null = null
   chat = {
     view: { closed: false, idle: true, message: 'unsent', turn: null },
     delivered: [],
     texts: [],
     dieAfterDelivery: false,
+    cleared: [],
+    clears: true,
     read: async (loop) => ({
       ...chat.view,
       message:
@@ -68,7 +74,13 @@ beforeEach(async () => {
       }
       return 'sent'
     },
-    release: async () => {}
+    release: async () => {},
+    handoff: async () => (full ? 'HANDOFF' : null),
+    clear: async (_loop, operationId) => {
+      chat.cleared.push(operationId)
+      full = false
+      return chat.clears
+    }
   }
 })
 afterEach(() => rm(root, { recursive: true, force: true }))
@@ -83,6 +95,7 @@ function boot(): { store: AeroLoopsStore; driver: AeroLoopDriver } {
     store,
     chat,
     globalStop: async () => stopEngaged,
+    rotation: () => true,
     now: () => now,
     mintOperationId: (at) => `${at}-${String((minted += 1)).padStart(32, '0')}`
   })
@@ -150,6 +163,7 @@ describe('AeroLoopDriver', () => {
       store,
       chat,
       globalStop: async () => false,
+      rotation: () => false,
       now: () => now,
       mintOperationId: (at) => `${at}-${'a'.repeat(32)}`
     })
@@ -222,6 +236,48 @@ describe('AeroLoopDriver', () => {
     driver.act('loop', 'resume')
     await driver.wake('loop')
     expect(chat.delivered).toHaveLength(2)
+  })
+
+  it('clears a full chat between turns and goes on at once, without counting it as progress or done', async () => {
+    const { store, driver } = boot()
+    store.add(LOOP)
+    full = true
+    await driver.tick()
+    expect(chat.cleared).toEqual([])
+    endTurn('t1', '⟦LOOP-CONTINUE⟧')
+    await driver.tick()
+    expect(chat.cleared).toHaveLength(1)
+    expect(chat.delivered).toHaveLength(2)
+    expect(chat.texts[1]).toContain('HANDOFF')
+    expect(chat.texts[1]).toContain('turn 2 of 3')
+
+    chat.clears = false
+    full = true
+    endTurn('t2', '⟦LOOP-CONTINUE⟧')
+    await driver.tick()
+    expect(chat.texts[2]).not.toContain('HANDOFF')
+    endTurn('t3', '⟦LOOP-STOP⟧')
+    await driver.tick()
+    expect(store.get('loop')?.phase).toEqual({ kind: 'ended', why: 'done' })
+  })
+
+  it('carries a clear a restart interrupted through under the same operation', async () => {
+    const first = boot()
+    first.store.add({
+      ...LOOP,
+      turn: 2,
+      phase: {
+        kind: 'rotating',
+        operationId: `${START}-${'b'.repeat(32)}`,
+        retry: false,
+        handoff: 'HANDOFF'
+      }
+    })
+    await first.store.saved()
+    await boot().driver.tick()
+    expect(chat.cleared).toEqual([`${START}-${'b'.repeat(32)}`])
+    expect(chat.texts).toHaveLength(1)
+    expect(chat.texts[0]).toContain('HANDOFF')
   })
 
   it('does not send when the user stops the loop while it is deciding', async () => {

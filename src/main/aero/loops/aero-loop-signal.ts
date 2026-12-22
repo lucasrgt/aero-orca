@@ -38,15 +38,18 @@ const PROTOCOL = [
   '⟦LOOP-WAIT:<minutes>⟧ when the only thing left is to wait for something external (1 to 60).'
 ].join('\n')
 
+export const AERO_LOOP_MESSAGE_MARK = '[Loop: turn '
+
 /** The same words for the same loop state: a repeated send must match its first fingerprint. */
 export function aeroLoopMessage(loop: AeroChatLoop): string {
-  const retry = loop.phase.kind === 'turn' && loop.phase.retry
+  const phase = loop.phase.kind === 'turn' ? loop.phase : null
   const parts = [
     // First, so a prompt that is a slash command still runs as one.
     loop.prompt,
+    ...(phase?.handoff ? [phase.handoff] : []),
     [
-      `[Loop: turn ${loop.turn} of ${loop.max}] Aero Orca sends this message again after every turn until you signal that it is done.`,
-      ...(retry
+      `${AERO_LOOP_MESSAGE_MARK}${loop.turn} of ${loop.max}] Aero Orca sends this message again after every turn until you signal that it is done.`,
+      ...(phase?.retry
         ? ['The previous attempt at this turn was cut off: check what it already did first.']
         : []),
       PROTOCOL

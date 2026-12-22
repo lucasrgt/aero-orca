@@ -1,13 +1,22 @@
 import type { AeroChatLoop, AeroLoopAction } from '../../../shared/aero/aero-chat-loop'
 import type { AeroLoopChat } from './aero-loop-chat'
 import type { AeroLoopsStore } from './aero-loops-store'
-import { actOnAeroLoop, aeroLoopAfterError, aeroLoopEffect, stepAeroLoop } from './aero-loop-step'
+import {
+  actOnAeroLoop,
+  aeroLoopAfterError,
+  aeroLoopEffect,
+  aeroLoopRotated,
+  aeroLoopRotating,
+  stepAeroLoop
+} from './aero-loop-step'
 
 export type AeroLoopDriverDeps = {
   store: AeroLoopsStore
   chat: AeroLoopChat
   /** Rejects while the autonomy controls are not readable: nothing is sent then. */
   globalStop: () => Promise<boolean>
+  /** Whether a loop may clear a nearly full chat and go on from a handoff. */
+  rotation: () => boolean
   now: () => number
   mintOperationId: (now: number) => string
 }
@@ -97,11 +106,21 @@ export class AeroLoopDriver {
       next = { ...next, paused: null }
     }
     if (next !== loop) {
+      const newMessage =
+        next.phase.kind === 'turn' && (loop.phase.kind !== 'turn' || next.turn !== loop.turn)
+      // The first message goes to the chat as the user left it.
+      if (newMessage && next.turn > 1 && this.deps.rotation()) {
+        const handoff = await chat.handoff(loop)
+        if (store.get(id) !== loop) {
+          return true
+        }
+        next = handoff === null ? next : aeroLoopRotating(next, handoff)
+      }
       store.update(id, () => next)
       return true
     }
     const effect = aeroLoopEffect(loop, view)
-    if (!effect || loop.phase.kind !== 'turn') {
+    if (!effect || (loop.phase.kind !== 'turn' && loop.phase.kind !== 'rotating')) {
       return false
     }
     await store.saved()
@@ -109,6 +128,11 @@ export class AeroLoopDriver {
       return true
     }
     const { operationId } = loop.phase
+    if (effect === 'rotate') {
+      const cleared = await chat.clear(loop, operationId)
+      store.update(id, (current) => aeroLoopRotated(current, cleared, env.mintOperationId()))
+      return true
+    }
     if (effect === 'release') {
       await chat.release(loop, operationId)
       return false

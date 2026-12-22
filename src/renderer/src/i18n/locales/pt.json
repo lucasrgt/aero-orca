@@ -36460,7 +36460,17 @@
       "notSaved": "Não foi possível salvar o loop, então ele está desligado.",
       "desktopOnly": "Inicie loops pelo app Aero no computador.",
       "tooLong": "O prompt de um loop aceita até 20.000 caracteres.",
-      "textOnly": "Loops aceitam só texto. Remova anexos e menções a conversas e envie de novo."
+      "textOnly": "Loops aceitam só texto. Remova anexos e menções a conversas e envie de novo.",
+      "rotating": "Limpando a conversa cheia para continuar",
+      "settingsTitle": "Loops de conversa",
+      "settingsSearch": "Se um loop do /repeat limpa uma conversa quase cheia e continua a partir de um repasse.",
+      "rotation": "Continuar loops longos em uma conversa limpa",
+      "rotationDescription": "Quando um loop do /repeat ocupa cerca de 75% do contexto, limpa a conversa entre turnos e continua com um repasse que mantém suas mensagens. Desligado, o próprio agente compacta a conversa.",
+      "keywords": {
+        "repeat": "repetir",
+        "context": "contexto",
+        "rotation": "rotação"
+      }
     }
   },
   "mcpServers": {

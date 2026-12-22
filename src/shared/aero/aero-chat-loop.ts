@@ -17,7 +17,16 @@ const phaseSchema = z.discriminatedUnion('kind', [
     /** The host took the message; before that, a restart sends it again under the same id. */
     sent: z.boolean(),
     /** The turn was cut or refused before, so its message says to check what is already done. */
-    retry: z.boolean()
+    retry: z.boolean(),
+    /** What a chat just cleared to make room needs to go on. */
+    handoff: z.string().optional()
+  }),
+  /** The chat is being cleared under one operation id; the next message carries the handoff. */
+  z.object({
+    kind: z.literal('rotating'),
+    operationId: z.string().min(1),
+    retry: z.boolean(),
+    handoff: z.string()
   }),
   z.object({
     kind: z.literal('waiting'),
@@ -114,5 +123,8 @@ export type AeroLoopsApi = {
   /** `command` is the whole `/repeat` draft: main parses it and reads a saved loop from disk. */
   start: (sessionId: string, command: string) => Promise<AeroLoopStartResult>
   act: (id: string, action: AeroLoopAction) => Promise<boolean>
+  /** Whether loops clear a nearly full chat and go on from a handoff; off by default. */
+  rotation: () => Promise<boolean>
+  setRotation: (enabled: boolean) => Promise<boolean>
   onChanged: (callback: (list: AeroChatLoop[]) => void) => () => void
 }

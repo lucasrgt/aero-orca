@@ -32,6 +32,9 @@ export function aeroLoopStatus(loop: AeroChatLoop, now: number, t: Translate): s
   if (loop.paused) {
     return pausedStatus(loop, t)
   }
+  if (phase.kind === 'rotating') {
+    return t('aero.loop.rotating', 'Clearing the full chat, then going on')
+  }
   if (phase.kind === 'turn') {
     return t('aero.loop.running', 'Running')
   }

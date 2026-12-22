@@ -6,6 +6,7 @@ import {
   onAeroLoopsChanged,
   startAeroChatLoop
 } from '../aero/loops/aero-loop-service'
+import { readAeroLoopRotation, setAeroLoopRotation } from '../aero/loops/aero-loop-rotation'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import { isFullTrustUIRenderer } from './ui'
 
@@ -18,7 +19,7 @@ function trusted(event: IpcMainInvokeEvent): void {
 /** Main owns the loops: it judges each turn from the chat's own records, never from a window. */
 export function registerAeroLoopsHandlers(): void {
   onAeroLoopsChanged((list) => sendToAllFullWindows('aeroLoops:changed', list))
-  for (const channel of ['list', 'start', 'act']) {
+  for (const channel of ['list', 'start', 'act', 'rotation', 'setRotation']) {
     ipcMain.removeHandler(`aeroLoops:${channel}`)
   }
   ipcMain.handle('aeroLoops:list', (event) => {
@@ -30,6 +31,14 @@ export function registerAeroLoopsHandlers(): void {
     return typeof sessionId === 'string' && typeof command === 'string'
       ? startAeroChatLoop(sessionId, command)
       : { ok: false, reason: 'invalid' }
+  })
+  ipcMain.handle('aeroLoops:rotation', (event) => {
+    trusted(event)
+    return readAeroLoopRotation()
+  })
+  ipcMain.handle('aeroLoops:setRotation', (event, enabled: unknown) => {
+    trusted(event)
+    return setAeroLoopRotation(enabled === true)
   })
   ipcMain.handle('aeroLoops:act', (event, id: unknown, action: unknown) => {
     trusted(event)

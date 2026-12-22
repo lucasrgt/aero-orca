@@ -19,6 +19,7 @@ import { readAeroWorkspace } from '../aero-workspace-reader'
 import { currentAeroAutonomyControl } from '../autonomy/aero-autonomy-runtime'
 import { aeroLoopChat, newAeroLoopOperationId } from './aero-loop-chat'
 import { AeroLoopDriver } from './aero-loop-driver'
+import { readAeroLoopRotation } from './aero-loop-rotation'
 import { AeroLoopsStore } from './aero-loops-store'
 
 const FILE = 'aero-chat-loops.json'
@@ -45,6 +46,7 @@ function loops(): Service {
       store,
       chat,
       globalStop,
+      rotation: readAeroLoopRotation,
       now: Date.now,
       mintOperationId: newAeroLoopOperationId
     })

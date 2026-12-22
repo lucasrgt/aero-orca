@@ -2,7 +2,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  AGENT_JOURNAL_THREAD_SCOPE,
+  type AgentJournalTurnLifecycle
+} from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   HOST_TEST_NOW,
   HOST_TEST_SESSION as SESSION,
@@ -28,6 +31,7 @@ function boot(): void {
     store,
     chat: aeroLoopChat(() => rig.host),
     globalStop: async () => false,
+    rotation: () => true,
     now: () => now,
     mintOperationId: newAeroLoopOperationId
   })
@@ -61,7 +65,11 @@ async function handed(count: number): Promise<string> {
   return rig.dispatch.mock.calls[count - 1]![0].clientMessageId
 }
 
-async function turn(id: string, reply: string | null): Promise<void> {
+async function turn(
+  id: string,
+  reply: string | null,
+  over: Partial<AgentJournalTurnLifecycle> = {}
+): Promise<void> {
   const fence = rig.store.requireWritableRecord(SESSION).lease.runtimeFence
   const identity = { provider: 'codex' as const, threadId: THREAD, turnId: id }
   const turnItemId = `turn-${id}`
@@ -94,7 +102,7 @@ async function turn(id: string, reply: string | null): Promise<void> {
     .journal()
     .appendItem(
       { ...identity, ordinal: 0 },
-      { ...row, state: 'completed', outcome: 'success', completedAt: now },
+      { ...row, state: 'completed', outcome: 'success', completedAt: now, ...over },
       { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
     )
 }
@@ -143,4 +151,26 @@ it('a message the chat took before the app died is not sent again', async () => 
   await driver.tick()
   expect(store.get('loop')?.phase).toEqual({ kind: 'ended', why: 'done' })
   expect(rig.dispatch).toHaveBeenCalledTimes(1)
+})
+
+it('moves a full chat to a cleared context twice and keeps what the user asked for', async () => {
+  const fullContext = {
+    contextUsage: { used: { kind: 'percentage' as const, percentage: 90, capturedAt: now } }
+  }
+  await driver.tick()
+  await turn(await handed(1), 'one fixed\n⟦LOOP-CONTINUE⟧')
+  const steering = rig.send('never touch the lexer')
+  await steering.result
+  await turn(await handed(2), 'understood', fullContext)
+  for (const count of [3, 4]) {
+    await driver.tick()
+    const id = await handed(count)
+    const sent = JSON.stringify(rig.dispatch.mock.calls[count - 1]![0])
+    expect(sent).toContain('it was cleared after turn')
+    // In the user's own section, not only somewhere in the copied chat.
+    expect(sent).toMatch(/still apply:(?:(?!The end of the chat)[^])*never touch the lexer/)
+    expect(rig.store.getRecord(SESSION)?.providerContextBoundary).toBeDefined()
+    now += 1_000
+    await turn(id, `step ${count}\n⟦LOOP-CONTINUE⟧`, fullContext)
+  }
 })

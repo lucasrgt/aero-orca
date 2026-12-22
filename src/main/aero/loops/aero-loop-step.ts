@@ -110,7 +110,7 @@ export function stepAeroLoop(
   env: AeroLoopStepEnv
 ): AeroChatLoop {
   const { phase } = loop
-  if (loop.paused || phase.kind === 'ended') {
+  if (loop.paused || phase.kind === 'ended' || phase.kind === 'rotating') {
     return loop
   }
   if (view.closed) {
@@ -152,9 +152,12 @@ export function stepAeroLoop(
 export function aeroLoopEffect(
   loop: AeroChatLoop,
   view: AeroLoopChatView
-): 'send' | 'release' | null {
+): 'send' | 'release' | 'rotate' | null {
   if (loop.paused || view.closed || !view.idle) {
     return null
+  }
+  if (loop.phase.kind === 'rotating') {
+    return 'rotate'
   }
   if (loop.phase.kind !== 'turn') {
     return null
@@ -180,4 +183,40 @@ export function actOnAeroLoop(loop: AeroChatLoop, action: AeroLoopAction): AeroC
   return action === 'now' && phase.kind === 'waiting'
     ? { ...awake, phase: { ...phase, until: 0 } }
     : awake
+}
+
+/** Clears the chat before the message `next` was about to send. */
+export function aeroLoopRotating(next: AeroChatLoop, handoff: string): AeroChatLoop {
+  return next.phase.kind !== 'turn'
+    ? next
+    : {
+        ...next,
+        phase: {
+          kind: 'rotating',
+          operationId: next.phase.operationId,
+          retry: next.phase.retry,
+          handoff
+        }
+      }
+}
+
+/** A refused clear leaves the chat whole, so the message goes without the handoff. */
+export function aeroLoopRotated(
+  loop: AeroChatLoop,
+  cleared: boolean,
+  operationId: string
+): AeroChatLoop {
+  const { phase } = loop
+  return phase.kind !== 'rotating'
+    ? loop
+    : {
+        ...loop,
+        phase: {
+          kind: 'turn',
+          operationId,
+          sent: false,
+          retry: phase.retry,
+          ...(cleared ? { handoff: phase.handoff } : {})
+        }
+      }
 }

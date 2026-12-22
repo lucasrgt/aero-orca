@@ -1,4 +1,5 @@
 import type { AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
+import { agentSessionConversationCommandFields } from '../../../shared/agent-session/conversation-context/agent-session-conversation-command'
 import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
 import type { AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
@@ -15,7 +16,9 @@ import { structuredAgentSessionTurnReply } from '../../../shared/agent-session/r
 import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
 import { isUnsettledQueuedMessage } from '../../native-chat/agent-session-journal/queued-messages/queued-message-table'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { structuredAgentSessionConversationFence } from '../../native-chat/agent-session-wire/host/structured-agent-session-provider-child'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
+import { aeroLoopContextFull, aeroLoopHandoff, aeroLoopUserMessages } from './aero-loop-handoff'
 import type { AeroLoopChatView, AeroLoopTurn } from './aero-loop-step'
 import { aeroLoopMessage } from './aero-loop-signal'
 
@@ -28,6 +31,10 @@ export type AeroLoopChat = {
   send(loop: AeroChatLoop, operationId: string): Promise<'sent' | 'expired' | 'refused'>
   /** Sends the loop's card that an app restart left waiting in the queue. */
   release(loop: AeroChatLoop, operationId: string): Promise<void>
+  /** What the chat must carry into a cleared context, or null while its context has room. */
+  handoff(loop: AeroChatLoop): Promise<string | null>
+  /** Clears the chat in place, once per operation id; false when the chat refused. */
+  clear(loop: AeroChatLoop, operationId: string): Promise<boolean>
 }
 
 type Host = StructuredAgentSessionHost
@@ -171,6 +178,58 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
       console.warn('[aero] A loop message was refused', sent.refusal.code)
       return sent.refusal.code === 'agent_session_operation_expired' ? 'expired' : 'refused'
     },
+    async handoff(loop) {
+      const current = live()
+      const { sessionId } = loop
+      const { reads } = (await current.conversation(sessionId)).journal
+      if (!aeroLoopContextFull((await reads.optionsContext(true)).contextUsage)) {
+        return null
+      }
+      const location = current.deps.store.getConversation(sessionId)?.location
+      const { epoch } = await reads.cursor()
+      const { snapshot } = await reads.operationWindow({
+        observedSince: loop.createdAt,
+        withoutToolOutput: true
+      })
+      const context = location
+        ? await current.continuationContext({
+            sessionId,
+            workspaceId: location.workspaceId,
+            expectedCursor: { epoch, sequence: 0 }
+          })
+        : null
+      return context?.status === 'current' && context.capturedText
+        ? aeroLoopHandoff(loop, {
+            userMessages: aeroLoopUserMessages(snapshot.items),
+            capturedText: context.capturedText,
+            transcriptPath: context.transcriptPath
+          })
+        : null
+    },
+    async clear(loop, operationId) {
+      const current = live()
+      const { sessionId } = loop
+      const cleared = await current.conversationCommand(CALLER, {
+        envelope: {
+          sessionId,
+          clientOperationId: operationId,
+          expectedRuntimeFence: structuredAgentSessionConversationFence(
+            current.deps.store,
+            sessionId
+          ),
+          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+            method: 'agentSession.conversationCommand',
+            sessionId,
+            fields: agentSessionConversationCommandFields('clear')
+          })
+        },
+        command: 'clear'
+      })
+      if (!cleared.ok) {
+        console.warn('[aero] A loop could not clear its chat', cleared.refusal.code)
+      }
+      return cleared.ok && cleared.value.state === 'completed' && !cleared.value.error
+    },
     async release(loop, operationId) {
       const current = live()
       const fields = { messageId: operationId }
@@ -178,8 +237,10 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
         envelope: {
           sessionId: loop.sessionId,
           clientOperationId: newAeroLoopOperationId(Date.now()),
-          expectedRuntimeFence:
-            current.deps.store.getConversation(loop.sessionId)?.currentFence ?? null,
+          expectedRuntimeFence: structuredAgentSessionConversationFence(
+            current.deps.store,
+            loop.sessionId
+          ),
           payloadFingerprint: structuredAgentSessionPayloadFingerprint({
             method: 'agentSession.queuedMessageSend',
             sessionId: loop.sessionId,
