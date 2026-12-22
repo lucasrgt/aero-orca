@@ -134,6 +134,32 @@ export function unlinkAeroKanbanCards(
   return changed
 }
 
+/**
+ * Mirrors the `blocked_by` of these cards of `stem` as `blocks` on each blocker, so cards that inherited
+ * their links are linked both ways. A blocker that cannot be found is left one-sided, as it already was.
+ */
+export function mirrorAeroKanbanBlockers(
+  boards: AeroKanbanBoards,
+  stem: string,
+  cardIds: readonly string[]
+): Set<string> {
+  const changed = new Set<string>()
+  const board = boards.get(stem)
+  for (const id of cardIds) {
+    const card = board && findAeroKanbanCard(board, id)
+    for (const ref of card ? readStrings(card, 'blocked_by') : []) {
+      const blocker = parseAeroKanbanRef(ref)
+      const blockerStem = blocker ? slugifyAeroKanban(blocker.board) : ''
+      const blockerBoard = boards.get(blockerStem)
+      const upstream = blocker && blockerBoard && findAeroKanbanCard(blockerBoard, blocker.card)
+      if (upstream && addEdge(upstream, 'blocks', makeAeroKanbanRef(stem, id))) {
+        changed.add(blockerStem)
+      }
+    }
+  }
+  return changed
+}
+
 /** Removes every edge that points at a removed card, on every board, so no dangling ref survives. */
 export function purgeAeroKanbanRefs(boards: AeroKanbanBoards, gone: string): Set<string> {
   const changed = new Set<string>()

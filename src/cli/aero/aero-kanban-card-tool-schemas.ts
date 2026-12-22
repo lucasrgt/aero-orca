@@ -1,7 +1,7 @@
 import type { AeroKnowledgeToolDefinition } from './aero-knowledge-tool-schemas'
 import { WORKSPACE_PROPERTY } from './aero-knowledge-tool-schemas'
 
-/** The card tools of AeroFortress's `knowledge` server; kanban_card_triage and kanban_card_attach are not supported yet. */
+/** The card tools of AeroFortress's `knowledge` server; those that do more than edit a board are in aero-kanban-card-work-tool-schemas.ts. */
 export const AERO_KANBAN_CARD_TOOLS: AeroKnowledgeToolDefinition[] = [
   {
     name: 'kanban_card_add',

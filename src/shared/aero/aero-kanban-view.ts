@@ -138,3 +138,10 @@ export function viewAeroKanbanBoard(tree: AeroTomlTable, dataDirectory: string):
   }
   return viewTable('board', prepared)
 }
+
+/** A card's readiness as `kanban_card_triage` answers with it; empty when the card has none. */
+export function viewAeroKanbanReadiness(card: AeroTomlTable): AeroKanbanJson {
+  return isAeroTomlTable(card.readiness)
+    ? viewTable('readiness', withReadinessFlags(card, card.readiness))
+    : {}
+}

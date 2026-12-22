@@ -35834,7 +35834,21 @@
       "attachFile": "Attach file",
       "detachFile": "Detach",
       "detachKeepsFile": "Detaching removes the reference and keeps the stored file.",
-      "boardsTab": "Boards"
+      "boardsTab": "Boards",
+      "retriageFailed": "Your answer was saved, but the card could not be triaged again: {{error}}",
+      "retriageStopped": "Your answer was saved. Autonomy is stopped, so the card was not triaged again.",
+      "retriageNoJudge": "Your answer was saved. No judge is configured, so the card was not triaged again.",
+      "retriageNotGranted": "Your answer was saved. Use Triage again on the card for a new verdict, or set this project to Suggest or higher in the Autonomy tab to have it done after your last answer.",
+      "splitFrom": "Part of: {{card}}",
+      "splitInto": "Split into",
+      "splitHelp": "The triage found this card too big for one run. Splitting asks the judge again and adds the pieces to the first column; this card stays and keeps its links.",
+      "splitCard": "Split into cards",
+      "previewLoading": "Loading preview…",
+      "previewTruncated": "Only the first 128 KB is shown.",
+      "previewMissing": "The stored file is no longer there.",
+      "previewUnsupported": "This file has no preview.",
+      "showPreview": "Preview",
+      "hidePreview": "Hide preview"
     },
     "autopilot": {
       "title": "Autopilot",
@@ -35947,7 +35961,8 @@
       "cannotReopenUnapplied": "Not applied, so there is nothing to reopen.",
       "interrupted": "Started but not confirmed. Check the card: the app may have stopped while applying it.",
       "failed": "Not applied: {{error}}",
-      "attempted": "Chose: {{choice}}"
+      "attempted": "Chose: {{choice}}",
+      "triagingAnswered": "Your answer was saved. The judge is reading the card again; this can take a few minutes."
     },
     "updates": {
       "title": "Aero Orca updates",

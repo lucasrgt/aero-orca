@@ -1,0 +1,49 @@
+/* Frutiger Aero glass: highlights over the theme's own fills, dim enough that text keeps 4.5:1 at the
+   lightest and darkest point. Background layers only, since box-shadow carries the focus rings. The
+   tab strip stays flat: Windows paints its caption buttons beside it in one color. Security chrome
+   (consent, deletion) is host-owned, so the theme never touches it. */
+:root[data-aero-glass] {
+  --aero-gloss: rgb(255 255 255 / 0.6);
+  --aero-edge: rgb(255 255 255 / 0.9);
+  --aero-button-top: rgb(255 255 255 / 0.14);
+  --aero-button-edge: rgb(255 255 255 / 0.3);
+  --aero-button-low: rgb(0 0 0 / 0.08);
+}
+
+:root[data-aero-glass].dark {
+  --aero-gloss: rgb(255 255 255 / 0.08);
+  --aero-edge: rgb(255 255 255 / 0.16);
+  --aero-button-top: rgb(255 255 255 / 0.3);
+  --aero-button-edge: rgb(255 255 255 / 0.5);
+  --aero-button-low: rgb(0 0 0 / 0.06);
+}
+
+:root[data-aero-glass]
+  :is(.titlebar-left, [data-slot='dialog-content'].bg-dialog-surface):not(.plugin-security-chrome) {
+  background-image:
+    linear-gradient(var(--aero-edge), var(--aero-edge)),
+    linear-gradient(to bottom, var(--aero-gloss), transparent);
+  background-repeat: no-repeat;
+  background-size:
+    100% 1px,
+    100% 36px;
+}
+
+:root[data-aero-glass]
+  [data-slot='button']:is([data-variant='default'], [data-variant='composer-primary']):not(
+    .plugin-security-chrome *
+  ) {
+  background-image:
+    linear-gradient(var(--aero-button-edge), var(--aero-button-edge)),
+    linear-gradient(
+      to bottom,
+      var(--aero-button-top),
+      transparent 50%,
+      var(--aero-button-low) 50%,
+      transparent
+    );
+  background-repeat: no-repeat;
+  background-size:
+    100% 1px,
+    100% 100%;
+}
