@@ -700,6 +700,7 @@
     "accounts.zcodePlanClearApiKey",
     "accounts.zcodePlanCredentialsStatus",
     "accounts.zcodePlanSaveApiKey",
+    "aero.agentCredit",
     "agent.read",
     "agent.send",
     "agent.show",

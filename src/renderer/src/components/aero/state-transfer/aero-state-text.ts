@@ -174,3 +174,14 @@ export function aeroStateFailureText(failure: AeroStateFileFailure, t: Translate
       return t('aero.state.failure.invalid', 'The file has values Aero does not accept.')
   }
 }
+
+/** Each row with a key from its contents; equal rows are told apart by which of them it is. */
+export function keyedAeroStateRows<T extends object>(rows: readonly T[]): [string, T][] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const text = JSON.stringify(row)
+    const count = (seen.get(text) ?? 0) + 1
+    seen.set(text, count)
+    return [`${count}:${text}`, row]
+  })
+}

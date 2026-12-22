@@ -10,6 +10,8 @@ const cap = z.number().finite().min(AERO_SPEND_MIN_USD).max(AERO_SPEND_MAX_CAP_U
 /** Dollars per local day; null is no cap. `loop` bounds one loop, `agent` one card's agent. */
 export const AeroSpendCaps = z.strictObject({ daily: cap, loop: cap, agent: cap })
 export type AeroSpendCaps = z.infer<typeof AeroSpendCaps>
+export const hasAeroSpendCaps = (caps: AeroSpendCaps | undefined): boolean =>
+  Object.values(caps ?? {}).some((value) => value !== null)
 export const noAeroSpendCaps = (): AeroSpendCaps => ({ daily: null, loop: null, agent: null })
 
 export type AeroSpendSurface = 'loop' | 'agent'
@@ -18,7 +20,7 @@ const usd = z.number().finite().nonnegative()
 export const AeroSpendEntry = z.strictObject({
   id: z.uuid(),
   at: z.number().finite().nonnegative(),
-  surface: z.enum(['loop', 'agent']),
+  surface: z.enum(['loop', 'agent', 'opener']),
   key: z.string().max(4000),
   /** What the run may cost at most; it counts in full until a cost is reported. */
   maxUsd: usd,

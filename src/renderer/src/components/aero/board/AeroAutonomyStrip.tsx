@@ -12,6 +12,8 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutonomyForm } from './AeroAutonomyForm'
 import { AeroSpendBudget } from '../spend/AeroSpendBudget'
+import { AeroDispatchControl } from './AeroDispatchControl'
+import { AeroUnattendedPaused } from '../unattended/AeroUnattendedPaused'
 import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
 import type {
   AeroAutonomyChange,
@@ -176,15 +178,22 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
           </div>
         </SheetContent>
       </Sheet>
-      {snapshot && (
-        <AeroAutonomyForm
-          key={snapshot.control.history.at(-1)?.id ?? 'initial'}
-          snapshot={snapshot}
-          busy={busy}
-          open={open}
-          onOpenChange={setOpen}
-          onChange={change}
-        />
+      {snapshot?.paused ? (
+        <AeroUnattendedPaused />
+      ) : (
+        <>
+          {snapshot && (
+            <AeroAutonomyForm
+              key={snapshot.control.history.at(-1)?.id ?? 'initial'}
+              snapshot={snapshot}
+              busy={busy}
+              open={open}
+              onOpenChange={setOpen}
+              onChange={change}
+            />
+          )}
+          <AeroDispatchControl path={path} />
+        </>
       )}
       <AeroSpendBudget />
       <Button

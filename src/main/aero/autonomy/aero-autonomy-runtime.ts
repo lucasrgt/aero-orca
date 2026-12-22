@@ -1,12 +1,8 @@
 import { join } from 'node:path'
 import { probeDirectory } from '../aero-workspace-files'
 import { readAeroNyaJudgeSettings } from '../../../cli/aero/aero-nya-judge-config'
-import {
-  bindAeroClaudeAccount,
-  currentAeroClaudeBinding,
-  type AeroUsageService
-} from './aero-claude-binding'
-import { createAeroUsagePublisher } from './aero-published-usage'
+import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
+import { bindAeroClaudeAccount, type AeroUsageService } from './aero-claude-binding'
 import { aeroAutopilotGitEnvironment } from '../autopilot/aero-autopilot-git'
 import {
   type AeroAutonomyControl,
@@ -16,7 +12,11 @@ import {
   decideAeroAutonomyStart
 } from '../../../shared/aero/aero-autonomy-control'
 import { AeroAutonomyPause } from './aero-autonomy-pause'
-import { aeroAutonomyRepoKey, readAeroAutonomyControl } from './aero-autonomy-store'
+import {
+  aeroAutonomyRepoKey,
+  isAeroAutonomyArmed,
+  readAeroAutonomyControl
+} from './aero-autonomy-store'
 
 type Runtime = {
   dataDirectory: string
@@ -29,15 +29,6 @@ const emergencyStopListeners = new Set<() => void>()
 export function configureAeroAutonomyRuntime(value: Runtime): void {
   runtime = value
 }
-/** Keeps the reading `orca aero mcp` applies the ceilings with; returns the unsubscribe. */
-export function publishAeroUsage({ dataDirectory, rateLimits }: Runtime): () => void {
-  const publish = createAeroUsagePublisher(dataDirectory, async () => ({
-    ...(await currentAeroClaudeBinding(rateLimits)),
-    limits: (await rateLimits.getState()).claude
-  }))
-  void publish()
-  return rateLimits.onStateChange(() => void publish())
-}
 export function aeroAutonomyRuntime(): Runtime {
   if (!runtime) {
     throw new Error('Aero autonomy controls are not ready')
@@ -46,6 +37,7 @@ export function aeroAutonomyRuntime(): Runtime {
 }
 export function setAeroAutonomyEmergencyStop(engaged: boolean): void {
   emergencyStop = engaged
+  announceAeroAutonomyControlChange()
   if (engaged) {
     emergencyStopListeners.forEach((listener) => listener())
   }
@@ -66,6 +58,11 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
   const initial = await currentAeroAutonomyControl()
   if (initial.stop.engaged) {
     throw new Error('Aero autonomy is stopped')
+  }
+  if (!(await isAeroAutonomyArmed(services.dataDirectory))) {
+    throw new Error(
+      'Aero autonomy is paused since the app started. Resume it in the main window before running Autopilot'
+    )
   }
   if (!['pr', 'merge', 'deploy'].includes(initial.grants[repoKey] ?? 'off')) {
     throw new Error('This project has no personal grant to run Autopilot')

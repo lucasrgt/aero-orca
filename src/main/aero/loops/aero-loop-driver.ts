@@ -7,6 +7,7 @@ import {
   aeroLoopEffect,
   aeroLoopGloballyStopped,
   aeroLoopOverBudget,
+  aeroLoopNewStop,
   aeroLoopRotated,
   aeroLoopRotating,
   stepAeroLoop
@@ -76,7 +77,7 @@ export class AeroLoopDriver {
     if (action === 'resume' || action === 'now') {
       this.resuming.add(id)
     }
-    this.deps.store.update(id, (loop) => actOnAeroLoop(loop, action))
+    this.deps.store.update(id, (loop) => actOnAeroLoop(loop, action, this.deps.now()))
     void this.wake(id)
     return true
   }
@@ -136,7 +137,7 @@ export class AeroLoopDriver {
     const env = { now, mintOperationId: () => this.deps.mintOperationId(now) }
     let next = stepAeroLoop(loop, view, env)
     const resumed = this.resuming.has(id)
-    if (resumed && next.paused === 'stopped') {
+    if (resumed && next.paused === 'stopped' && !aeroLoopNewStop(loop, view)) {
       next = { ...next, paused: null }
     }
     if (next !== loop) {

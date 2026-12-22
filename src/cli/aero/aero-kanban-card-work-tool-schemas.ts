@@ -6,7 +6,7 @@ export const AERO_KANBAN_CARD_WORK_TOOLS: AeroKnowledgeToolDefinition[] = [
   {
     name: 'kanban_card_attach',
     description:
-      "Attach a FILE to a card's dossier (image / pdf / doc) for later reading. `src` (the absolute path of a local file of at most 16 MB, inside this project, one of its worktrees or the chat's own scratch/attachment folder; links and files that look like secrets are refused) is copied into the card's attachment folder and recorded on the card, and any session working on the card gets it with an absolute path to Read. Use when the user asks you to attach a document/image to a task, or when you produce a file a task should carry. `note` is an optional hint about what the file is. Returns the updated board.",
+      "Attach a FILE to a card's dossier (image / pdf / doc) for later reading. `src` (the absolute path of a local file of at most 16 MB, inside this project, one of its worktrees, this chat's scratch folder (any chat's, when chats share this server) or the app's folder of files attached to chats; links, files with other hard links and files that look like secrets are refused) is copied into the card's attachment folder and recorded on the card, and any session working on the card gets it with an absolute path to Read. Use when the user asks you to attach a document/image to a task, or when you produce a file a task should carry. `note` is an optional hint about what the file is. Returns the updated board.",
     inputSchema: {
       type: 'object',
       properties: {

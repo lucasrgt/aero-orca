@@ -7,12 +7,14 @@ import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
+import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
 import {
   readAeroDecisionInbox,
   type AeroDecisionServices
 } from '../aero/autonomy/aero-decision-inbox'
 import { decideAeroInboxItem } from '../aero/autonomy/aero-decision-actions'
 import { reopenAeroInboxDecision } from '../aero/autonomy/aero-decision-credit'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { AeroDecisionInput } from '../../shared/aero/aero-decisions'
 
 const path = z.string().max(4096).refine(isAbsolute)
@@ -32,6 +34,7 @@ export function registerAeroDecisionHandlers(store: Store): void {
       evaluate: (input) => evaluateAeroAutopilotDelivery(input, authorize, dataDirectory),
       stopRuns: () => {
         stopAllAeroAutopilotRuns()
+        stopAeroCuratorRuns()
       }
     }
   }
@@ -39,13 +42,15 @@ export function registerAeroDecisionHandlers(store: Store): void {
     const input = z.strictObject({ path }).parse(given)
     return readAeroDecisionInbox(services(), await source(input.path))
   })
-  ipcMain.handle('aeroAutonomy:decide', async (_event, given: unknown) => {
+  ipcMain.handle('aeroAutonomy:decide', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
     const input = z.strictObject({ path, decision: AeroDecisionInput }).parse(given)
     const root = await source(input.path)
     await decideAeroInboxItem(services(), root, input.decision)
     return readAeroDecisionInbox(services(), root)
   })
-  ipcMain.handle('aeroAutonomy:reopenDecision', async (_event, given: unknown) => {
+  ipcMain.handle('aeroAutonomy:reopenDecision', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
     const input = z.strictObject({ path, id: z.uuid() }).parse(given)
     const root = await source(input.path)
     await reopenAeroInboxDecision(services(), root, input.id)

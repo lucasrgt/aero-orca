@@ -56,6 +56,11 @@ const loopSchema = lazyZodSchema(() =>
     paused: z.enum(['user', 'stopped', 'removed', 'global-stop', 'errors', 'closed']).nullable(),
     /** The newest turn already judged, so one turn never counts twice. */
     seenTurn: z.string().nullable(),
+    /** A personal Stop after this pauses the loop. One saved without it starts from its loading. */
+    stopHandledAt: z
+      .number()
+      .finite()
+      .default(() => Date.now()),
     idleStreak: z.number().int().min(0),
     errorStreak: z.number().int().min(0)
   })

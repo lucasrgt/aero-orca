@@ -1,5 +1,6 @@
 import type { AeroAutonomyPanelApi } from '../shared/aero/aero-autonomy-panel'
 import type { AeroKanbanPanelApi } from '../shared/aero/aero-kanban-panel'
+import type { AeroKnowledgePanelApi } from '../shared/aero/aero-knowledge-panel'
 import type { AeroUpdatesApi } from '../shared/aero/updates/aero-update-status'
 import type { AeroQuotaAlertsApi } from '../shared/aero/aero-quota-alerts'
 import type { AeroScheduledMessagesApi } from '../shared/aero/aero-later-command'
@@ -11,6 +12,8 @@ import type { AeroStateApi } from '../shared/aero/state-transfer/aero-state-file
 import type { AeroLoopsApi } from '../shared/aero/aero-chat-loop'
 import type { AeroGoalBudgetApi } from '../shared/aero/aero-goal-budget'
 import type { AeroClaudeDesktopApi } from '../shared/aero/aero-claude-desktop'
+import type { AeroPipelineApi } from '../shared/aero/aero-pipeline-progress'
+import type { AeroInboxApi } from '../shared/aero/aero-inbox'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -120,6 +123,7 @@ type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
   aeroKanban: AeroKanbanPanelApi
+  aeroKnowledge: AeroKnowledgePanelApi
   aeroAutonomy: AeroAutonomyPanelApi
   aeroUpdates: AeroUpdatesApi
   aeroQuotaAlerts: AeroQuotaAlertsApi
@@ -132,6 +136,8 @@ export type PreloadApi = {
   aeroLoops: AeroLoopsApi
   aeroGoalBudget: AeroGoalBudgetApi
   aeroClaudeDesktop: AeroClaudeDesktopApi
+  aeroPipeline: AeroPipelineApi
+  aeroInbox: AeroInboxApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

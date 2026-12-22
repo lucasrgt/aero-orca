@@ -14,8 +14,22 @@ import {
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
 import { readAeroReturns } from '../aero/aero-knowledge-returns-log'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
+import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 
+/** Every window may engage Stop, also one that may change nothing else. */
+const EngageStop = lazyZodSchema(() =>
+  z.strictObject({
+    path,
+    change: z.strictObject({
+      action: z.literal('stop'),
+      engaged: z.literal(true),
+      note: z.string().max(4000)
+    })
+  })
+)
 const path = z.string().refine(isAbsolute).optional()
 export function registerAeroAutonomyHandlers(store: Store): void {
   const source = async (requested?: string) =>
@@ -33,7 +47,10 @@ export function registerAeroAutonomyHandlers(store: Store): void {
     const input = z.strictObject({ path: z.string().refine(isAbsolute) }).parse(given)
     return readAeroReturns(await source(input.path))
   })
-  ipcMain.handle('aeroAutonomy:change', async (_event, given: unknown) => {
+  ipcMain.handle('aeroAutonomy:change', async (event, given: unknown) => {
+    if (!EngageStop.safeParse(given).success) {
+      assertAeroTrustedSender(event)
+    }
     const input = z.strictObject({ path, change: AeroAutonomyMutation }).parse(given)
     const root = await source(input.path)
     if ((input.change.action === 'grant' || input.change.action === 'report-only') && !root) {
@@ -42,6 +59,7 @@ export function registerAeroAutonomyHandlers(store: Store): void {
     if (input.change.action === 'stop' && input.change.engaged) {
       setAeroAutonomyEmergencyStop(true)
       stopAllAeroAutopilotRuns()
+      stopAeroCuratorRuns()
     }
     const quota =
       input.change.action === 'work-block' && input.change.until !== null

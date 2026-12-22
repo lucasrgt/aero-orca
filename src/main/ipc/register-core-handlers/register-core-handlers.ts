@@ -1,4 +1,5 @@
 import { registerAeroKanbanHandlers } from '../aero-kanban'
+import { registerAeroKnowledgeHandlers } from '../aero-knowledge'
 import { registerAeroUpdateHandlers } from '../aero-updates'
 import { registerAeroQuotaAlertHandlers } from '../aero-quota-alerts'
 import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-messages'
@@ -10,6 +11,8 @@ import { registerAeroStateHandlers } from '../aero-state'
 import { registerAeroLoopsHandlers } from '../aero-loops'
 import { registerAeroGoalBudgetHandlers } from '../aero-goal-budget'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
+import { registerAeroPipelineHandlers } from '../aero-pipeline'
+import { registerAeroInboxHandlers } from '../aero-inbox'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
 import { app, ipcMain } from 'electron'
@@ -149,6 +152,7 @@ export async function registerCoreHandlers(
     }
     registerStatsHandlers(stats)
     registerAeroKanbanHandlers(store, rateLimits)
+    registerAeroKnowledgeHandlers(store)
     registerAeroUpdateHandlers()
     registerAeroQuotaAlertHandlers(store)
     registerAeroScheduledMessagesHandlers()
@@ -159,6 +163,8 @@ export async function registerCoreHandlers(
     registerAeroLoopsHandlers()
     registerAeroGoalBudgetHandlers()
     registerAeroClaudeDesktopHandlers(store)
+    registerAeroPipelineHandlers(store)
+    registerAeroInboxHandlers(store)
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)
     registerAgentCliAutoUpdate(runtime)

@@ -12,6 +12,8 @@ import {
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
 import { getDefaultUserDataPath } from '../runtime/profile/metadata'
+import { askAeroAppCredit } from './aero-app-credit'
+import { AERO_INBOX_TOOLS, createAeroInboxTools } from './aero-inbox-tools'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
 import { createAeroKnowledgeTools, type AeroPullListener } from './aero-knowledge-tools'
@@ -20,8 +22,8 @@ import { AERO_NYA_TOOLS } from './aero-nya-tool-schemas'
 import { createAeroNyaTools } from './aero-nya-tools'
 
 /**
- * Serves AeroFortress's `knowledge` tools (the network, the Kanban boards, and Not You Again's recall,
- * remember and check) for the repo at `root` over stdio until the agent hangs up.
+ * Serves AeroFortress's `knowledge` tools (the network, the Kanban boards, Not You Again's recall,
+ * remember and check, and the inbox) for the repo at `root` over stdio until the agent hangs up.
  */
 export function createAeroKnowledgeMcpServer(
   root: AeroDataRoot,
@@ -38,8 +40,13 @@ function buildServer(
 ): { server: Server; ready: () => Promise<void> } {
   // A pinned location (see `serveAeroKnowledge`) is shared by every tool of this server, which refuses if the mapping moves.
   const knowledge = createAeroKnowledgeTools(root, {}, options.onPull)
-  const nya = createAeroNyaTools(typeof root === 'string' ? root : root.repo)
-  const kanban = createAeroKanbanTools(root, { autonomyDirectory: getDefaultUserDataPath })
+  const repo = typeof root === 'string' ? root : root.repo
+  const nya = createAeroNyaTools(repo)
+  const inbox = createAeroInboxTools(repo)
+  const kanban = createAeroKanbanTools(root, {
+    autonomyDirectory: getDefaultUserDataPath,
+    askApp: askAeroAppCredit
+  })
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
   const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -48,7 +55,8 @@ function buildServer(
       ...AERO_KANBAN_BOARD_TOOLS,
       ...AERO_KANBAN_CARD_TOOLS,
       ...AERO_KANBAN_CARD_WORK_TOOLS,
-      ...AERO_NYA_TOOLS
+      ...AERO_NYA_TOOLS,
+      ...AERO_INBOX_TOOLS
     ].filter((tool) => !options.readOnly || allowed.has(tool.name))
   }))
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
@@ -61,7 +69,9 @@ function buildServer(
         ? nya
         : kanban.handles(params.name)
           ? kanban
-          : knowledge
+          : inbox.handles(params.name)
+            ? inbox
+            : knowledge
       const text = await provider.call(params.name, args)
       if (params.name === 'nya_recall') {
         options.onPull?.('nya_recall', [])

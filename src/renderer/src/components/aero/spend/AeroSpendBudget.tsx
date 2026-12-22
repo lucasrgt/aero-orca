@@ -191,7 +191,7 @@ export function AeroSpendBudget(): React.JSX.Element {
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'aero.spend.explain',
-                    'An Autopilot agent may spend only what is left. A loop’s turn always finishes, and the next one waits when a limit is used up. Counts Claude’s costs: what it reports for Autopilot, and an estimate from tokens for loops. Loops of other agents are not counted. Your own messages, including /later, are never blocked.'
+                    'An Autopilot agent may spend only what is left. A loop’s turn always finishes, and the next one waits when a limit is used up. Counts Claude’s costs: what it reports for Autopilot and the 5-hour window opener, and an estimate from tokens for loops. Loops of other agents and the knowledge curator are not counted. Your own messages, including /later, are never blocked.'
                   )}
                 </p>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={reset}>

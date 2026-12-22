@@ -49,6 +49,7 @@ const LOOP: AeroChatLoop = {
   phase: { kind: 'waiting', why: 'idle', until: 0 },
   paused: null,
   seenTurn: null,
+  stopHandledAt: 0,
   idleStreak: 0,
   errorStreak: 0
 }
@@ -244,6 +245,46 @@ it('goes on when the user steers its turn, and pauses only when a Stop took the 
   await rig.stop()
   await driver.tick()
   expect(store.get('loop')?.paused).toBe('stopped')
+})
+
+it('sees a Stop on the message the user sent after its turn ended, before that one opened', async () => {
+  await driver.tick()
+  await turn(await handed(1), '⟦LOOP-CONTINUE⟧')
+  await rig.send('and the docs').result
+  await handed(2)
+  await rig.stop()
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({ paused: 'stopped', turn: 1 })
+  expect(rig.dispatch).toHaveBeenCalledTimes(2)
+})
+
+it('sees a Stop that took a steer back although the user has sent another message since', async () => {
+  await driver.tick()
+  const first = await handed(1)
+  await turn(first, null)
+  await rig.send('never touch the lexer').result
+  await turn(first, '', { state: 'interrupted', outcome: 'cancellation', steered: true })
+  await handed(2)
+  await rig.stop()
+  await rig.send('only the docs').result
+  await turn(await handed(3), null)
+  await driver.tick()
+  expect(store.get('loop')?.paused).toBe('stopped')
+})
+
+it('goes on when a message sent now to another agent cut its turn without a Stop', async () => {
+  await driver.tick()
+  const first = await handed(1)
+  await turn(first, null)
+  await rig.send('you take this').result
+  await turn(first, '', { state: 'interrupted', outcome: 'cancellation' })
+  const picked = await handed(2)
+  await driver.tick()
+  expect(store.get('loop')?.paused).toBeNull()
+  await turn(picked, 'Taken.')
+  await driver.tick()
+  await handed(3)
+  expect(store.get('loop')).toMatchObject({ paused: null, turn: 2 })
 })
 
 it('never cancels the user turn its queued message waits behind', async () => {

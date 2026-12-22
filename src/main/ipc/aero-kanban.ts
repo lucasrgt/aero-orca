@@ -1,11 +1,12 @@
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import {
   configureAeroAutonomyRuntime,
-  publishAeroUsage,
   currentAeroAutonomyControl
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { registerAeroDecisionHandlers } from './aero-decisions'
+import { registerAeroAutopilotDispatchHandlers } from './aero-autopilot-dispatch'
+import { registerAeroWindowOpenerHandlers } from './aero-window-opener'
 import { app, ipcMain } from 'electron'
 import {
   configureAeroStoreWatch,
@@ -27,6 +28,7 @@ import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/a
 import { recoverAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-recovery'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
+import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { z } from 'zod'
 import { isAbsolute } from 'node:path'
 
@@ -36,9 +38,8 @@ const triageServices = () => ({
 })
 
 export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
-  const autonomy = { dataDirectory: app.getPath('userData'), rateLimits }
-  configureAeroAutonomyRuntime(autonomy)
-  app.once('will-quit', publishAeroUsage(autonomy))
+  const authorize = (path: string) => resolveAuthorizedPath(path, store)
+  configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
   registerAeroAutonomyHandlers(store)
   // An external store is outside the project watcher: tell the windows watching the project when it changes.
   const watchedRoot = (root: string) =>
@@ -55,6 +56,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   })
   app.once('will-quit', disposeAeroStoreWatches)
   registerAeroDecisionHandlers(store)
+  registerAeroAutopilotDispatchHandlers(store)
+  registerAeroWindowOpenerHandlers()
   ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
     getAeroEvaluationIntent(
       args,
@@ -62,7 +65,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
       app.getPath('userData')
     )
   )
-  ipcMain.handle('aeroKanban:recoverRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:recoverRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const source = await recoverAeroAutopilotRun(
       args,
       (path) => resolveAuthorizedPath(path, store),
@@ -70,7 +74,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     )
     return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
   })
-  ipcMain.handle('aeroKanban:approveAndRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:approveAndRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const userData = app.getPath('userData')
     const launcher = thisAppOrcaCliLauncher(userData)
     if (!launcher) {
@@ -86,7 +91,8 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
       resolveAuthorizedPath(path, store)
     )
   })
-  ipcMain.handle('aeroKanban:stopRun', async (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:stopRun', async (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     const input = z
       .strictObject({ path: z.string().refine(isAbsolute), board: z.string(), card: z.string() })
       .parse(args)
@@ -97,26 +103,31 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     stopAeroAutopilotRun(source, input.board, input.card)
     return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
   })
-  ipcMain.handle('aeroKanban:triage', (_event, args: unknown) =>
-    triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store), triageServices())
-  )
-  ipcMain.handle('aeroKanban:retriageAnswered', (_event, args: unknown) =>
-    retriageAnsweredAeroKanbanCard(
+  ipcMain.handle('aeroKanban:triage', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return triageAeroKanbanPanel(args, authorize, triageServices())
+  })
+  ipcMain.handle('aeroKanban:retriageAnswered', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return retriageAnsweredAeroKanbanCard(
       args,
       (path) => resolveAuthorizedPath(path, store),
       triageServices()
     )
-  )
+  })
   ipcMain.handle('aeroKanban:attachmentPreview', (_event, args: unknown) =>
     previewAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
   )
-  ipcMain.handle('aeroKanban:saveSpec', (_event, args: unknown) =>
-    saveAeroKanbanSpecPanel(args, (path) => resolveAuthorizedPath(path, store))
-  )
-  ipcMain.handle('aeroKanban:attachment', (_event, args: unknown) =>
-    mutateAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
-  )
-  ipcMain.handle('aeroKanban:mutate', (_event, args: unknown) => {
+  ipcMain.handle('aeroKanban:saveSpec', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return saveAeroKanbanSpecPanel(args, authorize)
+  })
+  ipcMain.handle('aeroKanban:attachment', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
+    return mutateAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
+  })
+  ipcMain.handle('aeroKanban:mutate', (event, args: unknown) => {
+    assertAeroTrustedSender(event)
     // Answers are decisions: the renderer sends them to `aeroAutonomy:decide`, which logs them.
     if (
       args !== null &&
@@ -126,7 +137,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     ) {
       throw new Error('Answer card questions through the decisions inbox')
     }
-    return mutateAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
+    return mutateAeroKanbanPanel(args, authorize)
   })
   ipcMain.handle('aeroKanban:list', (_event, args: unknown) =>
     readAeroKanbanPanel(

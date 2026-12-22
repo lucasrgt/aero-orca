@@ -11,17 +11,14 @@ import {
   readAeroQuotaAlertSettings,
   writeAeroQuotaAlertSettings
 } from '../quota-alerts/aero-quota-alerts-store'
-import {
-  readAeroSessionStripEnabled,
-  setAeroSessionStripEnabled
-} from '../session-strip/aero-session-strip-setting'
+import { aeroSessionStripEnabled } from '../session-strip/aero-session-strip-setting'
 
 /** The fork's settings this window keeps in its own storage, which main cannot read. */
 export function readAeroWindowSettings(): AeroWindowSettings {
   return {
     chatCleanup: readAeroChatCleanupSettings(),
     quotaAlerts: readAeroQuotaAlertSettings(),
-    sessionStrip: readAeroSessionStripEnabled(),
+    sessionStrip: aeroSessionStripEnabled.read(),
     newChatDialog: readAeroNewChatDialogShown()
   }
 }
@@ -29,6 +26,6 @@ export function readAeroWindowSettings(): AeroWindowSettings {
 export function writeAeroWindowSettings(next: AeroWindowSettings): void {
   writeAeroChatCleanupSettings(next.chatCleanup)
   writeAeroQuotaAlertSettings(next.quotaAlerts)
-  setAeroSessionStripEnabled(next.sessionStrip)
+  aeroSessionStripEnabled.write(next.sessionStrip)
   setAeroNewChatDialogShown(next.newChatDialog)
 }

@@ -5,6 +5,7 @@ import { registerCoreHandlers } from './register-core-handlers'
 
 // Every registrar is stubbed: this checks which ones run, not what they register.
 vi.mock('electron', () => ({ app: { once: vi.fn() }, ipcMain: { handle: vi.fn() } }))
+vi.mock('../aero-knowledge', () => ({ registerAeroKnowledgeHandlers: vi.fn() }))
 vi.mock('../aero-kanban', () => ({ registerAeroKanbanHandlers: vi.fn() }))
 vi.mock('../aero-updates', () => ({ registerAeroUpdateHandlers: vi.fn() }))
 vi.mock('../aero-quota-alerts', () => ({ registerAeroQuotaAlertHandlers: vi.fn() }))
@@ -17,6 +18,8 @@ vi.mock('../aero-state', () => ({ registerAeroStateHandlers: vi.fn() }))
 vi.mock('../aero-loops', () => ({ registerAeroLoopsHandlers: vi.fn() }))
 vi.mock('../aero-goal-budget', () => ({ registerAeroGoalBudgetHandlers: vi.fn() }))
 vi.mock('../aero-claude-desktop', () => ({ registerAeroClaudeDesktopHandlers: vi.fn() }))
+vi.mock('../aero-pipeline', () => ({ registerAeroPipelineHandlers: vi.fn() }))
+vi.mock('../aero-inbox', () => ({ registerAeroInboxHandlers: vi.fn() }))
 vi.mock('../app', () => ({ registerAppHandlers: vi.fn() }))
 vi.mock('../bun-aot-runtime', () => ({ registerBunAotRuntimeHandlers: vi.fn() }))
 vi.mock('../wsl/wsl-host-service-availability', () => ({

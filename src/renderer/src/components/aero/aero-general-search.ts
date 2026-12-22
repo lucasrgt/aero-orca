@@ -5,10 +5,12 @@ import { getAeroQuotaAlertsSearchEntries } from './quota-alerts/aero-quota-alert
 import { getAeroAgentModesSearchEntries } from './agent-modes/aero-agent-modes-search'
 import { getAeroSessionStripSearchEntries } from './session-strip/aero-session-strip-search'
 import { getAeroQuickCaptureSearchEntries } from './quick-capture/aero-quick-capture-search'
+import { getAeroWindowOpenerSearchEntries } from './window-opener/aero-window-opener-search'
 import { getAeroLoopsSearchEntries } from './loops/aero-loops-search'
 import { getAeroClaudeDesktopSearchEntries } from './claude-desktop/aero-claude-desktop-search'
 import { getAeroCrashReportsSearchEntries } from './crash-report/aero-crash-reports-search'
 import { getAeroStateSearchEntries } from './state-transfer/aero-state-search'
+import { getAeroInboxSearchEntries } from './inbox/aero-inbox-search'
 
 /** Every fork group's Settings > General search entries, so upstream's list gains one line. */
 export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
@@ -16,9 +18,11 @@ export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
     ...getAeroNewChatSearchEntries(),
     ...getAeroChatCleanupSearchEntries(),
     ...getAeroQuotaAlertsSearchEntries(),
+    ...getAeroInboxSearchEntries(),
     ...getAeroAgentModesSearchEntries(),
     ...getAeroSessionStripSearchEntries(),
     ...getAeroQuickCaptureSearchEntries(),
+    ...getAeroWindowOpenerSearchEntries(),
     ...getAeroLoopsSearchEntries(),
     ...getAeroClaudeDesktopSearchEntries(),
     ...getAeroCrashReportsSearchEntries(),

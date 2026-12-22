@@ -12,6 +12,8 @@ import { AeroSessionStripGroup } from './session-strip/AeroSessionStripGroup'
 import { shouldShowAeroSessionStrip } from './session-strip/aero-session-strip-search'
 import { AeroQuickCaptureGroup } from './quick-capture/AeroQuickCaptureGroup'
 import { shouldShowAeroQuickCapture } from './quick-capture/aero-quick-capture-search'
+import { AeroWindowOpenerGroup } from './window-opener/AeroWindowOpenerGroup'
+import { shouldShowAeroWindowOpener } from './window-opener/aero-window-opener-search'
 import { AeroLoopsGroup } from './loops/AeroLoopsGroup'
 import { shouldShowAeroLoops } from './loops/aero-loops-search'
 import { AeroClaudeDesktopGroup } from './claude-desktop/AeroClaudeDesktopGroup'
@@ -20,6 +22,8 @@ import { AeroCrashReportsGroup } from './crash-report/AeroCrashReportsGroup'
 import { shouldShowAeroCrashReports } from './crash-report/aero-crash-reports-search'
 import { AeroStateGroup } from './state-transfer/AeroStateGroup'
 import { shouldShowAeroState } from './state-transfer/aero-state-search'
+import { AeroInboxGroup } from './inbox/AeroInboxGroup'
+import { shouldShowAeroInbox } from './inbox/aero-inbox-search'
 
 /** The fork's Settings > General groups, each shown while it matches the search. */
 export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
@@ -31,9 +35,11 @@ export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Eleme
         {shouldShowAeroNewChat(query) ? <AeroNewChatGroup /> : null}
         {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
         {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
+        {shouldShowAeroInbox(query) ? <AeroInboxGroup /> : null}
         {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
         {shouldShowAeroSessionStrip(query) ? <AeroSessionStripGroup /> : null}
         {shouldShowAeroQuickCapture(query) ? <AeroQuickCaptureGroup /> : null}
+        {shouldShowAeroWindowOpener(query) ? <AeroWindowOpenerGroup /> : null}
         {shouldShowAeroLoops(query) ? <AeroLoopsGroup /> : null}
         {shouldShowAeroClaudeDesktop(query) ? <AeroClaudeDesktopGroup /> : null}
         {shouldShowAeroCrashReports(query) ? <AeroCrashReportsGroup /> : null}

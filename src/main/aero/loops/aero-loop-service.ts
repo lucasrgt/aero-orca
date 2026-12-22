@@ -204,6 +204,7 @@ export async function startAeroChatLoop(
     phase: { kind: 'waiting', why: 'idle', until: 0 },
     paused: null,
     seenTurn: null,
+    stopHandledAt: now,
     idleStreak: 0,
     errorStreak: 0
   }

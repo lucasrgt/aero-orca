@@ -17,7 +17,7 @@ import type {
   AeroStateChange,
   AeroStateImportPlan
 } from '../../../../../shared/aero/state-transfer/aero-state-file'
-import { aeroStateChangeLine, aeroStateSkipText } from './aero-state-text'
+import { aeroStateChangeLine, aeroStateSkipText, keyedAeroStateRows } from './aero-state-text'
 import { readAeroWindowSettings, writeAeroWindowSettings } from './aero-state-window-settings'
 
 function ChangeList({ changes }: { changes: readonly AeroStateChange[] }): React.JSX.Element {
@@ -25,10 +25,10 @@ function ChangeList({ changes }: { changes: readonly AeroStateChange[] }): React
   const locale = useIntlLocale()
   return (
     <ul className="scrollbar-sleek max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-      {changes.map((change, index) => {
+      {keyedAeroStateRows(changes).map(([key, change]) => {
         const line = aeroStateChangeLine(change, t, locale)
         return (
-          <li key={index} className="space-y-0.5 px-3 py-2 text-[13px]">
+          <li key={key} className="space-y-0.5 px-3 py-2 text-[13px]">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
               <span className="[overflow-wrap:anywhere]">{line.label}</span>
               <span className="flex items-center gap-1.5 text-muted-foreground [overflow-wrap:anywhere]">
@@ -160,8 +160,8 @@ export function AeroStateImportDialog({
           <div className="space-y-1 text-xs text-muted-foreground">
             <div>{t('aero.state.skipped', 'Left out:')}</div>
             <ul className="scrollbar-sleek max-h-24 list-disc overflow-y-auto pl-4">
-              {plan.skipped.map((skip, index) => (
-                <li key={index} className="[overflow-wrap:anywhere]">
+              {keyedAeroStateRows(plan.skipped).map(([key, skip]) => (
+                <li key={key} className="[overflow-wrap:anywhere]">
                   {skip.subject}: {aeroStateSkipText(skip, t)}
                 </li>
               ))}

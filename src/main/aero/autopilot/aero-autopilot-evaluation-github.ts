@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { runProcess } from '@orca/process-host'
+import { missingAeroRequiredChecks } from '../../../shared/aero/aero-autopilot-auto-merge'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+
+/** GitHub could not be asked; it says nothing about the delivery. */
+export class AeroGitHubUnavailableError extends Error {}
+/** GitHub has not finished deciding whether the pull request can be merged. */
+export class AeroMergeNotReadyError extends Error {}
 
 const PullRequest = z.object({
   url: z.string(),
@@ -16,12 +22,18 @@ const PullRequest = z.object({
   statusCheckRollup: z
     .array(
       z.object({
+        name: z.string().optional(),
+        workflowName: z.string().optional(),
+        context: z.string().optional(),
         status: z.string().optional(),
         conclusion: z.string().optional(),
         state: z.string().optional()
       })
     )
-    .nullable()
+    .nullable(),
+  reviews: z
+    .array(z.object({ author: z.object({ login: z.string() }).nullish(), state: z.string() }))
+    .nullish()
 })
 export type AeroEvaluationPullRequest = z.infer<typeof PullRequest>
 export async function aeroEvaluationGitHub(
@@ -39,7 +51,7 @@ export async function aeroEvaluationGitHub(
     killOnOutputLimit: true
   })
   if (result.code !== 0 || result.timedOut || result.outputTruncated) {
-    throw new Error(
+    throw new AeroGitHubUnavailableError(
       `GitHub evaluation failed: ${result.timedOut ? 'timeout' : result.stderr.slice(-2000)}`
     )
   }
@@ -57,16 +69,27 @@ export async function readAeroEvaluationPullRequest(
         'view',
         number,
         '--json',
-        'url,state,isDraft,headRefOid,headRefName,baseRefOid,baseRefName,mergeable,mergeStateStatus,mergeCommit,statusCheckRollup'
+        'url,state,isDraft,headRefOid,headRefName,baseRefOid,baseRefName,mergeable,mergeStateStatus,mergeCommit,statusCheckRollup,reviews'
       ])
     )
   )
 }
-/** Every reported check is completed and passing; no check at all is not proof. */
+/** A reviewer's last verdict asks for changes; a later comment does not withdraw it. */
+export function aeroEvaluationChangesRequested(pr: AeroEvaluationPullRequest): boolean {
+  const verdicts = new Map<string, string>()
+  for (const review of pr.reviews ?? []) {
+    if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) {
+      verdicts.set(review.author?.login ?? '', review.state)
+    }
+  }
+  return [...verdicts.values()].includes('CHANGES_REQUESTED')
+}
+
+/** Every reported check is finished, none failed and at least one ran and passed. */
 export function aeroEvaluationChecksPassed(pr: AeroEvaluationPullRequest): boolean {
   const checks = pr.statusCheckRollup ?? []
   return (
-    checks.length > 0 &&
+    checks.some((check) => (check.state ?? check.conclusion) === 'SUCCESS') &&
     checks.every((check) =>
       check.state
         ? check.state === 'SUCCESS'
@@ -84,7 +107,7 @@ export function assertAeroEvaluationPullRequest(
     base_branch: string
     verification: { verified_sha: string }
   },
-  requireCi: boolean,
+  rule: { require_ci: boolean; required_checks: readonly string[] },
   waiveCi: boolean
 ) {
   if (
@@ -101,15 +124,22 @@ export function assertAeroEvaluationPullRequest(
   if (pr.state !== 'OPEN' || pr.baseRefOid !== receipt.base_sha) {
     throw new Error('The pull request or its base changed; run fresh verification before merging')
   }
-  if (requireCi && !waiveCi) {
-    if (!aeroEvaluationChecksPassed(pr)) {
+  if (!waiveCi) {
+    const missing = missingAeroRequiredChecks(pr.statusCheckRollup ?? [], rule.required_checks)
+    if (missing.length > 0) {
+      throw new Error(`The policy requires checks that have not passed: ${missing.join(', ')}`)
+    }
+    if (rule.require_ci && !aeroEvaluationChecksPassed(pr)) {
       throw new Error(
         'CI has no completed passing proof; explicitly approve local proof with a comment to waive CI'
       )
     }
   }
   if (!pr.isDraft && (pr.mergeable !== 'MERGEABLE' || pr.mergeStateStatus !== 'CLEAN')) {
-    throw new Error('GitHub has not confirmed a clean, mergeable pull request')
+    const reason = 'GitHub has not confirmed a clean, mergeable pull request'
+    throw [pr.mergeable, pr.mergeStateStatus].includes('UNKNOWN')
+      ? new AeroMergeNotReadyError(reason)
+      : new Error(reason)
   }
 }
 
@@ -130,7 +160,9 @@ export async function assertAeroMergeBranchUnprotected(
       killOnOutputLimit: true
     })
     if (result.code !== 0 || result.timedOut || result.outputTruncated) {
-      throw new Error('GitHub branch protection could not be verified; the merge was refused')
+      throw new AeroGitHubUnavailableError(
+        'GitHub branch protection could not be verified; the merge was refused'
+      )
     }
     return JSON.parse(result.stdout)
   }
@@ -147,4 +179,15 @@ export async function assertAeroMergeBranchUnprotected(
       'This branch is protected; use the repository review workflow instead of direct verified-base delivery'
     )
   }
+}
+
+/** Takes a verified delivery out of draft, so that the checks that skip drafts run on it. */
+export async function markAeroPullRequestReady(
+  root: string,
+  repository: string,
+  number: string,
+  base: string
+): Promise<void> {
+  await assertAeroMergeBranchUnprotected(root, repository, base)
+  await aeroEvaluationGitHub(root, repository, ['pr', 'ready', number])
 }

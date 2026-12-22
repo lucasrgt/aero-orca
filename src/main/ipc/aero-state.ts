@@ -59,15 +59,19 @@ function stateHost(): AeroStateHost {
   }
 }
 
-async function readChosen(path: string): Promise<string | AeroStateFileFailure> {
+async function readChosen(
+  path: string
+): Promise<{ text: string } | { failure: AeroStateFileFailure }> {
   try {
     const found = await stat(path)
     if (!found.isFile()) {
-      return 'unreadable'
+      return { failure: 'unreadable' }
     }
-    return found.size > AERO_STATE_MAX_BYTES ? 'too-big' : await readFile(path, 'utf8')
+    return found.size > AERO_STATE_MAX_BYTES
+      ? { failure: 'too-big' }
+      : { text: await readFile(path, 'utf8') }
   } catch {
-    return 'unreadable'
+    return { failure: 'unreadable' }
   }
 }
 
@@ -114,11 +118,11 @@ export function registerAeroStateHandlers(): void {
       if (canceled || !filePaths[0]) {
         return null
       }
-      const text = await readChosen(filePaths[0])
-      if (text === 'unreadable' || text === 'too-big') {
-        return { failure: text }
+      const chosen = await readChosen(filePaths[0])
+      if ('failure' in chosen) {
+        return chosen
       }
-      const parsed = parseAeroStateFile(text)
+      const parsed = parseAeroStateFile(chosen.text)
       return parsed.ok
         ? previewAeroStateImport(stateHost(), parsed.file, window)
         : { failure: parsed.failure }

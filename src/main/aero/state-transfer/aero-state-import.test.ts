@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  isAeroAutonomyArmed,
   mutateAeroAutonomyAsOwner,
   mutateAeroAutonomyControl,
   readAeroAutonomyControl
@@ -253,6 +254,26 @@ describe('applyAeroStateImport', () => {
     expect(granted).toMatchObject({ changes: [], withheld: [mapping] })
     await applyAeroStateImport(host, granted.id, window)
     expect(await readAeroDataStoreEntries(host.dataDirectory)).toEqual([])
+  })
+
+  it('exports what was saved and puts nothing in force before the owner resumes', async () => {
+    await grant('merge')
+    const saved = await readFile(join(host.dataDirectory, 'aero-autonomy', 'control.json'), 'utf8')
+    // Another folder is a started app: the files are there and this process has read none of them.
+    host.dataDirectory = join(root, 'restarted')
+    await mkdir(join(host.dataDirectory, 'aero-autonomy'), { recursive: true })
+    await writeFile(join(host.dataDirectory, 'aero-autonomy', 'control.json'), saved)
+
+    const file = await exported(({ sections }) => {
+      sections.autonomy.spendCaps.daily = 3
+    })
+    expect(Object.values(file.sections.autonomy.grants)).toEqual(['merge'])
+    const plan = await previewAeroStateImport(host, file, window)
+    expect((await applyAeroStateImport(host, plan.id, window)).status).toBe('applied')
+
+    expect((await exported()).sections.autonomy).toEqual(file.sections.autonomy)
+    expect(await isAeroAutonomyArmed(host.dataDirectory)).toBe(false)
+    expect(await levelOf()).toBe('off')
   })
 
   it.runIf(process.platform === 'win32')('opens no network, WSL or device path', async () => {

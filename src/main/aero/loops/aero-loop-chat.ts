@@ -75,11 +75,15 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
         journal.reads.pendingSubmissions(),
         journal.queuedMessages.list()
       ])
-      const { message, answeredBy, turns } = await readAeroLoopJournal(journal.reads, loop)
+      const { message, answeredBy, turns, stoppedAt } = await readAeroLoopJournal(
+        journal.reads,
+        loop
+      )
       return {
         message,
         answeredBy,
         turns,
+        stoppedAt,
         closed: store.isSessionExplicitlyClosed(sessionId),
         idle:
           !running &&

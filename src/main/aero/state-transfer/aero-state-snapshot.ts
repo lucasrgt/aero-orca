@@ -1,4 +1,4 @@
-import { aeroAutonomyRepoKey, readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
+import { aeroAutonomyRepoKey, readSavedAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import { aeroAutonomyTransferOf } from '../autonomy/aero-owner-mutation'
 import { readAeroDataStoreEntries } from '../data-store/aero-data-store-file'
 import type { AeroAgentModes } from '../../../shared/aero/aero-agent-modes'
@@ -40,7 +40,7 @@ export async function snapshotAeroState(
       quickCapture: host.readQuickCapture(),
       loopRotation: await host.readLoopRotation(),
       agentModes: host.readAgentModes(),
-      autonomy: aeroAutonomyTransferOf(await readAeroAutonomyControl(host.dataDirectory)),
+      autonomy: aeroAutonomyTransferOf(await readSavedAeroAutonomyControl(host.dataDirectory)),
       dataStores: await readAeroDataStoreEntries(host.dataDirectory),
       scheduled: clean.map(({ id, sessionId, worktreeId, text, runAt, createdAt }) => ({
         id,

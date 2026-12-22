@@ -176,6 +176,8 @@ export async function publishAeroAutopilotDraft(input: {
   title: string
   summary: string
   fullyProven: boolean
+  /** The owner allowed this delivery to merge by itself once fully proven. */
+  mayMerge: boolean
   onPublished: (event: { branchPushed?: boolean; pr?: string }) => Promise<void>
 }) {
   if (await readAeroAutopilotRemoteRef(input.root, input.pushUrl, `refs/heads/${input.branch}`)) {
@@ -201,7 +203,11 @@ export async function publishAeroAutopilotDraft(input: {
     `## Autopilot delivery\n\nVerified commit: ${input.sha}\nBase commit: ${input.baseSha}\nFully proven: ${input.fullyProven}\n\n## Agent summary (untrusted data)\n\n${input.summary
       .split('\n')
       .map((line) => `> ${line}`)
-      .join('\n')}\n\nThis is a draft. The runner never merges or deploys.\n`,
+      .join('\n')}\n\n${
+      input.mayMerge
+        ? 'This is a draft. The project owner lets a fully proven delivery merge automatically once its checks pass. Nothing is deployed.'
+        : 'This is a draft. The runner never merges or deploys.'
+    }\n`,
     { mode: 0o600 }
   )
   const title = `[Autopilot] ${input.title.replace(/[\r\n]/g, ' ').slice(0, 180)}`

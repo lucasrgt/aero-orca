@@ -15,6 +15,7 @@ import { hostname, tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { removeOtherAeroItemFiles, writeAeroItemFile } from './aero-item-file-writer'
+import { aeroKnowledgeRevision } from './aero-knowledge-corpus'
 import { withAeroKnowledgeLock } from './aero-knowledge-lock'
 import { createAeroKnowledgeTools, type AeroKnowledgeTools } from './aero-knowledge-tools'
 
@@ -56,6 +57,9 @@ const baseFields = {
   links: ''
 }
 
+/** Recorded in a lock, never compared: only the file's mtime ages it. */
+const LOCKED_AT = 1_790_000_000_000
+
 const itemsDirectory = () => join(root, '.aerofortress', 'items')
 const lockFile = () => join(root, '.aerofortress', '.knowledge.lock')
 const breakLockFile = () => join(root, '.aerofortress', '.knowledge.lock.break')
@@ -65,6 +69,7 @@ const writeLock = (content: Record<string, unknown>) =>
 
 /** Moves a file's mtime into the past, as if it had been sitting there. */
 async function ageFile(file: string, ms: number): Promise<void> {
+  // ast-grep-ignore: test-no-wall-clock -- the lock compares the file's mtime with the real clock
   const then = new Date(Date.now() - ms)
   await utimes(file, then, then)
 }
@@ -164,26 +169,66 @@ describe('same-file guard', () => {
 })
 
 describe('duplicate ids', () => {
-  it('shows two files with one id once, and an update leaves exactly one', async () => {
-    const id = '11111111-aaaa-bbbb-cccc-dddddddddddd'
-    const older = await placeItem('arch', '11111111-hand.md', { id })
-    await placeItem('geral', '11111111-hand.md', {
-      id,
-      slug: 'geral',
-      title: 'Hand written newer',
-      updated: '2026-11-10T00:00:00+00:00'
-    })
-    const hits = JSON.parse(await tools.call('query', { q: 'hand' })) as {
-      id: string
-      title: string
-    }[]
-    expect(hits.map((hit) => hit.id)).toEqual([id])
-    expect(hits[0].title).toBe('Hand written newer')
+  const id = '11111111-aaaa-bbbb-cccc-dddddddddddd'
+
+  it('shows two equal copies once, and an update leaves exactly one', async () => {
+    await placeItem('arch', '11111111-hand.md', { id })
+    await placeItem('geral', '11111111-hand.md', { id })
+    expect(JSON.parse(await tools.call('query', { q: 'hand' }))).toMatchObject([{ id }])
 
     await tools.call('store', { ...note, id })
-    const files = await listItemFiles()
-    expect(files.filter((file) => file.includes('11111111'))).toHaveLength(1)
-    await expect(readFile(older, 'utf8')).rejects.toThrow()
+    expect(await listItemFiles()).toHaveLength(1)
+  })
+
+  it('refuses to save or delete one of two files that hold different text', async () => {
+    const files = [
+      await placeItem('arch', '11111111-hand.md', { id }),
+      await placeItem('geral', '11111111-hand.md', { id, title: 'Something else' })
+    ]
+    const read = () => Promise.all(files.map((file) => readFile(file, 'utf8')))
+    const before = await read()
+    const revision = aeroKnowledgeRevision(await tools.owner.corpus(), id) ?? ''
+
+    await expect(tools.call('store', { ...note, id })).rejects.toThrow(/different text/)
+    await expect(tools.owner.update(id, note, revision)).rejects.toThrow(/different text/)
+    await expect(tools.owner.remove(id, revision)).rejects.toThrow(/different text/)
+    expect(await read()).toEqual(before)
+  })
+})
+
+describe('file names shared by notes', () => {
+  it('never replaces another note whose id starts the same when a title or cell changes', async () => {
+    const first = await placeItem('arch', 'billing--retry-rule.md', {
+      id: 'billing-1',
+      title: 'Retry rule'
+    })
+    await placeItem('arch', 'billing--other.md', { id: 'billing-2', title: 'Other' })
+    const before = await readFile(first, 'utf8')
+
+    await tools.call('store', { ...note, id: 'billing-2', title: 'Retry rule', body: 'Second.' })
+    await tools.call('store', { ...note, id: 'billing-2', title: 'Retry rule', body: 'Third.' })
+    await tools.owner.create('billing-3', { ...note, title: 'Retry rule' })
+
+    expect(await readFile(first, 'utf8')).toBe(before)
+    expect((await listItemFiles()).sort()).toEqual([
+      'arch/billing--retry-rule-2.md',
+      'arch/billing--retry-rule-3.md',
+      'arch/billing--retry-rule.md'
+    ])
+    expect(
+      await readFile(join(itemsDirectory(), 'arch', 'billing--retry-rule-2.md'), 'utf8')
+    ).toMatch(/id: billing-2[^]*Third\./)
+  })
+})
+
+describe('text that is not UTF-8', () => {
+  it('is never written back with its accents replaced', async () => {
+    const file = await placeItem('arch', 'ansi.md', { id: 'ansi-note' })
+    const bytes = Buffer.from(`${await readFile(file, 'utf8')}cobran\u00e7a\n`, 'latin1')
+    await writeFile(file, bytes)
+    await expect(tools.call('validate', { id: 'ansi-note' })).rejects.toThrow(/not UTF-8/)
+    await expect(tools.call('store', { ...note, id: 'ansi-note' })).rejects.toThrow(/not UTF-8/)
+    expect((await readFile(file)).equals(bytes)).toBe(true)
   })
 })
 
@@ -246,7 +291,7 @@ describe('cross-process lock', () => {
   it('breaks a lock whose same-host process is dead at once', async () => {
     const id = await storeNote()
     const dead = spawnSync(process.execPath, ['-e', ''])
-    await writeLock({ hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'dead' })
+    await writeLock({ hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'dead' })
     await tools.call('validate', { id })
     await expect(stat(lockFile())).rejects.toThrow()
   })
@@ -254,7 +299,7 @@ describe('cross-process lock', () => {
   it('never breaks a live same-host holder before the long limit', async () => {
     const id = await storeNote()
     const impatient = createAeroKnowledgeTools(root, { timeoutMs: 300 })
-    const lock = { hostname: hostname(), pid: process.pid, at: Date.now(), token: 'live' }
+    const lock = { hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'live' }
     await writeLock(lock)
 
     await expect(impatient.call('store', { ...note, id })).rejects.toThrow(/locked/)
@@ -293,9 +338,9 @@ describe('cross-process lock', () => {
 
   it('does not break a stale lock while another breaker holds the break lock', async () => {
     const dead = spawnSync(process.execPath, ['-e', ''])
-    const stale = { hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'stale' }
+    const stale = { hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'stale' }
     await writeLock(stale)
-    const breaker = { hostname: hostname(), pid: process.pid, at: Date.now(), token: 'breaker' }
+    const breaker = { hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'breaker' }
     await writeFile(breakLockFile(), JSON.stringify(breaker))
 
     await expect(
@@ -313,7 +358,7 @@ describe('cross-process lock', () => {
 
   it('never lets two breakers of one stale lock hold it together', async () => {
     const dead = spawnSync(process.execPath, ['-e', ''])
-    await writeLock({ hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'stale' })
+    await writeLock({ hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'stale' })
     let inside = 0
     let overlap = 0
     const contender = () =>
@@ -322,6 +367,7 @@ describe('cross-process lock', () => {
         async () => {
           inside += 1
           overlap = Math.max(overlap, inside)
+          // ast-grep-ignore: test-no-real-time-wait -- holds the file lock while the others poll it
           await new Promise((resolve) => setTimeout(resolve, 40))
           inside -= 1
         },
@@ -335,7 +381,7 @@ describe('cross-process lock', () => {
 
   it('never lists the lock file as an item', async () => {
     const id = await storeNote()
-    await writeLock({ hostname: hostname(), pid: process.pid, at: Date.now(), token: 'x' })
+    await writeLock({ hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'x' })
     const hits = JSON.parse(await tools.call('query', { q: 'grass' })) as { id: string }[]
     expect(hits.map((hit) => hit.id)).toEqual([id])
   })

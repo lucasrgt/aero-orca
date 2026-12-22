@@ -1,100 +1,64 @@
 import { randomUUID } from 'node:crypto'
-import { basename, posix } from 'node:path'
+import { basename } from 'node:path'
 import {
-  aeroItemStoragePath,
   createAeroItemRecord,
   linkAeroItemRecord,
   updateAeroItemRecord,
-  validateAeroItemRecord,
-  type AeroStoreInput
+  validateAeroItemRecord
 } from '../../shared/aero/aero-knowledge-edits'
 import { exploreAeroKnowledge } from '../../shared/aero/aero-knowledge-explore'
 import { describeAeroKnowledgeHealth } from '../../shared/aero/aero-knowledge-health'
 import type { AeroKnowledgePull } from '../../shared/aero/aero-knowledge-returns'
-import type { AeroKnowledgeItem } from '../../shared/aero/aero-knowledge-item'
 import { packAeroKnowledge } from '../../shared/aero/aero-knowledge-pack'
 import { queryAeroKnowledge } from '../../shared/aero/aero-knowledge-query'
 import { compactAeroQueryHit, readAeroKnowledgeItem } from '../../shared/aero/aero-knowledge-views'
+import { toAeroItemRecord } from '../../shared/aero/aero-item-serializer'
 import {
-  renderAeroKnowledgeItem,
-  toAeroItemRecord,
-  type AeroItemRecord
-} from '../../shared/aero/aero-item-serializer'
-import {
-  aeroDataFile,
   guardAeroStoreIo,
-  redactAeroStoreText,
-  currentAeroDataLocation,
   lazyAeroDataLocation,
   type AeroDataLocator,
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
-import { removeOtherAeroItemFiles, writeAeroItemFile } from './aero-item-file-writer'
-import { createAeroKnowledgeCorpusReader } from './aero-knowledge-corpus'
+import { AeroWriteConflictError } from './aero-item-file-writer'
+import { createAeroKnowledgeCorpusReader, type AeroKnowledgeCorpus } from './aero-knowledge-corpus'
+import {
+  assertAeroNoteRevision,
+  changedAeroNote,
+  createAeroNoteFiles
+} from './aero-knowledge-note-files'
+import {
+  countArg,
+  requiredString,
+  storeInput,
+  stringArg,
+  stringList,
+  type ToolArgs
+} from './aero-knowledge-tool-arguments'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
-
-type ToolArgs = Record<string, unknown>
 
 const DEFAULT_QUERY_LIMIT = 8
 const MAX_QUERY_LIMIT = 40
 const DEFAULT_PACK_BUDGET_TOKENS = 2000
 const MAX_PACK_BUDGET_TOKENS = 20_000
-const ITEMS_PREFIX = '.aerofortress/items/'
 
 /** Hears which notes an on-demand call handed over whole. */
 export type AeroPullListener = (op: AeroKnowledgePull, ids: string[]) => void
 
 export type AeroKnowledgeTools = {
   call: (name: string, args: ToolArgs) => Promise<string>
-}
-
-function stringArg(args: ToolArgs, key: string): string | undefined {
-  const value = args[key]
-  return typeof value === 'string' ? value : undefined
-}
-
-function requiredString(args: ToolArgs, key: string): string {
-  const value = stringArg(args, key)
-  if (value === undefined) {
-    throw new Error(`${key} is required`)
-  }
-  return value
-}
-
-/** serde's `as_u64`: only a non-negative whole number counts, anything else falls back. */
-function countArg(args: ToolArgs, key: string, fallback: number): number {
-  const value = args[key]
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback
-}
-
-function stringList(value: unknown): string[] | undefined {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : undefined
-}
-
-function storeInput(args: ToolArgs): AeroStoreInput {
-  return {
-    slug: requiredString(args, 'slug'),
-    type: requiredString(args, 'type'),
-    title: requiredString(args, 'title'),
-    body: requiredString(args, 'body'),
-    tags: stringList(args.tags) ?? [],
-    provenance: requiredString(args, 'provenance'),
-    evidence: stringArg(args, 'evidence'),
-    decay: stringArg(args, 'decay')
-  }
-}
-
-/** `.aerofortress/items/<folders>/<file>` as the folder segments and file name the writer wants. */
-function locateStoredItem(item: AeroKnowledgeItem): { folders: string[]; fileName: string } {
-  if (!item.path.startsWith(ITEMS_PREFIX)) {
-    throw new Error(`${item.path} is outside ${ITEMS_PREFIX}`)
-  }
-  const folder = posix.dirname(item.path.slice(ITEMS_PREFIX.length))
-  return {
-    folders: folder === '.' ? [] : folder.split('/'),
-    fileName: posix.basename(item.path)
+  /**
+   * What the app does and an agent may not: read the parsed store, and change a note only while its
+   * files still hold what the owner was shown (`revision`, from `aeroKnowledgeRevision`).
+   */
+  owner: {
+    corpus: () => Promise<AeroKnowledgeCorpus>
+    /** Creates the note under a known id; one that already exists was created by an earlier try. */
+    create: (id: string, args: ToolArgs) => Promise<void>
+    update: (id: string, args: ToolArgs, revision: string) => Promise<void>
+    validate: (id: string, revision: string) => Promise<void>
+    /** Both notes must still exist. */
+    link: (from: string, to: string, kind: string) => Promise<void>
+    remove: (id: string, revision: string) => Promise<void>
   }
 }
 
@@ -118,89 +82,81 @@ export function createAeroKnowledgeTools(
     writes = run.catch(() => {})
     return run
   }
-  /** Inside the lock another process may have written since the cache was filled: parse again. */
-  const freshIndex = async () => {
-    corpus.invalidate()
-    return (await corpus.read()).index
-  }
-  const rewrite = async (item: AeroKnowledgeItem, record: AeroItemRecord): Promise<void> => {
-    const { folders, fileName } = locateStoredItem(item)
-    await writeAeroItemFile(
-      await locate(),
-      folders,
-      fileName,
-      renderAeroKnowledgeItem(record),
-      'replace'
-    )
-    corpus.invalidate()
-  }
+  const noteFiles = createAeroNoteFiles(locate)
 
-  const store = async (args: ToolArgs): Promise<string> => {
+  const store = async (
+    args: ToolArgs,
+    expected: { revision?: string; newId?: string } = {}
+  ): Promise<string> => {
     const input = storeInput(args)
     const id = stringArg(args, 'id')
-    const index = await freshIndex()
+    const read = await corpus.readNotes()
+    const { index } = read
     const now = new Date()
     const existing = id === undefined ? undefined : index.byId.get(id)
     if (id !== undefined && !existing) {
       throw missingItem(id)
     }
+    if (existing) {
+      assertAeroNoteRevision(read, existing.id, expected.revision)
+    }
+    if (expected.newId !== undefined && index.byId.has(expected.newId)) {
+      return JSON.stringify({ ok: true, id: expected.newId })
+    }
     const record = existing
       ? updateAeroItemRecord(toAeroItemRecord(existing), input, now)
-      : createAeroItemRecord(input, randomUUID(), now)
-    const { folders, fileName } = aeroItemStoragePath(record)
-    const root = await locate()
-    const location = await currentAeroDataLocation(root)
-    const written = await writeAeroItemFile(
-      root,
-      folders,
-      fileName,
-      renderAeroKnowledgeItem(record),
-      existing ? 'replace' : 'create'
-    )
-    // Every other file carrying the id goes: the old location, and any duplicate a crash left.
-    const warnings = existing
-      ? await removeOtherAeroItemFiles(
-          root,
-          (index.pathsById.get(existing.id) ?? [existing.path]).map((path) =>
-            aeroDataFile(location, path)
-          ),
-          written
-        )
-      : []
+      : createAeroItemRecord(input, expected.newId ?? randomUUID(), now)
+    const warnings = await noteFiles.store(read, record)
     corpus.invalidate()
     return JSON.stringify({
       ok: true,
       id: record.id,
-      workspace: basename(root.repo),
-      ...(warnings.length > 0
-        ? { warnings: warnings.map((warning) => redactAeroStoreText(location, warning)) }
-        : {})
+      workspace: basename((await locate()).repo),
+      ...(warnings.length > 0 ? { warnings } : {})
     })
   }
 
-  const link = async (args: ToolArgs): Promise<string> => {
+  const link = async (args: ToolArgs, bothExist = false): Promise<string> => {
     const from = requiredString(args, 'from')
     const to = requiredString(args, 'to')
     const kind = requiredString(args, 'kind')
-    const item = (await freshIndex()).byId.get(from)
+    const read = await corpus.readNotes()
+    const item = read.index.byId.get(from)
     if (!item) {
       throw missingItem(from)
     }
+    if (bothExist && !read.index.byId.has(to)) {
+      throw missingItem(to)
+    }
     const linked = linkAeroItemRecord(toAeroItemRecord(item), kind, to, new Date())
     if (linked.links.length !== item.links.length) {
-      await rewrite(item, linked)
+      await noteFiles.rewrite(read, item, linked)
+      corpus.invalidate()
     }
     return JSON.stringify({ ok: true })
   }
 
-  const validate = async (args: ToolArgs): Promise<string> => {
+  const validate = async (args: ToolArgs, revision?: string): Promise<string> => {
     const id = requiredString(args, 'id')
-    const item = (await freshIndex()).byId.get(id)
+    const read = await corpus.readNotes()
+    const item = read.index.byId.get(id)
     if (!item) {
       throw missingItem(id)
     }
-    await rewrite(item, validateAeroItemRecord(toAeroItemRecord(item), new Date()))
+    assertAeroNoteRevision(read, id, revision)
+    await noteFiles.rewrite(read, item, validateAeroItemRecord(toAeroItemRecord(item), new Date()))
+    corpus.invalidate()
     return JSON.stringify({ ok: true })
+  }
+
+  const remove = async (id: string, revision: string): Promise<void> => {
+    const read = await corpus.readNotes()
+    if (!read.index.byId.has(id)) {
+      throw missingItem(id)
+    }
+    assertAeroNoteRevision(read, id, revision)
+    await noteFiles.remove(read, id)
+    corpus.invalidate()
   }
 
   const query = async (args: ToolArgs): Promise<string> => {
@@ -268,11 +224,28 @@ export function createAeroKnowledgeTools(
     read,
     pack
   }
+  const guarded = <T>(task: () => Promise<T>): Promise<T> =>
+    locate().then((location) => guardAeroStoreIo(location, task))
+  const ownerChange = async (task: () => Promise<unknown>): Promise<void> => {
+    try {
+      await guarded(() => exclusive(task))
+    } catch (error) {
+      throw error instanceof AeroWriteConflictError ? changedAeroNote() : error
+    }
+  }
   return {
+    owner: {
+      corpus: corpus.read,
+      create: (id, args) => ownerChange(() => store(args, { newId: id })),
+      update: (id, args, revision) => ownerChange(() => store({ ...args, id }, { revision })),
+      validate: (id, revision) => ownerChange(() => validate({ id }, revision)),
+      link: (from, to, kind) => ownerChange(() => link({ from, to, kind }, true)),
+      remove: (id, revision) => ownerChange(() => remove(id, revision))
+    },
     call: (name, args) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined
       return handler
-        ? locate().then((location) => guardAeroStoreIo(location, () => handler(args)))
+        ? guarded(() => handler(args))
         : Promise.reject(new Error(`unknown tool: ${name}`))
     }
   }

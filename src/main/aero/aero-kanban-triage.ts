@@ -2,11 +2,12 @@ import { isAbsolute } from 'node:path'
 import type { AeroJudge } from '../../cli/aero/aero-judge-process'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
-import { hasAeroKanbanJudge, runAeroKanbanTriage } from '../../cli/aero/aero-kanban-triage-run'
-import type {
-  AeroAutonomyControl,
-  AeroAutonomyLevel
-} from '../../shared/aero/aero-autonomy-control'
+import {
+  hasAeroKanbanJudge,
+  runAeroKanbanTriage,
+  type AeroKanbanTriageGrant
+} from '../../cli/aero/aero-kanban-triage-run'
+import type { AeroAutonomyControl } from '../../shared/aero/aero-autonomy-control'
 import { findAeroKanbanCard } from '../../shared/aero/aero-kanban-card-ops'
 import { slugifyAeroKanban } from '../../shared/aero/aero-kanban-identifiers'
 import type {
@@ -56,15 +57,16 @@ async function locateCard(given: unknown, authorize: Authorize) {
   }
 }
 
-/** Damaged controls grant nothing, and never stop a triage the user asked for. */
+/** Damaged controls grant nothing and count as Stop, but never keep the user from a triage. */
 async function currentGrant(
   root: string,
   services: AeroKanbanTriageServices
-): Promise<AeroAutonomyLevel> {
+): Promise<AeroKanbanTriageGrant> {
   const control = await services.control?.().catch(() => undefined)
-  return !control || control.stop.engaged
-    ? 'off'
-    : (control.grants[aeroAutonomyRepoKey(root)] ?? 'off')
+  return {
+    level: control?.grants[aeroAutonomyRepoKey(root)] ?? 'off',
+    stopped: control?.stop.engaged ?? true
+  }
 }
 
 /** The Triage button: the user asked for it, so only cutting the card depends on the grant. */

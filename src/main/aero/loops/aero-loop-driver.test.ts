@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -22,6 +22,7 @@ const LOOP: AeroChatLoop = {
   phase: { kind: 'waiting', why: 'idle', until: 0 },
   paused: null,
   seenTurn: null,
+  stopHandledAt: START,
   idleStreak: 0,
   errorStreak: 0
 }
@@ -51,7 +52,14 @@ beforeEach(async () => {
   overBudget = false
   let minted: string | null = null
   chat = {
-    view: { closed: false, idle: true, message: 'unsent', answeredBy: null, turns: [] },
+    view: {
+      closed: false,
+      idle: true,
+      message: 'unsent',
+      answeredBy: null,
+      turns: [],
+      stoppedAt: null
+    },
     canceled: [],
     delivered: [],
     texts: [],
@@ -135,6 +143,7 @@ function endTurn(
     ...chat.view,
     idle,
     ...(own ? { answeredBy: id } : {}),
+    ...(over.end === 'cancelled' ? { stoppedAt: (now += 1) } : {}),
     turns: [...chat.view.turns, { id, end: 'success', reply, limit: null, ...over }]
   }
 }
@@ -333,7 +342,7 @@ describe('AeroLoopDriver', () => {
     expect(store.get('loop')?.paused).toBe('stopped')
 
     store.update('loop', () => null)
-    store.add({ ...LOOP, seenTurn: 't1' })
+    store.add({ ...LOOP, seenTurn: 't1', stopHandledAt: now })
     chat.view = { ...chat.view, idle: true }
     await driver.tick()
     endTurn('t2', '', { end: 'cancelled', idle: false })
@@ -343,11 +352,35 @@ describe('AeroLoopDriver', () => {
     expect(chat.delivered).toHaveLength(2)
 
     store.update('loop', () => null)
-    store.add({ ...LOOP, seenTurn: 'user' })
+    store.add({ ...LOOP, seenTurn: 'user', stopHandledAt: now })
     await driver.tick()
     endTurn('t3', '⟦LOOP-STOP⟧', { idle: false })
     await driver.tick()
     expect(store.get('loop')?.phase).toEqual({ kind: 'ended', why: 'done' })
+  })
+
+  it('counts each Stop once: one before Resume or the loading of an older loop is handled', async () => {
+    const { stopHandledAt: _, ...older } = LOOP
+    await writeFile(file(), JSON.stringify([older]))
+    chat.view = { ...chat.view, stoppedAt: 1 }
+    const { store, driver } = await boot()
+    await driver.tick()
+    expect(chat.delivered).toHaveLength(1)
+
+    store.update('loop', () => null)
+    store.add(LOOP)
+    chat.view = { ...chat.view, idle: true, stoppedAt: (now += 1) }
+    await driver.tick()
+    expect(store.get('loop')?.paused).toBe('stopped')
+    driver.act('loop', 'resume')
+    // Pressed again before the resumed loop has looked at the chat.
+    chat.view = { ...chat.view, stoppedAt: (now += 1) }
+    await driver.wake('loop')
+    expect(store.get('loop')?.paused).toBe('stopped')
+    expect(chat.delivered).toHaveLength(1)
+    driver.act('loop', 'resume')
+    await driver.wake('loop')
+    expect(chat.delivered).toHaveLength(2)
   })
 
   it('keeps a queued message under its id through a Stop, and lets it go on Resume', async () => {

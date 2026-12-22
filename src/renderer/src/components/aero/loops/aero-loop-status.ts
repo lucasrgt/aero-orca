@@ -45,7 +45,7 @@ export function aeroLoopStatus(loop: AeroChatLoop, now: number, t: Translate): s
   if (phase.why === 'budget') {
     return t(
       'aero.loop.waitBudget',
-      'Dollar budget used, continues tomorrow or once you raise it in Autonomy'
+      'Waiting: the dollar budget is used up, or unattended work waits for you to resume it in Autonomy'
     )
   }
   const when = aeroLaterWhen(phase.until, now)

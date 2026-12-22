@@ -11,6 +11,7 @@ import {
   aeroSpendToday,
   aeroSpendWeek,
   decideAeroSpend,
+  hasAeroSpendCaps,
   noAeroSpendCaps,
   type AeroSpendCaps,
   type AeroSpendEntry,
@@ -19,10 +20,13 @@ import {
 } from '../../../shared/aero/aero-spend'
 import { aeroSpendOwner, closeDeadAeroSpend } from './aero-spend-owner'
 import { AeroAutonomyPause } from './aero-autonomy-runtime'
+import { savesAeroSpendCaps } from './aero-owner-mutation'
 import {
+  isAeroAutonomyArmed,
   mutateAeroAutonomyAsOwner,
   openAeroAutonomyDirectory,
-  readAeroAutonomyControl
+  readAeroAutonomyControl,
+  readSavedAeroAutonomyControl
 } from './aero-autonomy-store'
 
 const KEEP_MS = 30 * 24 * 60 * 60_000
@@ -35,6 +39,11 @@ const ledgerPath = (directory: Directory): string => join(directory.root, 'spend
 async function readEntries(directory: Directory): Promise<AeroSpendEntry[]> {
   const reading = await readGuardedFile(directory.parent, ledgerPath(directory))
   if (reading.status === 'missing') {
+    // Setting the first cap writes the ledger, so with a cap a missing one was taken away.
+    const { spend } = await readSavedAeroAutonomyControl(directory.parent)
+    if (hasAeroSpendCaps(spend?.caps)) {
+      throw new Error("Aero's spend ledger is missing. Reset today's count to start a new one")
+    }
     return []
   }
   try {
@@ -76,7 +85,14 @@ export function beforeAeroSpendDecision(settle: () => Promise<void>): void {
 }
 
 async function decide(directory: Directory, entries: AeroSpendEntry[], target: SpendTarget) {
-  const { spend } = await readAeroAutonomyControl(directory.parent)
+  const control = await readAeroAutonomyControl(directory.parent)
+  if (!(await isAeroAutonomyArmed(directory.parent)) && savesAeroSpendCaps(control)) {
+    throw new AeroAutonomyPause(
+      'credit-paused',
+      'The saved dollar budgets wait for you to resume unattended work'
+    )
+  }
+  const { spend } = control
   const verdict = decideAeroSpend({
     caps: spend?.caps ?? noAeroSpendCaps(),
     resetAt: spend?.resetAt,
@@ -151,7 +167,7 @@ export async function settleAeroSpend(
  *  It comes every few seconds, so one entry holds a key's day. */
 export async function recordAeroSpend(
   dataDirectory: string,
-  { surface, key, usd }: SpendTarget & { usd: number }
+  { surface, key, usd }: Pick<AeroSpendEntry, 'surface' | 'key'> & { usd: number }
 ): Promise<void> {
   await transact(dataDirectory, async (entries, directory) => {
     const { spend } = await readAeroAutonomyControl(directory.parent)
@@ -239,20 +255,36 @@ export async function readAeroSpendSnapshot(dataDirectory: string): Promise<Aero
   }
 }
 
+/** Call before the first cap is saved: from then on a missing ledger holds everything back. */
+export async function startAeroSpendLedger(dataDirectory: string): Promise<void> {
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  const { spend } = await readSavedAeroAutonomyControl(directory.parent)
+  if (!hasAeroSpendCaps(spend?.caps)) {
+    await transact(dataDirectory, () => {})
+  }
+}
+
 export async function setAeroSpendCaps(dataDirectory: string, caps: AeroSpendCaps): Promise<void> {
+  await startAeroSpendLedger(dataDirectory)
   await mutateAeroAutonomyAsOwner(dataDirectory, { action: 'spend-caps', caps, note: '' })
 }
 
 /** Counts today from now on; an unreadable ledger is set aside, never deleted. */
 export async function resetAeroSpend(dataDirectory: string): Promise<void> {
   const directory = await openAeroAutonomyDirectory(dataDirectory)
-  await withFileTransactionLock(ledgerPath(directory), async () => {
-    await readEntries(directory).catch(async () => {
-      await directory.assertRoot()
-      await rename(
-        ledgerPath(directory),
-        join(directory.root, `spend-unreadable-${Date.now()}.json`)
-      )
+  const path = ledgerPath(directory)
+  await withFileTransactionLock(path, async () => {
+    await directory.assertRoot()
+    // Damaged controls are reported as such, never taken for a damaged ledger.
+    await readSavedAeroAutonomyControl(directory.parent)
+    if (await readEntries(directory).catch(() => null)) {
+      return
+    }
+    if ((await readGuardedFile(directory.parent, path)).status !== 'missing') {
+      await rename(path, join(directory.root, `spend-unreadable-${Date.now()}.json`))
+    }
+    await writePluginFileAtomically(path, JSON.stringify({ version: 1, entries: [] }), {
+      mode: 0o600
     })
   })
   await mutateAeroAutonomyAsOwner(dataDirectory, { action: 'spend-reset', note: '' })

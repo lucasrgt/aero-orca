@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { AeroAutonomyControl } from '../../../shared/aero/aero-autonomy-control'
-import { AeroSpendCaps, noAeroSpendCaps } from '../../../shared/aero/aero-spend'
+import { AeroSpendCaps, hasAeroSpendCaps, noAeroSpendCaps } from '../../../shared/aero/aero-spend'
 import { AeroAutonomyTransfer } from '../../../shared/aero/state-transfer/aero-state-file'
 
 const note = z.string().max(4000)
@@ -29,6 +29,34 @@ export function aeroAutonomyTransferOf(state: AeroAutonomyControl): AeroAutonomy
     spendCaps: state.spend?.caps ?? noAeroSpendCaps()
   }
 }
+
+/** The limits the owner last chose, from the history. Their default is the loosest value, so a file
+ *  that is back at it is only the owner's doing when the history says so. */
+export function lastAeroOwnerLimits(
+  state: AeroAutonomyControl
+): Pick<AeroAutonomyTransfer, 'freePct' | 'spendCaps'> {
+  const last = (action: 'free-budget' | 'spend-caps') => {
+    const entry = state.history.findLast(
+      (candidate) => candidate.action === action || candidate.action === 'import'
+    )
+    return {
+      own: entry?.action === action ? entry.after : undefined,
+      imported:
+        entry?.action === 'import' ? AeroAutonomyTransfer.parse(JSON.parse(entry.after)) : undefined
+    }
+  }
+  const free = last('free-budget'),
+    caps = last('spend-caps')
+  return {
+    freePct: free.imported?.freePct ?? Number(free.own ?? 100),
+    spendCaps:
+      caps.imported?.spendCaps ??
+      (caps.own === undefined ? noAeroSpendCaps() : AeroSpendCaps.parse(JSON.parse(caps.own)))
+  }
+}
+
+export const savesAeroSpendCaps = (state: AeroAutonomyControl): boolean =>
+  hasAeroSpendCaps(state.spend?.caps) || hasAeroSpendCaps(lastAeroOwnerLimits(state).spendCaps)
 
 /** Applies the change to `state` in place and tells the history what it replaced. */
 export function applyAeroOwnerMutation(

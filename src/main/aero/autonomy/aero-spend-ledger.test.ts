@@ -29,8 +29,11 @@ it('never reserves past the daily cap when several processes start runs at once'
   await build({
     stdin: {
       contents: `
+        import { join } from 'node:path'
+        import { armAeroAuthorityMemory } from './aero-authority-memory'
         import { reserveAeroSpend } from './aero-spend-ledger'
         async function main() {
+          await armAeroAuthorityMemory(join(process.argv[2], 'aero-autonomy'))
           for (let run = 0; run < 3; run += 1) {
             const target = { surface: 'agent', key: process.pid + '-' + run, maxUsd: 0.3 } as const
             await reserveAeroSpend(process.argv[2], target).catch((error: Error) => {
@@ -137,6 +140,13 @@ it('refuses to spend on an unreadable ledger until a reset sets it aside', async
   await writeFile(file, '{"version":1,"entries":[{')
   await expect(reserveAeroSpend(profile, card('a', 1))).rejects.toThrow('unreadable')
   expect(await readFile(file, 'utf8')).toBe('{"version":1,"entries":[{')
+  await resetAeroSpend(profile)
+  expect((await reserveAeroSpend(profile, card('a', 1))).maxUsd).toBe(1)
+  // Deleting it must not give the spent budget back either.
+  await rm(file)
+  await expect(reserveAeroSpend(profile, card('a', 1))).rejects.toThrow('missing')
+  await setAeroSpendCaps(profile, { daily: 2, loop: null, agent: null })
+  await expect(reserveAeroSpend(profile, card('a', 1))).rejects.toThrow('missing')
   await resetAeroSpend(profile)
   expect((await reserveAeroSpend(profile, card('a', 1))).maxUsd).toBe(1)
   const kept = (await readdir(join(profile, 'aero-autonomy'))).filter((name) =>

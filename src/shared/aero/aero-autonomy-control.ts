@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AeroSpendCaps } from './aero-spend'
 import { AERO_WEEK_MS, aeroCreditWindow } from './aero-credit-window'
+import { AeroDispatchLimits } from './aero-autopilot-dispatch'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
 
 export const AeroAutonomyLevel = z.enum(['off', 'suggest', 'pr', 'merge', 'deploy'])
@@ -30,6 +31,8 @@ export const AeroAutonomyControl = z.strictObject({
   spend: z
     .strictObject({ caps: AeroSpendCaps, resetAt: z.number().finite().positive().optional() })
     .optional(),
+  /** Projects whose ready cards start by themselves, with the limits of each run; absent is off. */
+  dispatch: z.record(z.string(), AeroDispatchLimits).optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -45,7 +48,8 @@ export const AeroAutonomyControl = z.strictObject({
         'report-only',
         'spend-caps',
         'spend-reset',
-        'import'
+        'import',
+        'dispatch'
       ]),
       repo: z.string(),
       note: z.string().max(4000),

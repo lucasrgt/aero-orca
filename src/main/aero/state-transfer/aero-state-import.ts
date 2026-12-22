@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { mutateAeroAutonomyAsOwner } from '../autonomy/aero-autonomy-store'
+import { startAeroSpendLedger } from '../autonomy/aero-spend-ledger'
 import { aeroPathKey } from '../data-store/aero-data-store-file'
 import {
   clearAeroDataStore,
@@ -272,6 +273,7 @@ export async function applyAeroStateImport(
       await setAeroDataStores(next.dataStores, host.dataDirectory)
     }
     if (!isDeepStrictEqual(next.autonomy, current.autonomy)) {
+      await startAeroSpendLedger(host.dataDirectory)
       await mutateAeroAutonomyAsOwner(host.dataDirectory, {
         action: 'import',
         expected: current.autonomy,

@@ -8,6 +8,11 @@ const QUESTION_USD = 2
 /** The most of the budget left that verification takes from the agent. */
 const SHARE = 0.2
 
+export const aeroAutopilotSpendTarget = (source: string, board: string, card: string) => ({
+  surface: 'agent' as const,
+  key: `${source}::${board}/${card}`
+})
+
 /** Verification's own money. `setAside` comes before the agent starts, so an agent that spends all
  *  of its own cannot fail its finished work; `close` comes when the run ends. */
 export function aeroAutopilotJudgeMoney(
