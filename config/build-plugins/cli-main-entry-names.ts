@@ -48,6 +48,7 @@ export const CLI_MAIN_ENTRY_NAMES = [
   'aero/data-store/aero-data-store-file',
   'aero/aero-profile-inspection',
   'aero/aero-workspace-reader',
+  'aero/autonomy/aero-autonomy-store',
   'aero/autopilot/aero-autopilot-process',
   'aero/autopilot/aero-autopilot-verify'
 ] as const

@@ -5,6 +5,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroDecisionDecided } from './AeroDecisionDecided'
 import { AeroDecisionPending } from './AeroDecisionPending'
+import { AeroRetriageNotice } from './AeroRetriageNotice'
+import {
+  retriageAnsweredAeroCard,
+  useAeroCardTriage,
+  type AeroCardTarget
+} from './aero-card-triage-store'
 import {
   announceAeroAutonomyChange,
   setAeroDecisionInbox,
@@ -29,7 +35,9 @@ export function AeroDecisionInbox({
     pending = useRef(false)
   const { inbox, error: loadError, loading, reload } = decisions
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState<string | null>(null)
+    [error, setError] = useState<string | null>(null),
+    [answered, setAnswered] = useState<AeroCardTarget | null>(null)
+  const triage = useAeroCardTriage(answered)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -61,7 +69,15 @@ export function AeroDecisionInbox({
     }
   }
   const decide = (decision: AeroDecisionInput) =>
-    act(() => window.api.aeroAutonomy.decide({ path, decision }))
+    act(async () => {
+      const result = await window.api.aeroAutonomy.decide({ path, decision })
+      if (decision.kind === 'question') {
+        const target = { path, board: decision.board, card: decision.card }
+        setAnswered(target)
+        void retriageAnsweredAeroCard(target).then(reload)
+      }
+      return result
+    })
   const reopen = (decision: string) =>
     act(() => window.api.aeroAutonomy.reopenDecision({ path, id: decision }))
   return (
@@ -101,6 +117,15 @@ export function AeroDecisionInbox({
             </p>
           )
       )}
+      {triage.busy && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t(
+            'aero.decisions.triagingAnswered',
+            'Your answer was saved. The judge is reading the card again; this can take a few minutes.'
+          )}
+        </p>
+      )}
+      <AeroRetriageNotice triage={triage} />
       {loading && !inbox && (
         <p role="status" className="text-xs text-muted-foreground">
           {t('aero.decisions.loading', 'Loading decisions…')}

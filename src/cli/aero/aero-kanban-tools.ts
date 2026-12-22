@@ -11,10 +11,6 @@ import {
   setAeroKanbanColumnPipeline
 } from '../../shared/aero/aero-kanban-board-ops'
 import {
-  newAeroKanbanDocument,
-  type AeroKanbanDocument
-} from '../../shared/aero/aero-kanban-document'
-import {
   aeroKanbanTimestamp,
   makeAeroKanbanRef,
   slugifyAeroKanban
@@ -27,7 +23,6 @@ import {
   unlinkAeroKanbanCards
 } from '../../shared/aero/aero-kanban-link-ops'
 import { AeroKanbanError } from '../../shared/aero/aero-kanban-tables'
-import { viewAeroKanbanBoard } from '../../shared/aero/aero-kanban-view'
 import {
   answersFromArguments,
   cardEditFromArguments,
@@ -38,7 +33,15 @@ import {
 } from './aero-kanban-tool-arguments'
 import type { AeroDataLocator, AeroDataRoot } from '../../main/aero/data-store/aero-data-location'
 import { locateAeroKanbanData } from './aero-kanban-primary-location'
-import { createAeroKanbanStore, type AeroKanbanStore } from './aero-kanban-store'
+import { createAeroKanbanStore } from './aero-kanban-store'
+import {
+  AERO_KANBAN_CARD_NOT_FOUND,
+  changeAeroKanbanBoard,
+  renderAeroKanbanBoard,
+  type AeroKanbanToolContext,
+  type AeroKanbanToolHandler
+} from './aero-kanban-tool-context'
+import { aeroKanbanCardWorkHandlers } from './aero-kanban-card-work-tools'
 import type { AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 export type AeroKanbanTools = {
@@ -48,52 +51,7 @@ export type AeroKanbanTools = {
   ready: () => Promise<void>
 }
 
-type Context = {
-  store: AeroKanbanStore
-  dataDirectory: string
-  now: () => string
-  answerVia: 'app' | 'agent'
-}
-type Handler = (context: Context, args: AeroKanbanToolArgs) => Promise<string>
-
-const CARD_NOT_FOUND = 'board or card not found'
-
-/** The board as Aero prints it, plus the file it lives in (the primary checkout's, from a worktree). */
-async function render(
-  context: Context,
-  document: AeroKanbanDocument,
-  extra: Record<string, unknown> = {}
-): Promise<string> {
-  return JSON.stringify({
-    ...viewAeroKanbanBoard(document.tree, context.dataDirectory),
-    board_path: await context.store.boardReportPath(document.stem),
-    ...extra
-  })
-}
-
-/** One locked change to one board; `create` makes a missing board, otherwise it is `missing`. */
-async function changeBoard<T>(
-  context: Context,
-  stem: string,
-  missing: string | null,
-  change: (document: AeroKanbanDocument) => T
-): Promise<{ document: AeroKanbanDocument; value: T }> {
-  const { result } = await context.store.transact({ required: [stem] }, (boards) => {
-    let document = boards.get(stem)
-    if (document === undefined) {
-      if (missing !== null) {
-        throw new AeroKanbanError(missing)
-      }
-      document = newAeroKanbanDocument(stem)
-      boards.set(stem, document)
-    }
-    const value = change(document)
-    return { changed: [stem], result: { document, value } }
-  })
-  return result
-}
-
-const boardHandlers: Record<string, Handler> = {
+const boardHandlers: Record<string, AeroKanbanToolHandler> = {
   kanban_board: async (context, args) => {
     const name = requiredBoardName(args)
     const document = await context.store.read(slugifyAeroKanban(name))
@@ -101,13 +59,13 @@ const boardHandlers: Record<string, Handler> = {
       const board_path = await context.store.boardReportPath(slugifyAeroKanban(name))
       return JSON.stringify({ board: name, exists: false, cards: [], board_path })
     }
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_board_create: async (context, args) => {
     const stem = slugifyAeroKanban(requiredBoardName(args))
     const mode = optionalString(args, 'mode')
     const pipeline = optionalString(args, 'pipeline')
-    const { document } = await changeBoard(context, stem, null, (board) => {
+    const { document } = await changeAeroKanbanBoard(context, stem, null, (board) => {
       if (mode !== undefined) {
         setAeroKanbanBoardMode(board, mode)
       }
@@ -115,34 +73,34 @@ const boardHandlers: Record<string, Handler> = {
         setAeroKanbanBoardPipeline(board, pipeline)
       }
     })
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_board_pipeline: async (context, args) => {
     const stem = slugifyAeroKanban(requiredBoardName(args))
-    const { document } = await changeBoard(context, stem, null, (board) =>
+    const { document } = await changeAeroKanbanBoard(context, stem, null, (board) =>
       setAeroKanbanBoardPipeline(board, optionalString(args, 'pipeline') ?? '')
     )
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_board_mode: async (context, args) => {
     const stem = slugifyAeroKanban(requiredBoardName(args))
     const mode = requiredString(args, 'mode')
-    const { document } = await changeBoard(context, stem, null, (board) =>
+    const { document } = await changeAeroKanbanBoard(context, stem, null, (board) =>
       setAeroKanbanBoardMode(board, mode)
     )
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_column_pipeline: async (context, args) => {
     const stem = slugifyAeroKanban(requiredBoardName(args))
     const column = requiredString(args, 'column')
-    const { document } = await changeBoard(context, stem, null, (board) =>
+    const { document } = await changeAeroKanbanBoard(context, stem, null, (board) =>
       setAeroKanbanColumnPipeline(board, column, optionalString(args, 'pipeline') ?? '')
     )
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   }
 }
 
-const cardHandlers: Record<string, Handler> = {
+const cardHandlers: Record<string, AeroKanbanToolHandler> = {
   kanban_card_add: async (context, args) => {
     const stem = slugifyAeroKanban(requiredBoardName(args))
     const input = {
@@ -150,22 +108,22 @@ const cardHandlers: Record<string, Handler> = {
       desc: optionalString(args, 'desc') ?? '',
       pipeline: optionalString(args, 'pipeline') ?? ''
     }
-    const { document } = await changeBoard(context, stem, null, (board) =>
+    const { document } = await changeAeroKanbanBoard(context, stem, null, (board) =>
       addAeroKanbanCard(board, input, context.now())
     )
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_card_update: async (context, args) => {
     const name = requiredBoardName(args)
     const card = requiredString(args, 'card')
     const edit = cardEditFromArguments(args)
-    const { document } = await changeBoard(
+    const { document } = await changeAeroKanbanBoard(
       context,
       slugifyAeroKanban(name),
-      CARD_NOT_FOUND,
+      AERO_KANBAN_CARD_NOT_FOUND,
       (board) => updateAeroKanbanCard(board, card, edit, context.now())
     )
-    return render(context, document)
+    return renderAeroKanbanBoard(context, document)
   },
   kanban_card_move: async (context, args) => {
     const name = requiredBoardName(args)
@@ -175,14 +133,14 @@ const cardHandlers: Record<string, Handler> = {
       phase: optionalString(args, 'phase'),
       session: optionalString(args, 'session')
     }
-    const { document, value } = await changeBoard(
+    const { document, value } = await changeAeroKanbanBoard(
       context,
       slugifyAeroKanban(name),
-      CARD_NOT_FOUND,
+      AERO_KANBAN_CARD_NOT_FOUND,
       (board) => moveAeroKanbanCard(board, card, move, context.now())
     )
     if (move.column !== 'done' || value.previousColumn === 'done' || value.blocks.length === 0) {
-      return render(context, document)
+      return renderAeroKanbanBoard(context, document)
     }
     // Aero nudges each downstream board through its inbox; here the agent that moved the card is told.
     const { boards } = await context.store.readAll()
@@ -192,7 +150,7 @@ const cardHandlers: Record<string, Handler> = {
       value.title,
       value.blocks
     )
-    return render(context, document, { unblocked })
+    return renderAeroKanbanBoard(context, document, { unblocked })
   },
   kanban_card_remove: async (context, args) => {
     const name = requiredBoardName(args)
@@ -203,7 +161,7 @@ const cardHandlers: Record<string, Handler> = {
       (boards) => {
         const document = boards.get(stem)
         if (document === undefined) {
-          throw new AeroKanbanError(CARD_NOT_FOUND)
+          throw new AeroKanbanError(AERO_KANBAN_CARD_NOT_FOUND)
         }
         removeAeroKanbanCard(document, card)
         const purged = purgeAeroKanbanRefs(boards, makeAeroKanbanRef(name, card))
@@ -211,7 +169,7 @@ const cardHandlers: Record<string, Handler> = {
         return { changed: [stem, ...purged], result: document }
       }
     )
-    return render(
+    return renderAeroKanbanBoard(
       context,
       result,
       skipped.length > 0
@@ -237,7 +195,7 @@ const cardHandlers: Record<string, Handler> = {
     if (result === undefined) {
       throw new AeroKanbanError('board not found')
     }
-    return render(context, result)
+    return renderAeroKanbanBoard(context, result)
   },
   kanban_card_unlink: async (context, args) => {
     const name = requiredBoardName(args)
@@ -253,15 +211,19 @@ const cardHandlers: Record<string, Handler> = {
     if (result === undefined) {
       throw new AeroKanbanError('board not found')
     }
-    return render(context, result)
+    return renderAeroKanbanBoard(context, result)
   },
   kanban_card_answer: async (context, args) => {
     const name = requiredBoardName(args)
     const card = requiredString(args, 'card')
     const answers = answersFromArguments(args)
     const stem = slugifyAeroKanban(name)
-    const { value } = await changeBoard(context, stem, `board '${name}' not found`, (board) =>
-      answerAeroKanbanClarifications(board, card, answers, context.answerVia, context.now())
+    const { value } = await changeAeroKanbanBoard(
+      context,
+      stem,
+      `board '${name}' not found`,
+      (board) =>
+        answerAeroKanbanClarifications(board, card, answers, context.answerVia, context.now())
     )
     return JSON.stringify({
       stored: value,
@@ -271,7 +233,11 @@ const cardHandlers: Record<string, Handler> = {
   }
 }
 
-const handlers: Record<string, Handler> = { ...boardHandlers, ...cardHandlers }
+const handlers: Record<string, AeroKanbanToolHandler> = {
+  ...boardHandlers,
+  ...cardHandlers,
+  ...aeroKanbanCardWorkHandlers
+}
 
 /**
  * The kanban tools of AeroFortress's `knowledge` server for the repo at `root`: same names and
@@ -284,17 +250,19 @@ export function createAeroKanbanTools(
     lock?: AeroKnowledgeLockOptions
     now?: () => Date
     answerVia?: 'app' | 'agent'
+    autonomyDirectory?: () => string
     authorizeRoot?: (path: string) => Promise<string>
   } = {}
 ): AeroKanbanTools {
-  let context: Promise<Context> | undefined
-  const contextOf = (): Promise<Context> => {
+  let context: Promise<AeroKanbanToolContext> | undefined
+  const contextOf = (): Promise<AeroKanbanToolContext> => {
     context ??= (async () => {
       const location = await locateAeroKanbanData(root, options.authorizeRoot)
       return {
         store: createAeroKanbanStore(location, options.lock),
-        dataDirectory: location.dataDir,
+        location,
         answerVia: options.answerVia ?? 'agent',
+        autonomyDirectory: options.autonomyDirectory,
         now: () => aeroKanbanTimestamp((options.now ?? (() => new Date()))())
       }
     })()

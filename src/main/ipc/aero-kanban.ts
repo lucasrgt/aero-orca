@@ -1,5 +1,8 @@
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
-import { configureAeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-runtime'
+import {
+  configureAeroAutonomyRuntime,
+  currentAeroAutonomyControl
+} from '../aero/autonomy/aero-autonomy-runtime'
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { registerAeroDecisionHandlers } from './aero-decisions'
 import { app, ipcMain } from 'electron'
@@ -13,7 +16,10 @@ import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evalua
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
 import { mutateAeroKanbanPanel, saveAeroKanbanSpecPanel } from '../aero/aero-kanban-mutation'
-import { triageAeroKanbanPanel } from '../aero/aero-kanban-triage'
+import { retriageAnsweredAeroKanbanCard, triageAeroKanbanPanel } from '../aero/aero-kanban-triage'
+import { previewAeroKanbanAttachment } from '../aero/aero-kanban-attachment-preview'
+import { mainI18n } from '../i18n/main-i18n'
+import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
 import { mutateAeroKanbanAttachment } from '../aero/aero-kanban-attachment'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
 import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
@@ -22,6 +28,11 @@ import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launc
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { z } from 'zod'
 import { isAbsolute } from 'node:path'
+
+const triageServices = () => ({
+  control: currentAeroAutonomyControl,
+  language: aeroKanbanLanguage(mainI18n.language)
+})
 
 export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
   configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
@@ -84,7 +95,17 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     return readAeroKanbanPanel(source, (path) => resolveAuthorizedPath(path, store))
   })
   ipcMain.handle('aeroKanban:triage', (_event, args: unknown) =>
-    triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
+    triageAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store), triageServices())
+  )
+  ipcMain.handle('aeroKanban:retriageAnswered', (_event, args: unknown) =>
+    retriageAnsweredAeroKanbanCard(
+      args,
+      (path) => resolveAuthorizedPath(path, store),
+      triageServices()
+    )
+  )
+  ipcMain.handle('aeroKanban:attachmentPreview', (_event, args: unknown) =>
+    previewAeroKanbanAttachment(args, (path) => resolveAuthorizedPath(path, store))
   )
   ipcMain.handle('aeroKanban:saveSpec', (_event, args: unknown) =>
     saveAeroKanbanSpecPanel(args, (path) => resolveAuthorizedPath(path, store))
