@@ -1,5 +1,12 @@
 import { access, link, mkdir, readdir, rename, rm, stat, utimes } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import {
+  claudeDesktopConfigDirs,
+  claudeDesktopConfigTexts,
+  refreshClaudeDesktopLink,
+  type ClaudeDesktopLinkHost
+} from '../aero-claude-desktop-link'
 import { resolveAeroUpdatePaths } from './aero-update-store'
 
 const MIRROR_DIR_NAME = 'cli-mirror'
@@ -28,11 +35,16 @@ async function linkTree(source: string, target: string, relative = ''): Promise<
   }
 }
 
-async function removeOldMirrors(root: string, current: string): Promise<void> {
+async function removeOldMirrors(
+  root: string,
+  current: string,
+  desktopConfigs: readonly string[]
+): Promise<void> {
   for (const name of await readdir(root).catch(() => [])) {
     const path = join(root, name)
     const age = Date.now() - ((await stat(path).catch(() => null))?.mtimeMs ?? Date.now())
-    if (name === current || age < KEEP_MIRROR_MS) {
+    const named = desktopConfigs.some((text) => text.toLowerCase().includes(name.toLowerCase()))
+    if (name === current || named || age < KEEP_MIRROR_MS) {
       continue
     }
     // The rename fails while an agent still runs from it, which keeps that mirror whole.
@@ -45,6 +57,20 @@ async function removeOldMirrors(root: string, current: string): Promise<void> {
       await rm(doomed, { recursive: true, force: true }).catch(() => undefined)
     }
   }
+}
+
+/**
+ * Moves the Claude Desktop link to the current mirror, then removes the old ones. The configs are read
+ * before the move, so the mirror an open Claude Desktop started with survives until a later start.
+ */
+export async function settleMirrors(
+  root: string,
+  current: string,
+  desktop: ClaudeDesktopLinkHost
+): Promise<void> {
+  const configs = await claudeDesktopConfigTexts(desktop)
+  await refreshClaudeDesktopLink(desktop)
+  await removeOldMirrors(root, current, configs)
 }
 
 async function buildMirror(launcher: string): Promise<string | null> {
@@ -79,7 +105,16 @@ async function buildMirror(launcher: string): Promise<string | null> {
   }
   // Ages count from the last run of a build, not from when it was installed.
   await utimes(join(root, name), new Date(), new Date()).catch(() => undefined)
-  void removeOldMirrors(root, name)
+  void claudeDesktopConfigDirs()
+    .then((configDirs) =>
+      settleMirrors(root, name, {
+        configDirs,
+        launcher: mirrored,
+        userDataPath: getAppEnvironment().getPath('userData'),
+        platform: process.platform
+      })
+    )
+    .catch((error: unknown) => console.warn('[aero-update] old CLI mirrors were kept', error))
   return mirrored
 }
 

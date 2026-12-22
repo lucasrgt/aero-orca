@@ -20,12 +20,19 @@ import {
   withAeroClaudeDesktopEntry,
   type ClaudeDesktopServer
 } from './aero-claude-desktop-config'
-import { aeroKnowledgeServer } from './aero-injection-plugin'
+import { aeroKnowledgeServer, USER_DATA_ENV } from './aero-injection-plugin'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 const PATH_FLAG = '--path'
 const WRITE_ATTEMPTS = 3
-const EntryArgs = lazyZodSchema(() => z.looseObject({ args: z.array(z.string()) }))
+/** Claude Desktop's Store app leaves this marker, with the package name after it, where its data used to be. */
+const MOVED_AWAY_MARKER = '.user-data-left.'
+const EntryArgs = lazyZodSchema(() =>
+  z.looseObject({
+    args: z.array(z.string()),
+    env: z.record(z.string(), z.unknown()).optional()
+  })
+)
 
 export type ClaudeDesktopLinkHost = {
   /** Where Claude Desktop may keep its config; only folders that exist are read or written. */
@@ -42,7 +49,12 @@ const isDirectory = (path: string): Promise<boolean> =>
     () => false
   )
 
-/** Claude Desktop's config folders on this computer: the classic install's and, on Windows, the Store app's own. */
+const namesIn = (path: string): Promise<string[]> => readdir(path).catch((): string[] => [])
+
+/**
+ * Claude Desktop's config folders on this computer: the classic install's and, on Windows, the Store
+ * app's own (`Claude-Data`, or the package's private folder in older versions).
+ */
 export async function claudeDesktopConfigDirs(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env
@@ -53,14 +65,21 @@ export async function claudeDesktopConfigDirs(
   if (platform !== 'win32') {
     return [join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'Claude')]
   }
-  const packages = env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Packages') : null
-  const names = packages ? await readdir(packages).catch((): string[] => []) : []
-  return [
+  const storeDirs = async (parent: string, ...inside: string[]): Promise<string[]> =>
+    env.LOCALAPPDATA
+      ? (await namesIn(join(env.LOCALAPPDATA, parent)))
+          .filter((name) => name.toLowerCase().startsWith('claude_'))
+          .map((name) => join(env.LOCALAPPDATA!, parent, name, ...inside))
+      : []
+  const dirs = [
     ...(env.APPDATA ? [join(env.APPDATA, 'Claude')] : []),
-    ...names
-      .filter((name) => name.startsWith('Claude_'))
-      .map((name) => join(packages!, name, 'LocalCache', 'Roaming', 'Claude'))
+    ...(await storeDirs('Claude-Data')),
+    ...(await storeDirs('Packages', 'LocalCache', 'Roaming', 'Claude'))
   ]
+  const left = await Promise.all(
+    dirs.map(async (dir) => (await namesIn(dir)).some((name) => name.startsWith(MOVED_AWAY_MARKER)))
+  )
+  return dirs.filter((_dir, index) => !left[index])
 }
 
 async function configFiles(host: ClaudeDesktopLinkHost): Promise<string[]> {
@@ -124,11 +143,18 @@ export async function readClaudeDesktopLink(
   }
 }
 
-/** Writes one config through Orca's agent-config writer: atomic, `.bak` first, never over a newer save. */
-async function writeEntry(file: string, entry: ClaudeDesktopServer | null): Promise<boolean> {
+/**
+ * Writes one config through Orca's agent-config writer: atomic, `.bak` first, never over a newer save.
+ * `entryFor` decides from the text about to be replaced; undefined leaves the file alone.
+ */
+async function writeEntry(
+  file: string,
+  entryFor: (before: string | null) => ClaudeDesktopServer | null | undefined
+): Promise<boolean> {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const before = await readAgentConfigText(file)
-    if (before === null && entry === null) {
+    const entry = entryFor(before)
+    if (entry === undefined || (before === null && entry === null)) {
       return true
     }
     const after = withAeroClaudeDesktopEntry(before, file, entry)
@@ -158,7 +184,7 @@ async function applyEntry(
       withAeroClaudeDesktopEntry(await readAgentConfigText(file), file, entry)
     }
     for (const file of files) {
-      if (!(await writeEntry(file, entry))) {
+      if (!(await writeEntry(file, () => entry))) {
         return 'busy'
       }
     }
@@ -201,4 +227,35 @@ export async function unlinkClaudeDesktop(
   host: ClaudeDesktopLinkHost
 ): Promise<AeroClaudeDesktopResult> {
   return resultOf(host, await applyEntry(host, null))
+}
+
+/**
+ * Points this profile's own entry at the host's launcher, keeping its project, so the link follows the
+ * app through updates. Writes nothing when unlinked, already current, malformed or being saved.
+ */
+export async function refreshClaudeDesktopLink(host: ClaudeDesktopLinkHost): Promise<void> {
+  const { launcher } = host
+  if (launcher === null) {
+    return
+  }
+  for (const file of await configFiles(host)) {
+    await writeEntry(file, (before) => {
+      const entry = readAeroClaudeDesktopEntry(before, file)
+      const project = linkedProject(entry)
+      const profile = EntryArgs.safeParse(entry).data?.env?.[USER_DATA_ENV]
+      return project !== null && profile === host.userDataPath
+        ? serverFor(host, launcher, project)
+        : undefined
+    }).catch((error: unknown) => {
+      console.warn('[aero] the Claude Desktop link was left as it was', error)
+    })
+  }
+}
+
+/** Each Claude Desktop config as text, malformed ones included; rejects when one cannot be read. */
+export async function claudeDesktopConfigTexts(host: ClaudeDesktopLinkHost): Promise<string[]> {
+  const texts = await Promise.all(
+    (await configFiles(host)).map((file) => readAgentConfigText(file, { recoverHeld: false }))
+  )
+  return texts.filter((text) => text !== null)
 }

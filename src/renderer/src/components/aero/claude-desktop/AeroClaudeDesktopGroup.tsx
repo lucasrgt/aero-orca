@@ -14,11 +14,7 @@ import type {
   AeroClaudeDesktopState
 } from '../../../../../shared/aero/aero-claude-desktop'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
 import { AERO_CLAUDE_DESKTOP_ANCHOR } from './aero-claude-desktop-search'
-
-const samePath = (a: string, b: string): boolean =>
-  normalizeRuntimePathForComparison(a) === normalizeRuntimePathForComparison(b)
 
 function failureText(
   failure: AeroClaudeDesktopFailure,
@@ -68,17 +64,14 @@ export function AeroClaudeDesktopGroup(): React.JSX.Element {
   }, [])
 
   const projects = repos.filter((repo) => getRepoExecutionHostId(repo) === 'local')
-  const linkedPath = state?.projectPath ?? null
-  const linkedProject = linkedPath
-    ? projects.find((repo) => samePath(repo.path, linkedPath))
-    : undefined
+  const linkedProject = projects.find((repo) => repo.id === state?.repoId)
   const selected =
     projects.find((repo) => repo.id === chosen) ??
     linkedProject ??
     projects.find((repo) => repo.id === activeWorktree?.repoId) ??
     projects[0]
   const upToDate = state?.current === true && selected?.id === linkedProject?.id
-  const linkedName = linkedProject?.displayName ?? linkedPath ?? ''
+  const linkedName = linkedProject?.displayName ?? state?.projectPath ?? ''
 
   const run = async (
     change: () => Promise<AeroClaudeDesktopResult>,
@@ -122,9 +115,15 @@ export function AeroClaudeDesktopGroup(): React.JSX.Element {
         'The connection was made by another build. Reconnect to refresh it.'
       )
     }
+    if (state.storeCopyRisk) {
+      return t(
+        'aero.claudeDesktop.storeCopyRisk',
+        'This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.'
+      )
+    }
     return t(
       'aero.claudeDesktop.description',
-      'Claude Desktop can read and change this project’s knowledge, boards and lessons. Quit it before updating Aero, since it keeps Aero’s files open.'
+      'Claude Desktop can read and change this project’s knowledge, boards and lessons.'
     )
   }
 

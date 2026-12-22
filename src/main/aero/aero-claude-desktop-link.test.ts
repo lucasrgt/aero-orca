@@ -1,10 +1,22 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { withLinkedProject } from './aero-claude-desktop-project'
 import {
+  claudeDesktopConfigDirs,
   linkClaudeDesktop,
   readClaudeDesktopLink,
+  refreshClaudeDesktopLink,
   unlinkClaudeDesktop,
   type ClaudeDesktopLinkHost
 } from './aero-claude-desktop-link'
@@ -105,5 +117,52 @@ describe('the Claude Desktop link', () => {
     await linkClaudeDesktop(host, '/work/project')
     const moved = { ...host, launcher: join(root, 'other-launcher') }
     expect(await readClaudeDesktopLink(moved)).toMatchObject({ linked: true, current: false })
+  })
+
+  it('finds the Store app’s folder and skips the one its data was moved out of', async () => {
+    const data = join(root, 'Claude-Data', 'claude_abc123')
+    const left = join(root, 'Packages', 'Claude_abc123', 'LocalCache', 'Roaming', 'Claude')
+    const older = join(root, 'Packages', 'Claude_def456', 'LocalCache', 'Roaming', 'Claude')
+    for (const path of [data, left, older, join(root, 'Packages', 'Other_abc123')]) {
+      await mkdir(path, { recursive: true })
+    }
+    await writeFile(join(root, 'Claude-Data', 'README.txt'), '')
+    await writeFile(join(left, '.user-data-left.claude_abc123'), '')
+
+    const env = { LOCALAPPDATA: root, APPDATA: join(root, 'roaming') }
+    expect(await claudeDesktopConfigDirs('win32', env)).toEqual([
+      join(root, 'roaming', 'Claude'),
+      data,
+      older
+    ])
+  })
+
+  it('follows the app to a new launcher, and only where this profile is linked', async () => {
+    await writeFile(file('classic'), USER_CONFIG)
+    const moved = { ...host, launcher: join(root, 'next-launcher') }
+    await refreshClaudeDesktopLink(moved)
+    expect(await read('classic')).toBe(USER_CONFIG)
+    expect(await readdir(dir('store'))).toEqual([])
+
+    await linkClaudeDesktop(host, '/work/project')
+    await writeFile(file('store'), '{ "mcpServers": ')
+    const linked = await read('classic')
+    await refreshClaudeDesktopLink({ ...moved, userDataPath: dir('other-profile') })
+    expect(await read('classic')).toBe(linked)
+
+    await refreshClaudeDesktopLink(moved)
+    expect(await read('classic')).toBe(
+      linked.replace(JSON.stringify(host.launcher), JSON.stringify(moved.launcher))
+    )
+    expect(await read('store')).toBe('{ "mcpServers": ')
+  })
+
+  it('recognises the linked repo when Orca knows it through a junction', async () => {
+    const real = join(await realpath(root), 'project')
+    await mkdir(real)
+    await symlink(real, dir('alias'), 'junction')
+    const repo = { id: 'repo-1', path: dir('alias'), displayName: 'p', badgeColor: '', addedAt: 0 }
+    const { state } = await linkClaudeDesktop(host, real)
+    expect((await withLinkedProject(state, [repo], host.configDirs)).repoId).toBe('repo-1')
   })
 })

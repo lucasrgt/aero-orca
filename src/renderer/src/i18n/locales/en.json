@@ -36116,7 +36116,8 @@
       "unreadable": "Claude Desktop’s settings could not be read.",
       "checking": "Looking for Claude Desktop…",
       "older": "The connection was made by another build. Reconnect to refresh it.",
-      "description": "Claude Desktop can read and change this project’s knowledge, boards and lessons. Quit it before updating Aero, since it keeps Aero’s files open.",
+      "storeCopyRisk": "This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.",
+      "description": "Claude Desktop can read and change this project’s knowledge, boards and lessons.",
       "project": "Project",
       "connectedTo": "Connected to {{project}}",
       "notConnected": "Not connected",
@@ -36136,7 +36137,7 @@
       "description": "Applies to new chats in every project.",
       "turnedOn": "{{name}} is on",
       "turnedOff": "{{name}} is off",
-      "codegraph": "Finds symbols, callers and impact without scanning files. Index a project once with “npx @colbymchenry/codegraph init”.",
+      "codegraph": "Finds symbols, callers and impact without scanning files. Index a project once with “{{command}}”.",
       "chromeDevtools": "Inspects and drives a real Chrome window: console, network, page and performance.",
       "openSrc": "Tells Claude and Codex chats to read the real source of a dependency, fetched with npx, instead of guessing its API."
     },
