@@ -1,5 +1,6 @@
 import type { AeroAutonomyPanelApi } from '../shared/aero/aero-autonomy-panel'
 import type { AeroKanbanPanelApi } from '../shared/aero/aero-kanban-panel'
+import type { AeroRadarApi } from '../shared/aero/radar/aero-radar-panel'
 import type { AeroKnowledgePanelApi } from '../shared/aero/aero-knowledge-panel'
 import type { AeroUpdatesApi } from '../shared/aero/updates/aero-update-status'
 import type { AeroQuotaAlertsApi } from '../shared/aero/aero-quota-alerts'
@@ -124,6 +125,7 @@ type Merged<T> = { [K in keyof T]: T[K] }
 export type PreloadApi = {
   aeroKanban: AeroKanbanPanelApi
   aeroKnowledge: AeroKnowledgePanelApi
+  aeroRadar: AeroRadarApi
   aeroAutonomy: AeroAutonomyPanelApi
   aeroUpdates: AeroUpdatesApi
   aeroQuotaAlerts: AeroQuotaAlertsApi
