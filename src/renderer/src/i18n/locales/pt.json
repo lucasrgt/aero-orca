@@ -36424,6 +36424,11 @@
       "taken": "Outro app está usando {{keys}}. Libere o atalho e desligue e ligue esta opção para tentar de novo.",
       "enableDescription": "Abre uma linha de captura no Aero a partir de qualquer app; Enter registra no board Inbox do projeto selecionado.",
       "unsupported": "O Wayland não oferece atalhos globais aos apps, então este fica indisponível aqui."
+    },
+    "quotaNearLimit": {
+      "withReset": "{{name}} em {{percent}}% · reinicia {{when}}",
+      "plain": "{{name}} em {{percent}}%",
+      "dismiss": "Dispensar"
     }
   },
   "mcpServers": {
