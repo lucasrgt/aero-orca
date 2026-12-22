@@ -16,5 +16,6 @@ export async function openSidebarWorkspaceComposer(page: Page): Promise<void> {
     exact: true
   })
   await expect(createButton).toBeVisible()
-  await createButton.click()
+  // A plain click creates without the dialog; Shift asks for it.
+  await createButton.click({ modifiers: ['Shift'] })
 }

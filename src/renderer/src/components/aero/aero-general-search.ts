@@ -1,4 +1,5 @@
 import type { SettingsSearchEntry } from '../settings/search/settings-search'
+import { getAeroNewChatSearchEntries } from './new-chat/aero-new-chat-search'
 import { getAeroChatCleanupSearchEntries } from './chat-cleanup/aero-chat-cleanup-search'
 import { getAeroQuotaAlertsSearchEntries } from './quota-alerts/aero-quota-alerts-search'
 import { getAeroAgentModesSearchEntries } from './agent-modes/aero-agent-modes-search'
@@ -8,6 +9,7 @@ import { getAeroQuickCaptureSearchEntries } from './quick-capture/aero-quick-cap
 /** Every fork group's Settings > General search entries, so upstream's list gains one line. */
 export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
   return [
+    ...getAeroNewChatSearchEntries(),
     ...getAeroChatCleanupSearchEntries(),
     ...getAeroQuotaAlertsSearchEntries(),
     ...getAeroAgentModesSearchEntries(),
