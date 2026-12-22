@@ -9,10 +9,12 @@ const PLAIN_WORD = String.raw`(?!(?:a|an|the|not|now|never|always|only|also|stil
 
 /** Only what the shared redactors miss: Portuguese and prose labels, camelCase, any URL scheme. */
 const CURATOR_PATTERNS: [RegExp, string][] = [
-  [/\b(?:APP_USR|TEST)-(?=[\w-]*\d)[\w-]{16,}/g, REDACTED],
+  // An encoded blob teaches nothing, and the shared patterns take seconds on one.
+  [/(?<!\S)\S{4000,}/g, '[…]'],
+  [/\b(?:APP_USR|TEST)-(?=[\w-]{0,100}\d)[\w-]{16,}/g, REDACTED],
   // A password may hold any character, `@` and `/` included: up to the last `@` of the address.
-  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/:@"'`<>]*:[^\s"'`<>]*@/gi, `$1${REDACTED}@`],
-  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/@"'`<>]+@/gi, `$1${REDACTED}@`],
+  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/:@"'`<>]{0,200}:[^\s"'`<>]{0,500}@/gi, `$1${REDACTED}@`],
+  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/@"'`<>]{1,500}@/gi, `$1${REDACTED}@`],
   // The same address cut before its `@`; a port is digits only.
   [
     /\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/:@"'`<>[\]]+:(?!\d+(?:[/\s?#,.;)]|$))[^\s"'`<>]+/gi,
