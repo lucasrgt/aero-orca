@@ -36421,7 +36421,8 @@
       "showPreview": "Prévia",
       "hidePreview": "Ocultar prévia",
       "suggestedNotTriaged": "Uma sugestão: aceite na aba Autonomia para fazer a triagem e rodar.",
-      "boardsTab": "Quadros"
+      "boardsTab": "Quadros",
+      "suggested": "Sugerido"
     },
     "quota": {
       "sessionTag": "5h",
@@ -36790,13 +36791,13 @@
       "badge_other": "{{count}} decisões esperam por você",
       "title": "Decisões",
       "reportOnly": "Só no relatório",
-      "reportOnlyHelp": "As decisões deste projeto esperam o relatório da manhã. Continuam listadas aqui e não contam no número do aviso.",
+      "reportOnlyHelp": "As decisões deste projeto esperam o relatório diário. Continuam listadas aqui e não contam no número do aviso.",
       "loading": "Carregando decisões…",
       "pending": "Pendentes",
       "decided": "Decididas",
       "nonePending": "Nada espera sua decisão.",
       "noneDecided": "Nenhuma decisão registrada neste projeto ainda.",
-      "waitsForReport": "Espera o relatório da manhã",
+      "waitsForReport": "Espera o relatório diário",
       "creditTitle": "Crédito para todos os projetos autorizados",
       "creditAsk": "A autonomia está fora das janelas de crédito. Um bloco de trabalho vale para todos os projetos autorizados até o horário abaixo.",
       "creditReset": "O bloco termina, no máximo, na renovação da cota: {{time}}",
@@ -36808,7 +36809,7 @@
       "approvedUntil": "Bloco de trabalho aprovado até {{time}}",
       "denied": "Bloco de trabalho negado por hoje",
       "answered": "Respondida: {{answer}}",
-      "suggestionHelp": "Sugestão do AeroFortress. Ela não passa por triagem nem roda até você aceitar; dispensar move para Concluído.",
+      "suggestionHelp": "Outra pessoa pode ter escrito este texto. Depois que você aceitar, os agentes trabalham a partir do que aparece acima. Antes disso, ele não passa por triagem nem roda. Se você dispensar, o card vai para Concluído e a origem dele não é sugerida de novo.",
       "suggestionAccept": "Aceitar sugestão",
       "suggestionDismiss": "Dispensar sugestão",
       "suggestionAccepted": "Sugestão aceita",
@@ -36885,7 +36886,9 @@
       "cardsWait": "Esperam a sua confirmação no quadro: {{titles}}",
       "compared": "O que mudou desde a sua última revisão está marcado. As marcas só ajudam a olhar, então confira tudo.",
       "notCompared": "Não há uma revisão anterior para comparar.",
-      "noRuns": "Nenhum cartão roda aqui: o projeto não está autorizado."
+      "noRuns": "Nenhum cartão roda aqui: o projeto não está autorizado.",
+      "suggests": "Sugestões",
+      "suggestsOn": "procura trabalho uma vez por dia e sugere cards para você aceitar"
     },
     "knowledge": {
       "noteTitle": "Título",
@@ -37131,6 +37134,58 @@
         "idle": "parada",
         "sweep": "limpeza"
       }
+    },
+    "intake": {
+      "title": "Sugerir cards uma vez por dia",
+      "reading": "Lendo as sugestões…",
+      "explain": "Usa um pouco da sua cota do Claude. Lê issues confiáveis do GitHub, o que execuções anteriores deixaram para depois, comentários TODO e o README, e só escreve cards sugeridos. Nenhum passa por triagem nem roda antes de você aceitar.",
+      "import": "Importar issues com a etiqueta “{{label}}”",
+      "imported": "{{repository}}: {{created}} para aceitar ou dispensar, {{known}} já conhecidas.",
+      "untrusted": "Ficaram de fora, porque a política não confia em quem as abriu: {{issues}}",
+      "truncated": "Pode haver mais no GitHub. Tire a etiqueta das issues que você já tem e importe de novo.",
+      "state": {
+        "off": "Desligado. Nada é sugerido sozinho.",
+        "paused": "Pausado até você retomar o trabalho sem supervisão.",
+        "grant": "Aguardando: a sua autorização pessoal para este projeto está abaixo de “suggest”.",
+        "today": "A busca de hoje já foi feita. A próxima é amanhã.",
+        "room": "Aguardando: responda antes às sugestões abertas; a política limita quantas podem esperar.",
+        "window": "Aguardando: a janela de crédito está para fechar.",
+        "busy": "Aguardando: uma execução está usando o quadro.",
+        "ready": "Vai olhar o projeto em alguns minutos."
+      },
+      "last": {
+        "nothing": "{{when}}: nada que valesse sugerir. {{detail}}",
+        "claimed": "{{when}}: uma busca começou e ainda não teve resposta.",
+        "failed": "{{when}}: a busca falhou. {{detail}}",
+        "made_one": "{{when}}: {{count}} sugestão espera por você.",
+        "made_many": "{{when}}: {{count}} de sugestões esperam por você.",
+        "made_other": "{{when}}: {{count}} sugestões esperam por você."
+      }
+    },
+    "report": {
+      "title": "Relatório diário",
+      "time": "Todo dia às",
+      "explain": "Um horário para todos os projetos autorizados. Vai para a caixa de entrada dos agentes de cada projeto que tem novidade ou algo esperando por você, e não usa cota do Claude.",
+      "since": "Desde {{when}}",
+      "nothing": "Nada de novo, e nada espera por você.",
+      "summary": "Autopilot em {{project}}: {{news}} novidades, {{waiting}} esperando por você",
+      "unread": "Não foi possível ler: {{parts}}.",
+      "paused": "O trabalho sem supervisão está pausado até você retomar no Orca.",
+      "delivered": "Entregues em PR de rascunho",
+      "merged": "Mesclados automaticamente",
+      "mergeStopped": "Não mesclados, para você avaliar",
+      "unfinished": "Execuções que terminaram sem entrega",
+      "suggested": "Sugeridos",
+      "waitDelivery": "Entregas esperando a sua avaliação",
+      "waitQuestion": "Perguntas esperando a sua resposta",
+      "waitSuggestion": "Sugestões para aceitar ou dispensar",
+      "waitCard": "Cards prontos esperando você liberar",
+      "waitCredit": "Pedido de crédito",
+      "partRuns": "execuções",
+      "partMerges": "merges",
+      "partSuggestions": "sugestões",
+      "partDecisions": "decisões",
+      "partCards": "cards prontos"
     }
   },
   "mcpServers": {

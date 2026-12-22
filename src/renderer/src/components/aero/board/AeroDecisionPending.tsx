@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
+import { visibleAeroText } from '../../../../../shared/aero/aero-facts'
 import { AeroAutopilotEvaluation } from './AeroAutopilotEvaluation'
 import { AeroExternalDeliveryDecision, AeroSuggestionDecision } from './AeroCardDecisions'
 import { AeroCreditDecision } from './AeroCreditDecision'
@@ -32,13 +33,13 @@ export function AeroDecisionPending({
   const title =
     item.kind === 'credit'
       ? t('aero.decisions.creditTitle', 'Credit for all authorized projects')
-      : `${item.boardName} · ${item.card.title}`
+      : `${item.boardName} · ${visibleAeroText(item.card.title)}`
   return (
     <li className="space-y-2 border-b border-border py-3" data-aero-decision={item.key}>
       <p className="break-words text-sm font-medium">{title}</p>
       {reportOnly && (
         <p className="text-xs text-muted-foreground">
-          {t('aero.decisions.waitsForReport', 'Waits for the morning report')}
+          {t('aero.decisions.waitsForReport', 'Waits for the daily report')}
         </p>
       )}
       {item.kind === 'delivery' && (

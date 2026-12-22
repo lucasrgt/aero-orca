@@ -104,7 +104,7 @@ export function AeroDecisionInbox({
           <p className="text-xs text-muted-foreground">
             {t(
               'aero.decisions.reportOnlyHelp',
-              'This project’s decisions wait for the morning report. They stay listed here and do not count toward the badge.'
+              'This project’s decisions wait for the daily report. They stay listed here and do not count toward the badge.'
             )}
           </p>
         </div>

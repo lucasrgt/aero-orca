@@ -53,9 +53,34 @@
       "badge_one": "{{count}} new note from an agent",
       "badge_other": "{{count}} new notes from agents"
     },
+    "intake": {
+      "last": {
+        "made_one": "{{when}}: {{count}} suggestion is waiting for you.",
+        "made_other": "{{when}}: {{count}} suggestions are waiting for you."
+      }
+    },
     "pipeline": {
       "progress_one": "{{done}} of {{count}} phase finished",
       "progress_other": "{{done}} of {{count}} phases finished"
+    },
+    "report": {
+      "delivered": "Delivered as a draft PR",
+      "mergeStopped": "Not merged, yours to evaluate",
+      "merged": "Merged by itself",
+      "partCards": "ready cards",
+      "partDecisions": "decisions",
+      "partMerges": "merges",
+      "partRuns": "runs",
+      "partSuggestions": "suggestions",
+      "paused": "Unattended work is paused until you resume it in Orca.",
+      "suggested": "Suggested",
+      "unfinished": "Runs that ended without a delivery",
+      "unread": "Could not be read: {{parts}}.",
+      "waitCard": "Ready cards waiting for you to let them run",
+      "waitCredit": "Credit request",
+      "waitDelivery": "Deliveries waiting for your evaluation",
+      "waitQuestion": "Questions waiting for your answer",
+      "waitSuggestion": "Suggestions to accept or dismiss"
     }
   },
   "agentCliUpdate": {

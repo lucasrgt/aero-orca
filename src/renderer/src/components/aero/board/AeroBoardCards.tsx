@@ -54,6 +54,9 @@ export function AeroBoardCards({
                   <AccordionItem key={card.id} value={card.id}>
                     <AccordionTrigger>
                       <span className="min-w-0 break-words">{card.title || card.id}</span>
+                      {card.suggested && (
+                        <Badge variant="outline">{t('aero.kanban.suggested', 'Suggested')}</Badge>
+                      )}
                       {card.autopilotRun && (
                         <Badge variant="secondary">{card.autopilotRun.state}</Badge>
                       )}
