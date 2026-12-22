@@ -5,6 +5,7 @@ import { aeroScheduledMessagesApi } from './api/aero/aero-scheduled-messages-bri
 import { aeroAgentModesApi } from './api/aero/aero-agent-modes-bridge'
 import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
 import { aeroSpendApi } from './api/aero/aero-spend-bridge'
+import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -136,6 +137,7 @@ const api = {
   aeroAgentModes: aeroAgentModesApi,
   aeroQuickCapture: aeroQuickCaptureApi,
   aeroSpend: aeroSpendApi,
+  aeroClaudeDesktop: aeroClaudeDesktopApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,

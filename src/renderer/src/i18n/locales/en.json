@@ -36067,6 +36067,23 @@
         "autonomy": "autonomy"
       }
     },
+    "newChat": {
+      "preparing": "Getting your workspace ready…",
+      "title": "New chats",
+      "searchDescription": "Create without the dialog, and the model and effort new chats start with.",
+      "keywords": {
+        "dialog": "dialog",
+        "model": "default model",
+        "effort": "effort",
+        "workspace": "create workspace"
+      },
+      "skipDialog": "Create without the dialog",
+      "skipDialogDescription": "New chat opens at once with your default agent and model, and is named from its first message. Hold Shift while clicking to choose the options.",
+      "model": "Default model for {{agent}}",
+      "modelDescription": "Every new chat starts with it, and so do {{agent}} terminals and bots without their own model. You can still switch inside a chat.",
+      "lastUsed": "Last one you picked",
+      "saveFailed": "The default model could not be saved. Try again."
+    },
     "sessionStrip": {
       "title": "Agent tabs across projects",
       "searchDescription": "A row of tabs above the workspace with every agent of every project.",
@@ -36126,6 +36143,52 @@
       "read": "notes opened",
       "packs": "packs requested",
       "scars": "scar recalls"
+    },
+    "claudeDesktop": {
+      "title": "Claude Desktop",
+      "searchDescription": "Lets the Claude Desktop app use a project’s knowledge and boards.",
+      "keywords": {
+        "connect": "connect",
+        "mcp": "mcp",
+        "knowledge": "knowledge"
+      },
+      "notInstalled": "Claude Desktop was not found on this computer.",
+      "noLauncher": "This build has no command line launcher for Claude Desktop to start.",
+      "busy": "Claude Desktop kept saving its settings meanwhile. Try again.",
+      "malformed": "{{file}} is not valid JSON, so Aero left it alone. Fix it, then try again.",
+      "restart": "Restart Claude Desktop to apply it.",
+      "failed": "Could not change Claude Desktop",
+      "unreadable": "Claude Desktop’s settings could not be read.",
+      "checking": "Looking for Claude Desktop…",
+      "older": "The connection was made by another build. Reconnect to refresh it.",
+      "storeCopyRisk": "This project’s knowledge is inside AppData, where Windows may give Claude Desktop a private copy. What it saves there may not appear in Aero.",
+      "description": "Claude Desktop can read and change this project’s knowledge, boards and lessons.",
+      "quitBeforeUpdate": "Quit it before updating Aero, since it keeps Aero’s files open.",
+      "project": "Project",
+      "connectedTo": "Connected to {{project}}",
+      "notConnected": "Not connected",
+      "disconnected": "Disconnected from Claude Desktop",
+      "disconnect": "Disconnect",
+      "connected": "Claude Desktop connected to {{project}}",
+      "reconnect": "Reconnect",
+      "connect": "Connect"
+    },
+    "systemTools": {
+      "keywords": {
+        "codegraph": "codegraph",
+        "openSrc": "opensrc",
+        "chromeDevtools": "chrome devtools"
+      },
+      "title": "System tools",
+      "description": "Applies to new chats in every project.",
+      "turnedOn": "{{name}} is on",
+      "turnedOff": "{{name}} is off",
+      "codegraph": "Finds symbols, callers and impact without scanning files. Index a project once with “{{command}}”.",
+      "chromeDevtools": "Inspects and drives a real Chrome window: console, network, page and performance.",
+      "openSrc": "Tells Claude and Codex chats to read the real source of a dependency, fetched with npx, instead of guessing its API."
+    },
+    "draftCount": {
+      "tip": "{{chars}} characters, about {{tokens}} tokens"
     }
   },
   "activityInbox": {

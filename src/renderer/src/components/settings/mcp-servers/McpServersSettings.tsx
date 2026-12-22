@@ -11,6 +11,7 @@ import type { McpServerSubPage } from './mcp-server-sub-page'
 import { McpServersPane } from './McpServersPane'
 import { McpServerPage } from './McpServerPage'
 import { useMcpCapabilityStatus } from './use-mcp-capability-status'
+import { AeroSystemToolsGroup } from '../../aero/system-tools/AeroSystemToolsGroup'
 
 export function McpServersSettings({
   target,
@@ -99,12 +100,16 @@ export function McpServersSettings({
       onBack={back}
     />
   ) : (
-    <McpServersPane
-      target={target}
-      hostName={hostName}
-      onOpenServer={(id, title, intent) =>
-        onOpenServer({ id, title, host, ...(intent?.enterKey ? { enterKey: true } : {}) })
-      }
-    />
+    <>
+      <McpServersPane
+        target={target}
+        hostName={hostName}
+        onOpenServer={(id, title, intent) =>
+          onOpenServer({ id, title, host, ...(intent?.enterKey ? { enterKey: true } : {}) })
+        }
+      />
+      {/* Fork: Codegraph, OpenSrc and Chrome DevTools as switches. */}
+      <AeroSystemToolsGroup target={target} />
+    </>
   )
 }

@@ -13,6 +13,7 @@ import { AeroChatCleanupGate } from '../components/aero/chat-cleanup/AeroChatCle
 import { AeroQuotaAlertsGate } from '../components/aero/quota-alerts/AeroQuotaAlertsGate'
 import { AeroScheduledMessagesGate } from '../components/aero/scheduled-messages/AeroScheduledMessagesGate'
 import { AeroQuickCaptureDialog } from '../components/aero/quick-capture/AeroQuickCaptureDialog'
+import { AeroDirectCreateHost } from '../components/aero/new-chat/AeroDirectCreateHost'
 import { useBotsEnabled, useHasListedBot, useHasSyncedConnectorBot } from '../lib/bot-catalog'
 import { isPairedWebClientWindow } from './chrome/desktop-window-chrome'
 import { RightSidebarBotBadgeSource } from '../components/right-sidebar/activity-bar/right-sidebar-bot-badge-source-lazy'
@@ -132,6 +133,7 @@ export function AppBackgroundServices(): React.JSX.Element {
       <AeroQuotaAlertsGate />
       <AeroScheduledMessagesGate />
       <AeroQuickCaptureDialog />
+      <AeroDirectCreateHost />
       {/* Paired phones list agents with the desktop Agents list's verdicts; web clients have no host to tell. */}
       {canPublishAgentList && hasPairedDevice ? (
         <LazyBackgroundService boundaryId="app.background.agent-list-verdict-publisher">

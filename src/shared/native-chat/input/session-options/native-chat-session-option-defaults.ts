@@ -69,7 +69,20 @@ export function resolveStructuredLaunchSeedOptions(
   return narrowStructuredLaunchSeedOptions(resolveNativeChatSessionOptionDefaults(persisted, agent))
 }
 
-/** Only interactive Codex chats fall back to a remembered pair when Settings leaves the model open. */
+/** The picks a new chat remembers when Settings leaves the model open; Codex keeps its own slot. */
+export function rememberedNewChatPicks(
+  settings: Pick<GlobalSettings, 'nativeChatSessionOptions'> | null | undefined,
+  agent: AgentType
+) {
+  const persisted = settings?.nativeChatSessionOptions
+  return agent === 'codex'
+    ? persisted?.codex?.interactive
+    : agent === 'claude'
+      ? persisted?.claude
+      : undefined
+}
+
+/** Interactive Codex and Claude chats fall back to a remembered pair when Settings leaves the model open. */
 export function structuredLaunchSeedOptions(
   settings:
     | (Pick<
@@ -83,9 +96,11 @@ export function structuredLaunchSeedOptions(
   source: 'chat' | 'configured' = 'configured'
 ): Record<string, string> | undefined {
   const remembered =
-    source === 'chat' && agent === 'codex' && !settings?.agentLaunchChoices?.codex?.model
+    source === 'chat' &&
+    (agent === 'codex' || agent === 'claude') &&
+    !settings?.agentLaunchChoices?.[agent]?.model
       ? resolveStructuredLaunchSeedOptions(
-          { codex: settings?.nativeChatSessionOptions?.codex?.interactive },
+          { [agent]: rememberedNewChatPicks(settings, agent) },
           agent
         )
       : undefined
