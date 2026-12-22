@@ -1,5 +1,8 @@
-import { dismissVisibleSparsePresetEditor } from '@/components/sparse/sparse-preset-draft'
-import { hasComposerModalUnsavedDraft, type ComposerModalData } from './composer-modal-data'
+import {
+  composerStateSeed,
+  hasComposerModalUnsavedDraft,
+  type ComposerModalData
+} from './composer-modal-data'
 import { toast } from 'sonner'
 import {
   formatWorkspaceCreateError,
@@ -23,13 +26,8 @@ import {
   DirectWorkItemSetupDialog,
   HostedAddRepoDialog
 } from './composer-lazy-dialogs'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ComposerDialogFrame } from './ComposerDialogFrame'
 import NewWorkspaceComposerCard from '@/components/new-workspace/composer/NewWorkspaceComposerCard'
 import { restoreAgentSettingsInvoker } from '@/components/agent/restore-agent-settings-invoker'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
@@ -52,13 +50,14 @@ import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation/workspace-composer-initial-focus'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import { useComposerAgentPreferences } from './use-composer-agent-preferences'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { appStoreActions } from '@/store/actions'
+import { aeroDirectTargetIsKnown } from '@/components/aero/new-chat/aero-direct-create-target'
+import { useAeroDirectCreate } from '@/components/aero/new-chat/use-aero-direct-create'
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
   const visible = useAppStoreKey('activeModal', (s) => s === 'new-workspace-composer')
@@ -85,7 +84,6 @@ function ComposerModalBody({
   modalData: ComposerModalData
   onClose: () => void
 }): React.JSX.Element {
-  const dialogRef = useRef<HTMLDivElement>(null)
   const submitCancelledRef = useRef(false)
   const handleDismiss = useCallback(() => {
     submitCancelledRef.current = true
@@ -94,41 +92,28 @@ function ComposerModalBody({
   const isSubmissionCancelled = useCallback(() => submitCancelledRef.current, [])
 
   return (
-    <Dialog open onOpenChange={(open) => !open && handleDismiss()}>
-      <DialogContent
-        ref={dialogRef}
-        className="flex max-h-[min(85vh,720px)] flex-col overflow-hidden sm:max-w-lg"
-        onEscapeKeyDown={(event) => {
-          if (dismissVisibleSparsePresetEditor(dialogRef.current)) {
-            event.preventDefault()
-          }
-        }}
-        onOpenAutoFocus={(event) => {
-          // Override Radix’s first-tabbable close button with the name/source field for immediate typing.
-          event.preventDefault()
-          const content = event.currentTarget as HTMLElement
-          getWorkspaceComposerInitialFocusTarget(content)?.focus({ preventScroll: true })
-        }}
-      >
-        <QuickTabBody
-          modalData={modalData}
-          onClose={onClose}
-          isSubmissionCancelled={isSubmissionCancelled}
-        />
-      </DialogContent>
-    </Dialog>
+    <ComposerDialogFrame onDismiss={handleDismiss}>
+      <QuickTabBody
+        modalData={modalData}
+        onClose={onClose}
+        isSubmissionCancelled={isSubmissionCancelled}
+      />
+    </ComposerDialogFrame>
   )
 }
 
-function QuickTabBody({
+export function QuickTabBody({
   modalData,
   onClose,
-  isSubmissionCancelled
+  isSubmissionCancelled,
+  onDirectNeedsDialog
 }: {
   modalData: ComposerModalData
   onClose: () => void
   isSubmissionCancelled: () => boolean
-}): React.JSX.Element {
+  /** Set to create at once and draw nothing; called when the create still needs the user. */
+  onDirectNeedsDialog?: () => void
+}): React.JSX.Element | null {
   const t = useTranslate()
   const settings = useAppStoreKey('settings')
   const {
@@ -141,25 +126,10 @@ function QuickTabBody({
     selectAddedProjectRepo,
     selectAddedProjectGroup
   } = useComposerState({
-    initialName: modalData.prefilledName ?? '',
-    // Quick create ignores legacy prompt-prefill payloads.
-    initialPrompt: '',
-    initialNote: modalData.recovery?.note,
-    initialLinkedWorkItem: modalData.linkedWorkItem ?? null,
-    initialGitHubWorkItem: modalData.initialGitHubWorkItem ?? null,
-    initialTaskSourceContext: modalData.taskSourceContext ?? null,
-    initialWorkspaceTarget: modalData.initialWorkspaceTarget ?? null,
-    initialRepoId: modalData.initialRepoId,
-    initialEphemeralVmRecipeId: modalData.initialEphemeralVmRecipeId,
-    initialProjectGroupId: modalData.initialProjectGroupId,
-    initialWorkspaceStatus: modalData.initialWorkspaceStatus,
-    initialParentWorktreeId: modalData.initialParentWorktreeId,
-    ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
+    ...composerStateSeed(modalData),
     persistDraft: false,
     onCreated: onClose,
-    isSubmissionCancelled,
-    ...(modalData.telemetrySource ? { telemetrySource: modalData.telemetrySource } : {}),
-    enableIssueAutomation: modalData.enableIssueAutomation === true
+    isSubmissionCancelled
   })
   // Layer agent settings over the composer so edits retain the typed workspace/repo selection.
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false)
@@ -296,6 +266,31 @@ function QuickTabBody({
   const isFolderWorkspaceTarget =
     cardProps.projectOptions.find((option) => option.id === cardProps.selectedProjectId)?.kind ===
     'project-group'
+  const direct = onDirectNeedsDialog !== undefined
+  const noAgentFound =
+    observation.model.state === 'settled' &&
+    cardProps.detectedAgentIds !== null &&
+    quickAgent === null &&
+    agentPreferences.defaultTuiAgent !== 'blank'
+  useAeroDirectCreate({
+    enabled: direct,
+    ready: !createDisabled && !noAgentFound,
+    needsInput:
+      noAgentFound ||
+      Boolean(cardProps.requiresExplicitSetupChoice && !cardProps.setupDecision) ||
+      (!isFolderWorkspaceTarget &&
+        formDisabled &&
+        !cardProps.creating &&
+        !cardProps.selectedRepoConnectInProgress) ||
+      !aeroDirectTargetIsKnown(useAppStore.getState(), modalData, {
+        repoId: cardProps.repoId,
+        projectId: cardProps.selectedProjectId ?? null,
+        folderTarget: isFolderWorkspaceTarget,
+        projectCount: cardProps.projectOptions.length
+      }),
+    create: handleCreate,
+    openDialog: () => onDirectNeedsDialog?.()
+  })
   const primaryActionLabel = isFolderWorkspaceTarget
     ? getFolderWorkspacePrimaryActionLabel(t)
     : cardProps.selectedRepoIsGit
@@ -306,7 +301,7 @@ function QuickTabBody({
   const nestedDialogOpen =
     agentSettingsOpen || addProject.addProjectOpen || addProject.nestedDialogCount > 0
   useEffect(() => {
-    if (nestedDialogOpen) {
+    if (nestedDialogOpen || direct) {
       // Nested dialogs own input; never submit the underlying composer through this capture handler.
       return
     }
@@ -326,7 +321,7 @@ function QuickTabBody({
     }
     addAppKeyListener('keydown', onKeyDown)
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [composerRef, createDisabled, handleCreate, nestedDialogOpen])
+  }, [composerRef, createDisabled, direct, handleCreate, nestedDialogOpen])
 
   const hasUnsavedDraft = hasComposerModalUnsavedDraft(cardProps, modalData, pickerDraft)
   const handleManageProjects = useManageProjectsSettingsAction(hasUnsavedDraft)
@@ -336,6 +331,9 @@ function QuickTabBody({
       ? observation.model.pickerContext?.executionHostId
       : launchWorkspace.executionHostId
 
+  if (direct) {
+    return null
+  }
   return (
     <>
       <DialogHeader className="gap-1">
