@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -26,33 +26,39 @@ test('concurrent decisions are all retained and a damaged control file is never 
     await expect(
       mutateAeroAutonomyControl(data, repo, {
         action: 'temporary',
-        cap: { pct: 90, until: Date.now() - 1 },
+        cap: { pct: 90, until: Date.UTC(2020, 0, 1) },
         note: ''
       })
     ).rejects.toThrow('end in the future')
-    const file = join(data, 'aero-autonomy', 'control.json')
+    const fresh = async (name: string, text: string) => {
+      const directory = join(data, name)
+      await mkdir(join(directory, 'aero-autonomy'), { recursive: true })
+      await writeFile(join(directory, 'aero-autonomy', 'control.json'), text)
+      return directory
+    }
     const long = await readAeroAutonomyControl(data)
     long.history = Array.from({ length: 600 }, (_, index) => ({
       ...long.history[0],
       id: randomUUID(),
       note: `${index}`.padEnd(4000, '.')
     }))
-    await writeFile(file, JSON.stringify(long))
-    await mutateAeroAutonomyControl(data, repo, { action: 'stop', engaged: false, note: 'last' })
-    const kept = (await readAeroAutonomyControl(data)).history
-    const archives = (await readdir(join(data, 'aero-autonomy'))).filter((name) =>
+    const big = await fresh('big', JSON.stringify(long))
+    await mutateAeroAutonomyControl(big, repo, { action: 'stop', engaged: false, note: 'last' })
+    const kept = (await readAeroAutonomyControl(big)).history
+    const archives = (await readdir(join(big, 'aero-autonomy'))).filter((name) =>
       name.startsWith('history-')
     )
     expect(archives).toHaveLength(1)
     const archived: unknown[] = JSON.parse(
-      await readFile(join(data, 'aero-autonomy', archives[0]), 'utf8')
+      await readFile(join(big, 'aero-autonomy', archives[0]), 'utf8')
     )
     expect(kept.at(-1)?.note).toBe('last')
     expect(kept.length + archived.length).toBe(601)
-    await writeFile(file, '{"version":1}')
-    await expect(readAeroAutonomyControl(data)).rejects.toThrow('invalid')
+    const damaged = await fresh('damaged', '{"version":1}')
+    const file = join(damaged, 'aero-autonomy', 'control.json')
+    await expect(readAeroAutonomyControl(damaged)).rejects.toThrow('invalid')
     await expect(
-      mutateAeroAutonomyControl(data, repo, { action: 'stop', engaged: false, note: '' })
+      mutateAeroAutonomyControl(damaged, repo, { action: 'stop', engaged: false, note: '' })
     ).rejects.toThrow('invalid')
     expect(await readFile(file, 'utf8')).toBe('{"version":1}')
   } finally {

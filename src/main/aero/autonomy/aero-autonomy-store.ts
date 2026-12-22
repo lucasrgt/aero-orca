@@ -3,13 +3,22 @@ import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
-import { AERO_MAX_FILE_BYTES, readGuardedFile } from '../aero-workspace-files'
 import {
   AeroAutonomyControl,
   AeroAutonomyLevel,
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
+import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
+import { writeAeroArchivedJson } from './aero-authority-guard'
+import {
+  forgetDamagedAeroAuthorityFile,
+  isAeroAuthorityArmed,
+  noticeAeroStopOnDisk,
+  readAeroAuthorityFile
+} from './aero-authority-memory'
+import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
+import { aeroAutonomyRepoKey, pinAeroPolicy } from './aero-policy-pins'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 const percentage = z.number().finite().min(0).max(100)
 export const AeroAutonomyMutation = z.discriminatedUnion('action', [
@@ -44,6 +53,8 @@ export const AeroAutonomyMutation = z.discriminatedUnion('action', [
   })
 ])
 
+export { aeroAutonomyRepoKey }
+
 /** The private autonomy directory, refused when it is a link or moved after it was opened. */
 export async function openAeroAutonomyDirectory(dataDirectory: string) {
   const parent = await realpath(dataDirectory),
@@ -58,50 +69,12 @@ export async function openAeroAutonomyDirectory(dataDirectory: string) {
   return { parent, root, assertRoot }
 }
 
-/**
- * Writes `<name>.json` atomically. Past half the guarded-read cap, the oldest items of `list` (part
- * of what `serialize` writes) first move to `<archive>-<time>-<uuid>.json`, never away: all but the
- * newest `keep`, then more until the file is under a quarter of the cap, so it is not archived again
- * on the next write.
- */
-export async function writeAeroArchivedJson(
-  directory: { root: string; assertRoot: () => Promise<void> },
-  name: string,
-  archive: string,
-  list: unknown[],
-  keep: number,
-  serialize: () => string
-): Promise<void> {
-  let text = serialize()
-  if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES / 2) {
-    const archived = list.splice(0, Math.max(0, list.length - keep))
-    text = serialize()
-    let excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
-    while (excess > 0 && list.length > 0) {
-      let count = 0
-      for (let freed = 0; count < list.length && freed < excess; count++) {
-        freed += Buffer.byteLength(JSON.stringify(list[count]))
-      }
-      archived.push(...list.splice(0, Math.max(1, count)))
-      text = serialize()
-      excess = Buffer.byteLength(text) - AERO_MAX_FILE_BYTES / 4
-    }
-    if (archived.length > 0) {
-      await directory.assertRoot()
-      await writePluginFileAtomically(
-        join(directory.root, `${archive}-${Date.now()}-${randomUUID()}.json`),
-        JSON.stringify(archived, null, 2),
-        { mode: 0o600 }
-      )
-    }
-  }
-  await directory.assertRoot()
-  await writePluginFileAtomically(join(directory.root, `${name}.json`), text, { mode: 0o600 })
-}
-
-export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
-  const parent = await realpath(dataDirectory)
-  const reading = await readGuardedFile(parent, join(parent, 'aero-autonomy', 'control.json'))
+/** What the owner last saved. It allows nothing until this app session is armed. */
+export async function readSavedAeroAutonomyControl(
+  dataDirectory: string
+): Promise<AeroAutonomyControl> {
+  const root = join(await realpath(dataDirectory), 'aero-autonomy')
+  const reading = await readAeroAuthorityFile(root, 'control')
   if (reading.status === 'missing') {
     return defaultAeroAutonomyControl()
   }
@@ -113,12 +86,35 @@ export async function readAeroAutonomyControl(dataDirectory: string): Promise<Ae
   try {
     return AeroAutonomyControl.parse(JSON.parse(reading.text))
   } catch {
+    forgetDamagedAeroAuthorityFile(root, 'control')
     throw new Error('Aero autonomy controls are invalid; the existing file has been preserved')
   }
 }
 
-export function aeroAutonomyRepoKey(root: string): string {
-  return process.platform === 'win32' ? root.toLowerCase() : root
+export async function isAeroAutonomyArmed(dataDirectory: string): Promise<boolean> {
+  return isAeroAuthorityArmed(join(await realpath(dataDirectory), 'aero-autonomy'))
+}
+
+/**
+ * The controls in force, from this process's memory. Until the owner resumes unattended work after an
+ * app start, nothing saved is in force except Stop.
+ */
+export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
+  const root = join(await realpath(dataDirectory), 'aero-autonomy')
+  if (await noticeAeroStopOnDisk(root)) {
+    announceAeroAutonomyControlChange()
+  }
+  const state = await readSavedAeroAutonomyControl(dataDirectory)
+  if (await isAeroAuthorityArmed(root)) {
+    return state
+  }
+  return {
+    ...state,
+    grants: {},
+    dispatch: {},
+    budget: { weeklyPct: null, temporary: null },
+    ...(state.credit ? { credit: { ...state.credit, approvedUntil: null } } : {})
+  }
 }
 
 const ownerActivityMutation = z.strictObject({
@@ -129,6 +125,13 @@ const ownerActivityMutation = z.strictObject({
   weekStartsAt: z.number().finite().nonnegative(),
   note: z.string().max(4000)
 })
+const dispatchMutation = lazyZodSchema(() =>
+  z.strictObject({
+    action: z.literal('dispatch'),
+    limits: AeroDispatchLimits.nullable(),
+    note: z.string().max(4000)
+  })
+)
 const emptyCredit = (): NonNullable<AeroAutonomyControl['credit']> => ({
   freePct: 100,
   approvedUntil: null,
@@ -148,6 +151,18 @@ export async function noteAeroOwnerActivity(
     ...week,
     note: ''
   })
+}
+
+/** Switches the automatic dispatcher of one project; its own path, so only a full-trust caller reaches it. */
+export async function setAeroDispatchLimits(
+  dataDirectory: string,
+  repo: string,
+  limits: AeroDispatchLimits | null
+): Promise<void> {
+  if (!repo) {
+    throw new Error('Choose a project before switching its automatic runs')
+  }
+  await changeControl(dataDirectory, repo, { action: 'dispatch', limits, note: '' })
 }
 
 export async function mutateAeroAutonomyControl(
@@ -176,12 +191,20 @@ async function changeControl(
   given: unknown,
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
-  const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
+  const input = z
+    .union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation])
+    .parse(given)
+  if (
+    (input.action === 'grant' && input.level !== 'off') ||
+    (input.action === 'dispatch' && input.limits !== null)
+  ) {
+    await pinAeroPolicy(repo)
+  }
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   const { parent, root, assertRoot } = directory
-  return withFileTransactionLock(join(root, 'control'), async () => {
+  const changed = await withFileTransactionLock(join(root, 'control'), async () => {
     await assertRoot()
-    const state = await readAeroAutonomyControl(parent)
+    const state = await readSavedAeroAutonomyControl(parent)
     const at = new Date().toISOString(),
       key = aeroAutonomyRepoKey(repo),
       id = randomUUID()
@@ -251,6 +274,16 @@ async function changeControl(
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
         break
+      case 'dispatch':
+        state.dispatch ??= {}
+        before = JSON.stringify(state.dispatch[key] ?? null)
+        after = JSON.stringify(input.limits)
+        if (input.limits) {
+          state.dispatch[key] = input.limits
+        } else {
+          delete state.dispatch[key]
+        }
+        break
       case 'report-only':
         state.reportOnly ??= {}
         before = String(state.reportOnly[key] === true)
@@ -276,4 +309,6 @@ async function changeControl(
     )
     return state
   })
+  announceAeroAutonomyControlChange()
+  return changed
 }

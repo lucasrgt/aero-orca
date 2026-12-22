@@ -96,12 +96,15 @@ export type AeroAutopilotProofFacts = {
   verificationPassed: boolean
   integrityClean: boolean
   protectedPaths: readonly string[]
-  checks: readonly { name: string; status: string }[]
+  /** `detail`: why the command's own result proves nothing, such as cut output or a kill. */
+  checks: readonly { name: string; status: string; detail?: string }[]
   nya: 'pass' | 'not-applicable' | 'fail' | 'error'
   criteria: readonly AeroAutopilotCriterionProof[]
   expectedCriteria: number
   bug: boolean
-  regressionProof: 'not-applicable' | 'red-green' | 'e2e-green' | 'unproven'
+  regressionProof: 'not-applicable' | 'red-green' | 'unproven'
+  /** Why a bug fix is unproven. */
+  regressionDetail?: string
   verdict: string
 }
 
@@ -121,7 +124,11 @@ export function aeroAutopilotProofGaps(facts: AeroAutopilotProofFacts): string[]
   }
   for (const check of facts.checks) {
     if (check.status !== 'pass') {
-      gaps.push(`checks.${check.name} is ${check.status}`)
+      gaps.push(
+        check.detail
+          ? `checks.${check.name} is not proven: ${check.detail}`
+          : `checks.${check.name} is ${check.status}`
+      )
     }
   }
   if (facts.nya !== 'pass' && facts.nya !== 'not-applicable') {
@@ -135,8 +142,10 @@ export function aeroAutopilotProofGaps(facts: AeroAutopilotProofFacts): string[]
   ) {
     gaps.push('the acceptance criteria were not all proven in order')
   }
-  if (facts.bug && !['red-green', 'e2e-green'].includes(facts.regressionProof)) {
-    gaps.push('the bug fix has no regression proof')
+  if (facts.bug && facts.regressionProof !== 'red-green') {
+    gaps.push(
+      `the bug fix has no regression proof${facts.regressionDetail ? `: ${facts.regressionDetail}` : ''}`
+    )
   }
   if (facts.verdict !== 'ready') {
     gaps.push('the card is not ready without a plan gate')

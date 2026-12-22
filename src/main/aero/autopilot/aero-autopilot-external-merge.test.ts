@@ -35,6 +35,7 @@ const request = (extra: Partial<AeroExternalMergeRequest> = {}): AeroExternalMer
   baseBranch: 'main',
   strategy: 'squash',
   requireCi: true,
+  requiredChecks: [],
   waiveCi: false,
   sleep: async () => {},
   ...extra
@@ -137,7 +138,13 @@ test('skipped checks beside a passing one are proof; skipped alone are not, unle
 
 test('the not-clean hint is only said while CI is not waived', () => {
   const unstable = pull({ mergeStateStatus: 'UNSTABLE' })
-  const rule = { sha: SHA, baseBranch: 'main', requireCi: false, waiveCi: false }
+  const rule = {
+    sha: SHA,
+    baseBranch: 'main',
+    requireCi: false,
+    requiredChecks: [],
+    waiveCi: false
+  }
   expect(aeroExternalMergeRefusal(unstable, rule, 'ready')).toContain('waiving CI with a comment')
   expect(aeroExternalMergeRefusal(unstable, { ...rule, waiveCi: true }, 'ready')).toBeUndefined()
 })
@@ -241,7 +248,7 @@ test('an UNKNOWN mergeability is polled a few times, then refused', async () => 
 })
 
 test('the refusal rule is pure: HAS_HOOKS is accepted and the draft check skips mergeability', () => {
-  const rule = { sha: SHA, baseBranch: 'main', requireCi: true, waiveCi: false }
+  const rule = { sha: SHA, baseBranch: 'main', requireCi: true, requiredChecks: [], waiveCi: false }
   expect(
     aeroExternalMergeRefusal(pull({ mergeStateStatus: 'HAS_HOOKS' }), rule, 'ready')
   ).toBeUndefined()

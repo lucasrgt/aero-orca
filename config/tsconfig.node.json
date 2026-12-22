@@ -30,7 +30,6 @@
     "../src/cli/aero/aero-kanban-attach-source.ts",
     "../src/cli/aero/aero-kanban-triage-run.ts",
     "../src/cli/aero/aero-kanban-triage-credit.ts",
-    "../src/cli/aero/aero-kanban-triage-spend.ts",
     "../src/cli/aero/aero-kanban-primary-location.ts",
     "../src/cli/aero/aero-kanban-tool-arguments.ts",
     "../src/cli/aero/aero-knowledge-root.ts",

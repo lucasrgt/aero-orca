@@ -101,7 +101,7 @@ export function AeroAutonomyForm({
               <p className="text-xs text-muted-foreground">
                 {t(
                   'aero.autonomy.cardApproval',
-                  'Runs still need your card approval. The repository policy can lower your authorization, never raise it.'
+                  'Each run needs your card approval unless automatic runs are on. The repository policy can lower your authorization, never raise it.'
                 )}
               </p>
               <Label variant="settings" htmlFor={`${id}-budget`}>

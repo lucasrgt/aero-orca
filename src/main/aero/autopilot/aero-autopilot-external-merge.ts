@@ -1,3 +1,4 @@
+import { missingAeroRequiredChecks } from '../../../shared/aero/aero-autopilot-auto-merge'
 import type { AeroEvaluationPullRequest } from './aero-autopilot-evaluation-github'
 
 /** The GitHub calls a human's Merge makes (`AeroExternalDeliveryGitHub.merge`); tests pass a fake. */
@@ -17,6 +18,7 @@ export type AeroExternalMergeRequest = {
   baseBranch: string
   strategy: string
   requireCi: boolean
+  requiredChecks: readonly string[]
   waiveCi: boolean
   sleep: (ms: number) => Promise<void>
 }
@@ -61,7 +63,10 @@ function ciRefusal(pr: AeroEvaluationPullRequest): string | undefined {
  */
 export function aeroExternalMergeRefusal(
   pr: AeroEvaluationPullRequest,
-  request: Pick<AeroExternalMergeRequest, 'sha' | 'baseBranch' | 'requireCi' | 'waiveCi'>,
+  request: Pick<
+    AeroExternalMergeRequest,
+    'sha' | 'baseBranch' | 'requireCi' | 'requiredChecks' | 'waiveCi'
+  >,
   stage: 'draft' | 'ready'
 ): string | undefined {
   if (pr.state === 'CLOSED') {
@@ -78,6 +83,12 @@ export function aeroExternalMergeRefusal(
   }
   if (pr.mergeable === 'CONFLICTING' || pr.mergeStateStatus === 'DIRTY') {
     return 'the pull request conflicts with the base branch'
+  }
+  const missing = request.waiveCi
+    ? []
+    : missingAeroRequiredChecks(pr.statusCheckRollup ?? [], request.requiredChecks)
+  if (missing.length > 0) {
+    return `the policy requires checks that have not passed: ${missing.join(', ')}`
   }
   if (request.requireCi && !request.waiveCi) {
     const why = ciRefusal(pr)

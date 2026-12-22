@@ -29,6 +29,8 @@ const AeroAutopilotPolicySchema = z.strictObject({
     .strictObject({
       strategy: z.string().default('merge'),
       require_ci: z.boolean().default(true),
+      /** Checks that must be reported and pass, by name; an addition of this fork. */
+      required_checks: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
       protected_paths: z.array(z.string()).default(['.github/**', '**/migrations/**']),
       ci_timeout_min: aeroI64.default(60)
     })

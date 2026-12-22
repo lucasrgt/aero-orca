@@ -12,7 +12,7 @@ import { spawnSourceControlAgent } from '../../text-generation/execution/source-
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from '../autonomy/aero-autonomy-runtime'
 import { bindAeroClaudeAccount } from '../autonomy/aero-claude-binding'
-import { readAeroCurator } from './aero-curator-store'
+import { readAeroCuratorProjects } from './aero-curator-switch'
 
 /** A refusal to spend, with the outcome the page shows for it. */
 export class AeroCuratorRefusal extends Error {
@@ -48,8 +48,7 @@ export async function assertAeroCuratorAllowed(
     throw new AeroCuratorRefusal('stopped', 'Aero autonomy is stopped')
   }
   if (automatic) {
-    const { enabled } = await readAeroCurator(aeroAutonomyRuntime().dataDirectory)
-    if (!enabled[project]) {
+    if (!(await readAeroCuratorProjects(aeroAutonomyRuntime().dataDirectory)).has(project)) {
       throw new AeroCuratorRefusal('off', 'The curator is off')
     }
     if ((control.grants[project] ?? 'off') === 'off') {

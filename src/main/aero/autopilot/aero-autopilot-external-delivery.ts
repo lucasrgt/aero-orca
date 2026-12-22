@@ -275,6 +275,7 @@ async function mergeDelivery(
       baseBranch: verified.baseBranch ?? policy.base_branch,
       strategy: policy.merge.strategy,
       requireCi: policy.merge.require_ci,
+      requiredChecks: policy.merge.required_checks,
       waiveCi,
       sleep
     })

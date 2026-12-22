@@ -1,4 +1,5 @@
 import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
+import { aeroPolicyChange } from '../autonomy/aero-policy-pins'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -26,10 +27,56 @@ import { createAeroAutopilotRunStore } from './aero-autopilot-run-store'
 import { aeroOutcomeToTable, type AeroOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import { moveAeroKanbanCard } from '../../../shared/aero/aero-kanban-card-ops'
 
+/** What the dispatcher adds to a run nobody approved by hand; never reachable over IPC. */
+export type AeroAutomaticRun = {
+  /** `merge` lets a fully proven delivery merge by itself. */
+  levelCap: 'pr' | 'merge'
+  /** Runs every gate again on the reading just taken, before the run exists. */
+  assertStart: () => Promise<void>
+  /** Runs them once more when the agent is about to spend, with the time left and what it will read. */
+  assertSpend: (minutesLeft: number, attachmentHashes: string[]) => Promise<void>
+  /** Refuses as soon as automatic runs are switched off for the project. */
+  assertEnabled: () => Promise<void>
+}
+
+export async function aeroAutopilotDependenciesDone(
+  store: Pick<ReturnType<typeof createAeroKanbanStore>, 'read'>,
+  card: AeroTomlTable
+): Promise<boolean> {
+  for (const reference of readStrings(card, 'blocked_by')) {
+    const dependency = parseAeroKanbanRef(reference)
+    const upstream = dependency && (await store.read(dependency.board))
+    if (
+      !dependency ||
+      !upstream ||
+      !readTables(upstream.tree, 'card').some(
+        (entry) =>
+          readString(entry, 'id') === dependency.card && readString(entry, 'column') === 'done'
+      )
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function assertCardCanRun(card: AeroTomlTable): void {
+  if (hasActiveAeroAutopilotRun(card)) {
+    throw new Error('This card already has an active or interrupted Autopilot run')
+  }
+  if (
+    isAeroTomlTable(card.autopilot_run) &&
+    ['review', 'merged', 'discarded'].includes(readString(card.autopilot_run, 'state'))
+  ) {
+    throw new Error('Review the existing Autopilot delivery before approving another run')
+  }
+}
+
 export async function prepareAeroAutopilotRun(
   given: unknown,
   authorize: (path: string) => Promise<string>,
-  dataDirectory: string
+  dataDirectory: string,
+  automatic?: AeroAutomaticRun
 ) {
   const input = parseAeroAutopilotRunInput(given)
   const source = await authorize(await resolveAeroKanbanRoot(await authorize(input.path)))
@@ -42,37 +89,31 @@ export async function prepareAeroAutopilotRun(
   if (!card || aeroAutopilotCardFingerprint(card) !== input.fingerprint) {
     throw new Error('The card changed; review it again before approving a run')
   }
-  if (hasActiveAeroAutopilotRun(card)) {
-    throw new Error('This card already has an active or interrupted Autopilot run')
-  }
-  if (
-    isAeroTomlTable(card.autopilot_run) &&
-    ['review', 'merged', 'discarded'].includes(readString(card.autopilot_run, 'state'))
-  ) {
-    throw new Error('Review the existing Autopilot delivery before approving another run')
-  }
+  assertCardCanRun(card)
   const reading = await readAeroAutopilotPolicyFile(source)
   if (reading.status !== 'read') {
     throw new Error('Autopilot requires a readable repository policy')
+  }
+  if (aeroPolicyChange(source, reading.text)) {
+    throw new Error('The project policy changed; review it in the Autonomy controls first')
   }
   const policy = assertAeroAutopilotRunnable(card, reading.text)
   if (stem !== slugifyAeroKanban(policy.board) || !policy.sources.includes('kanban')) {
     throw new Error('This board is not enabled by the repository Autopilot policy')
   }
-  const autonomy = await prepareAeroAutonomyAdmission(source, policy.level)
-  for (const reference of readStrings(card, 'blocked_by')) {
-    const dependency = parseAeroKanbanRef(reference)
-    const upstream = dependency && (await store.read(dependency.board))
-    if (
-      !dependency ||
-      !upstream ||
-      !readTables(upstream.tree, 'card').some(
-        (entry) =>
-          readString(entry, 'id') === dependency.card && readString(entry, 'column') === 'done'
-      )
-    ) {
-      throw new Error('Resolve the card dependencies before running Autopilot')
-    }
+  const admission = await prepareAeroAutonomyAdmission(source, policy.level)
+  // The watcher and every phase before publishing ask this.
+  const autonomy = automatic
+    ? {
+        ...admission,
+        assertAllowed: async () => {
+          await automatic.assertEnabled()
+          return admission.assertAllowed()
+        }
+      }
+    : admission
+  if (!(await aeroAutopilotDependenciesDone(store, card))) {
+    throw new Error('Resolve the card dependencies before running Autopilot')
   }
   await runAeroAutopilotGit(source, ['check-ref-format', `refs/heads/${policy.base_branch}`])
   const remote = await readAeroAutopilotRemote(source)
@@ -84,6 +125,7 @@ export async function prepareAeroAutopilotRun(
   if (!base) {
     throw new Error('The Autopilot base branch does not exist on origin')
   }
+  await automatic?.assertStart()
   const slot = await createAeroAutopilotRunStore(dataDirectory, source)
   const branch = `autopilot/${slugifyAeroKanban(input.card).slice(0, 100)}-${slot.id.slice(0, 8)}`
   const startedAt = new Date().toISOString()
@@ -99,8 +141,8 @@ export async function prepareAeroAutopilotRun(
     max_budget_usd: input.maxBudgetUsd,
     owner_pid: BigInt(process.pid),
     owner_host: hostname(),
-    via: 'app',
-    level_cap: 'pr'
+    via: automatic ? 'autopilot' : 'app',
+    level_cap: automatic?.levelCap ?? 'pr'
   }
   const update = async (
     state: string,
@@ -126,6 +168,10 @@ export async function prepareAeroAutopilotRun(
       }
       if (requireCurrent && aeroAutopilotCardFingerprint(current) !== input.fingerprint) {
         throw new Error('The approved card changed; Autopilot stopped')
+      }
+      if (state === 'starting') {
+        // Another window or machine may have started or delivered this card since it was read.
+        assertCardCanRun(current)
       }
       if (
         requireCurrent &&
@@ -168,6 +214,9 @@ export async function prepareAeroAutopilotRun(
     policy_text: reading.text,
     started_at: startedAt,
     approval: input,
+    // The private receipt, not the card, is what an automatic merge trusts.
+    automatic: automatic !== undefined,
+    level_cap: automatic?.levelCap ?? 'pr',
     autonomy: {
       account_key: autonomy.accountKey,
       account: autonomy.binding,
@@ -193,6 +242,7 @@ export async function prepareAeroAutopilotRun(
   }
   return {
     input,
+    automatic,
     autonomy,
     initialReceipt,
     source,

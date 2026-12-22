@@ -12,6 +12,7 @@ import {
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
 import { getDefaultUserDataPath } from '../runtime/profile/metadata'
+import { askAeroAppCredit } from './aero-app-credit'
 import { AERO_INBOX_TOOLS, createAeroInboxTools } from './aero-inbox-tools'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
@@ -41,7 +42,10 @@ function buildServer(
   const repo = typeof root === 'string' ? root : root.repo
   const nya = createAeroNyaTools(repo)
   const inbox = createAeroInboxTools(repo)
-  const kanban = createAeroKanbanTools(root, { autonomyDirectory: getDefaultUserDataPath })
+  const kanban = createAeroKanbanTools(root, {
+    autonomyDirectory: getDefaultUserDataPath,
+    askApp: askAeroAppCredit
+  })
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
   const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
   server.setRequestHandler(ListToolsRequestSchema, async () => ({

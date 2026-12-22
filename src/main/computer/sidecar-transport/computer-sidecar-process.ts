@@ -167,6 +167,8 @@ export class ComputerSidecarProcess {
     const baseEnv = {
       ...process.env,
       ORCA_COMPUTER_SIDECAR: '1',
+      // Fork: the providers refuse this process, whose windows approve unattended work.
+      ORCA_COMPUTER_APP_PID: String(process.pid),
       [COMPUTER_SIDECAR_DEV_BUILD_ENV]:
         hasAppEnvironment() && !getAppEnvironment().isPackaged() ? '1' : '0'
     }

@@ -36,7 +36,7 @@ export const AERO_APPLY_RECEIPT = 'aero-migration-apply-receipt.json'
 
 const STAYS_IN_AEROFORTRESS = [
   'Telegram pairing and the GitHub token are never imported; keep them in AeroFortress',
-  'The Autopilot dispatcher, suggest level, morning digest, merge queue, approvals and the night-window scheduler are not ported yet; the autonomySettings list says, setting by setting, what was carried, converted or skipped',
+  'Suggest level, morning digest, per-card approvals and the cloud window routine are not ported; automatic runs start OFF, so turn them on per project in the Autonomy tab; the autonomySettings list says, setting by setting, what was carried, converted or skipped',
   'Run, decision, budget and credit history is archival only, preserved under source-profile',
   'SOUL.md is a snapshot only under source-profile; nothing reads it in Orca',
   'AeroFortress built-in skills: not imported (they rely on AeroFortress tools); personal Claude skills in ~/.claude/skills are already shared',

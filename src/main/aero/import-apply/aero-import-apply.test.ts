@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { applyAeroImport, AERO_APPLY_RECEIPT } from './aero-import-apply'
-import { readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
+import { readSavedAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -52,7 +52,7 @@ it('builds a fresh profile from the stage and leaves the stage alone', async () 
   const data = JSON.parse(await readFile(join(profile, 'orca-data.json'), 'utf8'))
   expect(data.settings).toMatchObject({ uiLanguage: 'pt' })
   expect(data.repos[0].path).toBe(projectPath)
-  const control = await readAeroAutonomyControl(profile)
+  const control = await readSavedAeroAutonomyControl(profile)
   expect(Object.values(control.grants)).toEqual(['merge'])
   expect(control.history[0].note).toContain('proj')
   const receipt = JSON.parse(await readFile(join(profile, AERO_APPLY_RECEIPT), 'utf8'))
@@ -141,7 +141,7 @@ it('carries the budgets and the approval cap, and reports every autonomy setting
   await writeFile(join(stage, 'source-profile', 'autopilot.json'), JSON.stringify(AF_SETTINGS))
   await writeFile(join(stage, 'source-profile', 'quota-alerts.json'), '{"sessionPct":95}')
   const report = await applyAeroImport(options)
-  const control = await readAeroAutonomyControl(profile)
+  const control = await readSavedAeroAutonomyControl(profile)
   expect(control.budget.weeklyPct).toBe(59)
   expect(control.credit?.freePct).toBe(59)
   expect(Object.values(control.grants)).toEqual(['pr'])
@@ -177,7 +177,7 @@ it('carries the budgets and keeps the grants when the master switch was off', as
     JSON.stringify({ ...AF_SETTINGS, enabled: false, approval_repos: [] })
   )
   await applyAeroImport(options)
-  const control = await readAeroAutonomyControl(profile)
+  const control = await readSavedAeroAutonomyControl(profile)
   expect(control.budget.weeklyPct).toBe(59)
   expect(control.credit?.freePct).toBe(59)
   expect(Object.values(control.grants)).toEqual(['merge'])
@@ -193,7 +193,7 @@ it('imports no budget from an invalid value and writes nothing on a dry run', as
   expect(dry.autonomySettings.some((entry) => entry.status === 'skipped' && entry.orca)).toBe(true)
   expect(await stat(profile).catch(() => null)).toBeNull()
   await applyAeroImport(options)
-  const control = await readAeroAutonomyControl(profile)
+  const control = await readSavedAeroAutonomyControl(profile)
   expect(control.budget.weeklyPct).toBeNull()
   expect(control.credit).toBeUndefined()
 })
@@ -205,7 +205,7 @@ it('imports no grant and the default budgets from a file AeroFortress itself wou
     JSON.stringify({ ...AF_SETTINGS, approval_repos: null, repos: { proj: 'deploy' } })
   )
   const report = await applyAeroImport(options)
-  const control = await readAeroAutonomyControl(profile)
+  const control = await readSavedAeroAutonomyControl(profile)
   expect(control.grants).toEqual({})
   expect(control.budget.weeklyPct).toBe(59)
   expect(report.grants).toEqual([])
