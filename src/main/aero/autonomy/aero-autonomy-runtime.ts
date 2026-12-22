@@ -1,7 +1,12 @@
 import { join } from 'node:path'
 import { probeDirectory } from '../aero-workspace-files'
 import { readAeroNyaJudgeSettings } from '../../../cli/aero/aero-nya-judge-config'
-import { bindAeroClaudeAccount, type AeroUsageService } from './aero-claude-binding'
+import {
+  bindAeroClaudeAccount,
+  currentAeroClaudeBinding,
+  type AeroUsageService
+} from './aero-claude-binding'
+import { createAeroUsagePublisher } from './aero-published-usage'
 import { aeroAutopilotGitEnvironment } from '../autopilot/aero-autopilot-git'
 import {
   type AeroAutonomyControl,
@@ -18,9 +23,19 @@ type Runtime = {
 }
 let runtime: Runtime | undefined
 let emergencyStop = false
+const emergencyStopListeners = new Set<() => void>()
 
 export function configureAeroAutonomyRuntime(value: Runtime): void {
   runtime = value
+}
+/** Keeps the reading `orca aero mcp` applies the ceilings with; returns the unsubscribe. */
+export function publishAeroUsage({ dataDirectory, rateLimits }: Runtime): () => void {
+  const publish = createAeroUsagePublisher(dataDirectory, async () => ({
+    ...(await currentAeroClaudeBinding(rateLimits)),
+    limits: (await rateLimits.getState()).claude
+  }))
+  void publish()
+  return rateLimits.onStateChange(() => void publish())
 }
 export function aeroAutonomyRuntime(): Runtime {
   if (!runtime) {
@@ -30,6 +45,12 @@ export function aeroAutonomyRuntime(): Runtime {
 }
 export function setAeroAutonomyEmergencyStop(engaged: boolean): void {
   emergencyStop = engaged
+  if (engaged) {
+    emergencyStopListeners.forEach((listener) => listener())
+  }
+}
+export function onAeroAutonomyEmergencyStop(listener: () => void): void {
+  emergencyStopListeners.add(listener)
 }
 export async function currentAeroAutonomyControl() {
   const state = await readAeroAutonomyControl(aeroAutonomyRuntime().dataDirectory)

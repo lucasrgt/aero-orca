@@ -8,6 +8,8 @@ import type { AeroQuickCaptureApi } from '../shared/aero/aero-quick-capture'
 import type { AeroSpendApi } from '../shared/aero/aero-spend'
 import type { AeroCrashApi } from '../shared/aero/aero-crash-issue'
 import type { AeroStateApi } from '../shared/aero/state-transfer/aero-state-file'
+import type { AeroLoopsApi } from '../shared/aero/aero-chat-loop'
+import type { AeroGoalBudgetApi } from '../shared/aero/aero-goal-budget'
 import type { AeroClaudeDesktopApi } from '../shared/aero/aero-claude-desktop'
 import type {
   AntigravityAccountsApi,
@@ -127,6 +129,8 @@ export type PreloadApi = {
   aeroSpend: AeroSpendApi
   aeroCrash: AeroCrashApi
   aeroState: AeroStateApi
+  aeroLoops: AeroLoopsApi
+  aeroGoalBudget: AeroGoalBudgetApi
   aeroClaudeDesktop: AeroClaudeDesktopApi
   app: AppApi
   orcaProfiles: OrcaProfileApi

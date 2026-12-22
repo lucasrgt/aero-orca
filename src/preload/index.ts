@@ -7,6 +7,8 @@ import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
 import { aeroSpendApi } from './api/aero/aero-spend-bridge'
 import { aeroCrashApi } from './api/aero/aero-crash-bridge'
 import { aeroStateApi } from './api/aero/aero-state-bridge'
+import { aeroLoopsApi } from './api/aero/aero-loops-bridge'
+import { aeroGoalBudgetApi } from './api/aero/aero-goal-budget-bridge'
 import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
@@ -141,6 +143,8 @@ const api = {
   aeroSpend: aeroSpendApi,
   aeroCrash: aeroCrashApi,
   aeroState: aeroStateApi,
+  aeroLoops: aeroLoopsApi,
+  aeroGoalBudget: aeroGoalBudgetApi,
   aeroClaudeDesktop: aeroClaudeDesktopApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,

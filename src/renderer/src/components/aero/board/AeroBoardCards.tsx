@@ -10,6 +10,7 @@ import type { AeroKanbanPanelBoard } from '../../../../../shared/aero/aero-kanba
 import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroCardDossier } from './AeroCardDossier'
 import { AeroCardReadiness } from './AeroCardReadiness'
+import { AeroCardSplitLinks } from './AeroCardSplitLinks'
 import { AeroCardSpecEditor } from './AeroCardSpecEditor'
 import { AeroAttachments } from './AeroAttachments'
 import { AeroAutopilotControls } from './AeroAutopilotControls'
@@ -79,6 +80,7 @@ export function AeroBoardCards({
                         <p className="whitespace-pre-wrap break-words text-sm">
                           {card.desc || t('aero.kanban.noDescription', 'No description')}
                         </p>
+                        <AeroCardSplitLinks board={board} card={card} />
                         {card.subtasks.length > 0 && (
                           <p className="whitespace-pre-wrap text-xs">
                             {card.subtasks
@@ -124,7 +126,7 @@ export function AeroBoardCards({
                         ) : null}
                         {path && onChanged ? (
                           <AeroCardDossier
-                            key={`${path}:${board.stem}:${card.id}`}
+                            key={`${path}:${board.stem}:${card.id}:dossier`}
                             path={path}
                             board={board.stem}
                             card={card}

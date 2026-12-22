@@ -14,6 +14,7 @@ import {
 import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import { hasActiveAeroAutopilotRun } from '../../../shared/aero/aero-autopilot-run'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
 import {
   assertAeroAutopilotRunnable,
@@ -42,12 +43,7 @@ export async function prepareAeroAutopilotRun(
   if (!card || aeroAutopilotCardFingerprint(card) !== input.fingerprint) {
     throw new Error('The card changed; review it again before approving a run')
   }
-  if (
-    isAeroTomlTable(card.autopilot_run) &&
-    ['starting', 'running', 'verifying', 'publishing', 'stopping'].includes(
-      readString(card.autopilot_run, 'state')
-    )
-  ) {
+  if (hasActiveAeroAutopilotRun(card)) {
     throw new Error('This card already has an active or interrupted Autopilot run')
   }
   if (

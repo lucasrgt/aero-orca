@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createAeroKanbanTools } from '../../cli/aero/aero-kanban-tools'
 import { saveAeroKanbanSpecPanel } from './aero-kanban-mutation'
 import { readAeroKanbanPanel } from './aero-kanban-panel'
-import { triageAeroKanbanPanel } from './aero-kanban-triage'
+import { retriageAnsweredAeroKanbanCard, triageAeroKanbanPanel } from './aero-kanban-triage'
+import { aeroAutonomyRepoKey } from './autonomy/aero-autonomy-store'
+import { defaultAeroAutonomyControl } from '../../shared/aero/aero-autonomy-control'
 
 const ALLOW = async (path: string): Promise<string> => path
 const savedConfig = process.env.NYA_CONFIG
@@ -150,14 +152,15 @@ describe('the Triage button', () => {
   })
 
   it('runs one triage of a card at a time and binds the verdict to the text the judge read', async () => {
-    let release: ((answer: string) => void) | undefined
+    const answer = Promise.withResolvers<string>()
+    const judging = Promise.withResolvers<void>()
     const first = triageAeroKanbanPanel({ path: root, board: 'work', card: cardId }, ALLOW, {
-      judge: async () => () =>
-        new Promise<string>((resolve) => {
-          release = resolve
-        })
+      judge: async () => () => {
+        judging.resolve()
+        return answer.promise
+      }
     })
-    await expect.poll(() => release !== undefined).toBe(true)
+    await judging.promise
     await expect(
       triageAeroKanbanPanel({ path: root, board: 'work', card: cardId }, ALLOW, {
         judge: async () => async () => '{}'
@@ -169,7 +172,7 @@ describe('the Triage button', () => {
       card: cardId,
       desc: 'Write the board to a CSV file.'
     })
-    release?.(JSON.stringify({ checks: Array.from({ length: 8 }, () => true), risk: 'low' }))
+    answer.resolve(JSON.stringify({ checks: Array.from({ length: 8 }, () => true), risk: 'low' }))
     const snapshot = await first
     expect(snapshot.boards[0].cards[0].readiness).toMatchObject({ verdict: 'ready', stale: true })
   })
@@ -183,5 +186,94 @@ describe('the Triage button', () => {
     await expect(
       triageAeroKanbanPanel({ path: 'relative', board: 'work', card: cardId }, ALLOW)
     ).rejects.toThrow(/absolute project path/)
+  })
+
+  it('judges an answered card again only once nothing is open, Stop is off and the project is granted', async () => {
+    let asked = 0
+    const control = defaultAeroAutonomyControl()
+    const grants = control.grants
+    const retriage = () =>
+      retriageAnsweredAeroKanbanCard({ path: root, board: 'work', card: cardId }, ALLOW, {
+        control: async () => control,
+        judge: async () => async () => {
+          asked += 1
+          return JSON.stringify({ checks: Array.from({ length: 8 }, () => true), risk: 'low' })
+        }
+      })
+    await triageAeroKanbanPanel({ path: root, board: 'work', card: cardId }, ALLOW, {
+      judge: async () => async () =>
+        JSON.stringify({
+          checks: [true, false, true, true, true, true, true, true],
+          questions: [{ q: 'Which format?', options: ['CSV', 'JSON'], recommended: 0 }],
+          risk: 'low'
+        })
+    })
+    grants[aeroAutonomyRepoKey(root)] = 'suggest'
+    await expect(retriage()).resolves.toBe('open-questions')
+    const id = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards[0].clarifications?.[0].id
+    await createAeroKanbanTools(root).call('kanban_card_answer', {
+      board: 'work',
+      card: cardId,
+      answers: [{ id, answer: 'CSV' }]
+    })
+    control.stop.engaged = true
+    await expect(retriage()).resolves.toBe('stopped')
+    control.stop.engaged = false
+    grants[aeroAutonomyRepoKey(root)] = 'off'
+    await expect(retriage()).resolves.toBe('not-granted')
+    expect(asked).toBe(0)
+    grants[aeroAutonomyRepoKey(root)] = 'suggest'
+    await expect(retriage()).resolves.toBe('triaged')
+    expect(asked).toBe(1)
+    const [card] = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards
+    expect(card.readiness).toMatchObject({ verdict: 'ready', stale: false })
+    expect(card.clarifications).toEqual([expect.objectContaining({ answer: 'CSV' })])
+  })
+
+  it('judges an answer given during a triage once that triage ends', async () => {
+    const control = defaultAeroAutonomyControl()
+    control.grants[aeroAutonomyRepoKey(root)] = 'suggest'
+    const ready = JSON.stringify({ checks: Array.from({ length: 8 }, () => true), risk: 'low' })
+    const target = { path: root, board: 'work', card: cardId }
+    await triageAeroKanbanPanel(target, ALLOW, {
+      judge: async () => async () =>
+        JSON.stringify({
+          checks: [true, false, true, true, true, true, true, true],
+          questions: [{ q: 'Which format?', options: ['CSV', 'JSON'], recommended: 0 }],
+          risk: 'low'
+        })
+    })
+    const id = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards[0].clarifications?.[0].id
+    const answer = Promise.withResolvers<string>()
+    const judging = Promise.withResolvers<void>()
+    const running = triageAeroKanbanPanel(target, ALLOW, {
+      judge: async () => () => {
+        judging.resolve()
+        return answer.promise
+      }
+    })
+    await judging.promise
+    await createAeroKanbanTools(root).call('kanban_card_answer', {
+      board: 'work',
+      card: cardId,
+      answers: [{ id, answer: 'CSV' }]
+    })
+    const prompts: string[] = []
+    const again = () =>
+      retriageAnsweredAeroKanbanCard(target, ALLOW, {
+        control: async () => control,
+        judge: async () => async (prompt) => {
+          prompts.push(prompt)
+          return ready
+        }
+      })
+    const waiting = [again(), again()]
+    answer.resolve(ready)
+    expect((await running).boards[0].cards[0].readiness?.stale).toBe(true)
+    await expect(Promise.all(waiting)).resolves.toEqual(['triaged', 'triaged'])
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain('CSV')
+    const [card] = (await readAeroKanbanPanel(root, ALLOW)).boards[0].cards
+    expect(card.readiness?.stale).toBe(false)
   })
 })

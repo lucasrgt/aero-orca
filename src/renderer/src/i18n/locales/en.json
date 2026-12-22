@@ -35834,7 +35834,21 @@
       "attachFile": "Attach file",
       "detachFile": "Detach",
       "detachKeepsFile": "Detaching removes the reference and keeps the stored file.",
-      "boardsTab": "Boards"
+      "boardsTab": "Boards",
+      "retriageFailed": "Your answer was saved, but the card could not be triaged again: {{error}}",
+      "retriageStopped": "Your answer was saved. Autonomy is stopped, so the card was not triaged again.",
+      "retriageNoJudge": "Your answer was saved. No judge is configured, so the card was not triaged again.",
+      "retriageNotGranted": "Your answer was saved. Use Triage again on the card for a new verdict, or set this project to Suggest or higher in the Autonomy tab to have it done after your last answer.",
+      "splitFrom": "Part of: {{card}}",
+      "splitInto": "Split into",
+      "splitHelp": "The triage found this card too big for one run. Splitting asks the judge again and adds the pieces to the first column; this card stays and keeps its links.",
+      "splitCard": "Split into cards",
+      "previewLoading": "Loading preview…",
+      "previewTruncated": "Only the first 128 KB is shown.",
+      "previewMissing": "The stored file is no longer there.",
+      "previewUnsupported": "This file has no preview.",
+      "showPreview": "Preview",
+      "hidePreview": "Hide preview"
     },
     "autopilot": {
       "title": "Autopilot",
@@ -35947,7 +35961,8 @@
       "cannotReopenUnapplied": "Not applied, so there is nothing to reopen.",
       "interrupted": "Started but not confirmed. Check the card: the app may have stopped while applying it.",
       "failed": "Not applied: {{error}}",
-      "attempted": "Chose: {{choice}}"
+      "attempted": "Chose: {{choice}}",
+      "triagingAnswered": "Your answer was saved. The judge is reading the card again; this can take a few minutes."
     },
     "updates": {
       "title": "Aero Orca updates",
@@ -36067,23 +36082,6 @@
         "autonomy": "autonomy"
       }
     },
-    "newChat": {
-      "preparing": "Getting your workspace ready…",
-      "title": "New chats",
-      "searchDescription": "Create without the dialog, and the model and effort new chats start with.",
-      "keywords": {
-        "dialog": "dialog",
-        "model": "default model",
-        "effort": "effort",
-        "workspace": "create workspace"
-      },
-      "skipDialog": "Create without the dialog",
-      "skipDialogDescription": "New chat opens at once with your default agent and model, and is named from its first message. Hold Shift while clicking to choose the options.",
-      "model": "Default model for {{agent}}",
-      "modelDescription": "Every new chat starts with it, and so do {{agent}} terminals and bots without their own model. You can still switch inside a chat.",
-      "lastUsed": "Last one you picked",
-      "saveFailed": "The default model could not be saved. Try again."
-    },
     "sessionStrip": {
       "title": "Agent tabs across projects",
       "searchDescription": "A row of tabs above the workspace with every agent of every project.",
@@ -36116,33 +36114,79 @@
     "quotaNearLimit": {
       "dismiss": "Dismiss"
     },
-    "spend": {
-      "noCap": "No limit",
-      "daily": "Everything Aero runs, per day (US$)",
-      "agent": "Each card’s Autopilot agent, per day (US$)",
-      "save": "Save dollar budgets",
-      "today": "Today: {{used}}",
-      "todayOf": "Today: {{used}} of {{cap}}",
-      "week": "Last 7 days: {{used}}",
-      "progress": "Share of today’s dollar budget used",
-      "held": "{{amount}} of today is the limit of {{count}} runs still going or stopped without reporting a cost.",
-      "held_one": "{{amount}} of today is the limit of a run still going or stopped without reporting a cost.",
-      "title": "Dollar budgets",
-      "explain": "A run that would pass a limit does not start, and a run that starts may spend only what is left. Counts the cost Claude reports for each Autopilot agent. Your chats, including messages sent with /later, are never blocked.",
-      "reset": "Start today’s count again"
+    "loop": {
+      "title": "Loop",
+      "named": "Loop {{name}}",
+      "progress": "turn {{turn}} of {{max}}",
+      "running": "Running",
+      "nextFree": "Next turn when the chat is free",
+      "waitIdle": "The agent is waiting, next turn at {{when}}",
+      "waitLimit": "Usage limit reached, continues at {{when}}",
+      "waitError": "The turn failed, tries again at {{when}}",
+      "paused": "Paused",
+      "pausedStopped": "Paused: you stopped the turn",
+      "pausedRemoved": "Paused: its message left the queue",
+      "pausedGlobalStop": "Paused: Aero autonomy is stopped",
+      "pausedErrors": "Paused: {{count}} failed turns in a row",
+      "pausedClosed": "Paused: the chat was closed",
+      "done": "Finished: the agent reported it done",
+      "cap": "Ended at its turn limit",
+      "now": "Continue now",
+      "pause": "Pause loop",
+      "resume": "Resume loop",
+      "stop": "Stop loop",
+      "dismiss": "Dismiss",
+      "command": "Repeat a prompt after every turn until the agent reports it done",
+      "commandHint": "[turns] <prompt>",
+      "usage": "Use /repeat <prompt>, /repeat 20 <prompt> (up to 500 turns) or /repeat loop:<name> for a loop saved in .aerofortress/loops.",
+      "unavailable": "Loops run in open chats of this computer. Send a first message here, then start the loop.",
+      "already": "This chat already has a loop. Stop it to start another.",
+      "globalStop": "Aero autonomy is stopped. Resume it on the Aero board to start a loop.",
+      "savedMissing": "No loop with that name in .aerofortress/loops.",
+      "notSaved": "The loop could not be saved, so it is off.",
+      "desktopOnly": "Start loops from the Aero desktop app.",
+      "tooLong": "A loop prompt takes up to 20,000 characters.",
+      "textOnly": "Loops take plain text only. Remove attachments and chat mentions, then send it again.",
+      "rotating": "Clearing the full chat, then going on",
+      "settingsTitle": "Chat loops",
+      "settingsSearch": "Whether a /repeat loop clears a nearly full chat and goes on from a handoff.",
+      "rotation": "Continue long loops in a cleared chat",
+      "rotationDescription": "When a /repeat loop fills about 75% of its context, clears the chat between turns and goes on with a handoff that keeps your messages. Off, the agent compacts the chat on its own.",
+      "keywords": {
+        "repeat": "repeat",
+        "context": "context",
+        "rotation": "rotation"
+      }
     },
-    "returns": {
-      "title": "Knowledge pack use",
-      "empty": "No chat has received or looked up this project’s notes yet.",
-      "used": "{{used}} of the {{notes}} notes every chat starts with were opened again in the last 7 days.",
-      "share": "Share of the pack’s notes opened again",
-      "cost": "About {{tokens}} tokens per chat, {{total}} over the {{chats}} chats of the last 7 days.",
-      "pulls": "Looked up {{pulls}} times in the last 7 days, {{previous}} in the 7 before.",
-      "query": "searches",
-      "explore": "topic explorations",
-      "read": "notes opened",
-      "packs": "packs requested",
-      "scars": "scar recalls"
+    "goalBudget": {
+      "set": "Token budget",
+      "spent": "{{used}} of {{budget}} tokens",
+      "label": "Stop the goal after",
+      "help": "More tokens from now, such as 200k or 1.5m. Counts input and output, without cached reads.",
+      "apply": "Set budget",
+      "remove": "Remove",
+      "noGoal": "This chat has no goal to limit now.",
+      "unsupported": "This agent does not report what a goal spends.",
+      "refused": "The budget was not set. Try again.",
+      "stopped": "Goal stopped: its budget of {{budget}} tokens is spent",
+      "dismiss": "Dismiss"
+    },
+    "newChat": {
+      "preparing": "Getting your workspace ready…",
+      "title": "New chats",
+      "searchDescription": "Create without the dialog, and the model and effort new chats start with.",
+      "keywords": {
+        "dialog": "dialog",
+        "model": "default model",
+        "effort": "effort",
+        "workspace": "create workspace"
+      },
+      "skipDialog": "Create without the dialog",
+      "skipDialogDescription": "New chat opens at once with your default agent and model, and is named from its first message. Hold Shift while clicking to choose the options.",
+      "model": "Default model for {{agent}}",
+      "modelDescription": "Every new chat starts with it, and so do {{agent}} terminals and bots without their own model. You can still switch inside a chat.",
+      "lastUsed": "Last one you picked",
+      "saveFailed": "The default model could not be saved. Try again."
     },
     "claudeDesktop": {
       "title": "Claude Desktop",
@@ -36189,6 +36233,34 @@
     },
     "draftCount": {
       "tip": "{{chars}} characters, about {{tokens}} tokens"
+    },
+    "spend": {
+      "noCap": "No limit",
+      "daily": "Everything Aero runs, per day (US$)",
+      "agent": "Each card’s Autopilot agent, per day (US$)",
+      "save": "Save dollar budgets",
+      "today": "Today: {{used}}",
+      "todayOf": "Today: {{used}} of {{cap}}",
+      "week": "Last 7 days: {{used}}",
+      "progress": "Share of today’s dollar budget used",
+      "held": "{{amount}} of today is the limit of {{count}} runs still going or stopped without reporting a cost.",
+      "held_one": "{{amount}} of today is the limit of a run still going or stopped without reporting a cost.",
+      "title": "Dollar budgets",
+      "explain": "A run that would pass a limit does not start, and a run that starts may spend only what is left. Counts the cost Claude reports for each Autopilot agent. Your chats, including messages sent with /later, are never blocked.",
+      "reset": "Start today’s count again"
+    },
+    "returns": {
+      "title": "Knowledge pack use",
+      "empty": "No chat has received or looked up this project’s notes yet.",
+      "used": "{{used}} of the {{notes}} notes every chat starts with were opened again in the last 7 days.",
+      "share": "Share of the pack’s notes opened again",
+      "cost": "About {{tokens}} tokens per chat, {{total}} over the {{chats}} chats of the last 7 days.",
+      "pulls": "Looked up {{pulls}} times in the last 7 days, {{previous}} in the 7 before.",
+      "query": "searches",
+      "explore": "topic explorations",
+      "read": "notes opened",
+      "packs": "packs requested",
+      "scars": "scar recalls"
     },
     "crash": {
       "title": "Crash reports",

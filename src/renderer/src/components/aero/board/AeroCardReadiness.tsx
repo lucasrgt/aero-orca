@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { AeroRetriageNotice } from './AeroRetriageNotice'
+import { triageAeroCard, useAeroCardTriage } from './aero-card-triage-store'
 import type { AeroKanbanPanelCard } from '../../../../../shared/aero/aero-kanban-panel'
 
 type Readiness = NonNullable<AeroKanbanPanelCard['readiness']>
@@ -83,9 +85,9 @@ export function AeroCardReadiness({
   const riskLabel = useRiskLabel()
   const checkLabels = useCheckLabels()
   const alive = useRef(true)
-  const pending = useRef(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const target = { path, board, card: card.id }
+  const state = useAeroCardTriage(target)
+  const { busy } = state
 
   useEffect(() => {
     alive.current = true
@@ -94,26 +96,10 @@ export function AeroCardReadiness({
     }
   }, [])
 
-  async function triage() {
-    if (pending.current) {
-      return
-    }
-    pending.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      await window.api.aeroKanban.triage({ path, board, card: card.id })
-      if (alive.current) {
-        await onChanged()
-      }
-    } catch (reason) {
-      if (alive.current) {
-        setError(reason instanceof Error ? reason.message : String(reason))
-      }
-    }
-    pending.current = false
+  async function triage(split = false) {
+    await triageAeroCard(target, split)
     if (alive.current) {
-      setBusy(false)
+      await onChanged()
     }
   }
 
@@ -195,9 +181,23 @@ export function AeroCardReadiness({
           ))}
         </ul>
       )}
-      {error && (
+      {readiness?.splitSuggested && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'aero.kanban.splitHelp',
+              'The triage found this card too big for one run. Splitting asks the judge again and adds the pieces to the first column; this card stays and keeps its links.'
+            )}
+          </p>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void triage(true)}>
+            {t('aero.kanban.splitCard', 'Split into cards')}
+          </Button>
+        </div>
+      )}
+      <AeroRetriageNotice triage={state} />
+      {state.error && !state.afterAnswer && (
         <p role="alert" className="break-words text-sm text-destructive">
-          {error}
+          {state.error}
         </p>
       )}
     </section>

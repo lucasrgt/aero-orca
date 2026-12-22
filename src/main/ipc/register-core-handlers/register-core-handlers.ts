@@ -7,6 +7,8 @@ import { registerAeroQuickCaptureHandlers } from '../aero-quick-capture'
 import { registerAeroSpendHandlers } from '../aero-spend'
 import { registerAeroCrashHandlers } from '../aero-crash'
 import { registerAeroStateHandlers } from '../aero-state'
+import { registerAeroLoopsHandlers } from '../aero-loops'
+import { registerAeroGoalBudgetHandlers } from '../aero-goal-budget'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
@@ -154,6 +156,8 @@ export async function registerCoreHandlers(
     registerAeroQuickCaptureHandlers()
     registerAeroSpendHandlers()
     registerAeroStateHandlers()
+    registerAeroLoopsHandlers()
+    registerAeroGoalBudgetHandlers()
     registerAeroClaudeDesktopHandlers(store)
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)

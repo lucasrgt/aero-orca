@@ -5,6 +5,7 @@ import { getAeroQuotaAlertsSearchEntries } from './quota-alerts/aero-quota-alert
 import { getAeroAgentModesSearchEntries } from './agent-modes/aero-agent-modes-search'
 import { getAeroSessionStripSearchEntries } from './session-strip/aero-session-strip-search'
 import { getAeroQuickCaptureSearchEntries } from './quick-capture/aero-quick-capture-search'
+import { getAeroLoopsSearchEntries } from './loops/aero-loops-search'
 import { getAeroClaudeDesktopSearchEntries } from './claude-desktop/aero-claude-desktop-search'
 import { getAeroCrashReportsSearchEntries } from './crash-report/aero-crash-reports-search'
 import { getAeroStateSearchEntries } from './state-transfer/aero-state-search'
@@ -18,6 +19,7 @@ export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
     ...getAeroAgentModesSearchEntries(),
     ...getAeroSessionStripSearchEntries(),
     ...getAeroQuickCaptureSearchEntries(),
+    ...getAeroLoopsSearchEntries(),
     ...getAeroClaudeDesktopSearchEntries(),
     ...getAeroCrashReportsSearchEntries(),
     ...getAeroStateSearchEntries()

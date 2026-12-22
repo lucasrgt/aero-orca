@@ -4,6 +4,7 @@ import { aeroQuotaAlertsAnchorEntry } from './quota-alerts/aero-quota-alerts-sea
 import { aeroAgentModesAnchorEntry } from './agent-modes/aero-agent-modes-search'
 import { aeroSessionStripAnchorEntry } from './session-strip/aero-session-strip-search'
 import { aeroQuickCaptureAnchorEntry } from './quick-capture/aero-quick-capture-search'
+import { aeroLoopsAnchorEntry } from './loops/aero-loops-search'
 import { aeroClaudeDesktopAnchorEntry } from './claude-desktop/aero-claude-desktop-search'
 import { aeroCrashReportsAnchorEntry } from './crash-report/aero-crash-reports-search'
 import { aeroStateAnchorEntry } from './state-transfer/aero-state-search'
@@ -17,6 +18,7 @@ export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
     aeroAgentModesAnchorEntry(),
     aeroSessionStripAnchorEntry(),
     aeroQuickCaptureAnchorEntry(),
+    aeroLoopsAnchorEntry(),
     aeroClaudeDesktopAnchorEntry(),
     aeroCrashReportsAnchorEntry(),
     aeroStateAnchorEntry()
