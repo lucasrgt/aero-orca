@@ -487,6 +487,9 @@
     },
     "pull": {
       "pending": "Fazendo pull…"
+    },
+    "summaryOnly": {
+      "viewOnProvider": "As verificações detalhadas e os comentários estão no {{provider}}."
     }
   },
   "editor": {
@@ -2234,6 +2237,7 @@
         "gitBlameToggleDescription": "Veja quem alterou a linha atual por último e quando. Clique para abrir o commit.",
         "antigravityToggleDescription": "Uso da assinatura no espaço de trabalho ativo.",
         "copilotToggleDescription": "Créditos de IA restantes na sua conta da Copilot CLI.",
+        "mistralVibeToggleDescription": "Orçamento mensal informado pela CLI do Vibe.",
         "deepseekToggleDescription": "Saldo pré-pago de API."
       },
       "menuBarIcon": {
@@ -6451,6 +6455,7 @@
             "claudeUseMultiKindTooltip_other": "Usa 1 de {{count}} redefinições",
             "claudeLimitResetsAvailable_one": "{{count}} redefinição disponível",
             "claudeLimitResetsAvailable_other": "{{count}} redefinições disponíveis",
+            "mistralVibeUsageMenu": "Uso do Mistral Vibe",
             "useResetTooltip_many": "Usa 1 de {{count}} redefinições",
             "rateLimitResetsUnsupportedAntigravity_many": "{{count}} redefinições disponíveis · resgate no Antigravity",
             "claudeResetKindSession_many": "redefinições de 5 horas",
@@ -6689,7 +6694,13 @@
                 "apiKey": "A chave de API do DeepSeek foi rejeitada. Substitua-a em Configurações."
               }
             },
-            "remoteOwnerManagedByDesktop": "As contas de {{server}} são gerenciadas pelo computador host."
+            "remoteOwnerManagedByDesktop": "As contas de {{server}} são gerenciadas pelo computador host.",
+            "mistralVibe": {
+              "refresh": {
+                "label": "Rode o Vibe para atualizar",
+                "message": "Rode vibe em um terminal no computador que executa o Orca, espere iniciar e tente ler o uso de novo."
+              }
+            }
           },
           "SshTargetStatusRow": {
             "sshHost": "Host SSH"
@@ -7756,6 +7767,10 @@
                 "aic": "créditos de ia"
               }
             },
+            "mistralVibeUsage": "Uso do Mistral Vibe",
+            "mistralVibeUsageDescription": "Mostra o orçamento mensal do Mistral Vibe na barra de status.",
+            "mistral": "mistral",
+            "vibe": "vibe",
             "deepseekTitle": "Saldo do DeepSeek",
             "deepseekDescription": "Mostra seu saldo pré-pago da API do DeepSeek na barra de status.",
             "deepseek": "deepseek",
@@ -24375,10 +24390,13 @@
         "clickToOpen": "Clique para abrir e controlar a tela do PC",
         "controlHere": "Controlar aqui",
         "defaultTitle": "Tela do PC",
+        "desktopViewport": "Visão de computador",
         "loading": "Conectando à tela do PC…",
+        "mobileViewport": "Visão de celular (390px)",
         "openExternal": "Abrir no navegador externo",
         "openScreen": "Abrir tela",
         "previewOnly": "Preview",
+        "reloadPreview": "Recarregar prévia",
         "retry": "Tentar novamente",
         "unavailable": "Nenhuma tela de PC local em execução. Inicie o pczinho ou um sandbox local e tente novamente."
       },
@@ -24558,7 +24576,9 @@
           "ultra": "Ultra",
           "persistent": "Persistente",
           "standard": "Padrão",
-          "ultracode": "Ultracode"
+          "ultracode": "Ultracode",
+          "auto": "Automático",
+          "autoPicked": "Automático ({{value0}})"
         },
         "pendingAttachmentLimit": "Há muitos anexos aguardando. Termine de compor antes de anexar mais.",
         "viewAttachment": "Ver imagem",
@@ -25413,7 +25433,8 @@
         "exitUnconfirmedFromTerminal": "{{agent}} ainda está executando esta conversa neste terminal. Saia do {{agent}} aqui e abra esta conversa no Histórico da Sessão.",
         "terminalChanged": "O terminal executando {{agent}} mudou antes de ser fechado, então o Orca o deixou aberto. Tente novamente.",
         "terminalExitUnproven": "Orca fechou o terminal de {{agent}}, mas não conseguiu confirmar se ele parou, então o chat não abriu. Verifique a conexão do host e abra a conversa no Histórico da Sessão.",
-        "resumeFailed": "{{agent}} não conseguiu continuar no chat. Verifique este terminal e a conexão do host e tente novamente."
+        "resumeFailed": "{{agent}} não conseguiu continuar no chat. Verifique este terminal e a conexão do host e tente novamente.",
+        "workerTaskOpen": "Este terminal ainda tem uma tarefa de worker aberta. Tente de novo quando ela terminar."
       },
       "loadingEarlierMessages": "Carregando mensagens anteriores…",
       "prompt": {
@@ -26772,6 +26793,7 @@
         "draftOnly": "As notas vão para o rascunho. Nada será enviado.",
         "savedToDraft": "Notas do vídeo salvas no rascunho",
         "closeAdds": "Adicionadas à sua mensagem ao fechar",
+        "copyToRecover": "Copie as notas, cole em um lugar seguro e use Descartar para fechar.",
         "closeAndAdd": "Fechar e adicionar as notas à mensagem",
         "openInEditor": "Abrir no editor",
         "pause": "Pausar",
@@ -29146,6 +29168,27 @@
       "unsupportedSignIn": "O uso aparece apenas para logins do Google",
       "oldAgy": "Atualize o agy para ler o uso desta conta",
       "notReadInactive": "Atualiza quando esta conta está ativa"
+    },
+    "mistralVibe": {
+      "title": "Mistral Vibe",
+      "description": "Mostra seu orçamento mensal do Vibe Code com o mesmo login da CLI vibe.",
+      "docs": "Documentação da CLI do Vibe",
+      "loading": "Carregando…",
+      "signedIn": "Conectado",
+      "disabled": "O acompanhamento de uso está desligado. Ative o Mistral Vibe e o item dele na barra de status para ver o uso.",
+      "notSignedIn": "Sem login no Mistral Vibe",
+      "signInHint": "Rode vibe e faça login, ou defina MISTRAL_API_KEY no host, e atualize o uso.",
+      "refresh": "Atualizar uso",
+      "monthlyTitle": "Orçamento mensal usado",
+      "resets": "Renova {{when}}",
+      "searchTitle": "Uso do Mistral Vibe",
+      "searchDescription": "Orçamento mensal do Vibe Code pelo login da CLI vibe ou por MISTRAL_API_KEY.",
+      "source": {
+        "env": "Chave de API de MISTRAL_API_KEY",
+        "dotenv": "Chave de API do arquivo .env do Vibe",
+        "keyring": "Chave de API salva pelo Vibe no chaveiro do sistema",
+        "oidc": "Login do Vibe pelo navegador"
+      }
     },
     "directory": {
       "active": "Ativa",
@@ -33066,6 +33109,27 @@
       "itemsNeedYou_other": "{{count}} itens que marcou para você",
       "itemsNeedYou_many": "{{count}} itens que marcou para você"
     },
+    "project": {
+      "placeholder": "Grupo da frota (opcional)",
+      "label": "Grupo da frota",
+      "clear": "Limpar grupo da frota",
+      "remove": "Remover do grupo da frota",
+      "general": "Geral",
+      "newBotIn": "Novo bot em {{project}}",
+      "none": "Nenhum",
+      "description": "Agrupa este bot em um grupo da frota na barra lateral. Escolha um grupo ou digite um nome."
+    },
+    "fleet": {
+      "admiral": "Almirante",
+      "captainWithTerritory": "Capitão — {{territory}}",
+      "captain": "Capitão",
+      "standard": "Padrão",
+      "label": "Papel na frota",
+      "territoryPlaceholder": "Escopo do território (ex.: apps/travelers, backend/...)",
+      "territory": "Território",
+      "clearTerritory": "Limpar território",
+      "description": "Almirantes coordenam vários territórios; capitães cuidam de um território e criam workers em worktrees."
+    },
     "chats": {
       "home": "Home Chat",
       "untitled": "Novo chat",
@@ -34983,6 +35047,9 @@
       "hidePaused": "Ocultar bots pausados",
       "hideSleepingWorkers": "Ocultar workers inativos",
       "hideSleepingWorkersAria": "Ocultar os espaços de trabalho de workers de um bot que não têm nada em execução",
+      "groupProject": "Projeto",
+      "groupNone": "Nenhum",
+      "groupBy": "Agrupar por",
       "hideShared": "Ocultar agentes compartilhados",
       "hideSleepingBots": "Ocultar bots inativos",
       "hideSleepingBotsAria": "Ocultar bots sem nada em execução, à sua espera ou não lido",
@@ -36251,6 +36318,51 @@
       "home": "O Home Chat de um agente gerenciado não pode ser excluído"
     }
   },
+  "localSandbox": {
+    "addHost": {
+      "label": "Adicionar sandbox local",
+      "detail": "Roda um desktop Linux isolado no Docker"
+    },
+    "status": {
+      "running": "Rodando",
+      "stopped": "Parado",
+      "missing": "Ausente"
+    },
+    "actionFailed": "A ação no sandbox falhou.",
+    "section": {
+      "title": "Sandboxes locais",
+      "description": "Desktops Linux isolados no Docker, com servidor Orca e tela noVNC incluídos.",
+      "add": "Adicionar sandbox local"
+    },
+    "actions": {
+      "openScreen": "Abrir tela",
+      "stopped": "Sandbox parado.",
+      "started": "Sandbox iniciado.",
+      "stop": "Parar",
+      "start": "Iniciar",
+      "remove": "Remover sandbox",
+      "removed": "Sandbox removido."
+    },
+    "add": {
+      "starting": "Preparando o sandbox local…",
+      "created": "O sandbox local \"{{name}}\" está pronto.",
+      "title": "Adicionar sandbox local",
+      "description": "Inicia um desktop Linux isolado no Docker com servidor Orca próprio, Chromium, uso de computador por AT-SPI e tela noVNC.",
+      "dockerUnavailable": "O Docker é necessário para rodar sandboxes locais.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Sandbox local",
+      "resolutionLabel": "Resolução da tela virtual",
+      "shareAgentsLabel": "Compartilhar CLIs e logins de agentes do host",
+      "shareAgentsHelp": "Monta os binários instalados do Claude, Codex e Agy como somente leitura e copia as credenciais, para os bots funcionarem na hora com os arquivos isolados.",
+      "dockerVersion": "Docker {{version}}",
+      "creating": "Criando…",
+      "create": "Criar sandbox",
+      "desktopOnly": "Sandboxes locais só estão disponíveis no app Orca para computador."
+    },
+    "botHeader": {
+      "openScreen": "Abrir tela do sandbox"
+    }
+  },
   "activityBar": {
     "moveUp": "Mover para cima",
     "moveDown": "Mover para baixo",
@@ -36319,6 +36431,7 @@
       "triage": "Triar",
       "triageAgain": "Triar de novo",
       "triaging": "Triando…",
+      "suggestedNotTriaged": "Uma sugestão: aceite na aba Autonomia para fazer a triagem e rodar.",
       "notTriaged": "Sem triagem. A triagem pede ao seu juiz configurado que confira o card contra a Definição de Pronto e proponha uma especificação.",
       "triageWait": "O juiz está lendo o card. Isso pode levar alguns minutos.",
       "staleReadiness": "O card mudou depois desta triagem. Trie de novo para um veredito atual.",
@@ -36339,6 +36452,7 @@
       "attachFile": "Anexar arquivo",
       "detachFile": "Desanexar",
       "detachKeepsFile": "Desanexar remove a referência e mantém o arquivo armazenado.",
+      "boardsTab": "Quadros",
       "retriageFailed": "Sua resposta foi salva, mas não foi possível triar o card de novo: {{error}}",
       "retriageStopped": "Sua resposta foi salva. A autonomia está parada, então o card não foi triado de novo.",
       "retriageNoJudge": "Sua resposta foi salva. Nenhum juiz está configurado, então o card não foi triado de novo.",
@@ -36353,6 +36467,68 @@
       "previewUnsupported": "Este arquivo não tem prévia.",
       "showPreview": "Prévia",
       "hidePreview": "Ocultar prévia"
+    },
+    "autopilot": {
+      "title": "Autopilot",
+      "explanation": "Usa sua cota do Claude em uma cópia descartável, confere o commit de novo e abre um PR em rascunho. Nunca faz merge.",
+      "note": "Comentário para o agente (opcional)",
+      "minutes": "Limite de tempo (minutos)",
+      "budget": "Teto de custo (estimativa em US$)",
+      "approveRun": "Aprovar e rodar",
+      "needsReady": "Faça a triagem deste cartão e responda às perguntas dele antes de rodar.",
+      "stop": "Parar execução",
+      "recover": "Recuperar execução interrompida",
+      "lastResult": "Último resultado entregue",
+      "proven": "Totalmente comprovado",
+      "unproven": "Comprovação incompleta",
+      "openDraft": "Abrir PR em rascunho",
+      "needsApproval": "Precisa de aprovação",
+      "evaluated": "Avaliação",
+      "evaluate": "Avaliar entrega",
+      "savedEvaluation": "Avaliação salva",
+      "resumeEvaluation": "Retomar avaliação salva",
+      "reviewComment": "Comentário da revisão",
+      "localProof": "Usar a comprovação local registrada no lugar da CI (comentário obrigatório)",
+      "mergeExplanation": "O merge usa só o commit verificado pelo host. Pedir mudanças fecha o PR e leva seu comentário para a próxima execução. Descartar fecha o PR e mantém o histórico.",
+      "mergeVerified": "Fazer merge do commit verificado",
+      "requestChanges": "Pedir mudanças",
+      "discard": "Descartar entrega"
+    },
+    "autonomy": {
+      "configure": "Autorização e orçamento semanal",
+      "effective": "Nível de execução em vigor",
+      "grant": "Sua autorização para este projeto",
+      "saveGrant": "Salvar autorização",
+      "cardApproval": "As execuções ainda precisam da sua aprovação no cartão. A política do repositório pode reduzir sua autorização, nunca aumentar.",
+      "weekly": "A autonomia pode gastar até esta porcentagem da semana",
+      "saveBudget": "Salvar orçamento semanal",
+      "weeklyUsed": "Cota semanal usada",
+      "reserve": "Reservado para você",
+      "reset": "Renovação da cota",
+      "sampled": "O uso é lido de tempos em tempos. Uma tarefa em andamento pode gastar crédito entre as leituras; cota desconhecida ou vencida bloqueia uma nova execução.",
+      "temporary": "Teto (%)",
+      "until": "Até",
+      "saveTemporary": "Definir teto temporário",
+      "clearTemporary": "Voltar ao orçamento normal agora",
+      "note": "Nota da decisão (opcional)",
+      "history": "Histórico de decisões",
+      "retained": "Todas as decisões ficam guardadas; aqui aparecem as 20 mais recentes.",
+      "title": "Controles de autonomia",
+      "resume": "Retomar autonomia do Aero",
+      "stop": "Parar autonomia do Aero",
+      "scope": "Para o trabalho do próprio Aero. Bots e automações do Orca não são afetados. Um PR que já está sendo publicado termina com segurança.",
+      "refresh": "Atualizar uso e controles",
+      "creditWindows": "As noites de semana vão das 22:00 às 08:00, com ritmo de 20% por dia. A janela livre vai de sexta às 17:00 até domingo às 04:00. Toda janela termina na renovação da cota.",
+      "freeBudget": "Definir teto da janela livre",
+      "spendAll": "Permitir 100% na janela livre",
+      "approveBlock": "Aprovar trabalho até este horário",
+      "endBlock": "Encerrar bloco de trabalho aprovado",
+      "ceiling": "Teto atual",
+      "paceTitle": "Ritmo semanal de crédito",
+      "paceDescription": "Tetos programados, não uma previsão do gasto real. Sua reserva é o que sobra do orçamento semanal.",
+      "usageUnknown": "Uso indisponível",
+      "freePace": "Sexta 17:00 – domingo 04:00",
+      "resetGuard": "Toda janela termina na renovação da cota. Uma semana nova espera o seu próprio uso do Claude. Fora dessas janelas, aprove um bloco de trabalho."
     },
     "quota": {
       "sessionTag": "5h",
@@ -36708,7 +36884,104 @@
       "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
     },
     "decisions": {
+      "tab": "Autonomia",
+      "badge_one": "{{count}} decisão espera por você",
+      "badge_many": "{{count}} decisões esperam por você",
+      "badge_other": "{{count}} decisões esperam por você",
+      "title": "Decisões",
+      "reportOnly": "Só no relatório",
+      "reportOnlyHelp": "As decisões deste projeto esperam o relatório da manhã. Continuam listadas aqui e não contam no número do aviso.",
+      "loading": "Carregando decisões…",
+      "pending": "Pendentes",
+      "decided": "Decididas",
+      "nonePending": "Nada espera sua decisão.",
+      "noneDecided": "Nenhuma decisão registrada neste projeto ainda.",
+      "waitsForReport": "Espera o relatório da manhã",
+      "creditTitle": "Crédito para todos os projetos autorizados",
+      "creditAsk": "A autonomia está fora das janelas de crédito. Um bloco de trabalho vale para todos os projetos autorizados até o horário abaixo.",
+      "creditReset": "O bloco termina, no máximo, na renovação da cota: {{time}}",
+      "creditUntil": "Trabalhar até",
+      "comment": "Comentário (opcional)",
+      "answerComment": "Comentário registrado com a resposta (opcional)",
+      "creditApprove": "Aprovar bloco de trabalho",
+      "creditDeny": "Negar por hoje",
+      "approvedUntil": "Bloco de trabalho aprovado até {{time}}",
+      "denied": "Bloco de trabalho negado por hoje",
+      "answered": "Respondida: {{answer}}",
+      "suggestionHelp": "Sugestão do AeroFortress. Ela não passa por triagem nem roda até você aceitar; dispensar move para Concluído.",
+      "suggestionAccept": "Aceitar sugestão",
+      "suggestionDismiss": "Dispensar sugestão",
+      "suggestionAccepted": "Sugestão aceita",
+      "suggestionDismissed": "Sugestão dispensada",
+      "externalMergeHelp": "O AeroFortress entregou este PR. O merge usa só o commit que o AeroFortress verificou, lido dos registros dele neste computador; sem esse registro, faça o merge no GitHub. Pedir mudanças fecha o PR e devolve o cartão; Descartar fecha o PR.",
+      "externalMerge": "Fazer merge",
+      "externalWaiveCi": "Fazer merge sem a CI passar (comentário obrigatório)",
+      "openPr": "Abrir PR",
+      "merged": "Merge do commit verificado feito",
+      "changesRequested": "Mudanças pedidas",
+      "discarded": "Entrega descartada",
+      "decidedAt": "Decidida {{time}}",
+      "reopenedAt": "Reaberta {{time}}",
+      "reopen": "Reabrir decisão",
+      "reopenEndsBlock": "Reabrir decisão e encerrar o bloco de trabalho",
+      "alreadyReopened": "Já foi reaberta.",
+      "cannotReopenMerge": "Uma entrega com merge feito não pode ser reaberta.",
+      "cannotReopenDelivery": "O PR foi fechado. Faça a triagem do cartão de novo para outra entrega.",
+      "cannotReopenAnswer": "A resposta está salva no cartão e não pode ser retirada por aqui.",
+      "cannotReopenSuggestion": "A sugestão foi resolvida no cartão; edite o cartão para mudar.",
+      "cannotReopenCredit": "Este pedido de crédito já passou. Outro aparece quando for preciso.",
+      "cannotReopenUnapplied": "Não foi aplicada, então não há o que reabrir.",
+      "interrupted": "Começou, mas não foi confirmada. Confira o cartão: o app pode ter parado durante a aplicação.",
+      "failed": "Não aplicada: {{error}}",
+      "attempted": "Escolha: {{choice}}",
       "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
+    },
+    "updates": {
+      "title": "Atualizações do Aero Orca",
+      "description": "Compila o commit mais recente do fork neste computador e troca a versão quando o app reinicia ou abre.",
+      "version": "Aero Orca {{version}}",
+      "check": "Verificar agora",
+      "build": "Compilar agora",
+      "apply": "Reiniciar para aplicar",
+      "development": "Versão de desenvolvimento: as atualizações locais estão desligadas.",
+      "unsupported": "Por enquanto, atualizações locais só funcionam no Windows.",
+      "idle": "A branch main do fork é verificada logo depois de abrir e a cada 6 horas.",
+      "checking": "Verificando a branch main do fork…",
+      "upToDate": "Em dia com a main ({{commit}}).",
+      "available": "O commit {{commit}} é novo na main.",
+      "building": "Compilando a atualização… Log: {{path}}",
+      "staged": "A atualização {{commit}} está pronta. Reinicie para aplicar.",
+      "applying": "Reiniciando para aplicar a atualização…",
+      "failed": "A atualização falhou: {{reason}} Log: {{path}}",
+      "lastChecked": "Última verificação: {{time}}.",
+      "automaticDescription": "Compila commits novos do fork em segundo plano e aplica quando você abre o app ou escolhe reiniciar. Nunca reinicia sozinho.",
+      "keywords": {
+        "aero": "aero",
+        "build": "compilar"
+      }
+    },
+    "chatCleanup": {
+      "title": "Limpeza de conversas",
+      "searchDescription": "Tira automaticamente da lista de Atividade as conversas terminadas e paradas.",
+      "enabled": "Limpar conversas paradas automaticamente",
+      "description": "Tira da lista de Atividade as conversas de agentes terminadas (concluídas ou com falha) que ficaram paradas pelos dias abaixo. Ficam as conversas rodando, esperando você, interrompidas ou não confirmadas, não lidas, os workspaces e abas fixados e a conversa na tela. Nada é apagado: a conversa volta na próxima atividade.",
+      "idleDays": "Dias parada antes de limpar",
+      "days": "dias",
+      "restore": "Restaurar última limpeza",
+      "restoreDescription_one": "Traz de volta a conversa que a última limpeza automática tirou em {{when}}. Uma conversa que você limpou de novo depois continua fora, e a restaurada não é limpa outra vez até ter atividade nova.",
+      "restoreDescription_many": "Traz de volta as {{count}} conversas que a última limpeza automática tirou em {{when}}. As que você limpou de novo depois continuam fora, e as restauradas não são limpas outra vez até terem atividade nova.",
+      "restoreDescription_other": "Traz de volta as {{count}} conversas que a última limpeza automática tirou em {{when}}. As que você limpou de novo depois continuam fora, e as restauradas não são limpas outra vez até terem atividade nova.",
+      "restoreNone": "Nada a restaurar: a limpeza automática ainda não tirou nenhuma conversa, ou a última já foi restaurada.",
+      "cleared_one": "{{count}} conversa parada foi limpa",
+      "cleared_many": "{{count}} conversas paradas foram limpas",
+      "cleared_other": "{{count}} conversas paradas foram limpas",
+      "undo": "Desfazer",
+      "keywords": {
+        "archive": "arquivar",
+        "activity": "atividade",
+        "idle": "parada",
+        "sweep": "limpeza"
+      }
     }
   },
   "mcpServers": {
