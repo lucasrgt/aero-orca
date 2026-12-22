@@ -19,6 +19,10 @@ import {
 import { prepareAeroGitLockDirectory, prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
 
 const ACQUIRE_TIMEOUT_MS = 5000
+/** Notes are left by many processes at once, and one that gives up is a lost note. */
+const INBOX_TIMEOUT_MS = 20_000
+/** Windows refusing to create a lock nobody holds is a file on its way out, or after this long, no write access. */
+const REFUSED_LIMIT_MS = 2000
 const FIRST_DELAY_MS = 15
 const MAX_DELAY_MS = 250
 /** A triage waits minutes for its judge; its live holder is never given up on, whatever the age. */
@@ -91,10 +95,25 @@ async function withAeroLock<T>(
   const token = randomBytes(8).toString('hex')
   const limitMs = target.paid ? TRIAGE_LIMIT_MS : undefined
   const startedAt = target.paid ? await ownAeroProcessStart() : undefined
-  const deadline = Date.now() + (options.timeoutMs ?? ACQUIRE_TIMEOUT_MS)
+  const timeoutMs = options.timeoutMs ?? ACQUIRE_TIMEOUT_MS
+  const deadline = Date.now() + timeoutMs
+  let refusedSince: number | null = null
   let delay = FIRST_DELAY_MS
-  while (!(await tryCreate(path, token, startedAt))) {
+  for (;;) {
+    const attempt = await tryCreate(path, token, startedAt)
+    if (attempt === 'created') {
+      break
+    }
     const held = await readSettledLock(path)
+    refusedSince = attempt === 'refused' && !held ? (refusedSince ?? Date.now()) : null
+    if (
+      refusedSince !== null &&
+      Date.now() - refusedSince >= Math.min(REFUSED_LIMIT_MS, timeoutMs / 2)
+    ) {
+      throw new Error(
+        `${target.subject} cannot be written to: Windows refuses new files in its folder`
+      )
+    }
     if (held && (await isStale(path, held, limitMs, target.paid))) {
       // Retry at once only after actually going through the break; a busy break lock means wait.
       if (
@@ -179,7 +198,7 @@ export function withAeroInboxLock<T>(
     breakFile: `${key}.lock.break`,
     subject: 'the inbox'
   }
-  return withAeroLock(directory, target, task, options)
+  return withAeroLock(directory, target, task, { timeoutMs: INBOX_TIMEOUT_MS, ...options })
 }
 
 /** Holds the one triage agents may have at a time in a profile, whatever its card and project. */

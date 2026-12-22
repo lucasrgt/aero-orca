@@ -23,6 +23,11 @@ export function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException).code
 }
 
+/** Windows answers so for a moment while a file is being deleted or scanned, and for good without write access. */
+export function isWindowsRefusal(error: unknown): boolean {
+  return process.platform === 'win32' && /^(EPERM|EACCES|EBUSY)$/.test(errorCode(error) ?? '')
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -98,13 +103,16 @@ export async function tryCreate(
   path: string,
   token: string,
   startedAt?: number | null
-): Promise<boolean> {
+): Promise<'created' | 'held' | 'refused'> {
   let handle
   try {
     handle = await open(path, 'wx')
   } catch (error) {
     if (errorCode(error) === 'EEXIST') {
-      return false
+      return 'held'
+    }
+    if (isWindowsRefusal(error)) {
+      return 'refused'
     }
     throw error
   }
@@ -124,16 +132,19 @@ export async function tryCreate(
     await unlink(path).catch(() => {})
     throw error
   }
-  return true
+  return 'created'
 }
 
-/** Windows refuses for a moment to open a file that is being deleted, so that is read again. */
+/** Windows refuses for a moment to open a file that is being deleted: read again, then taken as gone. */
 export async function readSettledLock(path: string): ReturnType<typeof readLock> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await readLock(path)
     } catch (error) {
       const code = errorCode(error)
+      if (attempt >= SETTLE_TRIES && isWindowsRefusal(error)) {
+        return null
+      }
       if ((code !== 'EPERM' && code !== 'EBUSY') || attempt >= SETTLE_TRIES) {
         throw error
       }
@@ -174,7 +185,7 @@ export async function breakStale(
   limitMs?: number,
   paid?: boolean
 ): Promise<boolean> {
-  if (!(await tryCreate(breakPath, token))) {
+  if ((await tryCreate(breakPath, token)) !== 'created') {
     // A crashed breaker's lock expires; a live one is simply waited out.
     const holder = await readSettledLock(breakPath)
     if (holder && (await isStale(breakPath, holder, BREAK_LIMIT_MS))) {
