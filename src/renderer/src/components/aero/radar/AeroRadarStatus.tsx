@@ -164,10 +164,10 @@ export function AeroRadarStatus({
           </Button>
         </p>
       )}
-      <Today state={state} />
-      {!state.running && waits && (
+      {!state.treeError && <Today state={state} />}
+      {!state.running && !state.waitsForResume && waits && (
         <p role="status" className="text-xs break-words text-muted-foreground">
-          {t('aero.radar.waits', 'Waiting: {{value0}}', { value0: aeroRadarBlockText(t, waits) })}
+          {aeroRadarBlockText(t, waits)}
         </p>
       )}
       {state.running ? (

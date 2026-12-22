@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import type { AeroRadarCard } from '../../../../../shared/aero/radar/aero-radar-panel'
@@ -22,10 +23,12 @@ import {
 } from './aero-radar-labels'
 import type { AeroRadarControls } from './use-aero-radar'
 
+const FACTOR = { maximumFractionDigits: 2 } as const
+
 function Facts({ card }: { card: AeroRadarCard }): React.JSX.Element {
   const t = useTranslate()
   const { heat } = card
-  const factor = (value: number) => value.toFixed(2)
+  const factor = (value: number) => uiNumberFormat(FACTOR).format(value)
   const facts = [
     ...(heat.estimated
       ? [

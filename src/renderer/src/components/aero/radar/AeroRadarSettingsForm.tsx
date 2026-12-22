@@ -97,6 +97,8 @@ const limitFields = (t: Translate): NumberField[] => [
   }
 ]
 
+/** Each language by its own name. */
+const LANGUAGES = { 'pt-BR': 'Português (Brasil)', en: 'English' }
 const modelName = (model: string) => `Claude ${model.charAt(0).toUpperCase()}${model.slice(1)}`
 const listOf = (text: string) =>
   text
@@ -364,8 +366,11 @@ export function AeroRadarSettingsForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="pt-BR">Português (Brasil)</SelectItem>
-              <SelectItem value="en">English</SelectItem>
+              {Object.entries(LANGUAGES).map(([language, name]) => (
+                <SelectItem key={language} value={language}>
+                  {name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

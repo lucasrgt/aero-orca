@@ -37,7 +37,7 @@ export function aeroRadarBlockText(t: Translate, block: AeroRadarBlock): string 
     case 'rounds':
       return t('aero.radar.block.rounds', 'The rounds of today are done.')
     case 'stopped':
-      return t('aero.radar.block.stopped', 'Autonomy is stopped by the global Stop.')
+      return t('aero.radar.block.stopped', 'Aero autonomy is stopped.')
     case 'no-budget':
       return t(
         'aero.radar.block.noBudget',

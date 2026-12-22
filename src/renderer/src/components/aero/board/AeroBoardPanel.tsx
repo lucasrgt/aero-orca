@@ -96,7 +96,10 @@ export default function AeroBoardPanel(): React.JSX.Element {
               {t('aero.kanban.refresh', 'Refresh')}
             </Button>
           </div>
-          <TabsList size="sm" className="w-full">
+          <TabsList
+            size="sm"
+            className="w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto *:h-6"
+          >
             <TabsTrigger value="boards">{t('aero.kanban.boardsTab', 'Boards')}</TabsTrigger>
             <TabsTrigger value="autonomy">
               {t('aero.decisions.tab', 'Autonomy')}
