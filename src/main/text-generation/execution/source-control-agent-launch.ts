@@ -7,6 +7,7 @@ import {
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { boundWindowsPathEnv } from '../../../shared/shell/launch/windows-path-budget'
 import { ORCA_AGENT_HOOKS_DISABLED_ENV } from '../../../shared/agent-hook-listener/transport/agent-hook-suppression-env'
+import { CLAUDE_FILE_MENTIONS_OFF } from '../../../shared/aero/aero-claude-file-mentions'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { wslAwareSpawn } from '../../git/command-runner/host-routing/wsl-aware-spawn'
 import { AGENT_PANE_HOOK_ENV_KEYS } from '../../ipc/pty/host-env/spawn-env-keys'
@@ -88,6 +89,8 @@ export const spawnSourceControlAgent: SpawnSourceControlAgent = (input) => {
     }
   }
   spawnEnv[ORCA_AGENT_HOOKS_DISABLED_ENV] = '1'
+  // Fork: a diff or a chat can hold a stranger's `@path`.
+  spawnEnv[CLAUDE_FILE_MENTIONS_OFF] = '1'
   if (process.platform === 'win32' && wslDistro) {
     // Apply command assignments after guest login-shell setup, never to the Windows launcher.
     const commandEntries = Object.entries(input.commandEnv ?? {}).filter(
@@ -120,7 +123,7 @@ export const spawnSourceControlAgent: SpawnSourceControlAgent = (input) => {
         // Profiles may restore pane identity; clear it in the guest before invoking the agent.
         wslShellCommand: [
           `command unset ${AGENT_PANE_HOOK_ENV_KEYS.join(' ')}`,
-          `command export ${ORCA_AGENT_HOOKS_DISABLED_ENV}=1`,
+          `command export ${ORCA_AGENT_HOOKS_DISABLED_ENV}=1 ${CLAUDE_FILE_MENTIONS_OFF}=1`,
           ...exportStatements,
           quotePosixShell(assignments.length ? '/usr/bin/env' : input.binary)
         ].join(' && '),
