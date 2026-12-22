@@ -36468,6 +36468,9 @@
       "codegraph": "Encontra símbolos, quem chama e o impacto sem varrer arquivos. Indexe cada projeto uma vez com “npx @colbymchenry/codegraph init”.",
       "chromeDevtools": "Inspeciona e controla uma janela real do Chrome: console, rede, página e desempenho.",
       "openSrc": "Orienta os chats do Claude e do Codex a ler o código-fonte real de uma dependência, baixado com npx, em vez de adivinhar a API."
+    },
+    "draftCount": {
+      "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
     }
   },
   "mcpServers": {

@@ -36139,6 +36139,9 @@
       "codegraph": "Finds symbols, callers and impact without scanning files. Index a project once with “npx @colbymchenry/codegraph init”.",
       "chromeDevtools": "Inspects and drives a real Chrome window: console, network, page and performance.",
       "openSrc": "Tells Claude and Codex chats to read the real source of a dependency, fetched with npx, instead of guessing its API."
+    },
+    "draftCount": {
+      "tip": "{{chars}} characters, about {{tokens}} tokens"
     }
   },
   "activityInbox": {
