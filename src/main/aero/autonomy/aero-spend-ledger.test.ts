@@ -23,6 +23,7 @@ afterEach(() => rm(profile, { recursive: true, force: true }))
 
 const card = (key: string, maxUsd: number) => ({ surface: 'agent' as const, key, maxUsd })
 
+// Bundles a script and starts four processes that wait on one lock.
 it('never reserves past the daily cap when several processes start runs at once', async () => {
   await setAeroSpendCaps(profile, { daily: 2, loop: null, agent: null })
   const script = join(profile, 'start-runs.cjs')
@@ -59,7 +60,6 @@ it('never reserves past the daily cap when several processes start runs at once'
   const ledger = JSON.parse(await readFile(join(profile, 'aero-autonomy', 'spend.json'), 'utf8'))
   const held = ledger.entries.map((entry: { maxUsd: number }) => entry.maxUsd).toSorted()
   expect(held).toEqual([0.2, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])
-  // Bundles a script and starts four processes that wait on one lock.
 }, 60_000)
 
 it('counts an unreported cost at its limit and a reported one as it was', async () => {

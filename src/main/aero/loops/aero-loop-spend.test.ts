@@ -50,6 +50,7 @@ it("holds a loop to its own turns' dollars, restated frames once, unknown models
   expect(await isAeroLoopOverBudget('loop-2')).toBe(false)
 })
 
+// Longer than the wait below, which spans the timer that writes the cost.
 it('counts a turn still running, for other loops, for Autopilot and across a restart', async () => {
   trackAeroLoopTurns(() => 'running')
   const before = (await readAeroSpendSnapshot(root)).today.recorded
@@ -69,5 +70,4 @@ it('counts a turn still running, for other loops, for Autopilot and across a res
     async () => expect((await readAeroSpendSnapshot(root)).today.recorded).toBeCloseTo(before + 80),
     { timeout: 15_000, interval: 250 }
   )
-  // Longer than the wait above, which spans the timer that writes the cost.
 }, 20_000)
