@@ -13,37 +13,41 @@ afterEach(() => {
 })
 
 it('makes one workspace per press, however fast the first one settles', () => {
-  requestAeroDirectCreate({ initialRepoId: 'a' }, 10_000)
-  requestAeroDirectCreate({ initialRepoId: 'a' }, 15_000)
-  requestAeroDirectCreate({ initialRepoId: 'b' }, 15_100)
+  requestAeroDirectCreate({ initialRepoId: 'a' }, null, 10_000)
+  requestAeroDirectCreate({ initialRepoId: 'a' }, null, 15_000)
+  requestAeroDirectCreate({ initialRepoId: 'b' }, null, 15_100)
   expect(readAeroDirectCreates().map(({ data }) => data.initialRepoId)).toEqual(['a', 'b'])
 
   settleAeroDirectCreate(readAeroDirectCreates()[1].id)
-  requestAeroDirectCreate({ initialRepoId: 'b' }, 15_300)
+  requestAeroDirectCreate({ initialRepoId: 'b' }, null, 15_300)
   expect(readAeroDirectCreates()).toHaveLength(1)
-  requestAeroDirectCreate({ initialRepoId: 'b' }, 16_000)
+  requestAeroDirectCreate({ initialRepoId: 'b' }, null, 16_000)
   expect(readAeroDirectCreates()).toHaveLength(2)
 })
 
+it('keeps the project that was open at the press', () => {
+  requestAeroDirectCreate({}, 'a', 30_000)
+  requestAeroDirectCreate({}, 'b', 30_100)
+  expect(readAeroDirectCreates().map(({ data }) => data.initialRepoId)).toEqual(['a', 'b'])
+})
+
 it('refuses a project the user is not in and did not click', () => {
-  const state = {
-    activeRepoId: 'a',
-    projectHostSetups: [
-      { repoId: 'a', projectId: 'A' },
-      { repoId: 'a-remote', projectId: 'A' },
-      { repoId: 'b', projectId: 'B' }
-    ]
-  }
+  const setups = [
+    { repoId: 'a', projectId: 'A' },
+    { repoId: 'a-remote', projectId: 'A' },
+    { repoId: 'b', projectId: 'B' }
+  ]
   const picked = (repoId: string, projectId: string) => ({
     repoId,
     projectId,
     folderTarget: false,
     projectCount: 2
   })
-  expect(aeroDirectTargetIsKnown(state, {}, picked('a', 'A'))).toBe(true)
-  expect(aeroDirectTargetIsKnown(state, {}, picked('a-remote', 'A'))).toBe(true)
-  expect(aeroDirectTargetIsKnown(state, { initialRepoId: 'b' }, picked('a', 'A'))).toBe(false)
-  const nowhere = { ...state, activeRepoId: null }
-  expect(aeroDirectTargetIsKnown(nowhere, {}, picked('a', 'A'))).toBe(false)
-  expect(aeroDirectTargetIsKnown(nowhere, {}, { ...picked('a', 'A'), projectCount: 1 })).toBe(true)
+  expect(aeroDirectTargetIsKnown(setups, { initialRepoId: 'a' }, picked('a', 'A'))).toBe(true)
+  expect(aeroDirectTargetIsKnown(setups, { initialRepoId: 'a' }, picked('a-remote', 'A'))).toBe(
+    true
+  )
+  expect(aeroDirectTargetIsKnown(setups, { initialRepoId: 'b' }, picked('a', 'A'))).toBe(false)
+  expect(aeroDirectTargetIsKnown(setups, {}, picked('a', 'A'))).toBe(false)
+  expect(aeroDirectTargetIsKnown(setups, {}, { ...picked('a', 'A'), projectCount: 1 })).toBe(true)
 })

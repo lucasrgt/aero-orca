@@ -36,7 +36,15 @@ export function subscribeAeroDirectCreates(listener: () => void): () => void {
 }
 
 /** One press makes one workspace: a repeat for the same place joins the create it doubles. */
-export function requestAeroDirectCreate(data: ComposerModalData, now = Date.now()): void {
+export function requestAeroDirectCreate(
+  requested: ComposerModalData,
+  activeRepoId: string | null,
+  now = Date.now()
+): void {
+  const placed =
+    requested.initialRepoId || requested.initialWorkspaceTarget || requested.initialProjectGroupId
+  // The project open at the press, even if the user moves on before the create starts.
+  const data = placed || !activeRepoId ? requested : { ...requested, initialRepoId: activeRepoId }
   const target = targetOf(data)
   const repeated = last !== null && last.target === target && now - last.at < REPEAT_MS
   if (repeated || requests.some((request) => targetOf(request.data) === target)) {

@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore } from 'react'
 import type React from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { SettingsGroup } from '../../settings/section-layout/SettingsGroup'
@@ -22,9 +22,23 @@ import {
 
 const LOCAL = { kind: 'local' } as const
 
+async function saveDefaultModel(agent: TuiAgent, patch: AgentChoicePatch): Promise<boolean> {
+  try {
+    await callRuntimeRpc(LOCAL, 'settings.mutateAgentLaunch', {
+      type: 'launch-choices',
+      agent,
+      patch
+    })
+    await useAppStore.getState().fetchSettings({ deferOwnerWorktreeVisibilityDefaults: true })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function AeroDefaultModelRow({ agent }: { agent: TuiAgent }): React.JSX.Element {
   const t = useTranslate()
-  const choices = useAppStateValue((s) => s.settings?.agentLaunchChoices?.[agent])
+  const choices = useAppStoreKey('settings', (settings) => settings?.agentLaunchChoices?.[agent])
   const { catalog, usesSeedModels } = useAgentSettingsModelCatalog(agent, LOCAL, choices?.model)
   const [saving, setSaving] = useState(false)
   // Only these agents' chats remember the last pick; the others start on the agent's own default.
@@ -34,17 +48,10 @@ function AeroDefaultModelRow({ agent }: { agent: TuiAgent }): React.JSX.Element 
       : undefined
   const save = async (patch: AgentChoicePatch): Promise<void> => {
     setSaving(true)
-    try {
-      await callRuntimeRpc(LOCAL, 'settings.mutateAgentLaunch', {
-        type: 'launch-choices',
-        agent,
-        patch
-      })
-      await useAppStore.getState().fetchSettings({ deferOwnerWorktreeVisibilityDefaults: true })
-    } catch {
+    const saved = await saveDefaultModel(agent, patch)
+    setSaving(false)
+    if (!saved) {
       toast.error(t('aero.newChat.saveFailed', 'The default model could not be saved. Try again.'))
-    } finally {
-      setSaving(false)
     }
   }
   return (
@@ -84,7 +91,7 @@ function AeroDefaultModelRow({ agent }: { agent: TuiAgent }): React.JSX.Element 
 export function AeroNewChatGroup(): React.JSX.Element {
   const t = useTranslate()
   const shown = useSyncExternalStore(subscribeAeroNewChatDialog, readAeroNewChatDialogShown)
-  const chosen = useAppStateValue((s) => s.settings?.defaultTuiAgent)
+  const chosen = useAppStoreKey('settings', (settings) => settings?.defaultTuiAgent)
   const agent = isTuiAgent(chosen) ? chosen : 'claude'
   return (
     <SettingsGroup id={AERO_NEW_CHAT_ANCHOR} title={t('aero.newChat.title', 'New chats')}>

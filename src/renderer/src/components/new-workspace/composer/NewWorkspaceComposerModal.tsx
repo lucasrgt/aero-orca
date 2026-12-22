@@ -266,6 +266,7 @@ export function QuickTabBody({
   const isFolderWorkspaceTarget =
     cardProps.projectOptions.find((option) => option.id === cardProps.selectedProjectId)?.kind ===
     'project-group'
+  const projectHostSetups = useAppStoreKey('projectHostSetups')
   const direct = onDirectNeedsDialog !== undefined
   const noAgentFound =
     observation.model.state === 'settled' &&
@@ -274,15 +275,14 @@ export function QuickTabBody({
     agentPreferences.defaultTuiAgent !== 'blank'
   useAeroDirectCreate({
     enabled: direct,
-    ready: !createDisabled && !noAgentFound,
+    ready: !createDisabled && (quickAgent !== null || agentPreferences.defaultTuiAgent === 'blank'),
     needsInput:
       noAgentFound ||
       Boolean(cardProps.requiresExplicitSetupChoice && !cardProps.setupDecision) ||
-      (!isFolderWorkspaceTarget &&
-        formDisabled &&
-        !cardProps.creating &&
-        !cardProps.selectedRepoConnectInProgress) ||
-      !aeroDirectTargetIsKnown(useAppStore.getState(), modalData, {
+      (!cardProps.selectedRepoConnectInProgress &&
+        (cardProps.selectedRepoRequiresConnection ||
+          (!isFolderWorkspaceTarget && formDisabled && !cardProps.creating))) ||
+      !aeroDirectTargetIsKnown(projectHostSetups, modalData, {
         repoId: cardProps.repoId,
         projectId: cardProps.selectedProjectId ?? null,
         folderTarget: isFolderWorkspaceTarget,

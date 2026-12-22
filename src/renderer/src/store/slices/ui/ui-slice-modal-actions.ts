@@ -21,7 +21,7 @@ export function createUiModalActions(set: UISliceSet, get: UISliceGet): Partial<
           if (get().activeModal !== 'none') {
             get().closeModal()
           }
-          requestAeroDirectCreate(data)
+          requestAeroDirectCreate(data, get().activeRepoId)
           return
         }
       }

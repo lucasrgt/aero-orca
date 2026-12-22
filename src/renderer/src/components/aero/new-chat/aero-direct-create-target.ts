@@ -2,20 +2,17 @@ import type { ComposerModalData } from '../../new-workspace/composer/composer-mo
 
 /** Whether the project a dialog-less create resolved to is the one the user is in or clicked on, not a fallback. */
 export function aeroDirectTargetIsKnown(
-  state: {
-    activeRepoId: string | null
-    projectHostSetups: readonly { repoId: string; projectId: string }[]
-  },
+  projectHostSetups: readonly { repoId: string; projectId: string }[],
   data: ComposerModalData,
   picked: { repoId: string; projectId: string | null; folderTarget: boolean; projectCount: number }
 ): boolean {
   if (data.initialProjectGroupId) {
     return picked.folderTarget
   }
-  const repoId = data.initialRepoId ?? state.activeRepoId
+  const repoId = data.initialRepoId
   const projectId =
     data.initialWorkspaceTarget?.projectId ??
-    state.projectHostSetups.find((setup) => setup.repoId === repoId)?.projectId
+    projectHostSetups.find((setup) => setup.repoId === repoId)?.projectId
   if (projectId) {
     return projectId === picked.projectId
   }
