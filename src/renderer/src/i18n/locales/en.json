@@ -36092,8 +36092,9 @@
         "idea": "idea"
       },
       "enable": "{{keys}} from anywhere",
-      "taken": "Another app holds {{keys}}, so the shortcut is off until it lets go.",
-      "enableDescription": "Opens a capture line in Aero from any app; Enter files it on the Inbox board of the selected project."
+      "taken": "Another app holds {{keys}}. Free it, then turn this off and on to try again.",
+      "enableDescription": "Opens a capture line in Aero from any app; Enter files it on the Inbox board of the selected project.",
+      "unsupported": "Wayland gives apps no system-wide shortcuts, so this one is unavailable here."
     }
   },
   "activityInbox": {

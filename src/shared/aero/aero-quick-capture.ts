@@ -7,11 +7,15 @@ export type AeroQuickCaptureState = {
   enabled: boolean
   /** False when the OS or another app holds the shortcut. */
   registered: boolean
+  /** Linux Wayland gives apps no system-wide shortcuts. */
+  unsupported?: true
 }
 
 export type AeroQuickCaptureApi = {
   get: () => Promise<AeroQuickCaptureState>
   setEnabled: (enabled: boolean) => Promise<AeroQuickCaptureState>
+  /** True once if the shortcut fired since the dialog last looked, e.g. while the window was loading. */
+  takePending: () => Promise<boolean>
   onOpen: (callback: () => void) => () => void
 }
 

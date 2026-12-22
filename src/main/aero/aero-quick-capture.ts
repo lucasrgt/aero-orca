@@ -1,17 +1,24 @@
 import { app, globalShortcut } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   AERO_QUICK_CAPTURE_ACCELERATOR,
   type AeroQuickCaptureState
 } from '../../shared/aero/aero-quick-capture'
 import { mainWindow } from '../window/app-window-registry'
-import { safelyRevealWindow } from '../window/activation/focus-existing-window'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
+import { isCurrentLinuxWaylandSession } from '../startup/linux-display/current-linux-wayland-session'
+import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
+import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
+import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 
 let enabled: boolean | null = null
 let registered = false
 let quitHooked = false
+// Set by the shortcut until the main window's dialog takes it, so a window still loading opens it too.
+let pending = false
+let writes: Promise<unknown> = Promise.resolve()
 
 function settingsPath(): string {
   return join(app.getPath('userData'), 'aero-quick-capture.json')
@@ -31,17 +38,34 @@ function readEnabled(): boolean {
 }
 
 function open(): void {
-  const window = mainWindow()
-  if (!window || window.isDestroyed()) {
+  if (isNativeUpdateInstallUnderWay() || quitTeardownStartGate.hasStarted()) {
     return
   }
-  safelyRevealWindow(window)
-  window.webContents.send('aeroQuickCapture:open')
+  pending = true
+  // The app's own activation path: takes the foreground, reinforces it on Windows, reopens a closed window.
+  void import('../startup/main-window/main-window-actions').then(({ focusExistingWindow }) => {
+    focusExistingWindow()
+    const window = mainWindow()
+    if (window && !window.isDestroyed() && !window.webContents.isLoading()) {
+      window.webContents.send('aeroQuickCapture:open')
+    }
+  })
+}
+
+export function takeAeroQuickCapturePending(): boolean {
+  const was = pending
+  pending = false
+  return was
+}
+
+function state(): AeroQuickCaptureState {
+  const unsupported = isCurrentLinuxWaylandSession()
+  return { enabled: readEnabled(), registered, ...(unsupported ? { unsupported } : {}) }
 }
 
 /** Registers or drops the shortcut to match the setting; a test instance never takes a system-wide key. */
 export function syncAeroQuickCapture(): AeroQuickCaptureState {
-  const want = readEnabled() && !isBackgroundLaunch()
+  const want = readEnabled() && !isBackgroundLaunch() && !isCurrentLinuxWaylandSession()
   if (want && !registered) {
     try {
       registered = globalShortcut.register(AERO_QUICK_CAPTURE_ACCELERATOR, open)
@@ -61,15 +85,22 @@ export function syncAeroQuickCapture(): AeroQuickCaptureState {
       }
     })
   }
-  return { enabled: readEnabled(), registered }
+  return state()
 }
 
-export function setAeroQuickCaptureEnabled(next: boolean): AeroQuickCaptureState {
-  enabled = next
+export function readAeroQuickCaptureState(): AeroQuickCaptureState {
+  return state()
+}
+
+/** Saves one after another and atomically; the switch only takes effect once it is on disk. */
+export function setAeroQuickCaptureEnabled(next: boolean): Promise<AeroQuickCaptureState> {
   const path = settingsPath()
-  if (!existsSync(dirname(path))) {
-    mkdirSync(dirname(path), { recursive: true })
-  }
-  writeFileSync(path, JSON.stringify({ enabled: next }))
-  return syncAeroQuickCapture()
+  const write = writes.then(async () => {
+    await mkdir(dirname(path), { recursive: true })
+    await writePluginFileAtomically(path, `${JSON.stringify({ enabled: next })}\n`)
+    enabled = next
+    return syncAeroQuickCapture()
+  })
+  writes = write.catch(() => undefined)
+  return write
 }

@@ -44,7 +44,16 @@ export function AeroQuickCaptureDialog(): React.JSX.Element | null {
     if (webClient) {
       return
     }
-    return window.api.aeroQuickCapture.onOpen(() => setOpen(true))
+    const api = window.api.aeroQuickCapture
+    const take = (): void => {
+      void api
+        .takePending()
+        .then((wanted) => wanted && setOpen(true))
+        .catch(() => undefined)
+    }
+    // A shortcut pressed while this window was still loading is waiting in main.
+    take()
+    return api.onOpen(take)
   }, [webClient])
 
   if (webClient) {
