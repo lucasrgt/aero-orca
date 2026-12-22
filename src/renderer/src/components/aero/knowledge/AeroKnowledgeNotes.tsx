@@ -7,6 +7,7 @@ import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AeroKnowledgeRow } from '../../../../../shared/aero/aero-knowledge-panel'
 import { AeroKnowledgeFilters } from './AeroKnowledgeFilters'
+import { AeroNoteButton } from './AeroNoteButton'
 import { AeroKnowledgeNoteEditor } from './AeroKnowledgeNoteEditor'
 import { aeroNoteTypeLabel, aeroProvenanceLabel } from './aero-knowledge-labels'
 import type { useAeroKnowledge } from './use-aero-knowledge'
@@ -21,11 +22,7 @@ function NoteRow({
   const t = useTranslate()
   return (
     <li>
-      <Button
-        variant="ghost-inset"
-        className="h-auto w-full flex-col items-start gap-1 px-2 py-2 text-left font-normal whitespace-normal"
-        onClick={() => onOpen(row.id)}
-      >
+      <AeroNoteButton onClick={() => onOpen(row.id)}>
         <span className="line-clamp-2 text-sm font-medium break-words">{row.title}</span>
         <span className="w-full truncate font-mono text-2xs text-muted-foreground">{row.cell}</span>
         <span className="flex flex-wrap items-center gap-1 text-2xs text-muted-foreground">
@@ -42,7 +39,7 @@ function NoteRow({
               ` · ${t('aero.knowledge.linkCount', 'Links: {{value0}}', { value0: row.links })}`}
           </span>
         </span>
-      </Button>
+      </AeroNoteButton>
     </li>
   )
 }

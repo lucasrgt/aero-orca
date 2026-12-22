@@ -18,8 +18,10 @@ export function useAeroCurator(path: string, version: number): AeroCuratorContro
     () => window.api.aeroKnowledge.onCuratorChanged(() => setChanges((count) => count + 1)),
     []
   )
-  const { value, error: loadError } = useAeroKnowledgeLoad(path, version + changes, () =>
-    window.api.aeroKnowledge.curator({ path })
+  const { value, error: loadError } = useAeroKnowledgeLoad(
+    path,
+    version + changes,
+    useCallback(() => window.api.aeroKnowledge.curator({ path }), [path])
   )
   const { busy, error, run } = useAeroKnowledgeAction()
   const act = useCallback(

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AeroCuratorChange } from './aero-curator'
 import { AERO_LINK_KINDS } from './aero-knowledge-edits'
 import { aeroIdPrefix, toAeroSingleLine } from './aero-item-serializer'
@@ -14,21 +15,25 @@ import {
 /** Three operations from the exchange and one of upkeep. */
 const MAX_OPS = 4
 
-const text = z.string().trim().min(1)
-const Written = {
-  type: text,
-  title: text,
-  body: text,
-  tags: z.array(z.string()).optional(),
-  provenance: z.enum(AERO_PROVENANCES).catch('inferido'),
-  evidence: z.string().optional()
-}
-const Op = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('create'), slug: text, ...Written }),
-  z.object({ op: z.literal('update'), id: text, ...Written }),
-  z.object({ op: z.literal('validate'), id: text }),
-  z.object({ op: z.literal('link'), from: text, to: text, kind: z.enum(AERO_LINK_KINDS) })
-])
+const text = lazyZodSchema(() => z.string().trim().min(1))
+const Written = lazyZodSchema(() =>
+  z.object({
+    type: text,
+    title: text,
+    body: text,
+    tags: z.array(z.string()).optional(),
+    provenance: z.enum(AERO_PROVENANCES).catch('inferido'),
+    evidence: z.string().optional()
+  })
+)
+const Op = lazyZodSchema(() =>
+  z.discriminatedUnion('op', [
+    z.object({ op: z.literal('create'), slug: text, ...Written.shape }),
+    z.object({ op: z.literal('update'), id: text, ...Written.shape }),
+    z.object({ op: z.literal('validate'), id: text }),
+    z.object({ op: z.literal('link'), from: text, to: text, kind: z.enum(AERO_LINK_KINDS) })
+  ])
+)
 
 function parseObject(raw: string): unknown {
   const start = raw.indexOf('{')
@@ -40,7 +45,7 @@ function parseObject(raw: string): unknown {
   }
 }
 
-function draftOf(op: z.infer<z.ZodObject<typeof Written>>, item: AeroKnowledgeItem | null) {
+function draftOf(op: z.infer<typeof Written>, item: AeroKnowledgeItem | null) {
   // Constitution notes reach every agent's context: the curator neither makes nor unmakes one.
   const proposed = (op.tags ?? item?.tags ?? [])
     .map((tag) => toAeroSingleLine(tag).replaceAll(',', ' ').trim())
@@ -117,7 +122,8 @@ export function aeroCuratorSubject(change: AeroCuratorChange): string {
         : `create:${change.draft.cell}:${change.draft.title.toLowerCase()}`
     case 'link':
       return `item:${change.from}`
-    default:
+    case 'update':
+    case 'validate':
       return `item:${change.id}`
   }
 }

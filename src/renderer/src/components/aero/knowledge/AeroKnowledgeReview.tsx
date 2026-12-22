@@ -1,13 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
+import { useCallback } from 'react'
+import { AeroNoteButton } from './AeroNoteButton'
 import { AeroCuratorSection } from './AeroCuratorSection'
 import type { AeroCuratorControls } from './use-aero-curator'
 import { useAeroKnowledgeAction } from './use-aero-knowledge-action'
 import { useAeroKnowledgeLoad } from './use-aero-knowledge-load'
-
-const TITLE_BUTTON =
-  'h-auto w-full justify-start px-1 py-0.5 text-left text-sm font-normal whitespace-normal break-words'
 
 /** Notes past their lifetime and same-title duplicates; every change is one the owner clicks. */
 export function AeroKnowledgeReview({
@@ -24,8 +23,10 @@ export function AeroKnowledgeReview({
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const { value: review, error: loadError } = useAeroKnowledgeLoad(path, version, () =>
-    window.api.aeroKnowledge.review({ path })
+  const { value: review, error: loadError } = useAeroKnowledgeLoad(
+    path,
+    version,
+    useCallback(() => window.api.aeroKnowledge.review({ path }), [path])
   )
   const { busy, error, run } = useAeroKnowledgeAction()
   const act = async (change: () => Promise<unknown>) => {
@@ -75,14 +76,8 @@ export function AeroKnowledgeReview({
               <ul className="space-y-2">
                 {review.stale.map((note) => (
                   <li key={note.id} className="rounded-md border border-border p-2">
-                    <Button
-                      variant="ghost-inset"
-                      className={TITLE_BUTTON}
-                      onClick={() => onOpen(note.id)}
-                    >
-                      {note.title}
-                    </Button>
-                    <div className="flex items-center gap-2 px-1">
+                    <AeroNoteButton onClick={() => onOpen(note.id)}>{note.title}</AeroNoteButton>
+                    <div className="flex items-center gap-2 px-2">
                       <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
                         {note.cell} · {formatUiRelativeTimeFromDate(note.validated)}
                       </span>
@@ -128,20 +123,16 @@ export function AeroKnowledgeReview({
                     key={group.notes[0].id}
                     className="space-y-1 rounded-md border border-border p-2"
                   >
-                    <span className="block truncate px-1 font-mono text-2xs text-muted-foreground">
+                    <span className="block truncate px-2 font-mono text-2xs text-muted-foreground">
                       {group.cell}
                     </span>
                     {group.notes.map((note) => (
                       <div key={note.id} className="flex items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <Button
-                            variant="ghost-inset"
-                            className={TITLE_BUTTON}
-                            onClick={() => onOpen(note.id)}
-                          >
+                          <AeroNoteButton onClick={() => onOpen(note.id)}>
                             {note.title}
-                          </Button>
-                          <span className="block px-1 text-2xs text-muted-foreground">
+                          </AeroNoteButton>
+                          <span className="block px-2 text-2xs text-muted-foreground">
                             {formatUiRelativeTimeFromDate(note.updated)}
                           </span>
                         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { CommentMarkdownAsync } from '@/components/comment-markdown/comment-markdown-lazy'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
@@ -10,6 +10,7 @@ import type {
   AeroKnowledgeFacet,
   AeroKnowledgeNote
 } from '../../../../../shared/aero/aero-knowledge-panel'
+import { AeroNoteButton } from './AeroNoteButton'
 import { AeroKnowledgeNoteEditor } from './AeroKnowledgeNoteEditor'
 import {
   aeroDecayLabel,
@@ -58,18 +59,14 @@ function NoteLinks({
       <ul>
         {note.neighbors.map((neighbor) => (
           <li key={`${neighbor.direction}:${neighbor.kind}:${neighbor.origin}:${neighbor.id}`}>
-            <Button
-              variant="ghost-inset"
-              className="h-auto w-full flex-col items-start gap-0.5 px-2 py-1.5 text-left font-normal whitespace-normal"
-              onClick={() => onOpen(neighbor.id)}
-            >
+            <AeroNoteButton onClick={() => onOpen(neighbor.id)}>
               <span className="text-2xs text-muted-foreground">
                 {aeroLinkLabel(t, neighbor.kind, neighbor.direction)}
                 {neighbor.origin === 'inferida' &&
                   ` · ${t('aero.knowledge.inferredLink', 'found in the text')}`}
               </span>
               <span className="text-xs break-words">{neighbor.title}</span>
-            </Button>
+            </AeroNoteButton>
           </li>
         ))}
       </ul>
@@ -97,8 +94,10 @@ export function AeroKnowledgeNoteView({
   const t = useTranslate()
   const confirm = useConfirmationDialog()
   const [editing, setEditing] = useState(false)
-  const { value: note, error: loadError } = useAeroKnowledgeLoad(id, version, () =>
-    window.api.aeroKnowledge.read({ path, id })
+  const { value: note, error: loadError } = useAeroKnowledgeLoad(
+    id,
+    version,
+    useCallback(() => window.api.aeroKnowledge.read({ path, id }), [path, id])
   )
   const { busy, error, run } = useAeroKnowledgeAction()
   const stillTrue = async () => {

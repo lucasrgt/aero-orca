@@ -177,7 +177,7 @@ export function AeroKnowledgeNoteEditor({
             <Label htmlFor={`${id}-body`}>{t('aero.knowledge.body', 'Text (Markdown)')}</Label>
             <Textarea
               id={`${id}-body`}
-              className="max-h-80 min-h-32 scrollbar-sleek"
+              className="max-h-80 min-h-32"
               value={draft.body}
               required
               disabled={busy}

@@ -43,7 +43,7 @@ export function AeroKnowledgeTab({
   }
   const toReview = (list?.stale ?? 0) + (curator.state?.cards.length ?? 0)
   return (
-    <Tabs value={section} onValueChange={setSection} className="min-h-0 flex-1 gap-0">
+    <Tabs value={section} onValueChange={setSection} className="min-h-0 flex-1 overflow-hidden">
       <div className="border-b border-border px-3 py-2">
         <TabsList size="sm" className="w-full">
           <TabsTrigger value="notes">{t('aero.knowledge.notesTab', 'Notes')}</TabsTrigger>

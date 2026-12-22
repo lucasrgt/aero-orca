@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import type {
   AeroCuratorCard,
@@ -44,8 +45,9 @@ import {
   type AeroAuthorizePath
 } from './aero-knowledge-sessions'
 
-const path = z.string().max(4096).refine(isAbsolute, 'The curator requires an absolute path.')
-
+const path = lazyZodSchema(() =>
+  z.string().max(4096).refine(isAbsolute, 'The curator requires an absolute path.')
+)
 const running = new Map<string, AbortController>()
 const outcomes = new Map<string, NonNullable<AeroCuratorState['last']>>()
 /** Upkeep already offered to the model since the app opened, so one it leaves does not repeat. */

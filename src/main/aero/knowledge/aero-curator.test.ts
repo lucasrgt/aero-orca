@@ -31,6 +31,16 @@ vi.mock('./aero-curator-chats', () => ({
   })
 }))
 
+const unused = () => {
+  throw new Error('The curator read usage outside its model run')
+}
+const unusedUsage: AeroUsageService = {
+  getState: unused,
+  onStateChange: unused,
+  requestUsageReading: unused,
+  usageReadingAccount: unused
+}
+
 let root: string
 let data: string
 const allow = async (path: string) => path
@@ -58,7 +68,7 @@ beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'aero-curator-')))
   data = await realpath(await mkdtemp(join(tmpdir(), 'aero-curator-data-')))
   await mkdir(items(), { recursive: true })
-  configureAeroAutonomyRuntime({ dataDirectory: data, rateLimits: {} as AeroUsageService })
+  configureAeroAutonomyRuntime({ dataDirectory: data, rateLimits: unusedUsage })
   model.runs = 0
   model.answer = '{"ops":[]}'
 })

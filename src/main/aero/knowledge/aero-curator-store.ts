@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { realpath } from 'node:fs/promises'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { AeroCuratorProposal, type AeroCuratorChange } from '../../../shared/aero/aero-curator'
 import { aeroCuratorSubject } from '../../../shared/aero/aero-curator-answer'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
@@ -13,18 +14,22 @@ export const AERO_CURATOR_MAX_WAITING = 20
 const MAX_ROOTS = 10
 const MAX_DISMISSED = 200
 
-const Root = z.strictObject({
-  proposals: z.array(AeroCuratorProposal),
-  /** Subjects the owner turned down, oldest first. */
-  dismissed: z.array(z.string())
-})
-const CuratorFile = z.strictObject({
-  version: z.literal(1),
-  /** Projects whose chats the curator watches, by the autonomy grant key. */
-  enabled: z.record(z.string(), z.literal(true)),
-  /** By notes folder, least recently written first. */
-  roots: z.array(z.tuple([z.string(), Root]))
-})
+const Root = lazyZodSchema(() =>
+  z.strictObject({
+    proposals: z.array(AeroCuratorProposal),
+    /** Subjects the owner turned down, oldest first. */
+    dismissed: z.array(z.string())
+  })
+)
+const CuratorFile = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    /** Projects whose chats the curator watches, by the autonomy grant key. */
+    enabled: z.record(z.string(), z.literal(true)),
+    /** By notes folder, least recently written first. */
+    roots: z.array(z.tuple([z.string(), Root]))
+  })
+)
 type CuratorFile = z.infer<typeof CuratorFile>
 export type AeroCuratorRoot = z.infer<typeof Root>
 

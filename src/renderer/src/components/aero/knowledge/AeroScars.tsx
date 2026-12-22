@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   Accordion,
   AccordionContent,
@@ -23,8 +23,10 @@ function matches(scar: AeroScarCard, words: string[]): boolean {
 export function AeroScars({ path, version }: { path: string; version: number }): React.JSX.Element {
   const t = useTranslate()
   const [query, setQuery] = useState('')
-  const { value: list, error } = useAeroKnowledgeLoad(path, version, () =>
-    window.api.aeroKnowledge.scars({ path })
+  const { value: list, error } = useAeroKnowledgeLoad(
+    path,
+    version,
+    useCallback(() => window.api.aeroKnowledge.scars({ path }), [path])
   )
   const found = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -76,40 +78,42 @@ export function AeroScars({ path, version }: { path: string; version: number }):
         <Accordion type="multiple">
           {found.slice(0, MAX_SHOWN).map((scar) => (
             <AccordionItem key={scar.id} value={scar.id}>
-              <AccordionTrigger className="text-left text-sm break-words">
-                {scar.title}
+              <AccordionTrigger>
+                <span className="min-w-0 text-left break-words">{scar.title}</span>
               </AccordionTrigger>
-              <AccordionContent className="space-y-2">
-                <p className="text-sm break-words whitespace-pre-wrap">{scar.lesson}</p>
-                {scar.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {scar.tags.map((tag) => (
-                      <Badge key={tag} variant="compactMuted">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                {scar.scope.length > 0 && (
-                  <ul className="font-mono text-2xs text-muted-foreground">
-                    {scar.scope.map((scope) => (
-                      <li key={scope} className="break-all">
-                        {scope}
+              <AccordionContent>
+                <div className="space-y-2">
+                  <p className="text-sm break-words whitespace-pre-wrap">{scar.lesson}</p>
+                  {scar.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {scar.tags.map((tag) => (
+                        <Badge key={tag} variant="compactMuted">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  {scar.scope.length > 0 && (
+                    <ul className="font-mono text-2xs text-muted-foreground">
+                      {scar.scope.map((scope) => (
+                        <li key={scope} className="break-all">
+                          {scope}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <ul className="text-xs text-muted-foreground">
+                    {scar.occurrences.map((seen) => (
+                      <li key={`${seen.at}:${seen.commit ?? ''}`} className="break-words">
+                        {formatUiRelativeTimeFromDate(seen.at)}
+                        {seen.source && ` · ${seen.source}`}
+                        {seen.commit && (
+                          <span className="font-mono"> · {seen.commit.slice(0, 10)}</span>
+                        )}
                       </li>
                     ))}
                   </ul>
-                )}
-                <ul className="text-xs text-muted-foreground">
-                  {scar.occurrences.map((seen) => (
-                    <li key={`${seen.at}:${seen.commit ?? ''}`} className="break-words">
-                      {formatUiRelativeTimeFromDate(seen.at)}
-                      {seen.source && ` · ${seen.source}`}
-                      {seen.commit && (
-                        <span className="font-mono"> · {seen.commit.slice(0, 10)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                </div>
               </AccordionContent>
             </AccordionItem>
           ))}

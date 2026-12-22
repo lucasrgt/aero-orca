@@ -1,34 +1,39 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AERO_LINK_KINDS } from './aero-knowledge-edits'
 
-const id = z.string().min(1).max(200)
-const line = z.string().max(300)
-
-const Draft = z.strictObject({
-  cell: z.string().min(1).max(120),
-  type: z.string().max(40),
-  title: line.min(1),
-  body: z.string().min(1).max(20_000),
-  tags: z.array(z.string().max(80)).max(30),
-  provenance: z.string().max(40),
-  evidence: z.string().max(4000),
-  decay: z.string().max(40)
-})
-
+const id = lazyZodSchema(() => z.string().min(1).max(200))
+const line = lazyZodSchema(() => z.string().max(300))
+const Draft = lazyZodSchema(() =>
+  z.strictObject({
+    cell: z.string().min(1).max(120),
+    type: z.string().max(40),
+    title: line.min(1),
+    body: z.string().min(1).max(20_000),
+    tags: z.array(z.string().max(80)).max(30),
+    provenance: z.string().max(40),
+    evidence: z.string().max(4000),
+    decay: z.string().max(40)
+  })
+)
 /** One change to the notes. `expected` is the version the curator read: a newer one refuses it. */
-export const AeroCuratorChange = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.literal('create'), draft: Draft }),
-  z.strictObject({ op: z.literal('update'), id, expected: z.string().max(100), draft: Draft }),
-  z.strictObject({ op: z.literal('validate'), id, expected: z.string().max(100) }),
-  z.strictObject({ op: z.literal('link'), from: id, to: id, kind: z.enum(AERO_LINK_KINDS) })
-])
+export const AeroCuratorChange = lazyZodSchema(() =>
+  z.discriminatedUnion('op', [
+    z.strictObject({ op: z.literal('create'), draft: Draft }),
+    z.strictObject({ op: z.literal('update'), id, expected: z.string().max(100), draft: Draft }),
+    z.strictObject({ op: z.literal('validate'), id, expected: z.string().max(100) }),
+    z.strictObject({ op: z.literal('link'), from: id, to: id, kind: z.enum(AERO_LINK_KINDS) })
+  ])
+)
 export type AeroCuratorChange = z.infer<typeof AeroCuratorChange>
 
-export const AeroCuratorProposal = z.strictObject({
-  id: z.uuid(),
-  at: z.string().max(100),
-  change: AeroCuratorChange
-})
+export const AeroCuratorProposal = lazyZodSchema(() =>
+  z.strictObject({
+    id: z.uuid(),
+    at: z.string().max(100),
+    change: AeroCuratorChange
+  })
+)
 export type AeroCuratorProposal = z.infer<typeof AeroCuratorProposal>
 
 /** Why the last look proposed nothing, or that it did. */

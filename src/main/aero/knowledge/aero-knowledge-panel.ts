@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { readAeroNyaScars } from '../../../cli/aero/aero-nya-scar-store'
 import {
   AERO_DECAYS,
@@ -26,37 +27,41 @@ import {
   type AeroAuthorizePath
 } from './aero-knowledge-sessions'
 
-const path = z.string().max(4096).refine(isAbsolute, 'Knowledge requires an absolute project path.')
-const id = z.string().min(1).max(200)
-const word = z.string().max(300)
-const stamp = z.string().max(100)
+const path = lazyZodSchema(() =>
+  z.string().max(4096).refine(isAbsolute, 'Knowledge requires an absolute project path.')
+)
+const id = lazyZodSchema(() => z.string().min(1).max(200))
+const word = lazyZodSchema(() => z.string().max(300))
+const stamp = lazyZodSchema(() => z.string().max(100))
 const MAX_UNREADABLE = 20
 
-const ListInput = z.strictObject({
-  path,
-  refresh: z.boolean().optional(),
-  filter: z.strictObject({
-    q: z.string().max(1000),
-    type: word,
-    tag: word,
-    cell: word,
-    state: z.enum(['all', 'stale', 'retired']),
-    sort: z.enum(['relevance', 'recent'])
+const ListInput = lazyZodSchema(() =>
+  z.strictObject({
+    path,
+    refresh: z.boolean().optional(),
+    filter: z.strictObject({
+      q: z.string().max(1000),
+      type: word,
+      tag: word,
+      cell: word,
+      state: z.enum(['all', 'stale', 'retired']),
+      sort: z.enum(['relevance', 'recent'])
+    })
   })
-})
-
-const DraftInput = z.strictObject({
-  cell: z.string().trim().min(1).max(120),
-  type: z.enum(AERO_ITEM_TYPES),
-  title: z.string().trim().min(1).max(300),
-  body: z.string().trim().min(1).max(200_000),
-  tags: z.array(z.string().trim().min(1).max(80)).max(30),
-  // A note may carry a value Aero does not know; editing its text must not be refused for it.
-  provenance: z.string().trim().min(1).max(40),
-  evidence: z.string().max(4000),
-  decay: z.string().trim().min(1).max(40)
-})
-
+)
+const DraftInput = lazyZodSchema(() =>
+  z.strictObject({
+    cell: z.string().trim().min(1).max(120),
+    type: z.enum(AERO_ITEM_TYPES),
+    title: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(200_000),
+    tags: z.array(z.string().trim().min(1).max(80)).max(30),
+    // A note may carry a value Aero does not know; editing its text must not be refused for it.
+    provenance: z.string().trim().min(1).max(40),
+    evidence: z.string().max(4000),
+    decay: z.string().trim().min(1).max(40)
+  })
+)
 function assertKnownForNewNote(draft: AeroKnowledgeDraft): void {
   z.enum(AERO_PROVENANCES).parse(draft.provenance)
   z.enum(AERO_DECAYS).parse(draft.decay)

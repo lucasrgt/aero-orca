@@ -70,7 +70,8 @@ function describeWaiting(change: AeroCuratorChange): string {
       return `- create "${change.draft.title}"`
     case 'link':
       return `- link ${aeroIdPrefix(change.from)} ${change.kind} ${aeroIdPrefix(change.to)}`
-    default:
+    case 'update':
+    case 'validate':
       return `- ${change.op} ${aeroIdPrefix(change.id)}`
   }
 }
