@@ -7,6 +7,7 @@ import {
   aeroPromptRecallContext
 } from '../../../cli/aero/aero-agent-context'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import { CLAUDE_FILE_MENTIONS_OFF } from '../../../shared/aero/aero-claude-file-mentions'
 import { aeroKnowledgeServer } from '../aero-injection-plugin'
 import { recordAeroReturn } from '../aero-knowledge-returns-log'
 import { aeroUserDataPath } from '../data-store/aero-data-store-file'
@@ -185,7 +186,8 @@ export async function runAeroAutopilotAgent(input: {
         input.accountEnv ?? aeroAutopilotGitEnvironment(),
         input.scratch
       )),
-      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BACKGROUND_LAUNCH: '1',
+      [CLAUDE_FILE_MENTIONS_OFF]: '1'
     },
     input: prompt,
     signal: input.signal,

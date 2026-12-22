@@ -147,6 +147,8 @@ describe('judge command', () => {
       '--safe-mode',
       '--tools',
       '',
+      '--disallowedTools',
+      'Read(//**)',
       '--no-session-persistence',
       '-p',
       '--json-schema',
