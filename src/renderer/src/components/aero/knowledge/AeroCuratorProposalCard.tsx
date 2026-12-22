@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { AeroCuratorCard } from '../../../../../shared/aero/aero-curator'
+import { AeroCuratorNoteDiff } from './AeroCuratorNoteDiff'
 import { aeroLinkLabel, aeroNoteTypeLabel, aeroProvenanceLabel } from './aero-knowledge-labels'
 
 function actionLabel(t: Translate, card: AeroCuratorCard): string {
@@ -49,6 +50,14 @@ function ProposedChange({ card }: { card: AeroCuratorCard }): React.JSX.Element 
     )
   }
   const { draft } = change
+  if (change.op === 'update') {
+    return (
+      <>
+        <p className="text-sm font-medium break-words">{note?.title ?? gone}</p>
+        {note && <AeroCuratorNoteDiff before={note} after={draft} />}
+      </>
+    )
+  }
   return (
     <>
       <p className="text-sm font-medium break-words">{draft.title}</p>
@@ -59,15 +68,6 @@ function ProposedChange({ card }: { card: AeroCuratorCard }): React.JSX.Element 
         {draft.evidence && ` · ${draft.evidence}`}
       </p>
       <NoteText>{draft.body}</NoteText>
-      {change.op === 'update' && note && (
-        <details className="text-xs text-muted-foreground">
-          <summary>{t('aero.knowledge.curator.before', 'Text it replaces')}</summary>
-          <div className="mt-1 space-y-1">
-            {note.title !== draft.title && <p className="break-words">{note.title}</p>}
-            <NoteText>{note.body}</NoteText>
-          </div>
-        </details>
-      )}
     </>
   )
 }

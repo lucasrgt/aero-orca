@@ -146,10 +146,19 @@ export async function writeAeroItemFile(
   folders: readonly string[],
   fileName: string,
   text: string,
-  mode: 'create' | 'replace'
+  mode: 'create' | 'replace',
+  beforeRename?: () => Promise<boolean>
 ): Promise<string> {
   const { guard, base } = await currentAeroDataLocation(root)
-  return writeAeroGuardedFile(guard, [...base, ITEMS_FOLDER], folders, fileName, text, mode)
+  return writeAeroGuardedFile(
+    guard,
+    [...base, ITEMS_FOLDER],
+    folders,
+    fileName,
+    text,
+    mode,
+    beforeRename
+  )
 }
 
 type SameFile = 'same' | 'different' | 'unknown'

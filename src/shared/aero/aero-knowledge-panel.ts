@@ -51,6 +51,8 @@ export type AeroKnowledgeNeighbor = {
 }
 
 export type AeroKnowledgeNote = AeroKnowledgeRow & {
+  /** What the note's files held when read; a change to it is refused once they differ. */
+  revision: string
   body: string
   tags: string[]
   evidence: string | null
@@ -75,7 +77,14 @@ export type AeroKnowledgeReview = {
   notes: number
   unlinked: number
   staleTotal: number
-  stale: { id: string; title: string; cell: string; decay: string; validated: string }[]
+  stale: {
+    id: string
+    title: string
+    cell: string
+    decay: string
+    validated: string
+    revision: string
+  }[]
   duplicatesTotal: number
   duplicates: { cell: string; notes: { id: string; title: string; updated: string }[] }[]
 }
@@ -107,12 +116,11 @@ export type AeroKnowledgePanelApi = AeroCuratorApi & {
   update: (args: {
     path: string
     id: string
-    /** The `updated` stamp of the version being edited; a newer one on disk refuses the save. */
-    expected: string
+    revision: string
     draft: AeroKnowledgeDraft
   }) => Promise<void>
-  remove: (args: { path: string; id: string; expected: string }) => Promise<void>
-  validate: (args: { path: string; id: string }) => Promise<void>
+  remove: (args: { path: string; id: string; revision: string }) => Promise<void>
+  validate: (args: { path: string; id: string; revision: string }) => Promise<void>
   /** Keeps one duplicate: it gains a `replaces` link to each of the others, and nothing is deleted. */
   retire: (args: { path: string; keep: string; others: string[] }) => Promise<void>
 }

@@ -93,15 +93,15 @@ export function AeroKnowledgeNoteView({
 }): React.JSX.Element {
   const t = useTranslate()
   const confirm = useConfirmationDialog()
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<AeroKnowledgeNote | null>(null)
   const { value: note, error: loadError } = useAeroKnowledgeLoad(
     id,
     version,
     useCallback(() => window.api.aeroKnowledge.read({ path, id }), [path, id])
   )
   const { busy, error, run } = useAeroKnowledgeAction()
-  const stillTrue = async () => {
-    if (await run(() => window.api.aeroKnowledge.validate({ path, id }))) {
+  const stillTrue = async ({ revision }: AeroKnowledgeNote) => {
+    if (await run(() => window.api.aeroKnowledge.validate({ path, id, revision }))) {
       await onChanged()
     }
   }
@@ -118,7 +118,7 @@ export function AeroKnowledgeNoteView({
     })
     if (
       agreed &&
-      (await run(() => window.api.aeroKnowledge.remove({ path, id, expected: shown.updated })))
+      (await run(() => window.api.aeroKnowledge.remove({ path, id, revision: shown.revision })))
     ) {
       onBack()
       await onChanged()
@@ -133,10 +133,15 @@ export function AeroKnowledgeNoteView({
         </Button>
         {note && (
           <div className="ml-auto flex flex-wrap gap-1">
-            <Button size="xs" variant="outline" disabled={busy} onClick={() => void stillTrue()}>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void stillTrue(note)}
+            >
               {t('aero.knowledge.stillTrue', 'Still true')}
             </Button>
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditing(true)}>
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditing(note)}>
               {t('aero.knowledge.edit', 'Edit')}
             </Button>
             <Button size="xs" variant="ghost" disabled={busy} onClick={() => void remove(note)}>
@@ -188,14 +193,14 @@ export function AeroKnowledgeNoteView({
           </>
         )}
       </div>
-      {note && editing && (
+      {editing && (
         <AeroKnowledgeNoteEditor
           path={path}
-          note={note}
+          note={editing}
           cells={cells}
-          onClose={() => setEditing(false)}
+          onClose={() => setEditing(null)}
           onSaved={async () => {
-            setEditing(false)
+            setEditing(null)
             await onChanged()
           }}
         />

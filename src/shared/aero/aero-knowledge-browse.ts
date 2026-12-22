@@ -137,7 +137,7 @@ export function readAeroKnowledgeNote(
   index: AeroKnowledgeIndex,
   id: string,
   now: Date
-): AeroKnowledgeNote | null {
+): Omit<AeroKnowledgeNote, 'revision'> | null {
   const item = index.byId.get(id)
   return item
     ? {
@@ -157,7 +157,11 @@ export function readAeroKnowledgeNote(
  * network.rs `curation_queue`: what needs a person. Stale notes, longest unchecked first, and groups
  * with one normalized title in one cell. A retired note asks for nobody's eyes.
  */
-export function reviewAeroKnowledge(index: AeroKnowledgeIndex, now: Date): AeroKnowledgeReview {
+export function reviewAeroKnowledge(
+  index: AeroKnowledgeIndex,
+  now: Date,
+  revisionOf: (id: string) => string
+): AeroKnowledgeReview {
   const live = index.items.filter((item) => !index.replacedIds.has(item.id))
   const stale = live
     .filter((item) => isAeroItemStale(item.decay, item.validated, now))
@@ -182,7 +186,8 @@ export function reviewAeroKnowledge(index: AeroKnowledgeIndex, now: Date): AeroK
       title: item.title,
       cell: item.slug,
       decay: item.decay,
-      validated: item.validated
+      validated: item.validated,
+      revision: revisionOf(item.id)
     })),
     duplicatesTotal: duplicates.length,
     duplicates: duplicates.slice(0, MAX_REVIEW_DUPLICATES).map((group) => ({

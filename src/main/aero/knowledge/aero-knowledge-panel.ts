@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { aeroKnowledgeRevision } from '../../../cli/aero/aero-knowledge-corpus'
 import { readAeroNyaScars } from '../../../cli/aero/aero-nya-scar-store'
 import {
   AERO_DECAYS,
@@ -24,6 +25,7 @@ import {
   hasAeroScars,
   readAeroKnowledgeCorpus,
   resolveAeroKnowledgePanelRoot,
+  storeArgs,
   type AeroAuthorizePath
 } from './aero-knowledge-sessions'
 
@@ -32,7 +34,7 @@ const path = lazyZodSchema(() =>
 )
 const id = lazyZodSchema(() => z.string().min(1).max(200))
 const word = lazyZodSchema(() => z.string().max(300))
-const stamp = lazyZodSchema(() => z.string().max(100))
+const revision = lazyZodSchema(() => z.string().length(64))
 const MAX_UNREADABLE = 20
 
 const ListInput = lazyZodSchema(() =>
@@ -67,11 +69,6 @@ function assertKnownForNewNote(draft: AeroKnowledgeDraft): void {
   z.enum(AERO_DECAYS).parse(draft.decay)
 }
 
-function storeArgs(draft: AeroKnowledgeDraft): Record<string, unknown> {
-  const { cell, evidence, ...rest } = draft
-  return { ...rest, slug: cell, ...(evidence.trim() ? { evidence: evidence.trim() } : {}) }
-}
-
 export async function listAeroKnowledge(
   given: unknown,
   authorize: AeroAuthorizePath
@@ -92,7 +89,9 @@ export async function readAeroKnowledge(
 ): Promise<AeroKnowledgeNote | null> {
   const input = z.strictObject({ path, id }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
-  return readAeroKnowledgeNote((await readAeroKnowledgeCorpus(root)).index, input.id, new Date())
+  const corpus = await readAeroKnowledgeCorpus(root)
+  const note = readAeroKnowledgeNote(corpus.index, input.id, new Date())
+  return note && { ...note, revision: aeroKnowledgeRevision(corpus, input.id) ?? '' }
 }
 
 export async function reviewAeroKnowledgeStore(
@@ -101,7 +100,12 @@ export async function reviewAeroKnowledgeStore(
 ): Promise<AeroKnowledgeReview> {
   const input = z.strictObject({ path }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
-  return reviewAeroKnowledge((await readAeroKnowledgeCorpus(root)).index, new Date())
+  const corpus = await readAeroKnowledgeCorpus(root)
+  return reviewAeroKnowledge(
+    corpus.index,
+    new Date(),
+    (note) => aeroKnowledgeRevision(corpus, note) ?? ''
+  )
 }
 
 /** Scars live in the checkout's own `.nya`, whichever store its knowledge comes from. */
@@ -153,10 +157,10 @@ export async function updateAeroKnowledge(
   given: unknown,
   authorize: AeroAuthorizePath
 ): Promise<void> {
-  const input = z.strictObject({ path, id, expected: stamp, draft: DraftInput }).parse(given)
+  const input = z.strictObject({ path, id, revision, draft: DraftInput }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   await changeAeroKnowledge(root, (tools) =>
-    tools.owner.update(input.id, storeArgs(input.draft), input.expected)
+    tools.owner.update(input.id, storeArgs(input.draft), input.revision)
   )
 }
 
@@ -164,18 +168,18 @@ export async function removeAeroKnowledge(
   given: unknown,
   authorize: AeroAuthorizePath
 ): Promise<void> {
-  const input = z.strictObject({ path, id, expected: stamp }).parse(given)
+  const input = z.strictObject({ path, id, revision }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
-  await changeAeroKnowledge(root, (tools) => tools.owner.remove(input.id, input.expected))
+  await changeAeroKnowledge(root, (tools) => tools.owner.remove(input.id, input.revision))
 }
 
 export async function validateAeroKnowledge(
   given: unknown,
   authorize: AeroAuthorizePath
 ): Promise<void> {
-  const input = z.strictObject({ path, id }).parse(given)
+  const input = z.strictObject({ path, id, revision }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
-  await changeAeroKnowledge(root, (tools) => tools.call('validate', { id: input.id }))
+  await changeAeroKnowledge(root, (tools) => tools.owner.validate(input.id, input.revision))
 }
 
 export async function retireAeroKnowledge(
@@ -189,7 +193,7 @@ export async function retireAeroKnowledge(
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   await changeAeroKnowledge(root, async (tools) => {
     for (const to of input.others) {
-      await tools.call('link', { from: input.keep, to, kind: 'replaces' })
+      await tools.owner.link(input.keep, to, 'replaces')
     }
   })
 }

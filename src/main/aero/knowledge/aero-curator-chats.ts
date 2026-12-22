@@ -1,11 +1,15 @@
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { agentChatEntryOf } from '../../../shared/agent-conversations/agent-chat-entries'
+import { AGENT_SESSION_HISTORY_MAX_LIMIT } from '../../../shared/agent-session/agent-session-wire'
+import { isAgentSessionContextClear } from '../../../shared/agent-session/conversation-context/agent-session-context-clear'
+import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AeroCuratorExchange } from '../../../shared/aero/aero-curator-prompt'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { pathKey } from '../autonomy/aero-claude-binding'
 
 const MAX_WORKSPACES = 50
-const EXCHANGE_ENTRIES = 40
+const MAX_HISTORY_PAGES = 25
 
 const working = new Set<string>()
 /** The chat whose turn ended last in each workspace folder, for a look the owner asks for. */
@@ -75,21 +79,47 @@ async function turnEnded(
   await onTurnEnd(path, sessionId)
 }
 
-/** The last message the owner sent and what the agent answered; null when that turn did not finish. */
+/** The newest message the owner sent since the last `/clear`, however many tool calls ago. */
+async function lastUserText(sessionId: string): Promise<string | null> {
+  const host = getStructuredAgentSessionHost()
+  let before: AgentJournalCursor | undefined
+  for (let read = 0; host && read < MAX_HISTORY_PAGES; read += 1) {
+    const { ok, page } = await host.history(
+      before
+        ? { sessionId, direction: 'before', cursor: before, limit: AGENT_SESSION_HISTORY_MAX_LIMIT }
+        : { sessionId, direction: 'tail', limit: AGENT_SESSION_HISTORY_MAX_LIMIT },
+      'own-agent'
+    )
+    // A reset answers with the tail again, so what it holds is not older than what was read.
+    if (before && !ok) {
+      return null
+    }
+    for (const item of page.items.toReversed()) {
+      if (isAgentSessionContextClear(item.body)) {
+        return null
+      }
+      const entry = agentChatEntryOf(item, () => false)
+      if (entry?.kind === 'message' && entry.role === 'user') {
+        return entry.text
+      }
+    }
+    if (!page.hasOlder) {
+      return null
+    }
+    before = page.window.nextCursor
+  }
+  return null
+}
+
+/** The last message the owner sent and the agent's final reply; null when that turn did not finish. */
 export async function readAeroCuratorExchange(
   sessionId: string
 ): Promise<AeroCuratorExchange | null> {
-  const page = await getStructuredAgentSessionHost()?.reads.agentReadPage(
-    sessionId,
-    EXCHANGE_ENTRIES
-  )
-  if (page?.state !== 'done') {
+  const page = await getStructuredAgentSessionHost()?.reads.agentReadPage(sessionId, 1)
+  const reply = page?.entries.at(-1)
+  if (page?.state !== 'done' || reply?.kind !== 'message') {
     return null
   }
-  const messages = page.entries.flatMap((entry) => (entry.kind === 'message' ? [entry] : []))
-  const asked = messages.findLastIndex((entry) => entry.role === 'user')
-  const answers = messages.slice(asked + 1).filter((entry) => entry.role === 'assistant')
-  return asked === -1 || answers.length === 0
-    ? null
-    : { user: messages[asked].text, answer: answers.map((entry) => entry.text).join('\n\n') }
+  const user = await lastUserText(sessionId)
+  return user === null ? null : { user, answer: reply.text }
 }

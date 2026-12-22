@@ -32,7 +32,12 @@ export function nextAeroKnowledgeDebt(
   const digests = live.filter((item) => item.tags.includes(AERO_DIGEST_TAG))
   for (const item of live) {
     if (!item.tags.includes(AERO_DIGEST_TAG)) {
-      cells.set(item.slug, [...(cells.get(item.slug) ?? []), item])
+      const cell = cells.get(item.slug)
+      if (cell) {
+        cell.push(item)
+      } else {
+        cells.set(item.slug, [item])
+      }
     }
   }
   const members = (cell: string): string =>

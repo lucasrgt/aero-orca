@@ -3,7 +3,7 @@ import { describeAeroKnowledgeError } from './use-aero-knowledge-action'
 
 type Load<T> = { key: string; value?: T; error?: string }
 
-/** `load` must be stable (`useCallback`). Loads on mount and whenever `version` moves, keeping the last answer for `key` on screen. */
+/** `load` must be stable (`useCallback`). Loads on mount and whenever `version` moves, keeping the last answer for `key` on screen, next to the error when a reload fails. */
 export function useAeroKnowledgeLoad<T>(
   key: string,
   version: number,
@@ -20,7 +20,10 @@ export function useAeroKnowledgeLoad<T>(
       },
       (reason: unknown) => {
         if (live) {
-          setState({ key, error: describeAeroKnowledgeError(reason) })
+          setState((last) => ({
+            ...(last?.key === key ? last : { key }),
+            error: describeAeroKnowledgeError(reason)
+          }))
         }
       }
     )

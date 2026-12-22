@@ -86,7 +86,13 @@ export function AeroKnowledgeReview({
                         variant="outline"
                         disabled={busy}
                         onClick={() =>
-                          void act(() => window.api.aeroKnowledge.validate({ path, id: note.id }))
+                          void act(() =>
+                            window.api.aeroKnowledge.validate({
+                              path,
+                              id: note.id,
+                              revision: note.revision
+                            })
+                          )
                         }
                       >
                         {t('aero.knowledge.stillTrue', 'Still true')}

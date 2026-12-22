@@ -69,7 +69,7 @@ export function AeroKnowledgeNotes({
             aria-label={t('aero.knowledge.search', 'Search notes')}
             onChange={(event) => changeFilter({ q: event.target.value })}
           />
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+          <Button size="sm" variant="outline" disabled={!list} onClick={() => setCreating(true)}>
             <Plus className="size-4" />
             {t('aero.knowledge.newNote', 'New note')}
           </Button>

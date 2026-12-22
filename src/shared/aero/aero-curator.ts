@@ -3,25 +3,26 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AERO_LINK_KINDS } from './aero-knowledge-edits'
 
 const id = lazyZodSchema(() => z.string().min(1).max(200))
+const revision = lazyZodSchema(() => z.string().length(64))
 const line = lazyZodSchema(() => z.string().max(300))
 const Draft = lazyZodSchema(() =>
   z.strictObject({
     cell: z.string().min(1).max(120),
     type: z.string().max(40),
     title: line.min(1),
-    body: z.string().min(1).max(20_000),
+    body: z.string().min(1).max(8000),
     tags: z.array(z.string().max(80)).max(30),
     provenance: z.string().max(40),
     evidence: z.string().max(4000),
     decay: z.string().max(40)
   })
 )
-/** One change to the notes. `expected` is the version the curator read: a newer one refuses it. */
+/** One change to the notes. `revision` is what the curator read: a note that moved on refuses it. */
 export const AeroCuratorChange = lazyZodSchema(() =>
   z.discriminatedUnion('op', [
     z.strictObject({ op: z.literal('create'), draft: Draft }),
-    z.strictObject({ op: z.literal('update'), id, expected: z.string().max(100), draft: Draft }),
-    z.strictObject({ op: z.literal('validate'), id, expected: z.string().max(100) }),
+    z.strictObject({ op: z.literal('update'), id, revision, draft: Draft }),
+    z.strictObject({ op: z.literal('validate'), id, revision }),
     z.strictObject({ op: z.literal('link'), from: id, to: id, kind: z.enum(AERO_LINK_KINDS) })
   ])
 )
@@ -45,9 +46,17 @@ export type AeroCuratorOutcome =
   | 'stopped'
   | 'no-grant'
   | 'usage'
+  | 'off'
   | 'failed'
 
-export type AeroCuratorNoteView = { title: string; body: string }
+export type AeroCuratorNoteView = {
+  title: string
+  body: string
+  type: string
+  provenance: string
+  tags: string[]
+  evidence: string
+}
 
 /** A waiting proposal with the notes it touches as they are now; null means the note is gone. */
 export type AeroCuratorCard = AeroCuratorProposal & {

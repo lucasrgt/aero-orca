@@ -1,10 +1,14 @@
+import { createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import {
   buildAeroKnowledgeIndex,
   type AeroKnowledgeIndex
 } from '../../shared/aero/aero-knowledge-index'
-import { parseAeroKnowledgeItem } from '../../shared/aero/aero-knowledge-item'
+import {
+  parseAeroKnowledgeItem,
+  type AeroKnowledgeItem
+} from '../../shared/aero/aero-knowledge-item'
 import type { AeroIssue } from '../../shared/aero/aero-workspace-snapshot'
 import {
   listFiles,
@@ -20,12 +24,50 @@ import {
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
 
-export type AeroKnowledgeCorpus = { index: AeroKnowledgeIndex; issues: AeroIssue[]; readAt: Date }
+export type AeroKnowledgeCorpus = {
+  index: AeroKnowledgeIndex
+  issues: AeroIssue[]
+  readAt: Date
+  /** Hash of each item file's text, by repo-relative path. */
+  hashes: ReadonlyMap<string, string>
+}
+
+export function hashAeroItemText(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex')
+}
+
+/**
+ * What a note's files hold, whatever their dates say: an editor that keeps `updated` still moves it,
+ * and a note without dates keeps one from read to read. Undefined for an unknown id.
+ */
+export function aeroKnowledgeRevision(corpus: AeroKnowledgeCorpus, id: string): string | undefined {
+  const paths = corpus.index.pathsById.get(id)
+  return (
+    paths && hashAeroItemText(paths.map((path) => `${path}:${corpus.hashes.get(path)}`).join('\n'))
+  )
+}
 
 export type AeroKnowledgeCorpusReader = {
   read: () => Promise<AeroKnowledgeCorpus>
   /** Drops the cache so the next read re-parses; the mtime check alone can miss a same-tick write. */
   invalidate: () => void
+}
+
+const ITEMS_PREFIX = '.aerofortress/items/'
+
+/** `.aerofortress/items/<folders>/<file>` as the folder segments and file name the writer wants. */
+export function locateAeroStoredItem(item: AeroKnowledgeItem): {
+  folders: string[]
+  fileName: string
+} {
+  if (!item.path.startsWith(ITEMS_PREFIX)) {
+    throw new Error(`${item.path} is outside ${ITEMS_PREFIX}`)
+  }
+  const folder = posix.dirname(item.path.slice(ITEMS_PREFIX.length))
+  return {
+    folders: folder === '.' ? [] : folder.split('/'),
+    fileName: posix.basename(item.path)
+  }
 }
 
 async function itemsFingerprint(
@@ -69,14 +111,18 @@ export function createAeroKnowledgeCorpusReader(
           return cached.corpus
         }
         const readAt = new Date()
+        const hashes = new Map<string, string>()
         const items = await parseFiles(
           guard,
           files,
-          (raw, path) => parseAeroKnowledgeItem(raw, path, readAt),
+          (raw, path) => {
+            hashes.set(path, hashAeroItemText(raw))
+            return parseAeroKnowledgeItem(raw, path, readAt)
+          },
           issues,
           prefix
         )
-        const corpus = { index: buildAeroKnowledgeIndex(items), issues, readAt }
+        const corpus = { index: buildAeroKnowledgeIndex(items), issues, readAt, hashes }
         cached = { fingerprint, corpus }
         return corpus
       })

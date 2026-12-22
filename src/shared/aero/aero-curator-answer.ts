@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AeroCuratorChange } from './aero-curator'
 import { AERO_LINK_KINDS } from './aero-knowledge-edits'
+import type { AeroCuratorPool } from './aero-curator-pool'
+import { redactAeroCuratorText } from './aero-curator-text'
 import { aeroIdPrefix, toAeroSingleLine } from './aero-item-serializer'
 import {
   AERO_CONSTITUTION_TAG,
@@ -47,31 +49,35 @@ function parseObject(raw: string): unknown {
 
 function draftOf(op: z.infer<typeof Written>, item: AeroKnowledgeItem | null) {
   // Constitution notes reach every agent's context: the curator neither makes nor unmakes one.
-  const proposed = (op.tags ?? item?.tags ?? [])
-    .map((tag) => toAeroSingleLine(tag).replaceAll(',', ' ').trim())
+  const given = (op.tags ?? [])
+    .map((tag) => redactAeroCuratorText(toAeroSingleLine(tag).replaceAll(',', ' ').trim()))
     .filter((tag) => tag && tag !== AERO_CONSTITUTION_TAG)
+  // An empty value in the answer means the model said nothing about it, never "erase it".
+  const proposed = given.length > 0 ? given : (item?.tags ?? [])
+  const evidence = toAeroSingleLine(op.evidence ?? '').trim()
   const kept = (item?.tags ?? []).filter(
     (tag) => tag === AERO_CONSTITUTION_TAG || tag === AERO_DIGEST_TAG
   )
   return {
     type: normalizeAeroItemType(op.type),
-    title: toAeroSingleLine(op.title),
-    body: op.body,
+    title: redactAeroCuratorText(toAeroSingleLine(op.title)),
+    body: redactAeroCuratorText(op.body),
     tags: [...new Set([...kept, ...proposed])],
     provenance: op.provenance,
-    evidence: toAeroSingleLine(op.evidence ?? item?.evidence ?? '').trim(),
+    evidence: evidence ? redactAeroCuratorText(evidence) : (item?.evidence ?? ''),
     decay: item?.decay ?? 'stable'
   }
 }
 
 /**
  * The operations in a curator's answer, against the notes it was shown: an id outside `pool` drops
- * the operation, an update stays in its note's cell, and anything malformed is ignored. Null when
- * the answer is not the object asked for.
+ * the operation, so does an update of a note it saw only an excerpt of, an update stays in its
+ * note's cell, and anything malformed is ignored. Null when the answer is not the object asked for.
  */
 export function parseAeroCuratorAnswer(
   raw: string,
-  pool: readonly AeroKnowledgeItem[]
+  pool: AeroCuratorPool,
+  revisionOf: (id: string) => string
 ): AeroCuratorChange[] | null {
   const answer = z.object({ ops: z.array(z.unknown()) }).safeParse(parseObject(raw))
   if (!answer.success) {
@@ -79,7 +85,7 @@ export function parseAeroCuratorAnswer(
   }
   const find = (given: string): AeroKnowledgeItem | undefined => {
     const id = given.replace(/^id:/, '').trim()
-    const found = pool.filter((item) => item.id === id || aeroIdPrefix(item.id) === id)
+    const found = pool.items.filter((item) => item.id === id || aeroIdPrefix(item.id) === id)
     return found.length === 1 ? found[0] : undefined
   }
   return answer.data.ops.slice(0, MAX_OPS).flatMap((given): AeroCuratorChange[] => {
@@ -102,11 +108,14 @@ export function parseAeroCuratorAnswer(
         from && to && from !== to && !known ? { op: 'link', from: from.id, to: to.id, kind } : null
     } else {
       const item = find(op.data.id)
-      const target = item && { id: item.id, expected: item.updated }
-      change =
-        item && op.data.op === 'update'
+      const target = item && { id: item.id, revision: revisionOf(item.id) }
+      if (item && op.data.op === 'update') {
+        change = pool.editable.has(item.id)
           ? { op: 'update', ...target, draft: { cell: item.slug, ...draftOf(op.data, item) } }
-          : target && { op: 'validate', ...target }
+          : null
+      } else {
+        change = target && { op: 'validate', ...target }
+      }
     }
     const checked = AeroCuratorChange.safeParse(change)
     return checked.success ? [checked.data] : []

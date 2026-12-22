@@ -12,11 +12,12 @@ import { spawnSourceControlAgent } from '../../text-generation/execution/source-
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from '../autonomy/aero-autonomy-runtime'
 import { bindAeroClaudeAccount } from '../autonomy/aero-claude-binding'
+import { readAeroCurator } from './aero-curator-store'
 
 /** A refusal to spend, with the outcome the page shows for it. */
 export class AeroCuratorRefusal extends Error {
   constructor(
-    readonly outcome: 'stopped' | 'no-grant' | 'usage',
+    readonly outcome: 'stopped' | 'no-grant' | 'usage' | 'off',
     reason: string
   ) {
     super(reason)
@@ -36,7 +37,8 @@ function curatorFolder(): Promise<string> {
   return folder
 }
 
-/** The global Stop refuses every run; an automatic one also needs the project's grant. */
+/** The global Stop refuses every run; an automatic one also needs the switch, the project's grant
+ *  and a weekly budget, as Autopilot does. */
 export async function assertAeroCuratorAllowed(
   project: string,
   automatic: boolean
@@ -45,8 +47,17 @@ export async function assertAeroCuratorAllowed(
   if (control.stop.engaged) {
     throw new AeroCuratorRefusal('stopped', 'Aero autonomy is stopped')
   }
-  if (automatic && (control.grants[project] ?? 'off') === 'off') {
-    throw new AeroCuratorRefusal('no-grant', 'This project has no autonomy grant')
+  if (automatic) {
+    const { enabled } = await readAeroCurator(aeroAutonomyRuntime().dataDirectory)
+    if (!enabled[project]) {
+      throw new AeroCuratorRefusal('off', 'The curator is off')
+    }
+    if ((control.grants[project] ?? 'off') === 'off') {
+      throw new AeroCuratorRefusal('no-grant', 'This project has no autonomy grant')
+    }
+    if (aeroAutonomyCeiling(control.budget, Date.now()) === null) {
+      throw new AeroCuratorRefusal('usage', 'Set the weekly budget in the Autonomy tab first')
+    }
   }
   return control
 }
@@ -68,7 +79,7 @@ export async function runAeroCuratorModel(input: {
       throw new AeroCuratorRefusal('usage', error instanceof Error ? error.message : String(error))
     })
   ])
-  // Read again here: the Stop or the grant can change while the account was being resolved.
+  // Read again here: the Stop, the switch or the grant can change while the account was being resolved.
   const control = await assertAeroCuratorAllowed(input.project, input.automatic)
   if (input.automatic) {
     const { binding } = account
@@ -88,10 +99,11 @@ export async function runAeroCuratorModel(input: {
     if (reading.sessionExhausted) {
       throw new AeroCuratorRefusal('usage', 'The Claude session quota is exhausted')
     }
-    if (reading.usedPct >= (aeroAutonomyCeiling(control.budget, now) ?? 100)) {
+    if (reading.usedPct >= (aeroAutonomyCeiling(control.budget, now) ?? 0)) {
       throw new AeroCuratorRefusal('usage', 'The weekly autonomy ceiling has been reached')
     }
   }
+  input.signal.throwIfAborted()
   const laneId = randomUUID()
   const cancel = () => cancelLocalGeneration(OPERATION, cwd, laneId)
   input.signal.addEventListener('abort', cancel, { once: true })
@@ -105,9 +117,7 @@ export async function runAeroCuratorModel(input: {
       shouldExecute: () => !input.signal.aborted,
       timeoutMs: TIMEOUT_MS
     })
-    if (input.signal.aborted) {
-      throw new AeroCuratorRefusal('stopped', 'Aero autonomy was stopped')
-    }
+    input.signal.throwIfAborted()
     if (!result.success) {
       throw new Error(result.error)
     }

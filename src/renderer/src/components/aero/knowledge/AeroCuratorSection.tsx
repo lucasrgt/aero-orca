@@ -30,6 +30,8 @@ function outcomeText(t: Translate, last: NonNullable<AeroCuratorState['last']>):
       return t('aero.knowledge.curator.usage', 'Did not run to protect your credit: {{value0}}', {
         value0: last.detail
       })
+    case 'off':
+      return t('aero.knowledge.curator.off', 'Did not run: the curator was turned off.')
     case 'failed':
       return t('aero.knowledge.curator.failed', 'The last look failed: {{value0}}', {
         value0: last.detail

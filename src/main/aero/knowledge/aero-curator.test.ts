@@ -12,23 +12,23 @@ import {
   readAeroCuratorState,
   switchAeroCurator
 } from './aero-curator'
+import { addAeroCuratorProposals, readAeroCurator } from './aero-curator-store'
 import { createAeroKnowledge } from './aero-knowledge-panel'
 
-const model = vi.hoisted(() => ({ answer: '', runs: 0 }))
+const model = vi.hoisted(() => ({ answer: '', runs: 0, prompt: '' }))
+const chat = vi.hoisted(() => ({ user: '', answer: '' }))
 // The paid call and the chat journal are the only stand-ins; notes, controls and files are real.
 vi.mock('./aero-curator-model', async (original) => ({
   ...(await original<typeof CuratorModel>()),
-  runAeroCuratorModel: async () => {
+  runAeroCuratorModel: async ({ prompt }: { prompt: string }) => {
     model.runs += 1
+    model.prompt = prompt
     return model.answer
   }
 }))
 vi.mock('./aero-curator-chats', () => ({
   latestAeroCuratorChat: () => 'chat',
-  readAeroCuratorExchange: async () => ({
-    user: 'The gateway timeout is sixty seconds now.',
-    answer: 'Updated the setting.'
-  })
+  readAeroCuratorExchange: async () => ({ ...chat })
 }))
 
 const unused = () => {
@@ -63,6 +63,12 @@ const state = () => readAeroCuratorState({ path: root }, allow)
 const turn = () => curateAeroChatTurn(root, 'chat', allow)
 const grant = () =>
   mutateAeroAutonomyControl(data, root, { action: 'grant', level: 'suggest', note: '' })
+const budget = () => mutateAeroAutonomyControl(data, '', { action: 'budget', pct: 50, note: '' })
+const watch = async () => {
+  await switchAeroCurator({ path: root, enabled: true }, allow)
+  await grant()
+  await budget()
+}
 
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'aero-curator-')))
@@ -71,6 +77,8 @@ beforeEach(async () => {
   configureAeroAutonomyRuntime({ dataDirectory: data, rateLimits: unusedUsage })
   model.runs = 0
   model.answer = '{"ops":[]}'
+  chat.user = 'The gateway timeout is sixty seconds now.'
+  chat.answer = 'Updated the setting.'
 })
 
 afterEach(async () => {
@@ -79,7 +87,7 @@ afterEach(async () => {
 })
 
 describe('the knowledge curator', () => {
-  it('spends nothing until the owner turns it on, grants the project and leaves Stop off', async () => {
+  it('spends nothing until the owner turns it on, grants the project, sets a budget and leaves Stop off', async () => {
     await turn()
     expect(model.runs).toBe(0)
 
@@ -89,6 +97,11 @@ describe('the knowledge curator', () => {
     expect((await state()).last?.outcome).toBe('no-grant')
 
     await grant()
+    await turn()
+    expect(model.runs).toBe(0)
+    expect((await state()).last?.outcome).toBe('usage')
+
+    await budget()
     await turn()
     expect(model.runs).toBe(1)
 
@@ -100,11 +113,10 @@ describe('the knowledge curator', () => {
 
   it('writes a note only when its proposal is accepted, and refuses one that is out of date', async () => {
     const { id } = await createAeroKnowledge({ path: root, draft }, allow)
-    await switchAeroCurator({ path: root, enabled: true }, allow)
-    await grant()
+    await watch()
     const before = await notes()
     model.answer = `Here you go: {"ops":[
-      {"op":"update","id":"${id.slice(0, 8)}","type":"fact","title":"Gateway timeout","body":"Sixty seconds.","tags":["gateway"],"provenance":"dito"},
+      {"op":"update","id":"${id.slice(0, 8)}","type":"fact","title":"Gateway timeout","body":"Sixty seconds.","tags":["gateway"],"evidence":"","provenance":"dito"},
       {"op":"validate","id":"unknown1"},
       {"op":"create","slug":"billing","type":"rule","title":"Retry once","body":"Never twice.","provenance":"dito","tags":["constituicao"]}
     ]}`
@@ -118,6 +130,7 @@ describe('the knowledge curator', () => {
     expect(updated).toContain('Sixty seconds.')
     expect(updated).toContain('slug: billing')
     expect(updated).toContain('decay: seasonal')
+    expect(updated).toContain('evidence: settings.ts')
     expect(updated).toContain('tags: constituicao, gateway')
 
     const after = await decideAeroCuratorProposal(
@@ -133,15 +146,94 @@ describe('the knowledge curator', () => {
 
     const [file] = await readdir(join(items(), 'billing'))
     const path = join(items(), 'billing', file)
-    const changed = (await readFile(path, 'utf8')).replace(
-      /^updated: .*$/m,
-      'updated: 2031-01-01T00:00:00+00:00'
-    )
+    const changed = (await readFile(path, 'utf8')).replace('Sixty', 'Ninety')
     await writeFile(path, changed)
     await expect(
       decideAeroCuratorProposal({ path: root, id: again.id, accept: true }, allow)
     ).rejects.toThrow('changed since it was read')
     expect(await notes()).toEqual([changed])
     expect((await state()).cards).toHaveLength(1)
+  })
+  it('keeps tags and evidence the answer leaves empty, and never rewrites a note it saw in part', async () => {
+    const whole = await createAeroKnowledge({ path: root, draft }, allow)
+    const long = await createAeroKnowledge(
+      { path: root, draft: { ...draft, title: 'Gateway history', body: 'gateway '.repeat(1000) } },
+      allow
+    )
+    await watch()
+    model.answer = JSON.stringify({
+      ops: [whole.id, long.id].map((id) => ({
+        op: 'update',
+        id: id.slice(0, 8),
+        type: 'fact',
+        title: 'Gateway timeout',
+        body: 'Sixty seconds.',
+        tags: [],
+        evidence: '',
+        provenance: 'dito'
+      }))
+    })
+    await turn()
+    const { cards } = await state()
+    expect(cards.map(({ change }) => change)).toMatchObject([
+      { id: whole.id, draft: { tags: ['constituicao'], evidence: 'settings.ts' } }
+    ])
+  })
+
+  it('neither sends nor keeps a secret from the chat', async () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`
+    chat.user = `Use ${secret} for the deploy from now on, every time.`
+    chat.answer = `Saved ${secret} in the settings.`
+    await watch()
+    model.answer = JSON.stringify({
+      ops: [
+        {
+          op: 'create',
+          slug: 'deploy',
+          type: 'fact',
+          title: `Deploy ${secret}`,
+          body: `It is ${secret}.`,
+          tags: [secret],
+          evidence: secret,
+          provenance: 'dito'
+        }
+      ]
+    })
+    await turn()
+    expect(model.prompt).toContain('for the deploy from now on')
+    expect(model.prompt).not.toContain(secret)
+    expect(await readFile(join(data, 'aero-autonomy', 'curator.json'), 'utf8')).not.toContain(
+      secret
+    )
+    expect((await state()).cards).toHaveLength(1)
+  })
+
+  it('adds an accepted note once, even when the proposal could not be cleared', async () => {
+    await watch()
+    model.answer =
+      '{"ops":[{"op":"create","slug":"billing","type":"rule","title":"Retry once","body":"Never twice.","provenance":"dito"}]}'
+    await turn()
+    const file = join(data, 'aero-autonomy', 'curator.json')
+    const waiting = await readFile(file, 'utf8')
+    const { cards } = await state()
+    const accept = () =>
+      decideAeroCuratorProposal({ path: root, id: cards[0].id, accept: true }, allow)
+    await accept()
+    await writeFile(file, waiting)
+    await accept()
+    expect(await notes()).toHaveLength(1)
+  })
+
+  it('never drops waiting proposals to make room for other folders', async () => {
+    const proposal = (n: number) => ({
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      at: '2026-01-01T00:00:00.000Z',
+      change: { op: 'link' as const, from: 'a', to: 'b', kind: 'references' as const }
+    })
+    for (let n = 0; n < 25; n += 1) {
+      await addAeroCuratorProposals(data, `/folder-${n}`, [proposal(n)])
+    }
+    const file = await readAeroCurator(data)
+    expect(file.roots.map(([, { proposals }]) => proposals.length)).toEqual(Array(25).fill(1))
   })
 })

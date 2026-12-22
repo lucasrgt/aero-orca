@@ -5,7 +5,6 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import type {
   AeroCuratorCard,
-  AeroCuratorChange,
   AeroCuratorNoteView,
   AeroCuratorOutcome,
   AeroCuratorProposal,
@@ -16,11 +15,16 @@ import {
   parseAeroCuratorAnswer
 } from '../../../shared/aero/aero-curator-answer'
 import { nextAeroKnowledgeDebt } from '../../../shared/aero/aero-curator-debt'
+import { aeroCuratorPool } from '../../../shared/aero/aero-curator-pool'
 import {
-  aeroCuratorPool,
   aeroCuratorPrompt,
-  isTrivialAeroExchange
+  isTrivialAeroExchange,
+  prepareAeroCuratorExchange
 } from '../../../shared/aero/aero-curator-prompt'
+import {
+  aeroKnowledgeRevision,
+  type AeroKnowledgeCorpus
+} from '../../../cli/aero/aero-knowledge-corpus'
 import type { AeroKnowledgeIndex } from '../../../shared/aero/aero-knowledge-index'
 import { aeroAutonomyRuntime } from '../autonomy/aero-autonomy-runtime'
 import { aeroAutonomyRepoKey } from '../autonomy/aero-autonomy-store'
@@ -31,9 +35,9 @@ import {
   runAeroCuratorModel
 } from './aero-curator-model'
 import {
-  AERO_CURATOR_MAX_WAITING,
   addAeroCuratorProposals,
   aeroCuratorRootOf,
+  isAeroCuratorFull,
   readAeroCurator,
   setAeroCuratorEnabled,
   settleAeroCuratorProposal
@@ -42,13 +46,16 @@ import {
   changeAeroKnowledge,
   readAeroKnowledgeCorpus,
   resolveAeroKnowledgePanelRoot,
+  storeArgs,
   type AeroAuthorizePath
 } from './aero-knowledge-sessions'
 
 const path = lazyZodSchema(() =>
   z.string().max(4096).refine(isAbsolute, 'The curator requires an absolute path.')
 )
-const running = new Map<string, AbortController>()
+type Look = { project: string; automatic: boolean; control: AbortController; spending: boolean }
+/** By notes folder: one look at a time in each. */
+const looks = new Map<string, Look>()
 const outcomes = new Map<string, NonNullable<AeroCuratorState['last']>>()
 /** Upkeep already offered to the model since the app opened, so one it leaves does not repeat. */
 const offered = new Map<string, Set<string>>()
@@ -59,10 +66,20 @@ export function onAeroCuratorChange(listener: () => void): void {
   changed = listener
 }
 
-export function stopAeroCuratorRuns(): void {
-  for (const control of running.values()) {
-    control.abort()
+function abortLooks(
+  outcome: 'stopped' | 'off',
+  reason: string,
+  matches: (look: Look) => boolean
+): void {
+  for (const look of looks.values()) {
+    if (matches(look)) {
+      look.control.abort(new AeroCuratorRefusal(outcome, reason))
+    }
   }
+}
+
+export function stopAeroCuratorRuns(): void {
+  abortLooks('stopped', 'Aero autonomy was stopped', () => true)
 }
 
 /** The project whose switch and grant apply: every worktree of a repo shares its primary's. */
@@ -72,18 +89,22 @@ async function projectOf(given: string, authorize: AeroAuthorizePath): Promise<s
 
 const dataDirectory = (): string => aeroAutonomyRuntime().dataDirectory
 
-async function look(root: string, sessionId: string, project: string, automatic: boolean) {
-  const exchange = await readAeroCuratorExchange(sessionId)
-  if (!exchange || (automatic && isTrivialAeroExchange(exchange))) {
+async function lookAt(root: string, sessionId: string, look: Look) {
+  const { project, automatic, control } = look
+  const said = await readAeroCuratorExchange(sessionId)
+  if (!said || (automatic && isTrivialAeroExchange(said))) {
     return 'trivial'
   }
-  const state = aeroCuratorRootOf(await readAeroCurator(dataDirectory()), root)
-  if (state.proposals.length >= AERO_CURATOR_MAX_WAITING) {
+  const exchange = prepareAeroCuratorExchange(said)
+  const file = await readAeroCurator(dataDirectory())
+  if (isAeroCuratorFull(file, root)) {
     return 'full'
   }
+  const state = aeroCuratorRootOf(file, root)
   // Refuse before the notes are read; the model run checks once more right before it spends.
   await assertAeroCuratorAllowed(project, automatic)
-  const { index } = await readAeroKnowledgeCorpus(root, true)
+  const corpus = await readAeroKnowledgeCorpus(root, true)
+  const { index } = corpus
   const now = new Date()
   const waiting = state.proposals.map((proposal) => proposal.change)
   const seen = offered.get(root) ?? new Set<string>()
@@ -93,9 +114,9 @@ async function look(root: string, sessionId: string, project: string, automatic:
     new Set([...seen, ...state.dismissed, ...waiting.map(aeroCuratorSubject)]),
     now
   )
-  const pool = aeroCuratorPool(index, exchange, debt, now)
-  const control = new AbortController()
-  running.set(root, control)
+  const pool = await aeroCuratorPool(index, exchange, debt)
+  control.signal.throwIfAborted()
+  look.spending = true
   changed()
   const answer = await runAeroCuratorModel({
     project,
@@ -106,7 +127,11 @@ async function look(root: string, sessionId: string, project: string, automatic:
   if (debt) {
     seen.add(debt.key)
   }
-  const changes = parseAeroCuratorAnswer(answer, pool)
+  const changes = parseAeroCuratorAnswer(
+    answer,
+    pool,
+    (id) => aeroKnowledgeRevision(corpus, id) ?? ''
+  )
   if (!changes) {
     throw new Error('The curator answered in a form that cannot be read')
   }
@@ -118,8 +143,6 @@ async function look(root: string, sessionId: string, project: string, automatic:
   return added > 0 ? 'proposed' : 'nothing'
 }
 
-const busy = new Set<string>()
-
 /** One look at a time per notes folder; a refusal or failure becomes the outcome the page shows. */
 async function lookOnce(
   root: string,
@@ -127,20 +150,20 @@ async function lookOnce(
   project: string,
   automatic: boolean
 ): Promise<void> {
-  if (busy.has(root)) {
+  if (looks.has(root)) {
     return
   }
-  busy.add(root)
+  const look = { project, automatic, control: new AbortController(), spending: false }
+  looks.set(root, look)
   let outcome: AeroCuratorOutcome
   let detail = ''
   try {
-    outcome = await look(root, sessionId, project, automatic)
+    outcome = await lookAt(root, sessionId, look)
   } catch (error) {
     outcome = error instanceof AeroCuratorRefusal ? error.outcome : 'failed'
     detail = error instanceof Error ? error.message : String(error)
   } finally {
-    busy.delete(root)
-    running.delete(root)
+    looks.delete(root)
   }
   outcomes.set(root, { at: new Date().toISOString(), outcome, detail })
   changed()
@@ -165,11 +188,21 @@ export async function curateAeroChatTurn(
 
 function viewOf(index: AeroKnowledgeIndex, id: string): AeroCuratorNoteView | null {
   const item = index.byId.get(id)
-  return item ? { title: item.title, body: item.body } : null
+  return item
+    ? {
+        title: item.title,
+        body: item.body,
+        type: item.type,
+        provenance: item.provenance,
+        tags: item.tags,
+        evidence: item.evidence ?? ''
+      }
+    : null
 }
 
-function cardOf(index: AeroKnowledgeIndex, proposal: AeroCuratorProposal): AeroCuratorCard {
+function cardOf(corpus: AeroKnowledgeCorpus, proposal: AeroCuratorProposal): AeroCuratorCard {
   const { change } = proposal
+  const { index } = corpus
   if (change.op === 'create') {
     return { ...proposal, note: null, other: null, outdated: false }
   }
@@ -182,19 +215,19 @@ function cardOf(index: AeroKnowledgeIndex, proposal: AeroCuratorProposal): AeroC
     ...proposal,
     note: viewOf(index, change.id),
     other: null,
-    outdated: index.byId.get(change.id)?.updated !== change.expected
+    outdated: aeroKnowledgeRevision(corpus, change.id) !== change.revision
   }
 }
 
 async function stateOf(root: string, project: string): Promise<AeroCuratorState> {
   const file = await readAeroCurator(dataDirectory())
   const { proposals } = aeroCuratorRootOf(file, root)
-  const { index } = await readAeroKnowledgeCorpus(root)
+  const corpus = await readAeroKnowledgeCorpus(root)
   return {
     enabled: file.enabled[project] === true,
-    running: running.has(root),
+    running: looks.get(root)?.spending === true,
     last: outcomes.get(root) ?? null,
-    cards: proposals.map((proposal) => cardOf(index, proposal))
+    cards: proposals.map((proposal) => cardOf(corpus, proposal))
   }
 }
 
@@ -213,12 +246,16 @@ export async function switchAeroCurator(
 ): Promise<AeroCuratorState> {
   const input = z.strictObject({ path, enabled: z.boolean() }).parse(given)
   const project = await projectOf(input.path, authorize)
-  const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   await setAeroCuratorEnabled(dataDirectory(), project, input.enabled)
   if (!input.enabled) {
-    running.get(root)?.abort()
+    abortLooks(
+      'off',
+      'The curator was turned off',
+      (look) => look.automatic && look.project === project
+    )
   }
   changed()
+  const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   return stateOf(root, project)
 }
 
@@ -237,30 +274,18 @@ export async function runAeroCuratorNow(
   return stateOf(root, project)
 }
 
-async function applyChange(root: string, change: AeroCuratorChange): Promise<void> {
-  const { index } = await readAeroKnowledgeCorpus(root, true)
-  await changeAeroKnowledge(root, async (tools) => {
+/** Every check runs under the store's lock, and accepting again what already went through adds nothing. */
+function applyProposal(root: string, { id, change }: AeroCuratorProposal): Promise<void> {
+  return changeAeroKnowledge(root, async ({ owner }) => {
     switch (change.op) {
       case 'create':
-      case 'update': {
-        const { cell, evidence, ...rest } = change.draft
-        const args = { ...rest, slug: cell, ...(evidence ? { evidence } : {}) }
-        await (change.op === 'create'
-          ? tools.call('store', args)
-          : tools.owner.update(change.id, args, change.expected))
-        return
-      }
+        return owner.create(id, storeArgs(change.draft))
+      case 'update':
+        return owner.update(change.id, storeArgs(change.draft), change.revision)
       case 'validate':
-        if (index.byId.get(change.id)?.updated !== change.expected) {
-          throw new Error('This note changed since it was read; review it again')
-        }
-        await tools.call('validate', { id: change.id })
-        return
+        return owner.validate(change.id, change.revision)
       case 'link':
-        if (!index.byId.has(change.to)) {
-          throw new Error('The linked note no longer exists')
-        }
-        await tools.call('link', { from: change.from, to: change.to, kind: change.kind })
+        return owner.link(change.from, change.to, change.kind)
     }
   })
 }
@@ -284,7 +309,7 @@ export async function decideAeroCuratorProposal(
       throw new Error('This proposal was already decided')
     }
     if (input.accept) {
-      await applyChange(root, proposal.change)
+      await applyProposal(root, proposal)
     }
     await settleAeroCuratorProposal(
       dataDirectory(),

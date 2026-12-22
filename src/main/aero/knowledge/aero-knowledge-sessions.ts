@@ -5,6 +5,7 @@ import {
   createAeroKnowledgeTools,
   type AeroKnowledgeTools
 } from '../../../cli/aero/aero-knowledge-tools'
+import type { AeroKnowledgeDraft } from '../../../shared/aero/aero-knowledge-panel'
 import { probeDirectory } from '../aero-workspace-files'
 import { ensureAeroStoreWatch } from '../data-store/aero-data-store-watch'
 
@@ -30,8 +31,8 @@ function sessionOf(root: string): Session {
 }
 
 /**
- * The store the agents of this workspace use: the nearest one at or above it, when the app may read
- * that folder; the workspace itself otherwise.
+ * The store the agents of this workspace use: the nearest one at or above it. When the app may not
+ * open that folder nothing stands in for it: a store started here would hide it from the agents.
  */
 export async function resolveAeroKnowledgePanelRoot(
   given: string,
@@ -39,7 +40,13 @@ export async function resolveAeroKnowledgePanelRoot(
 ): Promise<string> {
   const requested = await authorize(given)
   const nearest = await resolveAeroKnowledgeRoot(requested, true)
-  return authorize(nearest).catch(() => requested)
+  try {
+    return await authorize(nearest)
+  } catch {
+    throw new Error(
+      `The notes of this workspace are kept in ${nearest}, which Orca may not open. Add that folder as a project to use them here.`
+    )
+  }
 }
 
 /** The parsed store; `refresh` re-checks its files, anything else reuses what is already in memory. */
@@ -65,6 +72,12 @@ export async function readAeroKnowledgeCorpus(
     })
   }
   return session.corpus ?? session.tools.owner.corpus()
+}
+
+/** A draft as the agents' store tool takes it; no `evidence` field at all when there is none. */
+export function storeArgs(draft: AeroKnowledgeDraft): Record<string, unknown> {
+  const { cell, evidence, ...rest } = draft
+  return { ...rest, slug: cell, ...(evidence.trim() ? { evidence: evidence.trim() } : {}) }
 }
 
 /** One locked change through the agents' own store; the next read parses again. */

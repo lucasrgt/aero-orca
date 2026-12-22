@@ -107,7 +107,7 @@ export function AeroKnowledgeNoteEditor({
         await window.api.aeroKnowledge.update({
           path,
           id: opened.id,
-          expected: opened.updated,
+          revision: opened.revision,
           draft: complete
         })
       } else {

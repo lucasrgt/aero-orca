@@ -10,8 +10,11 @@ import { readGuardedFile } from '../aero-workspace-files'
 import { openAeroAutonomyDirectory } from '../autonomy/aero-autonomy-store'
 
 /** Past this many unanswered proposals the curator stops looking: more would only cost credit. */
-export const AERO_CURATOR_MAX_WAITING = 20
-const MAX_ROOTS = 10
+const MAX_WAITING = 20
+/** Folders kept only for what was turned down there; one with waiting proposals always stays. */
+const MAX_SETTLED_ROOTS = 10
+/** Well under what a guarded read accepts, with room for one more answer. */
+const MAX_FILE_CHARS = 1_000_000
 const MAX_DISMISSED = 200
 
 const Root = lazyZodSchema(() =>
@@ -53,6 +56,13 @@ export function aeroCuratorRootOf(file: CuratorFile, root: string): AeroCuratorR
   return file.roots.find(([key]) => key === root)?.[1] ?? { proposals: [], dismissed: [] }
 }
 
+export function isAeroCuratorFull(file: CuratorFile, root: string): boolean {
+  return (
+    aeroCuratorRootOf(file, root).proposals.length >= MAX_WAITING ||
+    JSON.stringify(file).length > MAX_FILE_CHARS
+  )
+}
+
 async function change(dataDirectory: string, apply: (file: CuratorFile) => void): Promise<void> {
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   await withFileTransactionLock(join(directory.root, 'curator'), async () => {
@@ -71,15 +81,18 @@ async function change(dataDirectory: string, apply: (file: CuratorFile) => void)
 function changeRoot(
   dataDirectory: string,
   root: string,
-  apply: (state: AeroCuratorRoot) => void
+  apply: (state: AeroCuratorRoot, file: CuratorFile) => void
 ): Promise<void> {
   return change(dataDirectory, (file) => {
     const state = aeroCuratorRootOf(file, root)
-    apply(state)
+    apply(state, file)
     file.roots = [
       ...file.roots.filter(([key]) => key !== root),
       [root, state] satisfies [string, AeroCuratorRoot]
-    ].slice(-MAX_ROOTS)
+    ]
+    const settled = file.roots.filter(([, { proposals }]) => proposals.length === 0)
+    const dropped = new Set(settled.slice(0, -MAX_SETTLED_ROOTS).map(([key]) => key))
+    file.roots = file.roots.filter(([key]) => !dropped.has(key))
   })
 }
 
@@ -104,7 +117,10 @@ export async function addAeroCuratorProposals(
   proposals: readonly AeroCuratorProposal[]
 ): Promise<number> {
   let added = 0
-  await changeRoot(dataDirectory, root, (state) => {
+  await changeRoot(dataDirectory, root, (state, file) => {
+    if (isAeroCuratorFull(file, root)) {
+      return
+    }
     const taken = new Set([
       // A note may be proposed again after a later chat; a turned-down new note may not.
       ...state.dismissed.filter((subject) => !subject.startsWith('item:')),
@@ -112,7 +128,7 @@ export async function addAeroCuratorProposals(
     ])
     for (const proposal of proposals) {
       const subject = aeroCuratorSubject(proposal.change)
-      if (!taken.has(subject) && state.proposals.length < AERO_CURATOR_MAX_WAITING) {
+      if (!taken.has(subject) && state.proposals.length < MAX_WAITING) {
         taken.add(subject)
         state.proposals.push(proposal)
         added += 1

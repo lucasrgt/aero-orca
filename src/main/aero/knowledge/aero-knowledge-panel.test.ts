@@ -41,16 +41,15 @@ describe('changes made on the Knowledge page', () => {
     const opened = await readAeroKnowledge({ path: root, id }, allow)
     const [file] = await readdir(folder())
     const text = await readFile(join(folder(), file), 'utf8')
-    const changed = text
-      .replace(/^updated: .*$/m, 'updated: 2031-01-01T00:00:00+00:00')
-      .replace('Thirty seconds.', 'Sixty seconds.')
+    // An editor or a git checkout changes the text and leaves the `updated` stamp as it was.
+    const changed = text.replace('Thirty seconds.', 'Sixty seconds.')
     await writeFile(join(folder(), file), changed)
 
-    const expected = opened?.updated
-    await expect(updateAeroKnowledge({ path: root, id, expected, draft }, allow)).rejects.toThrow(
+    const revision = opened?.revision
+    await expect(updateAeroKnowledge({ path: root, id, revision, draft }, allow)).rejects.toThrow(
       'changed since it was read'
     )
-    await expect(removeAeroKnowledge({ path: root, id, expected }, allow)).rejects.toThrow(
+    await expect(removeAeroKnowledge({ path: root, id, revision }, allow)).rejects.toThrow(
       'changed since it was read'
     )
     expect(await readFile(join(folder(), file), 'utf8')).toBe(changed)
@@ -64,14 +63,47 @@ describe('changes made on the Knowledge page', () => {
     )
     const file = (await readdir(folder())).find((name) => name.startsWith(id.slice(0, 8))) ?? ''
     await writeFile(join(folder(), 'leftover.md'), await readFile(join(folder(), file)))
-    const list = await listAeroKnowledge({ path: root, filter, refresh: true }, allow)
-    const expected = list.rows.find((row) => row.id === id)?.updated
+    await listAeroKnowledge({ path: root, filter, refresh: true }, allow)
+    const revision = (await readAeroKnowledge({ path: root, id }, allow))?.revision
 
-    await removeAeroKnowledge({ path: root, id, expected }, allow)
+    await removeAeroKnowledge({ path: root, id, revision }, allow)
 
     const left = await listAeroKnowledge({ path: root, filter, refresh: true }, allow)
     expect(left.rows.map((row) => row.id)).toEqual([kept.id])
     expect(await readdir(folder())).toHaveLength(1)
+  })
+
+  it('edits and deletes a note that carries no dates', async () => {
+    await mkdir(folder(), { recursive: true })
+    await writeFile(
+      join(folder(), 'plain.md'),
+      '---\nid: plain-note\nslug: billing\ntype: fact\ntitle: Plain\n---\nOld text.\n'
+    )
+    const read = () => readAeroKnowledge({ path: root, id: 'plain-note' }, allow)
+    const opened = await read()
+    await updateAeroKnowledge(
+      { path: root, id: 'plain-note', revision: opened?.revision, draft },
+      allow
+    )
+    const edited = await read()
+    expect(edited?.body.trim()).toBe('Thirty seconds.')
+    await removeAeroKnowledge({ path: root, id: 'plain-note', revision: edited?.revision }, allow)
+    expect(await read()).toBeNull()
+  })
+
+  it('starts no store of its own when the parent store is not authorized', async () => {
+    const child = join(root, 'packages', 'app')
+    await mkdir(child, { recursive: true })
+    const childOnly = async (path: string): Promise<string> => {
+      if (path !== child) {
+        throw new Error('Access denied')
+      }
+      return path
+    }
+    await expect(createAeroKnowledge({ path: child, draft }, childOnly)).rejects.toThrow(
+      'may not open'
+    )
+    expect(await readdir(child)).toEqual([])
   })
 
   it('writes nothing when the path is not authorized', async () => {
