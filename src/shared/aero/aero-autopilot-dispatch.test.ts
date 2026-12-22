@@ -98,12 +98,12 @@ const facts: AeroAutoMergeFacts = {
   mergeStateStatus: 'CLEAN',
   checks: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }]
 }
-const rule = {
+const rule: Parameters<typeof decideAeroAutoMerge>[1] = {
   requireCi: true,
   strategy: 'merge',
   waitedMs: 0,
   timeoutMs: 60_000,
-  readyForMs: null as number | null
+  readyForMs: null
 }
 const kind = (change: Partial<AeroAutoMergeFacts>, rules: Partial<typeof rule> = {}) =>
   decideAeroAutoMerge({ ...facts, ...change }, { ...rule, ...rules }).kind
