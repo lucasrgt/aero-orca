@@ -36886,6 +36886,7 @@
     "decisions": {
       "tab": "Autonomia",
       "badge_one": "{{count}} decisão espera por você",
+      "badge_many": "{{count}} decisões esperam por você",
       "badge_other": "{{count}} decisões esperam por você",
       "title": "Decisões",
       "reportOnly": "Só no relatório",
@@ -36968,9 +36969,11 @@
       "days": "dias",
       "restore": "Restaurar última limpeza",
       "restoreDescription_one": "Traz de volta a conversa que a última limpeza automática tirou em {{when}}. Uma conversa que você limpou de novo depois continua fora, e a restaurada não é limpa outra vez até ter atividade nova.",
+      "restoreDescription_many": "Traz de volta as {{count}} conversas que a última limpeza automática tirou em {{when}}. As que você limpou de novo depois continuam fora, e as restauradas não são limpas outra vez até terem atividade nova.",
       "restoreDescription_other": "Traz de volta as {{count}} conversas que a última limpeza automática tirou em {{when}}. As que você limpou de novo depois continuam fora, e as restauradas não são limpas outra vez até terem atividade nova.",
       "restoreNone": "Nada a restaurar: a limpeza automática ainda não tirou nenhuma conversa, ou a última já foi restaurada.",
       "cleared_one": "{{count}} conversa parada foi limpa",
+      "cleared_many": "{{count}} conversas paradas foram limpas",
       "cleared_other": "{{count}} conversas paradas foram limpas",
       "undo": "Desfazer",
       "keywords": {
