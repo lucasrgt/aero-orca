@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CLAUDE_FILE_MENTIONS_OFF } from '../../../shared/aero/aero-claude-file-mentions'
 import {
   AERO_RADAR_BOARD_SCHEMA,
   AERO_RADAR_FINDINGS_SCHEMA,
@@ -103,7 +104,7 @@ export async function runAeroRadarClaude(
       env: {
         ...input.env,
         ORCA_BACKGROUND_LAUNCH: '1',
-        CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1'
+        [CLAUDE_FILE_MENTIONS_OFF]: '1'
       },
       input: input.prompt,
       signal: input.signal,
