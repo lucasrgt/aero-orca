@@ -56,6 +56,14 @@
     "pipeline": {
       "progress_one": "{{done}} of {{count}} phase finished",
       "progress_other": "{{done}} of {{count}} phases finished"
+    },
+    "spend": {
+      "held_one": "{{amount}} of today is the limit of a run still going or stopped without reporting a cost.",
+      "held_other": "{{amount}} of today is the limit of {{count}} runs still going or stopped without reporting a cost."
+    },
+    "state": {
+      "leftOut_one": "{{count}} scheduled message looks like it holds a password or token, so it was left out.",
+      "leftOut_other": "{{count}} scheduled messages look like they hold a password or token, so they were left out."
     }
   },
   "agentCliUpdate": {

@@ -151,7 +151,8 @@ export function exploreAeroKnowledge(
   index: AeroKnowledgeIndex,
   q: string,
   budgetTokens: number,
-  now: Date
+  now: Date,
+  onFullBody?: (id: string) => void
 ): string {
   const seeds = queryAeroKnowledge(index, { q, limit: SEED_LIMIT }, now)
   if (seeds.length === 0) {
@@ -199,6 +200,9 @@ export function exploreAeroKnowledge(
       }
       section += entry
       shown.add(id)
+      if (position < FULL_BODY_STARS) {
+        onFullBody?.(id)
+      }
       wrote = true
     }
     if (wrote) {

@@ -6,6 +6,9 @@ import { registerAeroQuotaAlertHandlers } from '../aero-quota-alerts'
 import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-messages'
 import { registerAeroAgentModesHandlers } from '../aero-agent-modes'
 import { registerAeroQuickCaptureHandlers } from '../aero-quick-capture'
+import { registerAeroSpendHandlers } from '../aero-spend'
+import { registerAeroCrashHandlers } from '../aero-crash'
+import { registerAeroStateHandlers } from '../aero-state'
 import { registerAeroLoopsHandlers } from '../aero-loops'
 import { registerAeroGoalBudgetHandlers } from '../aero-goal-budget'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
@@ -146,6 +149,7 @@ export async function registerCoreHandlers(
     registerLazyJiraHandlers(store, commitMessageAgentEnv)
     if (crashReports) {
       registerLazyCrashReportingHandlers(crashReports)
+      registerAeroCrashHandlers(crashReports)
     }
     registerStatsHandlers(stats)
     registerAeroKanbanHandlers(store, rateLimits)
@@ -156,6 +160,8 @@ export async function registerCoreHandlers(
     registerAeroScheduledMessagesHandlers()
     registerAeroAgentModesHandlers()
     registerAeroQuickCaptureHandlers()
+    registerAeroSpendHandlers()
+    registerAeroStateHandlers()
     registerAeroLoopsHandlers()
     registerAeroGoalBudgetHandlers()
     registerAeroClaudeDesktopHandlers(store)

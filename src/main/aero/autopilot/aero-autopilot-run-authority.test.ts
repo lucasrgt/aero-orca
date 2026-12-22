@@ -17,6 +17,7 @@ import {
 import { confirmAeroHeldCards, readAeroReadyCards } from './aero-autopilot-card-hold'
 import { readAeroDispatchView } from './aero-autopilot-dispatch-gather'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
+import { aeroAutopilotJudgeMoney, aeroAutopilotSpendTarget } from './aero-autopilot-judge-spend'
 import { createAeroAutopilotRunStore } from './aero-autopilot-run-store'
 
 const fakes = vi.hoisted(() => ({
@@ -54,7 +55,11 @@ beforeEach(async () => {
   fakes.prepare.mockImplementation(async () => {
     const slot = await createAeroAutopilotRunStore(data, source)
     await slot.write({ state: 'starting' })
+    const spendTarget = aeroAutopilotSpendTarget(source, 'autopilot', 'card')
     return {
+      dataDirectory: data,
+      spendTarget,
+      judgeMoney: aeroAutopilotJudgeMoney(data, spendTarget),
       input: { card: 'card', maxMinutes: 5, maxBudgetUsd: 1, note: '' },
       autonomy: { env: {}, assertAllowed: async () => ({}) },
       initialReceipt: { state: 'starting', level_cap: 'merge' },

@@ -1,5 +1,8 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { aeroScheduledMessagesStore } from '../aero/aero-scheduled-messages-store'
+import {
+  aeroScheduledMessagesStore,
+  type AeroScheduledMessagesStore
+} from '../aero/aero-scheduled-messages-store'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import {
   AERO_LATER_MAX_MS,
@@ -25,11 +28,15 @@ function finishOutcome(value: unknown): AeroScheduledFinish {
   return record.kind === 'sent' ? { kind: 'sent' } : { kind: 'failed' }
 }
 
-/** `/later` messages are sent from whichever app window holds the chat, so main keeps the list. */
-export function registerAeroScheduledMessagesHandlers(): void {
-  const store = aeroScheduledMessagesStore((list) =>
+export function sharedAeroScheduledMessagesStore(): AeroScheduledMessagesStore {
+  return aeroScheduledMessagesStore((list) =>
     sendToAllFullWindows('aeroScheduledMessages:changed', list)
   )
+}
+
+/** `/later` messages are sent from whichever app window holds the chat, so main keeps the list. */
+export function registerAeroScheduledMessagesHandlers(): void {
+  const store = sharedAeroScheduledMessagesStore()
   for (const channel of CHANNELS) {
     ipcMain.removeHandler(`aeroScheduledMessages:${channel}`)
   }

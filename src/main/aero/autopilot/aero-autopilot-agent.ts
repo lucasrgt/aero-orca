@@ -9,6 +9,7 @@ import {
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { CLAUDE_FILE_MENTIONS_OFF } from '../../../shared/aero/aero-claude-file-mentions'
 import { aeroKnowledgeServer } from '../aero-injection-plugin'
+import { recordAeroReturn } from '../aero-knowledge-returns-log'
 import { aeroUserDataPath } from '../data-store/aero-data-store-file'
 import { aeroCredentialFreeEnv } from './aero-autopilot-agent-env'
 import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
@@ -117,7 +118,9 @@ export async function runAeroAutopilotAgent(input: {
     }),
     { mode: 0o600 }
   )
-  const context = await aeroSessionStartContext(input.source, new Date())
+  const context = await aeroSessionStartContext(input.source, new Date(), ({ root, tokens, ids }) =>
+    recordAeroReturn(root, { kind: 'pack', tokens, ids })
+  )
   const approved = aeroAutopilotApprovedCard(input.card)
   const recall = await aeroPromptRecallContext(input.source, JSON.stringify(approved))
   const system = [

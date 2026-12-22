@@ -13,7 +13,7 @@ import { publishAeroAutopilotDraft, readAeroAutopilotRemoteRef } from './aero-au
 import { resolveAeroAutopilotCommit } from './aero-autopilot-git'
 import { createAeroAutopilotWorktree } from './aero-autopilot-worktree'
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
-import { runAeroAutopilotAgent } from './aero-autopilot-agent'
+import { runAeroAutopilotRunAgent } from './aero-autopilot-run-agent'
 import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
 import {
   activateAeroAutopilotRun,
@@ -93,49 +93,14 @@ async function execute(
     })
     await assertAeroAutopilotSnapshot(sourceBefore)
     await phase('running')
-    let assertAgentIntegrity = async () => {}
-    const result = await runAeroAutopilotAgent({
-      source,
+    const result = await runAeroAutopilotRunAgent({
+      context,
+      record,
       worktree,
-      scratch: slot.directory,
       launcher,
-      card: context.card,
-      branch,
-      note: input.note,
-      accountEnv: context.autonomy.env,
-      maxMinutes: input.maxMinutes,
-      maxBudgetUsd: input.maxBudgetUsd,
+      authority,
       signal: control.abort.signal,
-      onUsage: (usage) => {
-        Object.assign(record, usage, {
-          usage_unknown: usage.cost_usd === undefined || usage.tokens === undefined
-        })
-      },
-      beforeStart: async (paths, attachments) => {
-        record.attachments = attachments
-        await slot.write(record)
-        await context.assertPolicy()
-        await context.autonomy.assertAllowed()
-        const hashes = attachments.map((file) => file.sha256)
-        await context.automatic?.assertSpend((endsAt - Date.now()) / 60_000, hashes)
-        const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
-          await context.store.boardPath(context.stem),
-          ...paths,
-          userConfigPath(),
-          join(homedir(), '.gitconfig'),
-          join(slot.directory, 'run.json')
-        ])
-        const worktreeSnapshot = await takeAeroAutopilotSnapshot(worktree, [], {
-          includeWorktreeState: false
-        })
-        assertAgentIntegrity = async () => {
-          await assertAeroAutopilotSnapshot(sourceSnapshot)
-          await assertAeroAutopilotSnapshot(worktreeSnapshot)
-        }
-      }
-    }).finally(async () => {
-      await authority.assertIntact()
-      await assertAgentIntegrity()
+      endsAt
     })
     record.summary = result.summary
     await phase('verifying')
@@ -150,7 +115,8 @@ async function execute(
       base,
       bindings: result.criteria,
       signal: control.abort.signal,
-      judgeEnv: context.autonomy.env
+      judgeEnv: context.autonomy.env,
+      judgeSpend: context.judgeMoney.spend
     })
     record.verification = verification
     await assertHostIntegrity()
@@ -240,6 +206,7 @@ async function execute(
       .catch(() => {})
   } finally {
     clearTimeout(deadline)
+    await context.judgeMoney.close()
     const tampering = await authority.release()
     if (tampering && record.state !== 'failed') {
       record.state = 'failed'

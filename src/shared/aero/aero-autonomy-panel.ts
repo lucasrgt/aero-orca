@@ -6,6 +6,7 @@ import type {
 import type { AeroOpenerChange, AeroOpenerStatus } from './aero-window-opener'
 import type { AeroArming } from './aero-autonomy-arming'
 import type { AeroCreditWindow } from './aero-credit-window'
+import type { AeroKnowledgeReturns } from './aero-knowledge-returns'
 import type { AeroDecisionInbox, AeroDecisionInput } from './aero-decisions'
 import type {
   AeroAutonomyControl,
@@ -44,6 +45,8 @@ export type AeroAutonomySnapshot = {
 }
 export type AeroAutonomyPanelApi = {
   get: (args: { path?: string; refresh?: boolean }) => Promise<AeroAutonomySnapshot>
+  /** Whether the notes put into each chat of the project get used. */
+  knowledgeReturns: (args: { path: string }) => Promise<AeroKnowledgeReturns>
   change: (args: { path?: string; change: AeroAutonomyChange }) => Promise<AeroAutonomySnapshot>
   decisions: (args: { path: string }) => Promise<AeroDecisionInbox>
   decide: (args: { path: string; decision: AeroDecisionInput }) => Promise<AeroDecisionInbox>

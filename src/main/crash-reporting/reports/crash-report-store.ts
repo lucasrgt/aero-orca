@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { app } from 'electron'
+import { redactAeroCrashDetails, redactAeroCrashInput } from '../../aero/crash/aero-crash-identity'
 import { grantDirAclAsync } from '../../windows/windows-directory-acl'
 import { isPermissionError } from '../../filesystem/permission-errors'
 import {
@@ -122,7 +123,9 @@ export class CrashReportStore {
     })
   }
 
-  private createRecord(input: CrashReportCreateInput): CrashReportRecord {
+  private createRecord(raw: CrashReportCreateInput): CrashReportRecord {
+    // Fork: upstream's redaction leaves the rest of a path after its first space.
+    const input = redactAeroCrashInput(raw)
     return {
       ...input,
       id: crypto.randomUUID(),
@@ -148,7 +151,10 @@ export class CrashReportStore {
         }
         result = {
           ...report,
-          details: { ...report.details, ...sanitizeCrashReportDetails(extraDetails) }
+          details: {
+            ...report.details,
+            ...sanitizeCrashReportDetails(redactAeroCrashDetails(extraDetails))
+          }
         }
         return result
       })

@@ -11,6 +11,7 @@ import {
   aeroClaudeWeeklyReading,
   decideAeroAutonomyStart
 } from '../../../shared/aero/aero-autonomy-control'
+import { AeroAutonomyPause } from './aero-autonomy-pause'
 import {
   aeroAutonomyRepoKey,
   isAeroAutonomyArmed,
@@ -49,14 +50,7 @@ export async function currentAeroAutonomyControl() {
   return emergencyStop ? { ...state, stop: { ...state.stop, engaged: true } } : state
 }
 
-export class AeroAutonomyPause extends Error {
-  constructor(
-    readonly state: 'credit-paused' | 'global-stop' | 'stopped',
-    reason: string
-  ) {
-    super(reason)
-  }
-}
+export { AeroAutonomyPause }
 
 export async function prepareAeroAutonomyAdmission(source: string, policyLevel: string) {
   const services = aeroAutonomyRuntime(),

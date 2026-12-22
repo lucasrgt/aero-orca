@@ -8,6 +8,7 @@ import {
 } from '../../shared/aero/aero-knowledge-edits'
 import { exploreAeroKnowledge } from '../../shared/aero/aero-knowledge-explore'
 import { describeAeroKnowledgeHealth } from '../../shared/aero/aero-knowledge-health'
+import type { AeroKnowledgePull } from '../../shared/aero/aero-knowledge-returns'
 import { packAeroKnowledge } from '../../shared/aero/aero-knowledge-pack'
 import { queryAeroKnowledge } from '../../shared/aero/aero-knowledge-query'
 import { compactAeroQueryHit, readAeroKnowledgeItem } from '../../shared/aero/aero-knowledge-views'
@@ -40,6 +41,9 @@ const MAX_QUERY_LIMIT = 40
 const DEFAULT_PACK_BUDGET_TOKENS = 2000
 const MAX_PACK_BUDGET_TOKENS = 20_000
 
+/** Hears which notes an on-demand call handed over whole. */
+export type AeroPullListener = (op: AeroKnowledgePull, ids: string[]) => void
+
 export type AeroKnowledgeTools = {
   call: (name: string, args: ToolArgs) => Promise<string>
   /**
@@ -64,7 +68,8 @@ function missingItem(id: string): Error {
 
 export function createAeroKnowledgeTools(
   given: AeroDataRoot | AeroDataLocator,
-  lockOptions: AeroKnowledgeLockOptions = {}
+  lockOptions: AeroKnowledgeLockOptions = {},
+  onPull?: AeroPullListener
 ): AeroKnowledgeTools {
   // One location for this server's life: pinned on first use, shared by the reader, the lock and the writes.
   const locate = lazyAeroDataLocation(given)
@@ -167,6 +172,7 @@ export function createAeroKnowledgeTools(
       },
       now
     )
+    onPull?.('query', [])
     return JSON.stringify(
       hits.map((hit) => compactAeroQueryHit(hit, now)),
       null,
@@ -178,9 +184,14 @@ export function createAeroKnowledgeTools(
     const { index } = await corpus.read()
     const q = stringArg(args, 'q')?.trim()
     const now = new Date()
-    return q
-      ? exploreAeroKnowledge(index, q, countArg(args, 'budget_tokens', 0), now)
-      : describeAeroKnowledgeHealth(index, now)
+    if (!q) {
+      return describeAeroKnowledgeHealth(index, now)
+    }
+    const ids: string[] = []
+    const budget = countArg(args, 'budget_tokens', 0)
+    const text = exploreAeroKnowledge(index, q, budget, now, (id) => ids.push(id))
+    onPull?.('explore', ids)
+    return text
   }
 
   const read = async (args: ToolArgs): Promise<string> => {
@@ -189,6 +200,7 @@ export function createAeroKnowledgeTools(
     if (!item) {
       throw new Error(`item not found: ${id}`)
     }
+    onPull?.('read', [id])
     return JSON.stringify(item, null, 2)
   }
 
@@ -199,6 +211,7 @@ export function createAeroKnowledgeTools(
       MAX_PACK_BUDGET_TOKENS
     )
     const packed = packAeroKnowledge(index, stringList(args.slugs), budget, new Date())
+    onPull?.('pack', [])
     return packed.length > 0 ? packed : '(network empty for this filter)'
   }
 

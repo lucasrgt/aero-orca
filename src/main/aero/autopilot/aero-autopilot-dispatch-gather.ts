@@ -36,6 +36,8 @@ import {
   readAeroDispatchLedger,
   type AeroDispatchLedger
 } from './aero-autopilot-dispatch-store'
+import { assertAeroSpendAllowed } from '../autonomy/aero-spend-ledger'
+import { aeroAutopilotSpendTarget } from './aero-autopilot-judge-spend'
 import { aeroAutopilotDependenciesDone } from './aero-autopilot-run-context'
 import { isAnyAeroAutopilotRunActive } from './aero-autopilot-run-control'
 import { countAeroAutopilotRuns } from './aero-autopilot-run-history'
@@ -236,7 +238,7 @@ export async function readAeroDispatchView(
     ? await countAeroAutopilotRuns(dataDirectory, root, midnight.getTime()).catch(() => null)
     : 0
   const granted = levels.indexOf(snapshot.grant) >= levels.indexOf('pr')
-  const decision = decideAeroDispatch({
+  let decision = decideAeroDispatch({
     enabled,
     limits: own?.limits ?? limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
     stopped: snapshot.control.stop.engaged,
@@ -259,6 +261,18 @@ export async function readAeroDispatchView(
     cards,
     now
   })
+  // A run already started holds its own reservation. Asked here, a spent budget costs no card its try.
+  if (decision.card && !own?.started) {
+    try {
+      await assertAeroSpendAllowed(
+        dataDirectory,
+        aeroAutopilotSpendTarget(root, board, decision.card.id)
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      decision = { reason: { code: 'refused', detail } }
+    }
+  }
   return {
     root,
     decision,
