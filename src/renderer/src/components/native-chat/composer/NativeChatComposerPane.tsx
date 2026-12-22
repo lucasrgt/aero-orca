@@ -20,6 +20,7 @@ import { useNativeChatSteerChordPreview } from './controls/use-native-chat-steer
 import { useNativeChatComposerHandle } from './editor/use-native-chat-composer-handle'
 import { useNativeChatFileDrops } from '../attachments/intake/use-native-chat-file-drops'
 import { useNativeChatComposerKeyDown } from './editor/use-native-chat-composer-keydown'
+import { useNativeChatPlanModeKey } from './editor/use-native-chat-plan-mode-key'
 import { useNativeChatSendLifecycle } from '../session/terminal/send/use-native-chat-send-lifecycle'
 import { useNativeChatComposerSessionOptions } from './controls/use-native-chat-composer-session-options'
 import * as Dictation from './editor/use-native-chat-dictation'
@@ -341,6 +342,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
         ? chooseEditItem
         : goalMode.interceptPick(orcaCommands.interceptPick(dispatchPickerCommand)),
       dismissPicker: picker.dismiss,
+      planModeKey: useNativeChatPlanModeKey(sessionOptions, !editSession && !launchPrompt),
       interrupt: editSession?.cancel ?? (escapeStops ? interrupt : undefined),
       send: sendDraft,
       hasAttachments: imageAttachments.length > 0,
@@ -395,21 +397,19 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             terminalHost={structuredTransport ? undefined : imageOwner?.runtimeContext}
             {...sendButton}
-            {...{ isWorking, isStopping, afterStop, attachDisabled, imeEnterGesture }}
+            {...{ isWorking, isStopping, afterStop, attachDisabled, imeEnterGesture, goalMode }}
             {...Dictation.nativeChatDictationFieldProps(dict)}
             {...draftEvents}
             onKeyDown={handleKeyDown}
             onPaste={handlePasteEvent}
             pickerListboxId={picker.listboxId}
             onChoosePickerItem={goalMode.interceptPick(orcaCommands.interceptPick(completeItem))}
-            goalMode={goalMode}
             onRetrySkills={picker.retrySkills}
             onChooseMentionFile={mentions.chooseMention}
             onRemoveImageAttachment={attachments.removeImageAttachment}
             onAttach={fileDrops.pickAttachments}
-            {...{ onSend: sendDraft, steerPreview: steerChord.preview }}
+            {...{ onSend: sendDraft, onStop: interrupt, steerPreview: steerChord.preview }}
             onSteerPreview={steerChord.runPreview}
-            onStop={interrupt}
             sessionOptionsSurface={sessionOptions.surface}
             sessionOptionsSnapshot={sessionOptions.snapshot}
             sessionOptionsPickerRequest={structuredTransport?.optionPickerRequest ?? null}
