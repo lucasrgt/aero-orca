@@ -14,6 +14,8 @@ import type { NativeChatStructuredComposerTransport } from '../submit/native-cha
 import { useNativeChatSideChatCommand } from './use-native-chat-side-chat-command'
 // Fork: `/later <when> <message>` schedules the message for this chat.
 import { useAeroLaterCommand } from '../../../aero/scheduled-messages/use-aero-later-command'
+// Fork: `/repeat [turns] <prompt>` loops the prompt in this chat.
+import { useAeroRepeatCommand } from '../../../aero/loops/use-aero-repeat-command'
 import { useNativeChatMentionNameMatches } from '../../native-chat-composer-room'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
@@ -135,6 +137,12 @@ export function useNativeChatComposerCommandPicker(
     editor
   })
   const { consume: laterConsume, matchesDraft: laterMatches } = later
+  const repeat = useAeroRepeatCommand({
+    structuredTransport: mode === undefined ? structuredTransport : undefined,
+    picker,
+    editor
+  })
+  const { consume: repeatConsume, matchesDraft: repeatMatches, interceptPick } = repeat
   // `/btw` and `/resume` never collide, so each draft and pick has at most one owner.
   const { consume: sideConsume, matchesDraft: sideMatches, interceptPick: sideIntercept } = side
   const {
@@ -144,13 +152,18 @@ export function useNativeChatComposerCommandPicker(
   } = resume
   const orcaCommands = useMemo(
     (): NativeChatResumeCommand => ({
-      matchesDraft: (draft) => laterMatches(draft) || sideMatches(draft) || resumeMatches(draft),
-      consume: (draft) => laterConsume(draft) || sideConsume(draft) || resumeConsume(draft),
-      interceptPick: (pick) => sideIntercept(resumeIntercept(pick))
+      matchesDraft: (draft) =>
+        laterMatches(draft) || repeatMatches(draft) || sideMatches(draft) || resumeMatches(draft),
+      consume: (draft) =>
+        laterConsume(draft) || repeatConsume(draft) || sideConsume(draft) || resumeConsume(draft),
+      interceptPick: (pick) => interceptPick(sideIntercept(resumeIntercept(pick)))
     }),
     [
+      interceptPick,
       laterConsume,
       laterMatches,
+      repeatConsume,
+      repeatMatches,
       resumeConsume,
       resumeIntercept,
       resumeMatches,

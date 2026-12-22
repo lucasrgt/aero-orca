@@ -223,9 +223,13 @@ async function createWorkspaceFromSeededRepo(page, timeoutMs) {
   const newWorkspace = page
     .getByRole(NEW_WORKSPACE_BUTTON.role, { name: NEW_WORKSPACE_BUTTON.name })
     .first()
-  if (!(await tryClickWithKnownOverlayRetry(page, newWorkspace, deadline - Date.now()))) {
+  // Builds that create at once keep the dialog on Shift-click; older ones ignore the key.
+  const openDialog = { modifiers: ['Shift'] }
+  if (
+    !(await tryClickWithKnownOverlayRetry(page, newWorkspace, deadline - Date.now(), openDialog))
+  ) {
     // Keep locator diagnostics without spending another full click timeout.
-    await newWorkspace.click({ timeout: 1 })
+    await newWorkspace.click({ ...openDialog, timeout: 1 })
   }
   const composer = page.getByRole('dialog', { name: 'Create worktree' }).last()
   await composer.waitFor({ state: 'visible', timeout: Math.max(1, deadline - Date.now()) })
@@ -288,7 +292,7 @@ async function dismissKnownOverlays(page) {
   return acted
 }
 
-async function tryClickWithKnownOverlayRetry(page, locator, timeoutMs) {
+async function tryClickWithKnownOverlayRetry(page, locator, timeoutMs, options = {}) {
   const deadline = Date.now() + timeoutMs
   do {
     const remainingMs = deadline - Date.now()
@@ -296,7 +300,7 @@ async function tryClickWithKnownOverlayRetry(page, locator, timeoutMs) {
       return false
     }
     try {
-      await locator.click({ timeout: Math.min(5_000, remainingMs) })
+      await locator.click({ ...options, timeout: Math.min(5_000, remainingMs) })
       return true
     } catch (error) {
       if (page.isClosed()) {

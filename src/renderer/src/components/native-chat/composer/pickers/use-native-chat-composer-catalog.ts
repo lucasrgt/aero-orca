@@ -9,6 +9,8 @@ import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/in
 import { structuredSessionSlashCommands } from '../../../../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
+// Fork: `/repeat` in the slash menu.
+import { withAeroRepeatRow } from '@/components/aero/loops/use-aero-repeat-command'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 
 export type NativeChatComposerCatalog = {
@@ -37,15 +39,17 @@ export function useNativeChatComposerCatalog(
     if (!structured) {
       return getVerifiedNativeChatCommands(agent)
     }
-    const commands = withNativeChatResumeCommand(
-      structuredSessionSlashCommands(agent, conversationCommands, reported, {
-        compactInstructions,
-        interactionModeSupported,
-        mcpPanel,
-        menuAgent
-      }),
-      accountUsage,
-      fork
+    const commands = withAeroRepeatRow(
+      withNativeChatResumeCommand(
+        structuredSessionSlashCommands(agent, conversationCommands, reported, {
+          compactInstructions,
+          interactionModeSupported,
+          mcpPanel,
+          menuAgent
+        }),
+        accountUsage,
+        fork
+      )
     )
     return sideChat ? withNativeChatSideChatRows(commands, sideChatNotReady) : commands
   }, [

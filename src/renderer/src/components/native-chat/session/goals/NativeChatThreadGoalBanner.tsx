@@ -61,6 +61,8 @@ export function NativeChatThreadGoalBanner(props: {
   /** The session's running turn, or null when idle; goal time accrues only while one runs. */
   runningTurn: { startedAt: number | null } | null
   onChange: (change: AgentSessionThreadGoalChange) => void
+  /** Fork: the goal's token budget, before its actions. */
+  budget?: React.ReactNode
 }): React.JSX.Element | null {
   const t = useTranslate()
   const { goal, onChange } = props
@@ -102,6 +104,7 @@ export function NativeChatThreadGoalBanner(props: {
           </span>
         ) : null}
         <div className="flex shrink-0 items-center">
+          {props.budget}
           <GoalAction
             label={t('components.native-chat.goal.clear', 'Clear goal')}
             disabled={agentCommandUnavailable}
