@@ -44,7 +44,8 @@ export const AeroAutonomyControl = z.strictObject({
         'owner-activity',
         'report-only',
         'spend-caps',
-        'spend-reset'
+        'spend-reset',
+        'import'
       ]),
       repo: z.string(),
       note: z.string().max(4000),

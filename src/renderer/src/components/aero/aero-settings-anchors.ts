@@ -6,6 +6,7 @@ import { aeroSessionStripAnchorEntry } from './session-strip/aero-session-strip-
 import { aeroQuickCaptureAnchorEntry } from './quick-capture/aero-quick-capture-search'
 import { aeroClaudeDesktopAnchorEntry } from './claude-desktop/aero-claude-desktop-search'
 import { aeroCrashReportsAnchorEntry } from './crash-report/aero-crash-reports-search'
+import { aeroStateAnchorEntry } from './state-transfer/aero-state-search'
 
 /** The fork's Settings > General groups, as search title-to-anchor pairs. */
 export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
@@ -17,6 +18,7 @@ export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
     aeroSessionStripAnchorEntry(),
     aeroQuickCaptureAnchorEntry(),
     aeroClaudeDesktopAnchorEntry(),
-    aeroCrashReportsAnchorEntry()
+    aeroCrashReportsAnchorEntry(),
+    aeroStateAnchorEntry()
   ]
 }

@@ -7,6 +7,7 @@ import { getAeroSessionStripSearchEntries } from './session-strip/aero-session-s
 import { getAeroQuickCaptureSearchEntries } from './quick-capture/aero-quick-capture-search'
 import { getAeroClaudeDesktopSearchEntries } from './claude-desktop/aero-claude-desktop-search'
 import { getAeroCrashReportsSearchEntries } from './crash-report/aero-crash-reports-search'
+import { getAeroStateSearchEntries } from './state-transfer/aero-state-search'
 
 /** Every fork group's Settings > General search entries, so upstream's list gains one line. */
 export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
@@ -18,6 +19,7 @@ export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
     ...getAeroSessionStripSearchEntries(),
     ...getAeroQuickCaptureSearchEntries(),
     ...getAeroClaudeDesktopSearchEntries(),
-    ...getAeroCrashReportsSearchEntries()
+    ...getAeroCrashReportsSearchEntries(),
+    ...getAeroStateSearchEntries()
   ]
 }

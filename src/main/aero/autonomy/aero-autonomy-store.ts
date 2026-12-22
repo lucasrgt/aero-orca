@@ -264,6 +264,7 @@ async function changeControl(
         break
       case 'spend-caps':
       case 'spend-reset':
+      case 'import':
         ;({ before, after } = applyAeroOwnerMutation(state, input, Date.now()))
         break
       case 'report-only':

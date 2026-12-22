@@ -6,6 +6,7 @@ import { aeroAgentModesApi } from './api/aero/aero-agent-modes-bridge'
 import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
 import { aeroSpendApi } from './api/aero/aero-spend-bridge'
 import { aeroCrashApi } from './api/aero/aero-crash-bridge'
+import { aeroStateApi } from './api/aero/aero-state-bridge'
 import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
@@ -139,6 +140,7 @@ const api = {
   aeroQuickCapture: aeroQuickCaptureApi,
   aeroSpend: aeroSpendApi,
   aeroCrash: aeroCrashApi,
+  aeroState: aeroStateApi,
   aeroClaudeDesktop: aeroClaudeDesktopApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
