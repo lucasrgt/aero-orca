@@ -24,13 +24,14 @@ let rig: QueuedMessageTestRig
 let now: number
 let store: AeroLoopsStore
 let driver: AeroLoopDriver
+let stopEngaged: boolean
 
 async function boot(): Promise<void> {
   store = await AeroLoopsStore.open(join(rig.root, 'aero-chat-loops.json'), () => {})
   driver = new AeroLoopDriver({
     store,
     chat: aeroLoopChat(() => rig.host),
-    globalStop: async () => false,
+    globalStop: async () => stopEngaged,
     rotation: async () => true,
     now: () => now,
     mintOperationId: newAeroLoopOperationId
@@ -53,6 +54,7 @@ const LOOP: AeroChatLoop = {
 
 beforeEach(async () => {
   now = HOST_TEST_NOW
+  stopEngaged = false
   rig = await createQueuedMessageTestRig({ restartable: true, now: () => now })
   await boot()
   store.add(LOOP)
@@ -175,4 +177,41 @@ it('moves a full chat to a cleared context twice and keeps what the user asked f
     now += 1_000
     await turn(id, `step ${count}\n⟦LOOP-CONTINUE⟧`, fullContext)
   }
+})
+
+it('repeats a message a quit took back while the agent was starting', async () => {
+  await rig.dispose()
+  rig = await createQueuedMessageTestRig({ restartable: true, starting: true, now: () => now })
+  await boot()
+  store.add(LOOP)
+  await driver.tick()
+  await eventually(() => expect(rig.starts).toHaveBeenCalled())
+  await store.saved()
+  await rig.quitRestartHostProcess()
+  await boot()
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({
+    paused: null,
+    phase: { kind: 'waiting', why: 'error' }
+  })
+})
+
+it('sees a Stop although the user has a message waiting in the queue', async () => {
+  await driver.tick()
+  const id = await handed(1)
+  await turn(id, null)
+  await rig.send('and then the docs', 'queue-if-active').result
+  await turn(id, '', { outcome: 'cancellation' })
+  await rig.stop()
+  await driver.tick()
+  expect(store.get('loop')?.paused).toBe('stopped')
+})
+
+it('ends its own running turn on the global Stop, by its name', async () => {
+  await driver.tick()
+  await turn(await handed(1), null)
+  stopEngaged = true
+  await driver.stopTurns()
+  expect(rig.cancelTurn).toHaveBeenCalledTimes(1)
+  expect(store.get('loop')).toMatchObject({ paused: 'global-stop', phase: { kind: 'waiting' } })
 })

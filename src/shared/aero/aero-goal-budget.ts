@@ -18,18 +18,8 @@ const budgetSchema = lazyZodSchema(() =>
 
 export type AeroGoalBudget = z.infer<typeof budgetSchema>
 
-export function parseAeroGoalBudgets(raw: string | null): AeroGoalBudget[] {
-  try {
-    const value: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(value)
-      ? value.flatMap((entry) => {
-          const parsed = budgetSchema.safeParse(entry)
-          return parsed.success ? [parsed.data] : []
-        })
-      : []
-  } catch {
-    return []
-  }
+export function readAeroGoalBudget(value: unknown): AeroGoalBudget | null {
+  return budgetSchema.safeParse(value).data ?? null
 }
 
 /** `200000`, `200k`, `1.5m`: tokens, or null when it is not a budget. */

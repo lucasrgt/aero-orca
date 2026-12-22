@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   AERO_LOOP_DEFAULT_TURNS,
-  parseAeroChatLoops,
   parseAeroRepeatCommand,
+  readAeroChatLoop,
   type AeroChatLoop,
   type AeroLoopAction,
   type AeroLoopStartResult
@@ -17,7 +17,10 @@ import {
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { quitTeardownStartGate } from '../../startup/quit/quit-teardown-start-gate'
 import { readAeroWorkspace } from '../aero-workspace-reader'
-import { currentAeroAutonomyControl } from '../autonomy/aero-autonomy-runtime'
+import {
+  currentAeroAutonomyControl,
+  onAeroAutonomyEmergencyStop
+} from '../autonomy/aero-autonomy-runtime'
 import { aeroLoopChat, newAeroLoopOperationId } from './aero-loop-chat'
 import { AeroLoopDriver } from './aero-loop-driver'
 import { readAeroLoopRotation } from './aero-loop-rotation'
@@ -59,7 +62,22 @@ async function openLoops(): Promise<Service> {
   return { store, driver }
 }
 
-const loops = (): Promise<Service> => (service ??= openLoops())
+/** A file that could not be read is tried again on the next call, never replaced. */
+function loops(): Promise<Service> {
+  service ??= openLoops().then(
+    (opened) => {
+      scheduleTick(opened.store.read())
+      return opened
+    },
+    (error: unknown) => {
+      service = null
+      throw error
+    }
+  )
+  return service
+}
+
+const unavailable = (error: unknown): void => console.warn('[aero] Chat loops could not run', error)
 
 function scheduleTick(list: AeroChatLoop[]): void {
   if (timer || !tick || !list.some(isLive)) {
@@ -68,7 +86,7 @@ function scheduleTick(list: AeroChatLoop[]): void {
   const run = tick
   timer = setTimeout(() => {
     void run()
-      .catch((error: unknown) => console.warn('[aero] Chat loops could not run', error))
+      .catch(unavailable)
       .then(async () => {
         timer = null
         scheduleTick((await loops()).store.read())
@@ -101,7 +119,9 @@ export function startAeroLoops(
         id: 'aero-loops',
         emit: (event) => {
           if (event.type === 'completion') {
-            void loops().then(({ driver }) => driver.tick(event.completion.sessionId))
+            void loops()
+              .then(({ driver }) => driver.tick(event.completion.sessionId))
+              .catch(unavailable)
           }
         }
       }) ?? (() => {})
@@ -118,7 +138,15 @@ export function startAeroLoops(
     }
     await driver.tick()
   }
-  void loops().then(({ store }) => scheduleTick(store.read()))
+  onAeroAutonomyEmergencyStop(
+    () =>
+      void loops()
+        .then(({ driver }) => driver.stopTurns())
+        .catch(unavailable)
+  )
+  void loops()
+    .then(({ store }) => scheduleTick(store.read()))
+    .catch(unavailable)
 }
 
 /** The saved loop as its file reads now, one the agent wrote in this very turn included. */
@@ -175,7 +203,7 @@ export async function startAeroChatLoop(
     errorStreak: 0
   }
   // A saved loop's file can hold more than a loop takes; it would not survive a restart.
-  if (parseAeroChatLoops(JSON.stringify([loop])).length === 0) {
+  if (!readAeroChatLoop(loop)) {
     return { ok: false, reason: 'too-long' }
   }
   const view = await chat.read(loop)
@@ -183,7 +211,7 @@ export async function startAeroChatLoop(
     return { ok: false, reason: 'chat-unavailable' }
   }
   // What the chat already said signals nothing to this loop.
-  if (!store.add({ ...loop, seenTurn: view.turn?.id ?? null })) {
+  if (!store.add({ ...loop, seenTurn: view.turns.at(-1)?.id ?? null })) {
     return { ok: false, reason: 'already-looping' }
   }
   try {

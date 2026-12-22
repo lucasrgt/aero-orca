@@ -19,9 +19,7 @@ const phaseSchema = lazyZodSchema(() =>
       /** The host took the message; before that, a restart sends it again under the same id. */
       sent: z.boolean(),
       /** The turn was cut or refused before, so its message says to check what is already done. */
-      retry: z.boolean(),
-      /** What a chat just cleared to make room needs to go on. */
-      handoff: z.string().optional()
+      retry: z.boolean()
     }),
     /** The chat is being cleared under one operation id; the next message carries the handoff. */
     z.object({
@@ -51,6 +49,8 @@ const loopSchema = lazyZodSchema(() =>
     turn: z.number().int().min(0),
     createdAt: z.number().finite(),
     phase: phaseSchema,
+    /** What a chat cleared to make room needs to go on, until a turn that carried it succeeds. */
+    handoff: z.string().optional(),
     paused: z.enum(['user', 'stopped', 'removed', 'global-stop', 'errors', 'closed']).nullable(),
     /** The newest turn already judged, so one turn never counts twice. */
     seenTurn: z.string().nullable(),
@@ -63,18 +63,8 @@ export type AeroChatLoop = z.infer<typeof loopSchema>
 export type AeroChatLoopPhase = AeroChatLoop['phase']
 export type AeroChatLoopPause = NonNullable<AeroChatLoop['paused']>
 
-export function parseAeroChatLoops(raw: string | null): AeroChatLoop[] {
-  try {
-    const value: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(value)
-      ? value.flatMap((entry) => {
-          const parsed = loopSchema.safeParse(entry)
-          return parsed.success ? [parsed.data] : []
-        })
-      : []
-  } catch {
-    return []
-  }
+export function readAeroChatLoop(value: unknown): AeroChatLoop | null {
+  return loopSchema.safeParse(value).data ?? null
 }
 
 export type AeroRepeatCommand =

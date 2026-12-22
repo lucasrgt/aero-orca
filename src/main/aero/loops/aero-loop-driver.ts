@@ -5,6 +5,7 @@ import {
   actOnAeroLoop,
   aeroLoopAfterError,
   aeroLoopEffect,
+  aeroLoopGloballyStopped,
   aeroLoopRotated,
   aeroLoopRotating,
   stepAeroLoop
@@ -21,8 +22,7 @@ export type AeroLoopDriverDeps = {
   mintOperationId: (now: number) => string
 }
 
-const runs = (loop: AeroChatLoop | null): loop is AeroChatLoop =>
-  loop !== null && loop.paused === null && loop.phase.kind !== 'ended'
+const runs = (loop: AeroChatLoop): boolean => loop.paused === null && loop.phase.kind !== 'ended'
 
 /** Advances loops one at a time each. Every decision is on disk before the chat hears of it. */
 export class AeroLoopDriver {
@@ -37,7 +37,16 @@ export class AeroLoopDriver {
     const due = this.deps.store
       .read()
       .filter((loop) => runs(loop) && (!sessionId || loop.sessionId === sessionId))
-    return Promise.all(due.map((loop) => this.wake(loop.id))).then(() => {})
+    return this.wakeAll(due)
+  }
+
+  /** The global Stop was engaged: a loop the user paused may still have its turn running. */
+  stopTurns(): Promise<void> {
+    return this.wakeAll(this.deps.store.read())
+  }
+
+  private wakeAll(loops: readonly AeroChatLoop[]): Promise<void> {
+    return Promise.all(loops.map((loop) => this.wake(loop.id))).then(() => {})
   }
 
   wake(id: string): Promise<void> {
@@ -80,11 +89,22 @@ export class AeroLoopDriver {
   private async advance(id: string): Promise<boolean> {
     const { store, chat } = this.deps
     const loop = store.get(id)
-    if (!runs(loop)) {
+    if (!loop || (!runs(loop) && loop.phase.kind !== 'turn')) {
       return false
     }
     if (await this.deps.globalStop()) {
-      store.update(id, (now) => (runs(now) ? { ...now, paused: 'global-stop' } : now))
+      if (loop.phase.kind === 'turn') {
+        await chat.cancel(loop, loop.phase.operationId)
+      }
+      this.resuming.delete(id)
+      store.update(id, (now) =>
+        now.phase.kind === 'ended' || (now.paused && now.phase.kind !== 'turn')
+          ? now
+          : aeroLoopGloballyStopped(now)
+      )
+      return false
+    }
+    if (!runs(loop)) {
       return false
     }
     const view = await chat.read(loop)
@@ -102,7 +122,8 @@ export class AeroLoopDriver {
     const now = this.deps.now()
     const env = { now, mintOperationId: () => this.deps.mintOperationId(now) }
     let next = stepAeroLoop(loop, view, env)
-    if (this.resuming.delete(id) && next.paused === 'stopped') {
+    const resumed = this.resuming.has(id)
+    if (resumed && next.paused === 'stopped') {
       next = { ...next, paused: null }
     }
     if (next !== loop) {
@@ -119,7 +140,8 @@ export class AeroLoopDriver {
       store.update(id, () => next)
       return true
     }
-    const effect = aeroLoopEffect(loop, view)
+    this.resuming.delete(id)
+    const effect = aeroLoopEffect(loop, view, resumed)
     if (!effect || (loop.phase.kind !== 'turn' && loop.phase.kind !== 'rotating')) {
       return false
     }

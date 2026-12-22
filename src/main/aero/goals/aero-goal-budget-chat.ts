@@ -12,6 +12,8 @@ import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox
 
 const CALLER = { callerKey: 'trusted-local:aero-goal-budget' }
 const TURN_END_MS = 30_000
+/** The Stop ended the agent's process, so the clear waits for a new one to start. */
+const GOAL_CLEAR_MS = 120_000
 
 type Host = StructuredAgentSessionHost
 
@@ -61,11 +63,25 @@ export async function setAeroCodexGoalBudget(
   return result.ok
 }
 
+export const isAeroGoalActive = (goal: AgentJournalThreadGoal | null, objective: string): boolean =>
+  goal?.status === 'active' && goal.objective === objective
+
+async function until(done: () => Promise<boolean>, ms: number, late: string): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!(await done())) {
+    if (Date.now() >= deadline) {
+      throw new Error(late)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+}
+
 /** Claude pursues its goal inside one turn: stop that turn, then clear the goal so no later
- *  message picks it up again. */
+ *  message picks it up again. Resolves only once the chat's records read it as cleared. */
 export async function clearAeroClaudeGoal(
   host: Host,
   sessionId: string,
+  objective: string,
   now: () => number = Date.now
 ): Promise<void> {
   const reads = await host.journalReads(sessionId)
@@ -77,10 +93,11 @@ export async function clearAeroClaudeGoal(
       throw new Error(`The goal's turn was not stopped: ${stopped.refusal.code}`)
     }
   }
-  const deadline = Date.now() + TURN_END_MS
-  while ((await reads.runningTurn({ root: true })) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 250))
-  }
+  await until(
+    async () => !(await reads.runningTurn({ root: true })),
+    TURN_END_MS,
+    "The goal's turn is still running"
+  )
   const sent = await host.send(
     CALLER,
     structuredAgentSessionMessageSendMutation({
@@ -93,4 +110,9 @@ export async function clearAeroClaudeGoal(
   if (!sent.ok) {
     throw new Error(`The goal was not cleared: ${sent.refusal.code}`)
   }
+  await until(
+    async () => !isAeroGoalActive((await reads.threadGoalSource()).goal, objective),
+    GOAL_CLEAR_MS,
+    'The goal still reads as active'
+  )
 }

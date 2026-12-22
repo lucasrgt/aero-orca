@@ -1,18 +1,19 @@
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   AERO_GOAL_BUDGET_MAX,
   AERO_GOAL_BUDGET_MIN,
-  parseAeroGoalBudgets,
+  readAeroGoalBudget,
   type AeroGoalBudget,
   type AeroGoalBudgetResult
 } from '../../../shared/aero/aero-goal-budget'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { readAeroListFile } from '../aero-list-file'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 import { AeroClaudeTokenMeter } from './aero-claude-token-meter'
 import {
   clearAeroClaudeGoal,
+  isAeroGoalActive,
   readAeroChatGoal,
   setAeroCodexGoalBudget
 } from './aero-goal-budget-chat'
@@ -31,16 +32,21 @@ function path(): string {
 }
 
 async function load(): Promise<void> {
-  // No file yet: no goal has a budget.
-  const raw = await readFile(path(), 'utf8').catch(() => null)
+  const saved = await readAeroListFile(path(), readAeroGoalBudget)
   // A stop the last run did not finish starts over on the next usage.
-  budgets = parseAeroGoalBudgets(raw).map((budget) =>
+  budgets = saved.map((budget) =>
     budget.state === 'stopping' ? { ...budget, state: 'counting' } : budget
   )
 }
 
 /** Runs at startup, since the usage hook reads only memory; every writer waits for it. */
-export const loadAeroGoalBudgets = (): Promise<void> => (loading ??= load())
+export function loadAeroGoalBudgets(): Promise<void> {
+  loading ??= load().catch((error: unknown) => {
+    loading = null
+    throw error
+  })
+  return loading
+}
 
 export async function listAeroGoalBudgets(): Promise<AeroGoalBudget[]> {
   await loadAeroGoalBudgets()
@@ -88,12 +94,12 @@ async function stopGoal(budget: AeroGoalBudget): Promise<void> {
   const host = getStructuredAgentSessionHost()
   try {
     const chat = host && (await readAeroChatGoal(host, sessionId))
-    if (!host || chat?.goal?.status !== 'active' || chat.goal.objective !== budget.objective) {
+    if (!host || !chat || !isAeroGoalActive(chat.goal, budget.objective)) {
       // That goal already ended, so nothing is left to stop.
       put(sessionId, null)
       return
     }
-    await clearAeroClaudeGoal(host, sessionId)
+    await clearAeroClaudeGoal(host, sessionId, budget.objective)
     const latest = budgetOf(sessionId)
     if (latest?.state === 'stopping') {
       put(sessionId, { ...latest, state: 'spent' })

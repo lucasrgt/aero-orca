@@ -1,6 +1,9 @@
 import { afterEach, expect, it } from 'vitest'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  AGENT_JOURNAL_THREAD_SCOPE,
+  type AgentJournalStatusItem
+} from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { codexThreadGoalRequests } from '../../codex/structured/threads/codex-structured-thread-goal'
 import {
   HOST_TEST_NOW,
@@ -43,13 +46,43 @@ it('stops the running turn of a spent Claude goal, then clears the goal', async 
         turnScope: AGENT_JOURNAL_THREAD_SCOPE
       }
     )
+  const goal = (uuid: string, threadGoal: NonNullable<AgentJournalStatusItem['threadGoal']>) =>
+    current.journal().appendItem(
+      { provider: 'claude', sessionId: THREAD, uuid },
+      { kind: 'status', text: uuid, threadGoal },
+      {
+        fence: current.store.requireWritableRecord(SESSION).lease.runtimeFence,
+        turnScope: AGENT_JOURNAL_THREAD_SCOPE
+      }
+    )
   await turn('running')
-  const cleared = clearAeroClaudeGoal(current.host, SESSION, () => HOST_TEST_NOW)
+  await goal('goal-set', {
+    state: 'set',
+    goal: {
+      objective: 'all green',
+      status: 'active',
+      tokenBudget: null,
+      tokensUsed: 0,
+      timeUsedSeconds: 0,
+      createdAt: HOST_TEST_NOW,
+      updatedAt: HOST_TEST_NOW
+    }
+  })
+  let read = false
+  const cleared = clearAeroClaudeGoal(current.host, SESSION, 'all green', () => HOST_TEST_NOW).then(
+    () => {
+      read = true
+    }
+  )
   await eventually(() => expect(current.cancelTurn).toHaveBeenCalledTimes(1))
   expect(current.dispatch).toHaveBeenCalledTimes(1)
   await turn('completed')
-  await cleared
   await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(2))
+  // Sent is not cleared: the goal still reads as active.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(read).toBe(false)
+  await goal('goal-cleared', { state: 'cleared' })
+  await cleared
   expect(JSON.stringify(current.dispatch.mock.calls[1]![0])).toContain('/goal clear')
 })
 

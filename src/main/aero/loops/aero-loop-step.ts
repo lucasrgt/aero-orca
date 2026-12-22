@@ -26,8 +26,10 @@ export type AeroLoopChatView = {
   /** Where the loop's current message is; `unsent` when the chat holds no trace of it, `kept` when
    *  an app restart left it waiting in the queue. */
   message: 'unsent' | 'kept' | 'held' | 'delivered' | 'withdrawn' | 'refused' | 'lost'
-  /** The newest turn, once it ended. */
-  turn: AeroLoopTurn | null
+  /** The turn that answered the loop's current message, when the chat's records name it. */
+  answeredBy: string | null
+  /** Every turn that ended since the loop's last judged one, oldest first. */
+  turns: readonly AeroLoopTurn[]
 }
 
 export type AeroLoopStepEnv = {
@@ -58,20 +60,25 @@ function nextTurn(loop: AeroChatLoop, env: AeroLoopStepEnv, retry: boolean): Aer
   if (!retry && loop.turn >= loop.max) {
     return { ...loop, phase: { kind: 'ended', why: 'cap' } }
   }
-  const turn = Math.max(1, retry ? loop.turn : loop.turn + 1)
+  const again = retry && loop.turn > 0
   return {
     ...loop,
-    turn,
-    phase: { kind: 'turn', operationId: env.mintOperationId(), sent: false, retry }
+    turn: again ? loop.turn : loop.turn + 1,
+    phase: { kind: 'turn', operationId: env.mintOperationId(), sent: false, retry: again }
   }
 }
 
-/** What the newest ended turn means, whosever message it answered: the user may have steered. */
-function judge(loop: AeroChatLoop, turn: AeroLoopTurn, env: AeroLoopStepEnv): AeroChatLoop {
+/** Sends the next message as soon as the chat is free. */
+const READY: AeroChatLoop['phase'] = { kind: 'waiting', why: 'idle', until: 0 }
+
+/** What an ended turn means, whosever message it answered: the user may have steered. */
+function judge(
+  loop: AeroChatLoop,
+  turn: AeroLoopTurn,
+  view: AeroLoopChatView,
+  env: AeroLoopStepEnv
+): AeroChatLoop {
   const seen = { ...loop, seenTurn: turn.id }
-  if (turn.end === 'cancelled') {
-    return held(seen, 'stopped')
-  }
   if (turn.limit) {
     const { resetsAt } = turn.limit
     // A limit with no reset ahead would retry every minute for ever; the error backoff gives up.
@@ -79,18 +86,21 @@ function judge(loop: AeroChatLoop, turn: AeroLoopTurn, env: AeroLoopStepEnv): Ae
       ? aeroLoopAfterError(seen, env.now)
       : { ...seen, phase: { kind: 'waiting', why: 'limit', until: resetsAt + LIMIT_SLACK_MS } }
   }
+  // The chat was busy with it when the loop was made.
+  if (loop.turn === 0) {
+    return seen
+  }
   if (turn.end !== 'success') {
     return aeroLoopAfterError(seen, env.now)
   }
   const signal = readAeroLoopSignal(turn.reply)
-  const waitsOn =
-    signal.kind === 'none' && loop.phase.kind === 'waiting' && loop.phase.why === 'idle'
-  if (waitsOn) {
+  if (signal.kind === 'none' && loop.phase.kind === 'waiting' && loop.phase.why === 'idle') {
     return seen
   }
-  const clean = { ...seen, errorStreak: 0 }
-  if (signal.kind === 'stop') {
-    return { ...clean, phase: { kind: 'ended', why: 'done' } }
+  const clean = {
+    ...seen,
+    errorStreak: 0,
+    ...(turn.id === view.answeredBy ? { handoff: undefined } : {})
   }
   if (signal.kind === 'wait' && loop.turn < loop.max) {
     const minutes = signal.minutes ?? Math.min(2 ** loop.idleStreak, MAX_IDLE_MINUTES)
@@ -100,7 +110,35 @@ function judge(loop: AeroChatLoop, turn: AeroLoopTurn, env: AeroLoopStepEnv): Ae
       phase: { kind: 'waiting', why: 'idle', until: env.now + minutes * MINUTE_MS }
     }
   }
-  return nextTurn({ ...clean, idleStreak: 0 }, env, false)
+  return { ...clean, idleStreak: 0, phase: READY }
+}
+
+/** A Stop or the done signal counts at once, whatever still runs or waits in the chat. */
+function finish(loop: AeroChatLoop, view: AeroLoopChatView): AeroChatLoop | null {
+  const sending = loop.phase.kind === 'turn'
+  const queued = sending && (view.message === 'held' || view.message === 'kept')
+  // A message still in the queue runs anyway: the loop ends once it has gone.
+  const done =
+    loop.turn > 0 && !queued
+      ? view.turns.find(
+          (turn) => turn.end === 'success' && readAeroLoopSignal(turn.reply).kind === 'stop'
+        )
+      : undefined
+  if (done) {
+    return {
+      ...loop,
+      seenTurn: done.id,
+      errorStreak: 0,
+      phase: { kind: 'ended', why: 'done' }
+    }
+  }
+  const stopped = view.turns.findLast((turn) => turn.end === 'cancelled')
+  if (stopped) {
+    const seen = { ...loop, seenTurn: stopped.id }
+    // Forgetting a message the chat still holds would send it twice.
+    return queued ? { ...seen, paused: 'stopped' } : held(seen, 'stopped')
+  }
+  return sending && view.message === 'withdrawn' ? held(loop, 'stopped') : null
 }
 
 /** One transition from fresh chat state; the same object back means nothing changes now. */
@@ -116,15 +154,18 @@ export function stepAeroLoop(
   if (view.closed) {
     return { ...loop, paused: 'closed' }
   }
-  if (!view.idle) {
-    return loop
+  const finished = finish(loop, view)
+  if (finished || !view.idle) {
+    return finished ?? loop
   }
-  const fresh = view.turn && view.turn.id !== loop.seenTurn ? view.turn : null
+  const judged = (): AeroChatLoop =>
+    view.turns.reduce((current, turn) => judge(current, turn, view, env), loop)
   if (phase.kind === 'waiting') {
-    if (fresh) {
-      return judge(loop, fresh, env)
-    }
-    return env.now >= phase.until ? nextTurn(loop, env, phase.why !== 'idle') : loop
+    return view.turns.length > 0
+      ? judged()
+      : env.now >= phase.until
+        ? nextTurn(loop, env, phase.why !== 'idle')
+        : loop
   }
   switch (view.message) {
     case 'unsent':
@@ -135,23 +176,29 @@ export function stepAeroLoop(
       return env.now - Number(phase.operationId.slice(0, 13)) > OPERATION_LIFE_MS
         ? { ...loop, phase: { ...phase, operationId: env.mintOperationId() } }
         : loop
-    case 'kept':
-    case 'held':
-      return loop
-    case 'withdrawn':
-      return held(fresh ? { ...loop, seenTurn: fresh.id } : loop, 'stopped')
     case 'refused':
     case 'lost':
-      return fresh ? judge(loop, fresh, env) : aeroLoopAfterError(loop, env.now)
+      return view.turns.length > 0 ? judged() : aeroLoopAfterError(loop, env.now)
     case 'delivered':
-      return fresh ? judge(loop, fresh, env) : loop
+      return judged()
+    case 'kept':
+    case 'held':
+    case 'withdrawn':
+      return loop
   }
+}
+
+/** The global Stop ended the loop's message with its turn; Resume repeats that turn. */
+export function aeroLoopGloballyStopped(loop: AeroChatLoop): AeroChatLoop {
+  const paused = loop.paused ?? 'global-stop'
+  return loop.phase.kind === 'turn' ? held(loop, paused) : { ...loop, paused }
 }
 
 /** The work a phase asks of the chat, each safe to repeat under the phase's operation id. */
 export function aeroLoopEffect(
   loop: AeroChatLoop,
-  view: AeroLoopChatView
+  view: AeroLoopChatView,
+  resumed: boolean
 ): 'send' | 'release' | 'rotate' | null {
   if (loop.paused || view.closed || !view.idle) {
     return null
@@ -162,7 +209,8 @@ export function aeroLoopEffect(
   if (loop.phase.kind !== 'turn') {
     return null
   }
-  if (view.message === 'kept') {
+  // The Stop that paused the loop holds its queued message too; Resume lets it go once.
+  if (view.message === 'kept' || (resumed && view.message === 'held')) {
     return 'release'
   }
   return !loop.phase.sent && view.message === 'unsent' ? 'send' : null
@@ -211,12 +259,7 @@ export function aeroLoopRotated(
     ? loop
     : {
         ...loop,
-        phase: {
-          kind: 'turn',
-          operationId,
-          sent: false,
-          retry: phase.retry,
-          ...(cleared ? { handoff: phase.handoff } : {})
-        }
+        ...(cleared ? { handoff: phase.handoff } : {}),
+        phase: { kind: 'turn', operationId, sent: false, retry: phase.retry }
       }
 }

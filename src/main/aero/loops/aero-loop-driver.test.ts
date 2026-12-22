@@ -33,6 +33,7 @@ let full: boolean
 /** A chat that, like the host, takes each operation id once. */
 let chat: AeroLoopChat & {
   view: AeroLoopChatView
+  canceled: string[]
   delivered: string[]
   texts: string[]
   dieAfterDelivery: boolean
@@ -47,7 +48,8 @@ beforeEach(async () => {
   full = false
   let minted: string | null = null
   chat = {
-    view: { closed: false, idle: true, message: 'unsent', turn: null },
+    view: { closed: false, idle: true, message: 'unsent', answeredBy: null, turns: [] },
+    canceled: [],
     delivered: [],
     texts: [],
     dieAfterDelivery: false,
@@ -55,6 +57,9 @@ beforeEach(async () => {
     clears: true,
     read: async (loop) => ({
       ...chat.view,
+      turns: chat.view.turns.slice(
+        chat.view.turns.findIndex((turn) => turn.id === loop.seenTurn) + 1
+      ),
       message:
         loop.phase.kind === 'turn' && loop.phase.operationId === minted
           ? chat.view.message === 'unsent'
@@ -75,6 +80,10 @@ beforeEach(async () => {
       return 'sent'
     },
     release: async () => {},
+    cancel: async (_loop, operationId) => {
+      chat.canceled.push(operationId)
+      endTurn(`cancelled-${operationId}`, '', { end: 'cancelled' })
+    },
     handoff: async () => (full ? 'HANDOFF' : null),
     clear: async (_loop, operationId) => {
       chat.cleared.push(operationId)
@@ -102,11 +111,21 @@ async function boot(): Promise<{ store: AeroLoopsStore; driver: AeroLoopDriver }
   return { store, driver }
 }
 
-function endTurn(id: string, reply: string, over: Partial<AeroLoopTurn> = {}): void {
+/** The turn that answers the loop's message, or the user's when `own` is false. */
+function endTurn(
+  id: string,
+  reply: string,
+  {
+    own = true,
+    idle = true,
+    ...over
+  }: Partial<AeroLoopTurn> & { own?: boolean; idle?: boolean } = {}
+): void {
   chat.view = {
     ...chat.view,
-    idle: true,
-    turn: { id, end: 'success', reply, limit: null, ...over }
+    idle,
+    ...(own ? { answeredBy: id } : {}),
+    turns: [...chat.view.turns, { id, end: 'success', reply, limit: null, ...over }]
   }
 }
 
@@ -179,7 +198,7 @@ describe('AeroLoopDriver', () => {
     endTurn('t1', 'CI is running\n⟦LOOP-WAIT:20⟧')
     await driver.tick()
     now += 5 * MINUTE
-    endTurn('user', 'Sure, noted.')
+    endTurn('user', 'Sure, noted.', { own: false })
     await driver.tick()
     expect(chat.delivered).toHaveLength(1)
     now += 15 * MINUTE
@@ -229,13 +248,113 @@ describe('AeroLoopDriver', () => {
     await driver.wake('loop')
     expect(chat.delivered).toHaveLength(2)
 
+    // Even while the user has the loop paused, its own running turn is ended.
+    driver.act('loop', 'pause')
     stopEngaged = true
-    endTurn('t2', '⟦LOOP-CONTINUE⟧')
-    await driver.tick()
-    expect(store.get('loop')?.paused).toBe('global-stop')
+    await driver.stopTurns()
+    expect(chat.canceled).toEqual([chat.delivered[1]])
     driver.act('loop', 'resume')
     await driver.wake('loop')
+    expect(store.get('loop')?.paused).toBe('global-stop')
     expect(chat.delivered).toHaveLength(2)
+
+    stopEngaged = false
+    driver.act('loop', 'resume')
+    await driver.wake('loop')
+    expect(chat.delivered).toHaveLength(3)
+    expect(store.get('loop')).toMatchObject({ turn: 1, paused: null })
+    // That Resume does not excuse the next Stop.
+    endTurn('t3', '', { end: 'cancelled' })
+    await driver.tick()
+    expect(store.get('loop')?.paused).toBe('stopped')
+  })
+
+  it('obeys a Stop and the done signal while other messages wait, and after later turns', async () => {
+    const { store, driver } = await boot()
+    store.add(LOOP)
+    await driver.tick()
+    endTurn('t1', '', { end: 'cancelled', idle: false })
+    await driver.tick()
+    expect(store.get('loop')?.paused).toBe('stopped')
+
+    store.update('loop', () => null)
+    store.add({ ...LOOP, seenTurn: 't1' })
+    chat.view = { ...chat.view, idle: true }
+    await driver.tick()
+    endTurn('t2', '', { end: 'cancelled', idle: false })
+    endTurn('user', 'Done as you asked.', { own: false })
+    await driver.tick()
+    expect(store.get('loop')?.paused).toBe('stopped')
+    expect(chat.delivered).toHaveLength(2)
+
+    store.update('loop', () => null)
+    store.add({ ...LOOP, seenTurn: 'user' })
+    await driver.tick()
+    endTurn('t3', '⟦LOOP-STOP⟧', { idle: false })
+    await driver.tick()
+    expect(store.get('loop')?.phase).toEqual({ kind: 'ended', why: 'done' })
+  })
+
+  it('keeps a queued message under its id through a Stop, and lets it go on Resume', async () => {
+    const { store, driver } = await boot()
+    store.add(LOOP)
+    await driver.tick()
+    const released: string[] = []
+    chat.release = async (_loop, operationId) => void released.push(operationId)
+    chat.view = { ...chat.view, message: 'held' }
+    endTurn('user', '', { own: false, end: 'cancelled' })
+    await driver.tick()
+    expect(store.get('loop')?.paused).toBe('stopped')
+    driver.act('loop', 'resume')
+    await driver.wake('loop')
+    await driver.tick()
+    expect(released).toEqual(chat.delivered)
+    expect(chat.delivered).toHaveLength(1)
+  })
+
+  it('keeps the wait its own turn asked for when a user turn ends in the same read', async () => {
+    const { store, driver } = await boot()
+    store.add(LOOP)
+    await driver.tick()
+    endTurn('t1', '⟦LOOP-WAIT:20⟧')
+    endTurn('user', 'Sure, noted.', { own: false })
+    await driver.tick()
+    expect(store.get('loop')?.phase).toEqual({
+      kind: 'waiting',
+      why: 'idle',
+      until: START + 20 * MINUTE
+    })
+  })
+
+  it('ignores what a turn older than its first message says', async () => {
+    const { store, driver } = await boot()
+    store.add(LOOP)
+    chat.view = { ...chat.view, idle: false }
+    await driver.tick()
+    endTurn('older', 'all green\n⟦LOOP-STOP⟧', { own: false })
+    await driver.tick()
+    expect(chat.delivered).toHaveLength(1)
+    expect(store.get('loop')).toMatchObject({ turn: 1, seenTurn: 'older', phase: { kind: 'turn' } })
+  })
+
+  it('carries the handoff until a turn that has it succeeds', async () => {
+    const { store, driver } = await boot()
+    store.add({ ...LOOP, max: 9 })
+    await driver.tick()
+    full = true
+    endTurn('t1', '⟦LOOP-CONTINUE⟧')
+    await driver.tick()
+    expect(chat.texts[1]).toContain('HANDOFF')
+    endTurn('t2', '', { end: 'failure' })
+    // The user's own turn never had it.
+    endTurn('user', 'Noted.', { own: false })
+    chat.view = { ...chat.view, answeredBy: 't2' }
+    await driver.tick()
+    expect(chat.texts[2]).toContain('HANDOFF')
+    endTurn('t3', '⟦LOOP-CONTINUE⟧')
+    await driver.tick()
+    expect(chat.texts).toHaveLength(4)
+    expect(chat.texts[3]).not.toContain('HANDOFF')
   })
 
   it('clears a full chat between turns and goes on at once, without counting it as progress or done', async () => {

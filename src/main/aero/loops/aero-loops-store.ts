@@ -1,6 +1,7 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { parseAeroChatLoops, type AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
+import { readAeroChatLoop, type AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
+import { readAeroListFile } from '../aero-list-file'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 
 /** The one copy of every chat's loop. `saved` resolves only once the state is on disk. */
@@ -17,9 +18,7 @@ export class AeroLoopsStore {
     path: string,
     onChange: (list: AeroChatLoop[]) => void
   ): Promise<AeroLoopsStore> {
-    // No file yet: nothing loops.
-    const raw = await readFile(path, 'utf8').catch(() => null)
-    return new AeroLoopsStore(path, onChange, parseAeroChatLoops(raw))
+    return new AeroLoopsStore(path, onChange, await readAeroListFile(path, readAeroChatLoop))
   }
 
   read(): AeroChatLoop[] {

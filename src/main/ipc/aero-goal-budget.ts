@@ -16,7 +16,9 @@ function trusted(event: IpcMainInvokeEvent): void {
 }
 
 export function registerAeroGoalBudgetHandlers(): void {
-  void loadAeroGoalBudgets()
+  void loadAeroGoalBudgets().catch((error: unknown) =>
+    console.warn('[aero] Goal budgets could not be read', error)
+  )
   onAeroGoalBudgetsChanged((list) => sendToAllFullWindows('aeroGoalBudget:changed', list))
   for (const channel of ['list', 'set', 'dismiss']) {
     ipcMain.removeHandler(`aeroGoalBudget:${channel}`)

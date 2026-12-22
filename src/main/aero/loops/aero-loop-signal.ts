@@ -46,7 +46,7 @@ export function aeroLoopMessage(loop: AeroChatLoop): string {
   const parts = [
     // First, so a prompt that is a slash command still runs as one.
     loop.prompt,
-    ...(phase?.handoff ? [phase.handoff] : []),
+    ...(loop.handoff ? [loop.handoff] : []),
     [
       `${AERO_LOOP_MESSAGE_MARK}${loop.turn} of ${loop.max}] Aero Orca sends this message again after every turn until you signal that it is done.`,
       ...(phase?.retry

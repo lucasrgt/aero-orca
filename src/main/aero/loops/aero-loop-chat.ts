@@ -1,26 +1,13 @@
 import type { AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
 import { agentSessionConversationCommandFields } from '../../../shared/agent-session/conversation-context/agent-session-conversation-command'
-import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
-import type { AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
-import {
-  readAgentJournalTurn,
-  readAgentJournalTurnOutcome
-} from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import {
-  agentSessionSendBodyFingerprint,
-  structuredAgentSessionMessageSendMutation,
-  structuredAgentSessionSendBody
-} from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { structuredAgentSessionTurnReply } from '../../../shared/agent-session/requests/structured-agent-session-turn-reply'
-import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
-import { isUnsettledQueuedMessage } from '../../native-chat/agent-session-journal/queued-messages/queued-message-table'
+import { structuredAgentSessionMessageSendMutation } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { structuredAgentSessionConversationFence } from '../../native-chat/agent-session-wire/host/structured-agent-session-provider-child'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { aeroLoopContextFull, aeroLoopHandoff, aeroLoopUserMessages } from './aero-loop-handoff'
-import type { AeroLoopChatView, AeroLoopTurn } from './aero-loop-step'
-import { aeroLoopMessage } from './aero-loop-signal'
+import { aeroLoopBody, readAeroLoopJournal } from './aero-loop-journal'
+import type { AeroLoopChatView } from './aero-loop-step'
 
 const CALLER = { callerKey: 'trusted-local:aero-loop' }
 
@@ -29,8 +16,10 @@ export type AeroLoopChat = {
   read(loop: AeroChatLoop): Promise<AeroLoopChatView | 'missing' | null>
   /** `expired`: the operation id is too old to be new; it was never sent. */
   send(loop: AeroChatLoop, operationId: string): Promise<'sent' | 'expired' | 'refused'>
-  /** Sends the loop's card that an app restart left waiting in the queue. */
+  /** Sends the loop's card that waits in the queue: a restart or a Stop holds it there. */
   release(loop: AeroChatLoop, operationId: string): Promise<void>
+  /** Ends the loop's own message wherever it is: its card, its start or its running turn. */
+  cancel(loop: AeroChatLoop, operationId: string): Promise<void>
   /** What the chat must carry into a cleared context, or null while its context has room. */
   handoff(loop: AeroChatLoop): Promise<string | null>
   /** Clears the chat in place, once per operation id; false when the chat refused. */
@@ -39,74 +28,23 @@ export type AeroLoopChat = {
 
 type Host = StructuredAgentSessionHost
 
-const loopBody = (loop: AeroChatLoop) => structuredAgentSessionSendBody(aeroLoopMessage(loop), [])
+function envelope(
+  host: Host,
+  sessionId: string,
+  method: string,
+  fields: Record<string, unknown>,
+  clientOperationId = newAeroLoopOperationId(Date.now())
+) {
+  return {
+    sessionId,
+    clientOperationId,
+    expectedRuntimeFence: structuredAgentSessionConversationFence(host.deps.store, sessionId),
+    payloadFingerprint: structuredAgentSessionPayloadFingerprint({ method, sessionId, fields })
+  }
+}
 
 export function newAeroLoopOperationId(now: number): string {
   return mintAgentSessionOperationId(now)
-}
-
-async function messageState(
-  reads: Awaited<ReturnType<Host['journalReads']>>,
-  journal: AgentJournalSnapshot,
-  loop: AeroChatLoop,
-  operationId: string
-): Promise<AeroLoopChatView['message']> {
-  const queued = await reads.queue({
-    kind: 'get',
-    messageId: operationId,
-    facts: { reopenFloor: null }
-  })
-  const card = queued.kind === 'get' ? queued.card : null
-  const submission =
-    journal.submissions.findLast((entry) => entry.queuedMessageId === operationId) ??
-    journal.submissions.find((entry) => entry.clientMessageId === operationId)
-  if (card && isUnsettledQueuedMessage(card)) {
-    return submission?.rejection?.kind === 'hostRestarted' ? 'kept' : 'held'
-  }
-  const placed = structuredAgentSessionSendTurn(journal, {
-    clientMessageId: operationId,
-    fingerprint: agentSessionSendBodyFingerprint(loop.sessionId, loopBody(loop))
-  })
-  switch (placed.kind) {
-    case 'unsent':
-      return submission ? 'withdrawn' : 'unsent'
-    case 'pending':
-      return 'held'
-    case 'none':
-      return submission?.dispatchState === 'rejected' ? 'withdrawn' : 'lost'
-    case 'refused':
-      return 'refused'
-    case 'edited':
-    case 'shared':
-    case 'turn':
-      return 'delivered'
-  }
-}
-
-/** The newest root turn, once it ended. */
-export function newestAeroLoopTurn(
-  journal: Pick<AgentJournalSnapshot, 'items'>,
-  cut: { turnItemId: string; resetsAt?: number } | null
-): AeroLoopTurn | null {
-  const item = journal.items.findLast(
-    (entry) => isRootAgentJournalItem(entry) && readAgentJournalTurn(entry.body) !== null
-  )
-  const turn = item ? readAgentJournalTurn(item.body) : null
-  if (!item || !turn || turn.state === 'running') {
-    return null
-  }
-  const outcome = readAgentJournalTurnOutcome(turn)
-  return {
-    id: item.itemId,
-    end:
-      outcome === 'success' || outcome === 'failure'
-        ? outcome
-        : outcome === 'cancellation'
-          ? 'cancelled'
-          : 'cut',
-    reply: structuredAgentSessionTurnReply(journal.items, item.itemId).prose,
-    limit: cut?.turnItemId === item.itemId ? { resetsAt: cut.resetsAt ?? null } : null
-  }
 }
 
 /** The driver's reads and sends against the live host, which owns every chat this app holds. */
@@ -131,30 +69,24 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
       }
       const { journal } = await current.conversation(sessionId)
       const operationId = loop.phase.kind === 'turn' ? loop.phase.operationId : null
-      const [work, running, pending, queued, cut] = await Promise.all([
+      const [work, running, pending, queued] = await Promise.all([
         current.currentWork(sessionId),
         journal.reads.runningTurn({ root: true }),
         journal.reads.pendingSubmissions(),
-        journal.queuedMessages.list(),
-        journal.reads.usageLimitCut()
+        journal.queuedMessages.list()
       ])
-      const { snapshot } = await journal.reads.operationWindow({
-        ...(operationId ? { operationIds: [operationId] } : {}),
-        latestTurns: 1,
-        withoutToolOutput: true
-      })
+      const { message, answeredBy, turns } = await readAeroLoopJournal(journal.reads, loop)
       return {
+        message,
+        answeredBy,
+        turns,
         closed: store.isSessionExplicitlyClosed(sessionId),
         idle:
           !running &&
           !work?.working() &&
           !work?.hasActionablePrompt() &&
           pending.length === 0 &&
-          queued.every((card) => card.messageId === operationId),
-        message: operationId
-          ? await messageState(journal.reads, snapshot, loop, operationId)
-          : 'unsent',
-        turn: newestAeroLoopTurn(snapshot, cut)
+          queued.every((card) => card.messageId === operationId)
       }
     },
     async send(loop, operationId) {
@@ -171,7 +103,7 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
           expectedRuntimeFence: record.currentFence,
           // A message the user sent meanwhile goes first.
           delivery: 'queue-if-active',
-          body: loopBody(loop)
+          body: aeroLoopBody(loop)
         })
       )
       if (sent.ok) {
@@ -212,19 +144,13 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
       const current = live()
       const { sessionId } = loop
       const cleared = await current.conversationCommand(CALLER, {
-        envelope: {
+        envelope: envelope(
+          current,
           sessionId,
-          clientOperationId: operationId,
-          expectedRuntimeFence: structuredAgentSessionConversationFence(
-            current.deps.store,
-            sessionId
-          ),
-          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-            method: 'agentSession.conversationCommand',
-            sessionId,
-            fields: agentSessionConversationCommandFields('clear')
-          })
-        },
+          'agentSession.conversationCommand',
+          agentSessionConversationCommandFields('clear'),
+          operationId
+        ),
         command: 'clear'
       })
       if (!cleared.ok) {
@@ -232,27 +158,43 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
       }
       return cleared.ok && cleared.value.state === 'completed' && !cleared.value.error
     },
-    async release(loop, operationId) {
+    async release({ sessionId }, operationId) {
       const current = live()
       const fields = { messageId: operationId }
       const sent = await current.queuedMessageSend(CALLER, {
-        envelope: {
-          sessionId: loop.sessionId,
-          clientOperationId: newAeroLoopOperationId(Date.now()),
-          expectedRuntimeFence: structuredAgentSessionConversationFence(
-            current.deps.store,
-            loop.sessionId
-          ),
-          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-            method: 'agentSession.queuedMessageSend',
-            sessionId: loop.sessionId,
-            fields
-          })
-        },
+        envelope: envelope(current, sessionId, 'agentSession.queuedMessageSend', fields),
         ...fields
       })
       if (!sent.ok) {
-        console.warn('[aero] A loop message kept at restart was refused', sent.refusal.code)
+        console.warn('[aero] A held loop message was refused', sent.refusal.code)
+      }
+    },
+    async cancel(loop, operationId) {
+      const current = live()
+      const { sessionId } = loop
+      if (current.deps.store.selectWritableRecord(sessionId).kind !== 'writable') {
+        return
+      }
+      const fields = { messageId: operationId }
+      const removed = await current.queuedMessageDelete(CALLER, {
+        envelope: envelope(current, sessionId, 'agentSession.queuedMessageDelete', fields),
+        ...fields
+      })
+      if (removed.ok && removed.value.deleted) {
+        return
+      }
+      const own = await readAeroLoopJournal(await current.journalReads(sessionId), loop)
+      // Handed over and not running yet: it went to a free chat, so what is starting is its turn.
+      if (!own.runningTurnId && own.message !== 'held') {
+        return
+      }
+      const named = own.runningTurnId ? { turnId: own.runningTurnId } : {}
+      const stopped = await current.cancel(CALLER, {
+        envelope: envelope(current, sessionId, 'agentSession.cancel', named),
+        ...named
+      })
+      if (!stopped.ok) {
+        throw new Error(`A loop's turn was not stopped: ${stopped.refusal.code}`)
       }
     }
   }
