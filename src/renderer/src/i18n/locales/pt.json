@@ -36471,6 +36471,19 @@
         "context": "contexto",
         "rotation": "rotação"
       }
+    },
+    "goalBudget": {
+      "set": "Orçamento de tokens",
+      "spent": "{{used}} de {{budget}} tokens",
+      "label": "Parar o objetivo depois de",
+      "help": "Mais tokens a partir de agora, como 200k ou 1.5m. Conta entrada e saída, sem leituras em cache.",
+      "apply": "Definir orçamento",
+      "remove": "Remover",
+      "noGoal": "Esta conversa não tem um objetivo para limitar agora.",
+      "unsupported": "Este agente não informa quanto um objetivo gasta.",
+      "refused": "O orçamento não foi definido. Tente de novo.",
+      "stopped": "Objetivo parado: o orçamento de {{budget}} tokens acabou",
+      "dismiss": "Dispensar"
     }
   },
   "mcpServers": {

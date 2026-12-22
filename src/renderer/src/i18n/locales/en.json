@@ -36142,6 +36142,19 @@
         "context": "context",
         "rotation": "rotation"
       }
+    },
+    "goalBudget": {
+      "set": "Token budget",
+      "spent": "{{used}} of {{budget}} tokens",
+      "label": "Stop the goal after",
+      "help": "More tokens from now, such as 200k or 1.5m. Counts input and output, without cached reads.",
+      "apply": "Set budget",
+      "remove": "Remove",
+      "noGoal": "This chat has no goal to limit now.",
+      "unsupported": "This agent does not report what a goal spends.",
+      "refused": "The budget was not set. Try again.",
+      "stopped": "Goal stopped: its budget of {{budget}} tokens is spent",
+      "dismiss": "Dismiss"
     }
   },
   "activityInbox": {
