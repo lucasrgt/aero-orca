@@ -89,7 +89,10 @@ export function aeroQuotaNearLimit(
   now: number
 ): AeroQuotaCrossing | null {
   const p = Object.values(state).find((v) => isProvider(v) && v.provider === provider)
-  if (!isProvider(p) || p.buckets?.length || p.status !== 'ok' || aeroQuotaReadingStale(p, now)) {
+  if (!isProvider(p) || p.buckets?.length || (p.status !== 'ok' && p.status !== 'fetching')) {
+    return null
+  }
+  if (aeroQuotaReadingStale(p, now)) {
     return null
   }
   let best: AeroQuotaCrossing | null = null

@@ -41,7 +41,9 @@ export function NativeChatStructuredComposerTrayStack(props: {
           focusComposer={props.focusComposer}
         />
       )}
-      <AeroQuotaNearLimitStrip agent={props.queue.editAttachTo?.agent} />
+      {props.hideTabStrips ? null : (
+        <AeroQuotaNearLimitStrip agent={props.queue.editAttachTo?.agent} />
+      )}
       <AeroScheduledMessageStrip sessionId={props.transport.sessionId} />
       <NativeChatQueuedMessageList {...props.queue} />
     </NativeChatComposerTrayStack>

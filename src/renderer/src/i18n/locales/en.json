@@ -36097,8 +36097,6 @@
       "unsupported": "Wayland gives apps no system-wide shortcuts, so this one is unavailable here."
     },
     "quotaNearLimit": {
-      "withReset": "{{name}} at {{percent}}% · resets {{when}}",
-      "plain": "{{name}} at {{percent}}%",
       "dismiss": "Dismiss"
     }
   },

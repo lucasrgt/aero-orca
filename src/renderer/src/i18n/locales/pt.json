@@ -36426,8 +36426,6 @@
       "unsupported": "O Wayland não oferece atalhos globais aos apps, então este fica indisponível aqui."
     },
     "quotaNearLimit": {
-      "withReset": "{{name}} em {{percent}}% · reinicia {{when}}",
-      "plain": "{{name}} em {{percent}}%",
       "dismiss": "Dispensar"
     }
   },
