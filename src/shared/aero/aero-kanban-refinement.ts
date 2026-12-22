@@ -119,7 +119,15 @@ export function noteAeroKanbanUnlinkedPieces(
   reason: string
 ): void {
   const card = requireAeroKanbanCard(document, cardId)
-  const spec: AeroTomlTable = isAeroTomlTable(card.spec) ? card.spec : { story: '', acceptance: [] }
+  const judged = isAeroTomlTable(card.readiness) ? card.readiness : {}
+  const spec: AeroTomlTable = isAeroTomlTable(card.spec)
+    ? card.spec
+    : {
+        story: '',
+        refined_at: readString(judged, 'triaged_at'),
+        text_hash: readString(judged, 'text_hash'),
+        acceptance: []
+      }
   const note = `The new cards are not linked on their blockers' boards; press Triage to link them (${reason}).`
   const tr = isAeroTomlTable(spec.assumptions_tr) ? spec.assumptions_tr : undefined
   setSpecAssumptions(spec, {
