@@ -91,6 +91,7 @@ import {
   acquireDesktopProfileLockOrExplain,
   handleMainProcessPreflightFailure
 } from './main-process-preflight-failure'
+import { exitToApplyStagedAeroUpdate } from '../aero/updates/aero-update-on-launch'
 import { ensureWindowsAppDataPath } from './windows-startup/windows-app-data-path'
 
 export type MainProcessPreflightOptions = {
@@ -263,6 +264,10 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     })
     // Pre-ready graceful quit is deferred; exit now to avoid display-init SIGSEGV (#11935).
     app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
+    return false
+  }
+  // Fork: a finished local build swaps in here, while no profile is open yet.
+  if (exitToApplyStagedAeroUpdate()) {
     return false
   }
   // Electron's lock fences desktops; the shared profile lock also fences orcad serve.

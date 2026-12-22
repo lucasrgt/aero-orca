@@ -25,6 +25,7 @@ import {
   type AeroInjectionPlugin,
   type AeroStdioServer
 } from './aero-injection-plugin'
+import { launcherOutsideInstall } from './updates/aero-cli-mirror'
 
 export type PreparedAeroInjection = AeroInjectionPlugin & {
   server: AeroStdioServer
@@ -43,16 +44,17 @@ export async function prepareAeroAgentInjection(): Promise<PreparedAeroInjection
   }
   try {
     const userDataPath = getAppEnvironment().getPath('userData')
-    const launcher = thisAppOrcaCliLauncher(userDataPath)
+    const installed = thisAppOrcaCliLauncher(userDataPath)
     if (
-      !launcher ||
-      !(await access(launcher).then(
+      !installed ||
+      !(await access(installed).then(
         () => true,
         () => false
       ))
     ) {
       return null
     }
+    const launcher = await launcherOutsideInstall(installed)
     const plugin = await writeAeroInjectionPlugin(userDataPath, launcher)
     return {
       ...plugin,
