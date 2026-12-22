@@ -15,6 +15,7 @@ import {
   readAeroPolicyText,
   setAeroPolicyPin
 } from '../autonomy/aero-policy-pins'
+import { readAeroIntake } from '../intake/aero-intake-store'
 import { readAeroCuratorProjects } from '../knowledge/aero-curator-switch'
 import { readAeroOpenerState } from '../window-opener/aero-window-opener-store'
 import { markAeroArmingChanges, rememberAeroReview } from './aero-autonomy-last-review'
@@ -44,11 +45,13 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
   const control = await readSavedAeroAutonomyControl(dataDirectory)
   const opener = await readAeroOpenerState(dataDirectory)
   const curators = await readAeroCuratorProjects(dataDirectory)
+  const { suggest } = await readAeroIntake(dataDirectory)
   const registered = await registeredAeroProjects()
   const keys = new Set([
     ...Object.keys(control.grants).filter((key) => control.grants[key] !== 'off'),
     ...Object.keys(control.dispatch ?? {}),
-    ...curators
+    ...curators,
+    ...Object.keys(suggest)
   ])
   const arming: AeroArming = {
     waiting,
@@ -93,6 +96,7 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
         allowsMerge(policy.level),
       policy,
       curator: curators.has(key),
+      suggests: suggest[key] === true,
       cards: [],
       changed: []
     })

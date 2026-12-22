@@ -72,6 +72,11 @@ export const AeroDecisionInput = z.discriminatedUnion('kind', [
     board: name,
     card: name,
     action: z.enum(['accept', 'dismiss']),
+    /** The text the owner read; a card that says something else by now is not accepted. */
+    fingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     comment
   }),
   z.strictObject({

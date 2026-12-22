@@ -15,7 +15,8 @@ export const AERO_AUTHORITY_FILES = [
   'decisions',
   'dispatch',
   'window-opener',
-  'curator-switch'
+  'curator-switch',
+  'intake'
 ] as const
 export type AeroAuthorityFile = (typeof AERO_AUTHORITY_FILES)[number]
 
@@ -150,14 +151,17 @@ export async function writeAeroAuthorityFile(
 }
 
 const Opener = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
+const Suggesting = lazyZodSchema(() => z.object({ suggest: z.record(z.string(), z.literal(true)) }))
 
 /** Nothing saved lets the app work or spend by itself, so there is nothing for the owner to resume. */
 function isEmptyProposal(
   control: string | null,
   opener: string | null,
-  curators: string | null
+  curators: string | null,
+  intake: string | null
 ): boolean {
   if (
+    (intake !== null && Object.keys(Suggesting.parse(JSON.parse(intake)).suggest).length > 0) ||
     (opener !== null && Opener.parse(JSON.parse(opener)).enabled) ||
     (curators !== null && Object.keys(Curators.parse(JSON.parse(curators)).enabled).length > 0)
   ) {
@@ -183,18 +187,20 @@ function isEmptyProposal(
 function armWhenNothingWaits(root: string, known: Map<AeroAuthorityFile, string | null>): void {
   const control = known.get('control'),
     opener = known.get('window-opener'),
-    curators = known.get('curator-switch')
+    curators = known.get('curator-switch'),
+    intake = known.get('intake')
   if (
     armed.has(root) ||
     control === undefined ||
     opener === undefined ||
     curators === undefined ||
+    intake === undefined ||
     AERO_AUTHORITY_FILES.some((name) => !known.has(name))
   ) {
     return
   }
   try {
-    if (isEmptyProposal(control, opener, curators)) {
+    if (isEmptyProposal(control, opener, curators, intake)) {
       armed.add(root)
     }
   } catch {
