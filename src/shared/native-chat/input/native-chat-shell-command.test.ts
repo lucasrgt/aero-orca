@@ -8,8 +8,10 @@ describe('nativeChatShellCommand', () => {
     expect(nativeChatShellCommand('  !git status  ')).toBe('git status')
   })
 
-  it('keeps a multi-line command whole', () => {
-    expect(nativeChatShellCommand('!echo a\necho b')).toBe('echo a\necho b')
+  it('never runs pasted text: a Markdown image or more than one line', () => {
+    expect(nativeChatShellCommand('![build](https://example.com/b.svg)')).toBeNull()
+    expect(nativeChatShellCommand('!echo a\necho b')).toBeNull()
+    expect(nativeChatShellCommand('!echo a\recho b')).toBeNull()
   })
 
   it('ignores drafts that are not a ! command', () => {

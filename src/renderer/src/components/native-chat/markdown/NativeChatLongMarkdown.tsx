@@ -1,8 +1,9 @@
-import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { splitLongMarkdown } from '../../../../../shared/native-chat/transcript/long-markdown-chunks'
+import { NATIVE_CHAT_LONG_MESSAGE_FOLD_ATTRIBUTE } from '../viewport/find/native-chat-find-query'
 import { NativeChatMarkdown } from './NativeChatMarkdown'
 import { NativeChatPacedMarkdown } from './NativeChatPacedMarkdown'
 
@@ -67,6 +68,15 @@ function LongMarkdownPieces({
   // How many pieces are drawn; 1 while folded.
   const [shown, setShown] = useState(1)
   const [unfolded, setUnfolded] = useState(false)
+  const unfold = useCallback(() => setUnfolded(true), [])
+  // Find asks for the rest when its match is past the first piece.
+  const foldRef = useCallback(
+    (fold: HTMLDivElement | null) => {
+      fold?.addEventListener('beforematch', unfold)
+      return () => fold?.removeEventListener('beforematch', unfold)
+    },
+    [unfold]
+  )
   const count = Math.min(shown, pieces.length)
   useEffect(() => {
     if (!unfolded || count >= pieces.length) {
@@ -77,25 +87,21 @@ function LongMarkdownPieces({
     return () => clearTimeout(timer)
   }, [unfolded, count, pieces.length])
   return (
-    <div data-native-chat-fold={unfolded ? 'open' : 'folded'}>
+    <div
+      ref={foldRef}
+      {...{ [NATIVE_CHAT_LONG_MESSAGE_FOLD_ATTRIBUTE]: unfolded ? 'open' : 'folded' }}
+    >
       {pieces.slice(0, count).map((piece) => (
         <Piece
           key={piece.start}
           {...pieceProps}
-          {...(piece.start > 0 ? { 'data-native-chat-find-entry': undefined } : {})}
           rowKey={`${rowKey}:${piece.start}`}
           content={piece.text}
           streaming={false}
         />
       ))}
       {unfolded ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={() => setUnfolded(true)}
-        >
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={unfold}>
           <ChevronDown />
           {t('components.native-chat.longMessage.showFull', 'Show full message ({{size}})', {
             size: formatSize(total)

@@ -1,6 +1,7 @@
 import { createAeroStoredPref } from './aero-stored-pref'
 
-const MAX_KEPT = 100
+// Closed chats count too, so this stays far above what a strip shows.
+const MAX_KEPT = 1000
 
 const formatSwitch = (on: boolean): string => (on ? 'on' : 'off')
 
