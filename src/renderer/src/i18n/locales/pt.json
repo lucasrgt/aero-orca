@@ -37218,7 +37218,7 @@
         "gap": "Minutos entre rodadas",
         "gapHelp": "Uma rodada que você inicia não espera.",
         "reserve": "Reserva semanal (%)",
-        "reserveHelp": "O Radar nunca usa esta última parte da sua semana.",
+        "reserveHelp": "O Radar para nesta última parte da sua semana. O uso é lido a cada 5 minutos, então uma rodada pode passar um pouco dela.",
         "longest": "Rodada mais longa (minutos)",
         "longestHelp": "Uma rodada mais longa é interrompida com tudo o que ela iniciou.",
         "scans": "Varreduras por dia",

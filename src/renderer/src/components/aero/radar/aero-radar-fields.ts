@@ -39,7 +39,10 @@ export const limitFields = (t: Translate): NumberField[] => [
   {
     name: 'weekly_reserve_pct',
     label: t('aero.radar.set.reserve', 'Weekly reserve (%)'),
-    help: t('aero.radar.set.reserveHelp', 'Radar never uses this last part of your week.')
+    help: t(
+      'aero.radar.set.reserveHelp',
+      'Radar stops at this last part of your week. Usage is read every 5 minutes, so a round can pass it slightly.'
+    )
   },
   {
     name: 'max_round_minutes',

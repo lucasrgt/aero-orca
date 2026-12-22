@@ -36657,7 +36657,7 @@
         "gap": "Minutes between rounds",
         "gapHelp": "A round that you start does not wait.",
         "reserve": "Weekly reserve (%)",
-        "reserveHelp": "Radar never uses this last part of your week.",
+        "reserveHelp": "Radar stops at this last part of your week. Usage is read every 5 minutes, so a round can pass it slightly.",
         "longest": "Longest round (minutes)",
         "longestHelp": "A longer round is stopped with everything it started.",
         "scans": "Scans a day",
