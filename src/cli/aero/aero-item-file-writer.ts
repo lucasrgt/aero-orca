@@ -236,3 +236,20 @@ export async function removeOtherAeroItemFiles(
   }
   return warnings
 }
+
+/** Deletes the item files the reader found at `files`: each must still be a regular file under the store. */
+export async function removeAeroItemFiles(
+  root: AeroDataRoot,
+  files: readonly string[]
+): Promise<void> {
+  const { guard } = await currentAeroDataLocation(root)
+  for (const file of files) {
+    const probed = await probeFile(guard, file)
+    if (probed.status === 'skipped') {
+      throw new Error(`${basename(file)} cannot be deleted: ${probed.reason}`)
+    }
+    if (probed.status === 'ok') {
+      await retryWhileBusy(() => unlink(file))
+    }
+  }
+}

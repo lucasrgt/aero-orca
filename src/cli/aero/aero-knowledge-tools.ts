@@ -28,8 +28,12 @@ import {
   type AeroDataLocator,
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
-import { removeOtherAeroItemFiles, writeAeroItemFile } from './aero-item-file-writer'
-import { createAeroKnowledgeCorpusReader } from './aero-knowledge-corpus'
+import {
+  removeAeroItemFiles,
+  removeOtherAeroItemFiles,
+  writeAeroItemFile
+} from './aero-item-file-writer'
+import { createAeroKnowledgeCorpusReader, type AeroKnowledgeCorpus } from './aero-knowledge-corpus'
 import { withAeroKnowledgeLock, type AeroKnowledgeLockOptions } from './aero-knowledge-lock'
 
 type ToolArgs = Record<string, unknown>
@@ -42,6 +46,12 @@ const ITEMS_PREFIX = '.aerofortress/items/'
 
 export type AeroKnowledgeTools = {
   call: (name: string, args: ToolArgs) => Promise<string>
+  /** What the app does and an agent may not: read the parsed store, edit against a known version, delete. */
+  owner: {
+    corpus: () => Promise<AeroKnowledgeCorpus>
+    update: (id: string, args: ToolArgs, expectedUpdated: string) => Promise<void>
+    remove: (id: string, expectedUpdated: string) => Promise<void>
+  }
 }
 
 function stringArg(args: ToolArgs, key: string): string | undefined {
@@ -98,6 +108,12 @@ function missingItem(id: string): Error {
   return new Error(`item não encontrado: ${id}`)
 }
 
+function assertUnchanged(item: AeroKnowledgeItem | undefined, expectedUpdated?: string): void {
+  if (item && expectedUpdated !== undefined && item.updated !== expectedUpdated) {
+    throw new Error('This note changed since it was read; review it again')
+  }
+}
+
 export function createAeroKnowledgeTools(
   given: AeroDataRoot | AeroDataLocator,
   lockOptions: AeroKnowledgeLockOptions = {}
@@ -130,7 +146,7 @@ export function createAeroKnowledgeTools(
     corpus.invalidate()
   }
 
-  const store = async (args: ToolArgs): Promise<string> => {
+  const store = async (args: ToolArgs, expectedUpdated?: string): Promise<string> => {
     const input = storeInput(args)
     const id = stringArg(args, 'id')
     const index = await freshIndex()
@@ -139,6 +155,7 @@ export function createAeroKnowledgeTools(
     if (id !== undefined && !existing) {
       throw missingItem(id)
     }
+    assertUnchanged(existing, expectedUpdated)
     const record = existing
       ? updateAeroItemRecord(toAeroItemRecord(existing), input, now)
       : createAeroItemRecord(input, randomUUID(), now)
@@ -198,6 +215,23 @@ export function createAeroKnowledgeTools(
     return JSON.stringify({ ok: true })
   }
 
+  const remove = async (id: string, expectedUpdated: string): Promise<void> => {
+    const index = await freshIndex()
+    const item = index.byId.get(id)
+    if (!item) {
+      throw missingItem(id)
+    }
+    assertUnchanged(item, expectedUpdated)
+    const root = await locate()
+    const location = await currentAeroDataLocation(root)
+    // Every copy goes, or a duplicate left by a crash would bring the note back.
+    await removeAeroItemFiles(
+      root,
+      (index.pathsById.get(id) ?? [item.path]).map((path) => aeroDataFile(location, path))
+    )
+    corpus.invalidate()
+  }
+
   const query = async (args: ToolArgs): Promise<string> => {
     const { index } = await corpus.read()
     const now = new Date()
@@ -255,11 +289,20 @@ export function createAeroKnowledgeTools(
     read,
     pack
   }
+  const guarded = <T>(task: () => Promise<T>): Promise<T> =>
+    locate().then((location) => guardAeroStoreIo(location, task))
   return {
+    owner: {
+      corpus: corpus.read,
+      update: async (id, args, expectedUpdated) => {
+        await guarded(() => exclusive(() => store({ ...args, id }, expectedUpdated)))
+      },
+      remove: (id, expectedUpdated) => guarded(() => exclusive(() => remove(id, expectedUpdated)))
+    },
     call: (name, args) => {
       const handler = Object.hasOwn(handlers, name) ? handlers[name] : undefined
       return handler
-        ? locate().then((location) => guardAeroStoreIo(location, () => handler(args)))
+        ? guarded(() => handler(args))
         : Promise.reject(new Error(`unknown tool: ${name}`))
     }
   }

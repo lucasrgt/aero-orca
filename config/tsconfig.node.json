@@ -36,6 +36,7 @@
     "../src/cli/aero/aero-knowledge-corpus.ts",
     "../src/cli/aero/aero-item-file-writer.ts",
     "../src/cli/aero/aero-kanban-temp-sweep.ts",
+    "../src/cli/aero/aero-knowledge-tools.ts",
     "../src/cli/aero/aero-knowledge-lock.ts",
     "../src/cli/aero/aero-nya-lock-directory.ts",
     "../src/cli/aero/aero-judge-process.ts",
