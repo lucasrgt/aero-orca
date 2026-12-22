@@ -36098,6 +36098,33 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dismiss"
+    },
+    "claudeDesktop": {
+      "title": "Claude Desktop",
+      "searchDescription": "Lets the Claude Desktop app use a project’s knowledge and boards.",
+      "keywords": {
+        "connect": "connect",
+        "mcp": "mcp",
+        "knowledge": "knowledge"
+      },
+      "notInstalled": "Claude Desktop was not found on this computer.",
+      "noLauncher": "This build has no command line launcher for Claude Desktop to start.",
+      "busy": "Claude Desktop kept saving its settings meanwhile. Try again.",
+      "malformed": "{{file}} is not valid JSON, so Aero left it alone. Fix it, then try again.",
+      "restart": "Restart Claude Desktop to apply it.",
+      "failed": "Could not change Claude Desktop",
+      "unreadable": "Claude Desktop’s settings could not be read.",
+      "checking": "Looking for Claude Desktop…",
+      "older": "The connection was made by another build. Reconnect to refresh it.",
+      "description": "Claude Desktop can read and change this project’s knowledge, boards and lessons. Quit it before updating Aero, since it keeps Aero’s files open.",
+      "project": "Project",
+      "connectedTo": "Connected to {{project}}",
+      "notConnected": "Not connected",
+      "disconnected": "Disconnected from Claude Desktop",
+      "disconnect": "Disconnect",
+      "connected": "Claude Desktop connected to {{project}}",
+      "reconnect": "Reconnect",
+      "connect": "Connect"
     }
   },
   "activityInbox": {
