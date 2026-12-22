@@ -1,0 +1,59 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import { runAeroAutopilotContainedProcess } from '../autopilot/aero-autopilot-process'
+
+const Reply = lazyZodSchema(() =>
+  z.object({ is_error: z.boolean(), result: z.string().optional() })
+)
+
+/** window_scheduler.rs `PING_PROMPT`: one turn on the smallest model, without tools, hooks or MCP. */
+export async function sendAeroOpenerRequest(env: NodeJS.ProcessEnv): Promise<void> {
+  const cwd = await mkdtemp(join(tmpdir(), 'aero-window-opener-'))
+  try {
+    const result = await runAeroAutopilotContainedProcess({
+      program: await resolveCliCommandAsync('claude'),
+      args: [
+        '-p',
+        '--output-format',
+        'json',
+        '--model',
+        'haiku',
+        '--effort',
+        'low',
+        '--tools',
+        '',
+        '--no-session-persistence',
+        '--setting-sources',
+        '',
+        '--strict-mcp-config'
+      ],
+      cwd,
+      env: { ...env, ORCA_BACKGROUND_LAUNCH: '1' },
+      input: 'Reply with exactly: ok',
+      timeoutMs: 150_000,
+      maxOutputBytes: 1024 * 1024,
+      killOnOutputLimit: true,
+      terminationBarrier: 'wait-for-posix-group'
+    })
+    if (result.timedOut) {
+      throw new Error('Claude did not answer in time')
+    }
+    let output: unknown
+    try {
+      output = JSON.parse(result.stdout)
+    } catch {
+      output = null
+    }
+    const reply = Reply.safeParse(output)
+    if (result.code !== 0 || !reply.success || reply.data.is_error) {
+      const detail = reply.success ? reply.data.result : result.stderr
+      throw new Error(detail?.trim().slice(-300) || 'Claude returned no result')
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true }).catch(() => {})
+  }
+}

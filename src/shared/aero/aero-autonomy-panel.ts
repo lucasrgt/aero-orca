@@ -1,4 +1,5 @@
 import type { AeroDispatchChange, AeroDispatchStatus } from './aero-autopilot-dispatch'
+import type { AeroOpenerChange, AeroOpenerStatus } from './aero-window-opener'
 import type { AeroCreditWindow } from './aero-credit-window'
 import type { AeroDecisionInbox, AeroDecisionInput } from './aero-decisions'
 import type {
@@ -41,5 +42,7 @@ export type AeroAutonomyPanelApi = {
   decide: (args: { path: string; decision: AeroDecisionInput }) => Promise<AeroDecisionInbox>
   dispatch: (args: { path: string }) => Promise<AeroDispatchStatus>
   setDispatch: (args: { path: string; change: AeroDispatchChange }) => Promise<AeroDispatchStatus>
+  opener: () => Promise<AeroOpenerStatus>
+  setOpener: (change: AeroOpenerChange) => Promise<AeroOpenerStatus>
   reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }

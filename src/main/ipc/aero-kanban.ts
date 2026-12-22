@@ -3,6 +3,7 @@ import { configureAeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-run
 import { registerAeroAutonomyHandlers } from './aero-autonomy'
 import { registerAeroDecisionHandlers } from './aero-decisions'
 import { registerAeroAutopilotDispatchHandlers } from './aero-autopilot-dispatch'
+import { registerAeroWindowOpenerHandlers } from './aero-window-opener'
 import { app, ipcMain } from 'electron'
 import {
   configureAeroStoreWatch,
@@ -43,6 +44,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   app.once('will-quit', disposeAeroStoreWatches)
   registerAeroDecisionHandlers(store)
   registerAeroAutopilotDispatchHandlers(store)
+  registerAeroWindowOpenerHandlers()
   ipcMain.handle('aeroKanban:getEvaluationIntent', (_event, args: unknown) =>
     getAeroEvaluationIntent(
       args,

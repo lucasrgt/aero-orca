@@ -36147,6 +36147,38 @@
         "cards": "No card is ready: {{list}}.",
         "ready": "Next: “{{title}}”, within a minute."
       }
+    },
+    "windowOpener": {
+      "title": "Claude 5-hour window",
+      "enable": "Open the window at set times",
+      "enableDescription": "Sends one very small Claude request at each time, so the 5-hour window starts early and resets early. At most one per window, only while Aero Orca is open, and never while Aero autonomy is stopped.",
+      "days": "Days",
+      "times": "Times",
+      "timesDescription": "Your computer’s clock. Five hours apart keeps one window right after another.",
+      "timeLabel": "Time {{position}}",
+      "removeTime": "Remove {{time}}",
+      "addTime": "Add time",
+      "searchDescription": "Opens the Claude 5-hour window at the times you choose.",
+      "keywords": {
+        "quota": "quota",
+        "schedule": "schedule",
+        "session": "session"
+      },
+      "state": {
+        "off": "Off. Nothing is sent.",
+        "stopped": "Paused: Aero autonomy is stopped.",
+        "next": "Next: {{when}}, with {{account}}."
+      },
+      "last": {
+        "sent": "{{when}}: window opened.",
+        "sending": "{{when}}: request sent, no answer recorded yet. It is not repeated.",
+        "failed": "{{when}}: the request failed. {{detail}}",
+        "open": "{{when}}: a window was already open.",
+        "week": "{{when}}: the weekly quota is used up.",
+        "account": "{{when}}: not sent, because Claude is now signed in as {{detail}}. Turn this off and on to use that account.",
+        "stopped": "{{when}}: not sent, you pressed Stop.",
+        "usage": "{{when}}: not sent, the Claude usage could not be verified. {{detail}}"
+      }
     }
   },
   "activityInbox": {

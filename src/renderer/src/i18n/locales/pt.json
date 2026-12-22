@@ -36479,6 +36479,38 @@
       "merged": "{{when}}: “{{title}}” foi mesclado.",
       "mergeWaiting": "“{{title}}” espera o merge. {{reason}}",
       "mergeStopped": "“{{title}}” não foi mesclado e fica para você avaliar. {{reason}}"
+    },
+    "windowOpener": {
+      "title": "Janela de 5 horas do Claude",
+      "searchDescription": "Abre a janela de 5 horas do Claude nos horários que você escolher.",
+      "keywords": {
+        "quota": "cota",
+        "schedule": "agendar",
+        "session": "sessão"
+      },
+      "state": {
+        "off": "Desligado. Nada é enviado.",
+        "stopped": "Pausado: a autonomia do Aero está parada.",
+        "next": "Próximo: {{when}}, com {{account}}."
+      },
+      "last": {
+        "sent": "{{when}}: janela aberta.",
+        "sending": "{{when}}: pedido enviado, ainda sem resposta registrada. Ele não é repetido.",
+        "failed": "{{when}}: o pedido falhou. {{detail}}",
+        "open": "{{when}}: já havia uma janela aberta.",
+        "week": "{{when}}: a cota semanal acabou.",
+        "account": "{{when}}: não enviado, porque o Claude agora está conectado como {{detail}}. Desligue e ligue para usar essa conta.",
+        "stopped": "{{when}}: não enviado, você apertou Parar.",
+        "usage": "{{when}}: não enviado, não foi possível verificar o uso do Claude. {{detail}}"
+      },
+      "timeLabel": "Horário {{position}}",
+      "removeTime": "Remover {{time}}",
+      "addTime": "Adicionar horário",
+      "enable": "Abrir a janela em horários definidos",
+      "enableDescription": "Envia um pedido bem pequeno ao Claude em cada horário, para a janela de 5 horas começar e renovar mais cedo. No máximo um por janela, só com o Aero Orca aberto e nunca com a autonomia do Aero parada.",
+      "days": "Dias",
+      "times": "Horários",
+      "timesDescription": "Pelo relógio do seu computador. De cinco em cinco horas, uma janela começa logo depois da outra."
     }
   },
   "mcpServers": {
