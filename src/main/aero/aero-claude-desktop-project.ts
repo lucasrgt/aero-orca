@@ -22,7 +22,7 @@ async function linkedRepoId(
     return exact.id
   }
   const real = await Promise.all(
-    local.map((repo) =>
+    local.map(async (repo) =>
       isUnc(repo.path) ? repo.path : aeroRealpath(repo.path).catch(() => repo.path)
     )
   )
