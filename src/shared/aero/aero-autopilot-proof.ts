@@ -102,6 +102,8 @@ export type AeroAutopilotProofFacts = {
   expectedCriteria: number
   bug: boolean
   regressionProof: 'not-applicable' | 'red-green' | 'e2e-green' | 'unproven'
+  /** Why a bug fix is unproven. */
+  regressionDetail?: string
   verdict: string
 }
 
@@ -136,7 +138,9 @@ export function aeroAutopilotProofGaps(facts: AeroAutopilotProofFacts): string[]
     gaps.push('the acceptance criteria were not all proven in order')
   }
   if (facts.bug && !['red-green', 'e2e-green'].includes(facts.regressionProof)) {
-    gaps.push('the bug fix has no regression proof')
+    gaps.push(
+      `the bug fix has no regression proof${facts.regressionDetail ? `: ${facts.regressionDetail}` : ''}`
+    )
   }
   if (facts.verdict !== 'ready') {
     gaps.push('the card is not ready without a plan gate')

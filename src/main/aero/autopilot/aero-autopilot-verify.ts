@@ -10,7 +10,8 @@ import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-po
 import {
   aeroAutopilotProofGaps,
   proveAeroAutopilotCriteria,
-  type AeroAutopilotBinding
+  type AeroAutopilotBinding,
+  type AeroAutopilotProofFacts
 } from '../../../shared/aero/aero-autopilot-proof'
 import { compileAeroNyaGlob, matchesAeroNyaScope } from '../../../shared/aero/aero-nya-glob'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
@@ -25,6 +26,8 @@ import {
   runAeroAutopilotGit
 } from './aero-autopilot-git'
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
+import { isAeroAutopilotBug } from '../../../shared/aero/aero-autopilot-regression'
+import { proveAeroAutopilotRed } from './aero-autopilot-red-proof'
 
 export async function verifyAeroAutopilotCandidate(input: {
   path: string
@@ -102,15 +105,16 @@ export async function verifyAeroAutopilotCandidate(input: {
   const specStale =
     card.spec.edited !== true && readString(card.spec, 'text_hash') !== aeroKanbanCardTextHash(card)
   const verdict = stale || specStale ? 'stale' : readString(card.readiness, 'verdict')
-  const bug = /\bbug|\bfix\b/i.test(`${readString(card, 'category')} ${readString(card, 'title')}`)
+  const bug = isAeroAutopilotBug(readString(card, 'category'), readString(card, 'title'))
   const scratch = await mkdtemp(join(tmpdir(), 'aero-autopilot-verify-'))
   const fresh = join(scratch, 'checkout')
   const checks: AeroAutopilotCheck[] = []
   let nya: 'pass' | 'not-applicable' | 'fail' | 'error' = 'error'
   let nyaError = ''
-  let regressionProof: 'not-applicable' | 'e2e-green' | 'unproven' = bug
+  let regressionProof: AeroAutopilotProofFacts['regressionProof'] = bug
     ? 'unproven'
     : 'not-applicable'
+  let regressionDetail = ''
   try {
     if (!facts.clean || protectedPaths.length > 0) {
       throw new Error(
@@ -186,6 +190,19 @@ export async function verifyAeroAutopilotCandidate(input: {
     }
     if (bug && checks.some((check) => check.name === 'e2e' && check.status === 'pass')) {
       regressionProof = 'e2e-green'
+    } else if (bug && checks.some((check) => check.name === 'test' && check.status === 'pass')) {
+      const red = await proveAeroAutopilotRed({
+        root,
+        scratch,
+        base,
+        head,
+        build: policy.checks.build,
+        test: policy.checks.test,
+        intact,
+        signal: input.signal
+      })
+      regressionProof = red.proof
+      regressionDetail = red.detail
     }
     const criteria = await proveAeroAutopilotCriteria(
       acceptance.length,
@@ -217,6 +234,7 @@ export async function verifyAeroAutopilotCandidate(input: {
       expectedCriteria: acceptance.length,
       bug,
       regressionProof,
+      regressionDetail,
       verdict
     })
     await intact()
@@ -230,6 +248,7 @@ export async function verifyAeroAutopilotCandidate(input: {
       nya_detail: nyaError,
       criteria_proof: criteria,
       regression_proof: regressionProof,
+      regression_detail: regressionDetail,
       fully_proven: gaps.length === 0,
       verification_passed: verificationPassed,
       gaps
