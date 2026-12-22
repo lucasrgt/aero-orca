@@ -17,6 +17,7 @@ import {
 import { resolveAeroAutopilotCommit, runAeroAutopilotGit } from './aero-autopilot-git'
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { runAeroAutopilotAgent } from './aero-autopilot-agent'
+import { aeroAutopilotJudgeSpend } from './aero-autopilot-judge-spend'
 import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
 import {
   activateAeroAutopilotRun,
@@ -166,7 +167,8 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       base,
       bindings: result.criteria,
       signal: control.abort.signal,
-      judgeEnv: context.autonomy.env
+      judgeEnv: context.autonomy.env,
+      judgeSpend: aeroAutopilotJudgeSpend(context.spendTarget)
     })
     record.verification = verification
     await assertHostIntegrity()

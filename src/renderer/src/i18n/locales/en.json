@@ -36334,14 +36334,12 @@
       "reportOnly": "Decisions wait for the morning report",
       "dataStore": "Boards and knowledge folder",
       "storeInProject": "in the project",
-      "storeOther": "another external folder",
-      "storeMapped": "the external folder in the file",
-      "scheduled": "Scheduled message",
       "skip": {
         "missingFolder": "this folder does not exist here",
         "storeUnusable": "its external folder cannot be used here",
         "past": "its time has passed",
-        "tooFar": "it is more than 7 days away"
+        "tooFar": "it is more than 7 days away",
+        "notLocal": "network and WSL folders are not opened from a file"
       },
       "failure": {
         "tooBig": "The file is too big to be an Aero export.",
@@ -36353,10 +36351,10 @@
       "exported": "Saved to {{path}}",
       "exportFailed": "The Aero state could not be exported.",
       "exportLabel": "Export Aero state",
-      "exportDescription": "Aero’s own settings, Autopilot authorizations and budgets, external board folders and scheduled messages, in one file. Accounts, tokens and Orca’s own settings are never in it.",
+      "exportDescription": "Aero’s own settings, Autopilot authorizations and budgets, external board folders and scheduled messages, in one file. It lists your project paths and where the external folders are. Accounts and Orca’s own settings are not in it, and messages that look like they hold a password or token are left out.",
       "export": "Export…",
       "importLabel": "Import Aero state",
-      "importDescription": "Shows every change before making it and backs up what it replaces.",
+      "importDescription": "Shows every change before making it and backs up what it replaces. It never lets Aero do more on its own than now.",
       "import": "Import…",
       "imported": "Aero state imported",
       "backupAt": "What it replaced was saved in {{path}}",
@@ -36366,15 +36364,17 @@
       "importFailed": "Nothing was imported.",
       "importTitle": "Import Aero state",
       "importExplain": "Exported on {{when}}. This is everything it changes; the current state is backed up first.",
-      "importNothing": "Exported on {{when}}. Nothing in it differs from the current state.",
+      "importNothing": "Exported on {{when}}. There is nothing in it to import.",
       "becomes": "becomes",
       "skipped": "Left out:",
       "close": "Close",
       "confirm": "Back up and import",
       "leftOut_one": "{{count}} scheduled message looks like it holds a password or token, so it was left out.",
       "leftOut": "{{count}} scheduled messages look like they hold a password or token, so they were left out.",
-      "widens_one": "This lets Autopilot do more on its own in {{count}} project.",
-      "widens": "This lets Autopilot do more on its own in {{count}} projects."
+      "withheld": "Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings.",
+      "scheduledTo": "Scheduled message to {{chat}}",
+      "unknownChat": "a chat not open here ({{id}})",
+      "removed": "removed"
     }
   },
   "activityInbox": {

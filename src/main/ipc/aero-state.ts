@@ -54,7 +54,8 @@ function stateHost(): AeroStateHost {
     readAgentModes: readAeroAgentModes,
     writeAgentModes: writeAeroAgentModes,
     readScheduled: () => scheduled.read(),
-    addScheduled: (message) => scheduled.add(message)
+    addScheduled: (message) => scheduled.add(message),
+    removeScheduled: (id) => scheduled.remove(id)
   }
 }
 

@@ -78,11 +78,19 @@ export const AeroStateSections = z.strictObject({
 })
 export type AeroStateSections = z.infer<typeof AeroStateSections>
 
+const AeroStateAdded = z.strictObject({
+  dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),
+  scheduled: z.array(id).max(1000)
+})
+export type AeroStateAdded = z.infer<typeof AeroStateAdded>
+
 export const AeroStateFile = z.strictObject({
   format: z.literal(AERO_STATE_FORMAT),
   version: z.literal(AERO_STATE_VERSION),
   exportedAt: z.iso.datetime(),
-  sections: AeroStateSections
+  sections: AeroStateSections,
+  /** Only in a backup: what the import after it added, so restoring takes it away again. */
+  added: AeroStateAdded.optional()
 })
 export type AeroStateFile = z.infer<typeof AeroStateFile>
 
@@ -125,20 +133,23 @@ export type AeroStateChange =
   | { area: 'setting'; key: string; before: AeroStateValue; after: AeroStateValue }
   | { area: 'grant'; subject: string; before: AeroAutonomyLevel; after: AeroAutonomyLevel }
   | { area: 'report-only'; subject: string; before: boolean; after: boolean }
-  /** Without the store's path: a confidential location is never put on screen. */
-  | { area: 'data-store'; subject: string; before: 'none' | 'other'; after: 'mapped' }
-  | { area: 'scheduled'; subject: string; runAt: number }
+  /** The external folder, or null while the project keeps its own; shown so it can be judged. */
+  | { area: 'data-store'; subject: string; before: string | null; after: string | null }
+  /** `text` whole: it is sent to an agent when its time comes. */
+  | { area: 'scheduled'; text: string; sessionId: string; runAt: number; removed: boolean }
 
 export type AeroStateSkip = {
   area: 'grant' | 'report-only' | 'data-store' | 'scheduled'
   subject: string
-  reason: 'missing-folder' | 'store-unusable' | 'past' | 'too-far'
+  reason: 'missing-folder' | 'not-local' | 'store-unusable' | 'past' | 'too-far'
 }
 
 export type AeroStateImportPlan = {
   id: string
   exportedAt: string
   changes: AeroStateChange[]
+  /** Would let Aero do more on its own than now, so only the user can set it. */
+  withheld: AeroStateChange[]
   skipped: AeroStateSkip[]
 }
 

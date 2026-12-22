@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog'
 import { DialogCancel, DialogError, DialogWarning } from '@/components/ui/dialog-parts'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { AeroAutonomyLevel } from '../../../../../shared/aero/aero-autonomy-control'
 import type {
   AeroStateChange,
   AeroStateImportPlan
@@ -21,14 +20,39 @@ import type {
 import { aeroStateChangeLine, aeroStateSkipText } from './aero-state-text'
 import { readAeroWindowSettings, writeAeroWindowSettings } from './aero-state-window-settings'
 
-const levels = AeroAutonomyLevel.options
-
-/** A grant that newly lets Autopilot work here, or lets it go further than now. */
-function widensAutonomy(change: AeroStateChange): boolean {
+function ChangeList({ changes }: { changes: readonly AeroStateChange[] }): React.JSX.Element {
+  const t = useTranslate()
+  const locale = useIntlLocale()
   return (
-    change.area === 'grant' &&
-    levels.indexOf(change.after) >= levels.indexOf('pr') &&
-    levels.indexOf(change.after) > levels.indexOf(change.before)
+    <ul className="scrollbar-sleek max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+      {changes.map((change, index) => {
+        const line = aeroStateChangeLine(change, t, locale)
+        return (
+          <li key={index} className="space-y-0.5 px-3 py-2 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <span className="[overflow-wrap:anywhere]">{line.label}</span>
+              <span className="flex items-center gap-1.5 text-muted-foreground [overflow-wrap:anywhere]">
+                {line.before === undefined ? null : (
+                  <>
+                    {line.before}
+                    <ArrowRight
+                      className="size-3.5 shrink-0"
+                      aria-label={t('aero.state.becomes', 'becomes')}
+                    />
+                  </>
+                )}
+                <span className="text-foreground">{line.after}</span>
+              </span>
+            </div>
+            {line.subject ? (
+              <div className="whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {line.subject}
+              </div>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -49,7 +73,6 @@ export function AeroStateImportDialog({
   // An import that failed or stopped is used up; the file has to be chosen again.
   const [spent, setSpent] = useState(false)
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
-  const widened = plan.changes.filter(widensAutonomy).length
 
   const apply = async (): Promise<void> => {
     setBusy(true)
@@ -116,41 +139,22 @@ export function AeroStateImportDialog({
                 )
               : t(
                   'aero.state.importNothing',
-                  'Exported on {{when}}. Nothing in it differs from the current state.',
+                  'Exported on {{when}}. There is nothing in it to import.',
                   { when: new Date(plan.exportedAt).toLocaleString(locale) }
                 )}
           </DialogDescription>
         </DialogHeader>
-        {plan.changes.length > 0 ? (
-          <ul className="scrollbar-sleek max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-            {plan.changes.map((change, index) => {
-              const line = aeroStateChangeLine(change, t, locale)
-              return (
-                <li key={index} className="space-y-0.5 px-3 py-2 text-[13px]">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <span>{line.label}</span>
-                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                      {line.before === undefined ? null : (
-                        <>
-                          {line.before}
-                          <ArrowRight
-                            className="size-3.5"
-                            aria-label={t('aero.state.becomes', 'becomes')}
-                          />
-                        </>
-                      )}
-                      <span className="text-foreground">{line.after}</span>
-                    </span>
-                  </div>
-                  {line.subject ? (
-                    <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {line.subject}
-                    </div>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
+        {plan.changes.length > 0 ? <ChangeList changes={plan.changes} /> : null}
+        {plan.withheld.length > 0 ? (
+          <section className="grid min-w-0 gap-1.5">
+            <DialogWarning>
+              {t(
+                'aero.state.withheld',
+                'Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings.'
+              )}
+            </DialogWarning>
+            <ChangeList changes={plan.withheld} />
+          </section>
         ) : null}
         {plan.skipped.length > 0 ? (
           <div className="space-y-1 text-xs text-muted-foreground">
@@ -163,18 +167,6 @@ export function AeroStateImportDialog({
               ))}
             </ul>
           </div>
-        ) : null}
-        {widened > 0 ? (
-          <DialogWarning>
-            {t(
-              'aero.state.widens',
-              'This lets Autopilot do more on its own in {{count}} projects.',
-              {
-                count: widened,
-                defaultValue_one: 'This lets Autopilot do more on its own in {{count}} project.'
-              }
-            )}
-          </DialogWarning>
         ) : null}
         {notice?.error ? <DialogError>{notice.text}</DialogError> : null}
         {notice && !notice.error ? <DialogWarning>{notice.text}</DialogWarning> : null}

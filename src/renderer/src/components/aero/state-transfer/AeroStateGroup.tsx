@@ -66,7 +66,7 @@ export function AeroStateGroup({ onImported }: { onImported: () => void }): Reac
         label={t('aero.state.exportLabel', 'Export Aero state')}
         description={t(
           'aero.state.exportDescription',
-          'Aero’s own settings, Autopilot authorizations and budgets, external board folders and scheduled messages, in one file. Accounts, tokens and Orca’s own settings are never in it.'
+          'Aero’s own settings, Autopilot authorizations and budgets, external board folders and scheduled messages, in one file. It lists your project paths and where the external folders are. Accounts and Orca’s own settings are not in it, and messages that look like they hold a password or token are left out.'
         )}
         control={
           <Button variant="outline" size="sm" disabled={busy} onClick={() => void exportState()}>
@@ -78,7 +78,7 @@ export function AeroStateGroup({ onImported }: { onImported: () => void }): Reac
         label={t('aero.state.importLabel', 'Import Aero state')}
         description={t(
           'aero.state.importDescription',
-          'Shows every change before making it and backs up what it replaces.'
+          'Shows every change before making it and backs up what it replaces. It never lets Aero do more on its own than now.'
         )}
         control={
           <Button variant="outline" size="sm" disabled={busy} onClick={() => void chooseImport()}>

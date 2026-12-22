@@ -36665,14 +36665,12 @@
       "reportOnly": "Decisões esperam o relatório da manhã",
       "dataStore": "Pasta de boards e conhecimento",
       "storeInProject": "no projeto",
-      "storeOther": "outra pasta externa",
-      "storeMapped": "a pasta externa do arquivo",
-      "scheduled": "Mensagem agendada",
       "skip": {
         "missingFolder": "esta pasta não existe aqui",
         "storeUnusable": "a pasta externa dele não pode ser usada aqui",
         "past": "o horário já passou",
-        "tooFar": "falta mais de 7 dias"
+        "tooFar": "falta mais de 7 dias",
+        "notLocal": "pastas de rede e do WSL não são abertas a partir de um arquivo"
       },
       "failure": {
         "tooBig": "O arquivo é grande demais para ser uma exportação do Aero.",
@@ -36684,10 +36682,10 @@
       "exported": "Salvo em {{path}}",
       "exportFailed": "Não foi possível exportar o estado do Aero.",
       "exportLabel": "Exportar estado do Aero",
-      "exportDescription": "As configurações do próprio Aero, autorizações e orçamentos do Autopilot, pastas externas de boards e mensagens agendadas, em um arquivo. Contas, tokens e as configurações do próprio Orca nunca entram nele.",
+      "exportDescription": "As configurações do Aero, autorizações e orçamentos do Autopilot, pastas externas dos quadros e mensagens agendadas, em um arquivo. Ele lista os caminhos dos seus projetos e onde ficam as pastas externas. Contas e as configurações do próprio Orca não entram, e mensagens que parecem ter senha ou token ficam de fora.",
       "export": "Exportar…",
       "importLabel": "Importar estado do Aero",
-      "importDescription": "Mostra cada mudança antes de fazê-la e guarda um backup do que substitui.",
+      "importDescription": "Mostra cada mudança antes de fazê-la e guarda um backup do que substitui. Nunca deixa o Aero fazer mais por conta própria do que hoje.",
       "import": "Importar…",
       "imported": "Estado do Aero importado",
       "backupAt": "O que foi substituído ficou salvo em {{path}}",
@@ -36697,15 +36695,17 @@
       "importFailed": "Nada foi importado.",
       "importTitle": "Importar estado do Aero",
       "importExplain": "Exportado em {{when}}. Isto é tudo o que muda; antes, o estado atual vai para um backup.",
-      "importNothing": "Exportado em {{when}}. Nada nele difere do estado atual.",
+      "importNothing": "Exportado em {{when}}. Não há nada nele para importar.",
       "becomes": "passa a ser",
       "skipped": "Ficou de fora:",
       "close": "Fechar",
       "confirm": "Fazer backup e importar",
       "leftOut_one": "{{count}} mensagem agendada parece conter uma senha ou token e ficou de fora.",
       "leftOut": "{{count}} mensagens agendadas parecem conter uma senha ou token e ficaram de fora.",
-      "widens_one": "Isto permite que o Autopilot faça mais sozinho em {{count}} projeto.",
-      "widens": "Isto permite que o Autopilot faça mais sozinho em {{count}} projetos."
+      "withheld": "Não importado, porque deixaria o Aero fazer mais por conta própria. Ajuste você mesmo na aba Autonomia ou nas Configurações.",
+      "scheduledTo": "Mensagem agendada para {{chat}}",
+      "unknownChat": "um chat que não está aberto aqui ({{id}})",
+      "removed": "removida"
     }
   },
   "mcpServers": {

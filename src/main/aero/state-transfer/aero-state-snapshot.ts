@@ -3,10 +3,11 @@ import { aeroAutonomyTransferOf } from '../autonomy/aero-owner-mutation'
 import { readAeroDataStoreEntries } from '../data-store/aero-data-store-file'
 import type { AeroAgentModes } from '../../../shared/aero/aero-agent-modes'
 import type { AeroScheduledMessage } from '../../../shared/aero/aero-later-command'
-import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
+import { redactAeroSecrets } from '../../../shared/aero/aero-crash-redaction'
 import {
   AERO_STATE_FORMAT,
   AERO_STATE_VERSION,
+  type AeroStateAdded,
   type AeroStateFile,
   type AeroStateSections,
   type AeroWindowSettings
@@ -23,9 +24,10 @@ export type AeroStateHost = {
   writeAgentModes: (modes: AeroAgentModes) => Promise<unknown>
   readScheduled: () => AeroScheduledMessage[]
   addScheduled: (message: AeroScheduledMessage) => boolean
+  removeScheduled: (id: string) => void
 }
 
-const holdsSecret = (text: string): boolean => redactSecretLike(text) !== text
+const holdsSecret = (text: string): boolean => redactAeroSecrets(text) !== text
 
 /** This profile's state. Messages that look like they carry a credential stay out and are counted. */
 export async function snapshotAeroState(
@@ -55,12 +57,13 @@ export async function snapshotAeroState(
   }
 }
 
-export function renderAeroState(sections: AeroStateSections): string {
+export function renderAeroState(sections: AeroStateSections, added?: AeroStateAdded): string {
   const file: AeroStateFile = {
     format: AERO_STATE_FORMAT,
     version: AERO_STATE_VERSION,
     exportedAt: new Date().toISOString(),
-    sections
+    sections,
+    ...(added ? { added } : {})
   }
   return `${JSON.stringify(file, null, 2)}\n`
 }

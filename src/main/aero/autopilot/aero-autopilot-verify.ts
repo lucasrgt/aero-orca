@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import { checkAeroNya } from '../../../cli/aero/aero-nya-operations'
-import { resolveAeroNyaJudge } from '../../../cli/aero/aero-nya-judge-process'
+import { resolveAeroNyaJudge, type AeroJudgeSpend } from '../../../cli/aero/aero-nya-judge-process'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
 import {
@@ -37,6 +37,7 @@ export async function verifyAeroAutopilotCandidate(input: {
   bindings: AeroAutopilotBinding[]
   signal?: AbortSignal
   judgeEnv?: NodeJS.ProcessEnv
+  judgeSpend?: AeroJudgeSpend
 }) {
   const root = await realpath(input.path)
   const source = await realpath(input.sourcePath ?? input.path)
@@ -161,7 +162,8 @@ export async function verifyAeroAutopilotCandidate(input: {
               resolveAeroNyaJudge(source, {
                 signal: input.signal,
                 env: input.judgeEnv,
-                quotaBound: Boolean(input.judgeEnv)
+                quotaBound: Boolean(input.judgeEnv),
+                spend: input.judgeSpend
               })
           }
         )

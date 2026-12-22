@@ -1,4 +1,6 @@
 import type { Translate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { chatTabLabel } from '../../tab-bar/model/tab-bar-item-label'
 import type { AeroAutonomyLevel } from '../../../../../shared/aero/aero-autonomy-control'
 import type {
   AeroStateChange,
@@ -85,6 +87,13 @@ function levelText(level: AeroAutonomyLevel, t: Translate): string {
   }
 }
 
+function readChatName(sessionId: string, t: Translate): string | undefined {
+  const tab = Object.values(useAppStore.getState().unifiedTabsByWorktree)
+    .flat()
+    .find((entry) => entry.contentType === 'agent-session' && entry.entityId === sessionId)
+  return tab && (tab.customLabel ?? chatTabLabel(tab.label, t))
+}
+
 export type AeroStateLine = { label: string; subject?: string; before?: string; after: string }
 
 export function aeroStateChangeLine(
@@ -117,17 +126,21 @@ export function aeroStateChangeLine(
       return {
         label: t('aero.state.dataStore', 'Boards and knowledge folder'),
         subject: change.subject,
-        before:
-          change.before === 'none'
-            ? t('aero.state.storeInProject', 'in the project')
-            : t('aero.state.storeOther', 'another external folder'),
-        after: t('aero.state.storeMapped', 'the external folder in the file')
+        before: change.before ?? t('aero.state.storeInProject', 'in the project'),
+        after: change.after ?? t('aero.state.storeInProject', 'in the project')
       }
     case 'scheduled':
       return {
-        label: t('aero.state.scheduled', 'Scheduled message'),
-        subject: change.subject,
-        after: new Date(change.runAt).toLocaleString(locale)
+        label: t('aero.state.scheduledTo', 'Scheduled message to {{chat}}', {
+          chat:
+            readChatName(change.sessionId, t) ??
+            t('aero.state.unknownChat', 'a chat not open here ({{id}})', { id: change.sessionId })
+        }),
+        subject: change.text,
+        ...(change.removed ? { before: new Date(change.runAt).toLocaleString(locale) } : {}),
+        after: change.removed
+          ? t('aero.state.removed', 'removed')
+          : new Date(change.runAt).toLocaleString(locale)
       }
   }
 }
@@ -136,6 +149,8 @@ export function aeroStateSkipText(skip: AeroStateSkip, t: Translate): string {
   switch (skip.reason) {
     case 'missing-folder':
       return t('aero.state.skip.missingFolder', 'this folder does not exist here')
+    case 'not-local':
+      return t('aero.state.skip.notLocal', 'network and WSL folders are not opened from a file')
     case 'store-unusable':
       return t('aero.state.skip.storeUnusable', 'its external folder cannot be used here')
     case 'past':

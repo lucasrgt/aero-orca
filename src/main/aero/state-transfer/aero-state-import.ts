@@ -1,37 +1,43 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, stat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { mutateAeroAutonomyAsOwner } from '../autonomy/aero-autonomy-store'
 import { aeroPathKey } from '../data-store/aero-data-store-file'
-import { setAeroDataStores, validateAeroDataStore } from '../data-store/aero-data-store-mapping'
-import { AERO_LATER_MAX_MS } from '../../../shared/aero/aero-later-command'
 import {
-  parseAeroStateFile,
-  type AeroAutonomyTransfer,
-  type AeroStateApplyResult,
-  type AeroStateChange,
-  type AeroStateFile,
-  type AeroStateImportPlan,
-  type AeroStateSections,
-  type AeroStateSkip,
-  type AeroStateValue,
-  type AeroWindowSettings
+  clearAeroDataStore,
+  setAeroDataStores,
+  validateAeroDataStore
+} from '../data-store/aero-data-store-mapping'
+import { AERO_LATER_MAX_MS } from '../../../shared/aero/aero-later-command'
+import type {
+  AeroAutonomyTransfer,
+  AeroStateAdded,
+  AeroStateApplyResult,
+  AeroStateChange,
+  AeroStateFile,
+  AeroStateImportPlan,
+  AeroStateSections,
+  AeroStateSkip,
+  AeroStateValue,
+  AeroWindowSettings
 } from '../../../shared/aero/state-transfer/aero-state-file'
 import {
-  aeroStateProjectKey,
-  renderAeroState,
-  snapshotAeroState,
-  type AeroStateHost
-} from './aero-state-snapshot'
+  raisesAeroGrant,
+  raisesAeroSetting,
+  withoutRaisedAeroAuthority
+} from './aero-state-authority'
+import { writeAeroStateBackup } from './aero-state-backup'
+import { aeroStateProjectKey, snapshotAeroState, type AeroStateHost } from './aero-state-snapshot'
 
-export const AERO_STATE_BACKUP_DIR = 'aero-backups'
 const EXCERPT = 120
 
 type Prepared = {
   plan: Omit<AeroStateImportPlan, 'id'>
   current: AeroStateSections
   next: AeroStateSections
+  /** What a backup being restored takes away: added by the import it was written for. */
+  remove: AeroStateAdded
 }
 
 /** `chatCleanup.enabled`-style names for every plain setting, in the order they are shown. */
@@ -56,9 +62,16 @@ function settingValues(sections: AeroStateSections): [string, AeroStateValue][] 
   ]
 }
 
+/** False for a network, WSL or device path: only looking at one can contact a server or start a distro. */
+function isLocalPath(path: string): boolean {
+  return process.platform === 'win32'
+    ? /^[a-z]:[\\/]/i.test(path)
+    : isAbsolute(path) && !path.startsWith('//')
+}
+
 async function isFolder(path: string): Promise<boolean> {
   return (
-    isAbsolute(path) &&
+    isLocalPath(path) &&
     (await stat(path).then(
       (found) => found.isDirectory(),
       () => false
@@ -75,18 +88,23 @@ async function prepare(
   const { sections: current } = await snapshotAeroState(host, window)
   const given = file.sections
   const changes: AeroStateChange[] = []
+  const withheld: AeroStateChange[] = []
   const skipped: AeroStateSkip[] = []
+  const skipFolder = (area: AeroStateSkip['area'], subject: string) =>
+    skipped.push({ area, subject, reason: isLocalPath(subject) ? 'missing-folder' : 'not-local' })
 
   const before = new Map(settingValues(current))
   for (const [key, after] of settingValues(given)) {
     const was = before.get(key) ?? null
     if (was !== after) {
-      changes.push({ area: 'setting', key, before: was, after })
+      const list = raisesAeroSetting(key, was, after) ? withheld : changes
+      list.push({ area: 'setting', key, before: was, after })
     }
   }
 
+  const allowed = withoutRaisedAeroAuthority(current, given)
   const autonomy: AeroAutonomyTransfer = {
-    ...given.autonomy,
+    ...allowed.autonomy,
     grants: { ...current.autonomy.grants },
     reportOnly: { ...current.autonomy.reportOnly }
   }
@@ -96,8 +114,12 @@ async function prepare(
     if (was === after) {
       continue
     }
+    if (raisesAeroGrant(was, after)) {
+      withheld.push({ area: 'grant', subject: project, before: was, after })
+      continue
+    }
     if (!(await isFolder(project))) {
-      skipped.push({ area: 'grant', subject: project, reason: 'missing-folder' })
+      skipFolder('grant', project)
       continue
     }
     autonomy.grants[key] = after
@@ -110,7 +132,7 @@ async function prepare(
       continue
     }
     if (!(await isFolder(project))) {
-      skipped.push({ area: 'report-only', subject: project, reason: 'missing-folder' })
+      skipFolder('report-only', project)
       continue
     }
     autonomy.reportOnly[key] = after
@@ -120,7 +142,11 @@ async function prepare(
   const dataStores: AeroStateSections['dataStores'] = []
   for (const { project, store } of given.dataStores) {
     if (!(await isFolder(project))) {
-      skipped.push({ area: 'data-store', subject: project, reason: 'missing-folder' })
+      skipFolder('data-store', project)
+      continue
+    }
+    if (!isLocalPath(store)) {
+      skipped.push({ area: 'data-store', subject: project, reason: 'not-local' })
       continue
     }
     const entry = await validateAeroDataStore(project, store).catch(() => null)
@@ -138,68 +164,61 @@ async function prepare(
     changes.push({
       area: 'data-store',
       subject: entry.project,
-      before: known ? 'other' : 'none',
-      after: 'mapped'
+      before: known?.store ?? null,
+      after: entry.store
     })
   }
 
+  const remove: AeroStateAdded = { dataStores: [], scheduled: [] }
+  for (const { project, store } of file.added?.dataStores ?? []) {
+    const mapped = current.dataStores.find(
+      (entry) =>
+        aeroPathKey(entry.project) === aeroPathKey(project) &&
+        aeroPathKey(entry.store) === aeroPathKey(store)
+    )
+    if (mapped) {
+      remove.dataStores.push(mapped)
+      changes.push({
+        area: 'data-store',
+        subject: mapped.project,
+        before: mapped.store,
+        after: null
+      })
+    }
+  }
+
   const scheduled: AeroStateSections['scheduled'] = []
-  const known = new Set(host.readScheduled().map((message) => message.id))
+  const waiting = host.readScheduled()
+  for (const id of new Set(file.added?.scheduled)) {
+    const message = waiting.find((entry) => entry.id === id)
+    if (message) {
+      const { text, sessionId, runAt } = message
+      remove.scheduled.push(id)
+      changes.push({ area: 'scheduled', text, sessionId, runAt, removed: true })
+    }
+  }
+  const known = new Set(waiting.map((message) => message.id))
   for (const message of given.scheduled) {
     if (known.has(message.id)) {
       continue
     }
     known.add(message.id)
-    const subject = message.text.slice(0, EXCERPT)
     const wait = message.runAt - Date.now()
     if (wait <= 0 || wait > AERO_LATER_MAX_MS) {
+      const subject = message.text.slice(0, EXCERPT)
       skipped.push({ area: 'scheduled', subject, reason: wait <= 0 ? 'past' : 'too-far' })
       continue
     }
     scheduled.push(message)
-    changes.push({ area: 'scheduled', subject, runAt: message.runAt })
+    const { text, sessionId, runAt } = message
+    changes.push({ area: 'scheduled', text, sessionId, runAt, removed: false })
   }
 
   return {
-    plan: { exportedAt: file.exportedAt, changes, skipped },
+    plan: { exportedAt: file.exportedAt, changes, withheld, skipped },
     current,
-    next: { ...given, autonomy, dataStores, scheduled }
-  }
-}
-
-/**
- * The state about to be replaced, in the export format so importing it puts it back. What the import
- * adds is written as off, or restoring would leave a new grant in place. Null when it cannot be kept.
- */
-async function writeBackup(
-  host: AeroStateHost,
-  { current, next }: Prepared
-): Promise<string | null> {
-  const added = <T>(after: Record<string, T>, off: T) =>
-    Object.fromEntries(Object.keys(after).map((key) => [key, off]))
-  const text = renderAeroState({
-    ...current,
-    autonomy: {
-      ...current.autonomy,
-      grants: { ...added(next.autonomy.grants, 'off' as const), ...current.autonomy.grants },
-      reportOnly: { ...added(next.autonomy.reportOnly, false), ...current.autonomy.reportOnly }
-    }
-  })
-  const directory = join(host.dataDirectory, AERO_STATE_BACKUP_DIR)
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
-  const path = join(directory, `aero-state-${stamp}-${randomUUID().slice(0, 8)}.json`)
-  try {
-    await mkdir(directory, { recursive: true, mode: 0o700 })
-    const handle = await open(path, 'wx', 0o600)
-    try {
-      await handle.writeFile(text, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    return parseAeroStateFile(await readFile(path, 'utf8')).ok ? path : null
-  } catch {
-    return null
+    next: { ...given, ...allowed, autonomy, dataStores, scheduled },
+    remove
   }
 }
 
@@ -234,12 +253,15 @@ export async function applyAeroStateImport(
   if (fingerprint(prepared) !== seen) {
     return { status: 'changed', plan: await previewAeroStateImport(host, file, window) }
   }
-  const backup = await writeBackup(host, prepared)
+  const backup = await writeAeroStateBackup(host, prepared)
   if (!backup) {
     return { status: 'no-backup' }
   }
-  const { current, next } = prepared
+  const { current, next, remove } = prepared
   try {
+    for (const { project } of remove.dataStores) {
+      await clearAeroDataStore(project, host.dataDirectory)
+    }
     if (next.dataStores.length > 0) {
       await setAeroDataStores(next.dataStores, host.dataDirectory)
     }
@@ -258,6 +280,7 @@ export async function applyAeroStateImport(
     if (next.loopRotation !== current.loopRotation) {
       await host.setLoopRotation(next.loopRotation)
     }
+    remove.scheduled.forEach((id) => host.removeScheduled(id))
     for (const message of next.scheduled) {
       host.addScheduled(message)
     }
