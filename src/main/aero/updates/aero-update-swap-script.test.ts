@@ -11,11 +11,14 @@ const plan = {
   pid: 4242,
   installDir: 'C:\\Users\\João café\\A&B (x)\\Programs\\aero-orca',
   stagedDir: 'C:\\Users\\João café\\aero-orca-update\\staged-abc',
+  stagedSha: 'b'.repeat(40),
   stagedRecordPath: 'C:\\Users\\João café\\aero-orca-update\\staged.json',
   executableName: 'Orca.exe',
   installMarkerName: '.aero-install',
   logPath: 'C:\\tmp\\apply.log',
   resultPath: 'C:\\tmp\\apply-result.txt',
+  appliedPath: 'C:\\tmp\\applied.txt',
+  lockDir: 'C:\\tmp\\apply.lock',
   helperDir: 'C:\\tmp\\aero-orca-apply-x',
   waitSeconds: 90
 }
@@ -39,17 +42,21 @@ it('hands paths over in the environment, so the script stays ASCII and never int
 it('moves the old tree aside only after the app exited, and restores it when the new one is not in place', () => {
   const lines = buildAeroSwapScript().split('\r\n')
   const at = (needle: string) => lines.findIndex((line) => line.includes(needle))
-  expect(at('tasklist.exe')).toBeLessThan(at('move "%AERO_INSTALL%" "%AERO_PREV%"'))
-  expect(at('move "%AERO_INSTALL%" "%AERO_PREV%"')).toBeLessThan(
-    at('move "%AERO_STAGED%" "%AERO_INSTALL%"')
-  )
-  expect(at('move "%AERO_STAGED%" "%AERO_INSTALL%"')).toBeLessThan(
-    at('move "%AERO_PREV%" "%AERO_INSTALL%"')
-  )
-  expect(at('move "%AERO_PREV%" "%AERO_INSTALL%"')).toBeLessThan(at('start "" "%AERO_INSTALL%'))
-  // Only an older backup is ever deleted before the new tree is in place.
-  const deletes = lines.filter((line) => line.includes('rmdir /s /q "%AERO_PREV%"'))
-  expect(deletes).toHaveLength(1)
+  const order = [
+    'started',
+    'tasklist.exe',
+    'move "%AERO_INSTALL%" "%AERO_OUT%"',
+    'move "%AERO_STAGED%" "%AERO_INSTALL%"',
+    'move "%AERO_OUT%" "%AERO_INSTALL%"',
+    'copy /y',
+    // The backup the user can go back to is only replaced once the new build is in place.
+    'rmdir /s /q "%AERO_PREV%"',
+    'move "%AERO_OUT%" "%AERO_PREV%"',
+    'start "" "%AERO_INSTALL%'
+  ].map(at)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  expect(order).not.toContain(-1)
+  expect(lines.filter((line) => line.includes('rmdir /s /q "%AERO_PREV%"'))).toHaveLength(1)
 })
 
 it('retries the rollback, reports a failed rollback distinctly, and calls console tools by full path', () => {
@@ -64,7 +71,7 @@ it('retries the rollback, reports a failed rollback distinctly, and calls consol
   }
   // The helper removes its own folder, and carries the install marker into the new tree.
   expect(script).toContain('rmdir "%AERO_HELPER_DIR%"')
-  expect(script).toContain('copy /y "%AERO_PREV%\\%AERO_MARKER%"')
+  expect(script).toContain('copy /y "%AERO_OUT%\\%AERO_MARKER%"')
 })
 
 it('starts the helper by bare file name from its own folder, so no path is ever parsed as cmd syntax', () => {
