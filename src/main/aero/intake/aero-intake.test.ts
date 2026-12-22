@@ -25,6 +25,7 @@ import type { AeroDailyReportMessage } from './aero-daily-report-delivery'
 import { createAeroIntake, type AeroIntakeServices } from './aero-intake'
 import { readAeroIntakeBoard } from './aero-intake-board'
 import {
+  claimAeroSuggestDay,
   readAeroIntake,
   rememberAeroDismissedSource,
   setAeroSuggestions
@@ -132,11 +133,23 @@ test('the day is taken before the call, so a broken CLI is not asked again after
   expect(prompts).toHaveLength(2)
 })
 
+test('two app processes cannot take the same day of a project', async () => {
+  await setAeroSuggestions(data, root, true)
+  const claims = await Promise.all([1, 2, 3].map(() => claimAeroSuggestDay(data, root, now)))
+  expect(claims.filter(Boolean)).toHaveLength(1)
+})
+
 test('Stop during the call ends it and its answer writes no card', async () => {
   await setAeroSuggestions(data, root, true)
   ask = async ({ signal }) => {
     await control({ action: 'stop', engaged: true })
-    await expect.poll(() => signal.aborted).toBe(true)
+    // Without the abort this never answers, and the test times out.
+    await new Promise<void>((resolve) => {
+      if (signal.aborted) {
+        resolve()
+      }
+      signal.addEventListener('abort', () => resolve())
+    })
     return { suggestions: [suggestion('Fix one', 'gh:#1')] }
   }
   await createAeroIntake(services()).tick()
