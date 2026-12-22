@@ -40,12 +40,38 @@ const AeroPipelineDefFileSchema = z.object({
     .prefault({})
 })
 
-const AeroPipelineRunFileSchema = z.object({
-  run: z.object({ id: text, name: text, intent: text, phase: text, status: text }).prefault({}),
-  phase: z.array(z.object({ id: z.string(), status: text })).default([])
+export const AeroPipelineRunFileSchema = z.object({
+  run: z
+    .object({
+      id: text,
+      name: text,
+      intent: text,
+      phase: text,
+      status: text,
+      reason: text,
+      // A bare TOML datetime is a valid spelling too.
+      heartbeat: z.preprocess(
+        (value) => (value instanceof Date ? value.toISOString() : value),
+        z.string().catch('').default('')
+      )
+    })
+    .prefault({}),
+  phase: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: text,
+        status: text,
+        gate: z.string().optional(),
+        step: z.array(z.object({ id: text, title: text, status: text })).default([]),
+        sensor: z.array(z.object({ id: z.string(), label: text })).default([])
+      })
+    )
+    .default([]),
+  criteria: z.array(z.object({ id: z.string(), statement: text })).default([])
 })
 
-const AeroPipelineAttestFileSchema = z.object({
+export const AeroPipelineAttestFileSchema = z.object({
   run_id: text,
   owner: text,
   def_name: text,
@@ -160,7 +186,14 @@ export function parseAeroPipelineRun(raw: string): AeroParseResult<AeroPipelineR
   const { run, phase } = parsed.value
   return {
     ok: true,
-    value: { ...run, phaseStatuses: phase.map(({ id, status }) => ({ id, status })) }
+    value: {
+      id: run.id,
+      name: run.name,
+      intent: run.intent,
+      phase: run.phase,
+      status: run.status,
+      phaseStatuses: phase.map(({ id, status }) => ({ id, status }))
+    }
   }
 }
 

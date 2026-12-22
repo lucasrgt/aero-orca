@@ -35,11 +35,11 @@ async function realOrSame(path: string): Promise<string> {
 }
 
 /**
- * The primary checkout of a linked git worktree, read from the `.git` pointer files; null otherwise.
+ * The common git folder of a linked worktree, read from the `.git` pointer files; null otherwise.
  * As git does, the pointer is believed only when the worktree's admin folder points back at this
  * folder: a copied or forged `.git` file cannot borrow another repo's store.
  */
-async function linkedWorktreePrimary(root: string): Promise<string | null> {
+export async function linkedWorktreeCommonDir(root: string): Promise<string | null> {
   try {
     const marker = join(root, '.git')
     if (!(await lstat(marker)).isFile()) {
@@ -64,10 +64,16 @@ async function linkedWorktreePrimary(root: string): Promise<string | null> {
     ) {
       return null
     }
-    return await realOrSame(dirname(common))
+    return common
   } catch {
     return null
   }
+}
+
+/** Takes the folder around the common one for the primary checkout, which holds for `.git` and not for a bare clone. */
+async function linkedWorktreePrimary(root: string): Promise<string | null> {
+  const common = await linkedWorktreeCommonDir(root)
+  return common === null ? null : realOrSame(dirname(common))
 }
 
 /** The external store mapped to this project, or to the primary checkout it is a worktree of. */

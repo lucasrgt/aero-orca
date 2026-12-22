@@ -12,6 +12,7 @@ import { AeroScheduledMessageStrip } from '../../../aero/scheduled-messages/Aero
 import { AeroGoalBudgetControl } from '../../../aero/goals/AeroGoalBudgetControl'
 import { AeroGoalBudgetNotice } from '../../../aero/goals/AeroGoalBudgetNotice'
 import { AeroLoopStrip } from '../../../aero/loops/AeroLoopStrip'
+import { AeroPipelineStrip } from '../../../aero/pipeline/AeroPipelineStrip'
 import { AeroQuotaNearLimitStrip } from '../../../aero/quota-near-limit/AeroQuotaNearLimitStrip'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -44,6 +45,9 @@ export function NativeChatStructuredComposerTrayStack(props: {
           target={props.pane.target}
           focusComposer={props.focusComposer}
         />
+      )}
+      {props.hideTabStrips ? null : (
+        <AeroPipelineStrip runtimeContext={props.runtimeContext} isVisible={props.pane.isVisible} />
       )}
       {props.hideTabStrips ? null : (
         <AeroQuotaNearLimitStrip agent={props.queue.editAttachTo?.agent} />

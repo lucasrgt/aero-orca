@@ -48,6 +48,14 @@
     "decisions": {
       "badge_one": "{{count}} decision waits for you",
       "badge_other": "{{count}} decisions wait for you"
+    },
+    "inbox": {
+      "badge_one": "{{count}} new note from an agent",
+      "badge_other": "{{count}} new notes from agents"
+    },
+    "pipeline": {
+      "progress_one": "{{done}} of {{count}} phase finished",
+      "progress_other": "{{done}} of {{count}} phases finished"
     }
   },
   "agentCliUpdate": {

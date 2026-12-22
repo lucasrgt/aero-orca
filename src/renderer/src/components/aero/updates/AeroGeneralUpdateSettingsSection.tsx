@@ -23,7 +23,7 @@ export function AeroGeneralUpdateSettingsSection({
         <AutomaticUpdatesSetting
           descriptionOverride={t(
             'aero.updates.automaticDescription',
-            'Builds new commits from the fork in the background and asks you to restart to apply them. It never restarts by itself.'
+            'Builds new commits from the fork in the background and applies them when you open the app or choose to restart. It never restarts by itself.'
           )}
         />
       )}

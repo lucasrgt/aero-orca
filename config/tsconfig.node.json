@@ -46,6 +46,7 @@
     "../src/cli/aero/aero-knowledge-note-files.ts",
     "../src/cli/aero/aero-knowledge-tool-arguments.ts",
     "../src/cli/aero/aero-knowledge-lock.ts",
+    "../src/cli/aero/aero-lock-file.ts",
     "../src/cli/aero/aero-nya-lock-directory.ts",
     "../src/cli/aero/aero-judge-process.ts",
     "../src/cli/aero/aero-nya-judge-config.ts",
