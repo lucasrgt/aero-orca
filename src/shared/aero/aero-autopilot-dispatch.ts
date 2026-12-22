@@ -193,12 +193,22 @@ export type AeroDispatchStart = {
   state: 'claimed' | 'started' | 'refused'
   reason: string
 }
+export type AeroDispatchMerge = {
+  at: string
+  card: string
+  title: string
+  state: 'waiting' | 'stopped' | 'merged'
+  reason: string
+}
 /** What the Autonomy controls show for one project. */
 export type AeroDispatchStatus = {
   enabled: boolean
   limits: AeroDispatchLimits
+  /** The grant and the policy both allow merging, so a proven automatic delivery merges by itself. */
+  merges: boolean
   reason: AeroDispatchReason
   next?: string
   lastStart?: AeroDispatchStart
+  lastMerge?: AeroDispatchMerge
 }
 export type AeroDispatchChange = { enabled: boolean } & AeroDispatchLimits

@@ -15,10 +15,14 @@ import { reserveAeroAutopilotStart } from './aero-autopilot-run'
 import { AeroUnappliedMergeError } from './aero-autopilot-merge'
 import { settleAeroEvaluationRemote } from './aero-autopilot-evaluation-remote'
 
+/** The merge nobody approved by hand: the same path, refused as soon as the owner withdraws it. */
+export type AeroAutomaticMerge = { assertAllowed: () => Promise<void> }
+
 export async function evaluateAeroAutopilotDelivery(
   given: unknown,
   authorize: (path: string) => Promise<string>,
-  dataDirectory: string
+  dataDirectory: string,
+  automatic?: AeroAutomaticMerge
 ) {
   const release = reserveAeroAutopilotStart()
   try {
@@ -68,6 +72,7 @@ export async function evaluateAeroAutopilotDelivery(
                 state,
                 at: new Date().toISOString(),
                 ...(preparedMerge ? { prepared_merge: preparedMerge } : {}),
+                ...(automatic ? { automatic: true } : {}),
                 ...details
               },
               null,
@@ -81,7 +86,15 @@ export async function evaluateAeroAutopilotDelivery(
         let deliveryChanged = false
         try {
           const result = await settleAeroEvaluationRemote(
-            context,
+            automatic
+              ? {
+                  ...context,
+                  assertCurrent: async () => {
+                    await context.assertCurrent()
+                    await automatic.assertAllowed()
+                  }
+                }
+              : context,
             () => {
               touched = true
             },
@@ -123,7 +136,12 @@ export async function evaluateAeroAutopilotDelivery(
           const changedTask = context.taskChanged || deliveryChanged
           const outcome = {
             ...context.outcome,
-            evaluation: { action: input.action, via: 'app', comment: input.comment, at: now }
+            evaluation: {
+              action: input.action,
+              via: automatic ? 'autopilot' : 'app',
+              comment: input.comment,
+              at: now
+            }
           }
           if (changedTask) {
             outcome.fully_proven = false
@@ -135,9 +153,11 @@ export async function evaluateAeroAutopilotDelivery(
           if (input.action === 'merge') {
             outcome.merge = {
               state: 'merged',
-              reason: input.waiveCi
-                ? 'Human approved local proof with CI waived'
-                : 'Human approved merge',
+              reason: automatic
+                ? 'Merged automatically: fully proven and authorized at level merge'
+                : input.waiveCi
+                  ? 'Human approved local proof with CI waived'
+                  : 'Human approved merge',
               pr_number: Number(context.number),
               strategy: context.policy.merge.strategy,
               merge_commit: mergeCommit,

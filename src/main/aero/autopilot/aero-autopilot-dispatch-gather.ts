@@ -40,6 +40,8 @@ export type AeroDispatchView = {
   enabled: boolean
   stopped: boolean
   board: string
+  /** Both the owner's grant and the repository policy allow merging. */
+  merges: boolean
   policy?: AeroAutopilotPolicy
   /** A card could run once the other gates open. */
   waiting: boolean
@@ -158,7 +160,14 @@ export async function readAeroDispatchView(
 ): Promise<AeroDispatchView> {
   const limits = snapshot.control.dispatch?.[aeroAutonomyRepoKey(root)]
   const { text, policy, problem } = await readPolicy(root)
-  const levels = AeroAutonomyLevel.options
+  const levels = AeroAutonomyLevel.options,
+    mergeRank = levels.indexOf('merge'),
+    policyLevel = AeroAutonomyLevel.safeParse(policy?.level)
+  const merges =
+    problem === undefined &&
+    levels.indexOf(snapshot.grant) >= mergeRank &&
+    policyLevel.success &&
+    levels.indexOf(policyLevel.data) >= mergeRank
   const board = policy ? slugifyAeroKanban(policy.board) : ''
   const midnight = new Date(now)
   midnight.setHours(0, 0, 0, 0)
@@ -197,6 +206,7 @@ export async function readAeroDispatchView(
     enabled,
     stopped: snapshot.control.stop.engaged,
     board,
+    merges,
     waiting: cards?.some((card) => !card.skip) ?? false,
     ...(policy ? { policy } : {})
   }

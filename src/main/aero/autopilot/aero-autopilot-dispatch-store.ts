@@ -25,21 +25,36 @@ const Start = lazyZodSchema(() =>
     run: z.string().optional()
   })
 )
+const Merge = lazyZodSchema(() =>
+  z.strictObject({
+    run: z.uuid(),
+    source: z.string(),
+    card: z.string(),
+    title: z.string(),
+    firstSeen: z.number().finite(),
+    attempts: z.number().int().nonnegative(),
+    state: z.enum(['waiting', 'stopped', 'merged']),
+    reason: z.string(),
+    at: z.string()
+  })
+)
 const Ledger = lazyZodSchema(() =>
   z.strictObject({
     version: z.literal(1),
-    starts: z.array(Start)
+    starts: z.array(Start),
+    merges: z.array(Merge)
   })
 )
 export type AeroDispatchLedger = z.infer<typeof Ledger>
 export type AeroDispatchStartRecord = z.infer<typeof Start>
+export type AeroDispatchMergeRecord = z.infer<typeof Merge>
 
 /** A damaged ledger is an error, never an empty one: it is what stops a second start of a card. */
 export async function readAeroDispatchLedger(dataDirectory: string): Promise<AeroDispatchLedger> {
   const { root } = await openAeroAutonomyDirectory(dataDirectory)
   const reading = await readGuardedFile(root, join(root, 'dispatch.json'))
   if (reading.status === 'missing') {
-    return { version: 1, starts: [] }
+    return { version: 1, starts: [], merges: [] }
   }
   if (reading.status !== 'read') {
     throw new Error('The automatic run record cannot be read')
@@ -56,6 +71,7 @@ async function change<T>(
     const ledger = await readAeroDispatchLedger(dataDirectory)
     const result = apply(ledger)
     ledger.starts = ledger.starts.slice(-KEEP)
+    ledger.merges = ledger.merges.slice(-KEEP)
     await assertRoot()
     await writePluginFileAtomically(join(root, 'dispatch.json'), JSON.stringify(ledger, null, 2), {
       mode: 0o600
@@ -137,5 +153,14 @@ export function settleAeroDispatchStart(
       entry.state = 'refused'
       entry.reason = result.refused.slice(0, 2000)
     }
+  })
+}
+
+export function recordAeroDispatchMerge(
+  dataDirectory: string,
+  record: AeroDispatchMergeRecord
+): Promise<void> {
+  return change(dataDirectory, (ledger) => {
+    ledger.merges = [...ledger.merges.filter((merge) => merge.run !== record.run), record]
   })
 }

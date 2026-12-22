@@ -205,6 +205,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       title: readString(context.card, 'title'),
       summary: result.summary,
       fullyProven: verification.fully_proven,
+      mayMerge: context.initialReceipt.level_cap === 'merge',
       onPublished: async (event) => {
         Object.assign(record, event)
         await slot.write(record)

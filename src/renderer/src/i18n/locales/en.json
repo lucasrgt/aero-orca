@@ -36102,12 +36102,16 @@
     "dispatch": {
       "title": "Run ready cards automatically",
       "reading": "Reading the automatic runs…",
+      "explainMerge": "Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery with green CI is merged without asking you.",
       "explain": "Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.",
       "minutes": "Minutes per run",
       "budget": "USD per run",
       "saveLimits": "Save run limits",
       "lastRefused": "{{when}}: “{{title}}” did not start. {{reason}}",
       "lastStart": "{{when}}: started “{{title}}”.",
+      "merged": "{{when}}: merged “{{title}}”.",
+      "mergeWaiting": "“{{title}}” waits to merge. {{reason}}",
+      "mergeStopped": "“{{title}}” was not merged and is yours to evaluate. {{reason}}",
       "skip": {
         "triage": "without triage or specification",
         "blocked": "waiting for another card",

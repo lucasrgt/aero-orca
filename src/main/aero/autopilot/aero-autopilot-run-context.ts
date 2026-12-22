@@ -27,6 +27,8 @@ import { moveAeroKanbanCard } from '../../../shared/aero/aero-kanban-card-ops'
 
 /** What the dispatcher adds to a run nobody approved by hand; never reachable over IPC. */
 export type AeroAutomaticRun = {
+  /** `merge` lets a fully proven delivery merge by itself. */
+  levelCap: 'pr' | 'merge'
   /** Refuses the start when the owner switched it off while the account was being read. */
   assertAllowed: () => Promise<void>
 }
@@ -122,7 +124,7 @@ export async function prepareAeroAutopilotRun(
     owner_pid: BigInt(process.pid),
     owner_host: hostname(),
     via: automatic ? 'autopilot' : 'app',
-    level_cap: 'pr'
+    level_cap: automatic?.levelCap ?? 'pr'
   }
   const update = async (
     state: string,
@@ -190,7 +192,9 @@ export async function prepareAeroAutopilotRun(
     policy_text: reading.text,
     started_at: startedAt,
     approval: input,
+    // The private receipt, not the card, is what an automatic merge trusts.
     automatic: automatic !== undefined,
+    level_cap: automatic?.levelCap ?? 'pr',
     autonomy: {
       account_key: autonomy.accountKey,
       account: autonomy.binding,

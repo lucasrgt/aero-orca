@@ -91,7 +91,7 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
   }
 
   const time = uiDateTimeFormat({ dateStyle: 'short', timeStyle: 'short' })
-  const { lastStart } = status ?? {}
+  const { lastStart, lastMerge } = status ?? {}
   return (
     <div className="space-y-2 rounded-md border border-border p-2">
       <div className="flex items-center justify-between gap-2">
@@ -112,10 +112,15 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
           : t('aero.dispatch.reading', 'Reading the automatic runs…')}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t(
-          'aero.dispatch.explain',
-          'Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.'
-        )}
+        {status?.merges
+          ? t(
+              'aero.dispatch.explainMerge',
+              'Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery with green CI is merged without asking you.'
+            )
+          : t(
+              'aero.dispatch.explain',
+              'Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.'
+            )}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
@@ -173,6 +178,25 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
                 when: time.format(new Date(lastStart.at)),
                 title: lastStart.title
               })}
+        </p>
+      )}
+      {lastMerge && (
+        <p className="break-words text-xs text-muted-foreground">
+          {lastMerge.state === 'merged'
+            ? t('aero.dispatch.merged', '{{when}}: merged “{{title}}”.', {
+                when: time.format(new Date(lastMerge.at)),
+                title: lastMerge.title
+              })
+            : lastMerge.state === 'waiting'
+              ? t('aero.dispatch.mergeWaiting', '“{{title}}” waits to merge. {{reason}}', {
+                  title: lastMerge.title,
+                  reason: lastMerge.reason
+                })
+              : t(
+                  'aero.dispatch.mergeStopped',
+                  '“{{title}}” was not merged and is yours to evaluate. {{reason}}',
+                  { title: lastMerge.title, reason: lastMerge.reason }
+                )}
         </p>
       )}
       {(error ?? readError) && (

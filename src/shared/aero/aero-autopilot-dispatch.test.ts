@@ -5,6 +5,7 @@ import {
   type AeroDispatchCard,
   type AeroDispatchInputs
 } from './aero-autopilot-dispatch'
+import { decideAeroAutoMerge, type AeroAutoMergeFacts } from './aero-autopilot-auto-merge'
 
 const NOW = 1_800_000_000_000
 const card = (id: string, priority = '', skip?: AeroDispatchCard['skip']): AeroDispatchCard => ({
@@ -83,4 +84,32 @@ test('the highest priority wins, then the earliest card, and skipped cards never
     card('second', 'high')
   ]
   expect(pickAeroDispatchCard(cards).card?.id).toBe('first')
+})
+
+test('an automatic merge needs the verified commit on an unmoved base with every check passed', () => {
+  const facts: AeroAutoMergeFacts = {
+    state: 'OPEN',
+    sameDelivery: true,
+    baseMoved: false,
+    mergeable: 'MERGEABLE',
+    checks: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }]
+  }
+  const rule = { requireCi: true, strategy: 'merge', waitedMs: 0, timeoutMs: 60_000 }
+  const kind = (change: Partial<AeroAutoMergeFacts>, rules: Partial<typeof rule> = {}) =>
+    decideAeroAutoMerge({ ...facts, ...change }, { ...rule, ...rules }).kind
+  expect(kind({})).toBe('merge')
+  expect(kind({ checks: [] })).toBe('wait')
+  expect(kind({ checks: [] }, { requireCi: false })).toBe('merge')
+  expect(kind({ checks: [{ status: 'IN_PROGRESS' }] })).toBe('wait')
+  expect(kind({ checks: [{ status: 'IN_PROGRESS' }] }, { waitedMs: 60_000 })).toBe('stop')
+  expect(
+    kind({ checks: [{ status: 'IN_PROGRESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }] })
+  ).toBe('stop')
+  expect(kind({ checks: [{ state: 'ERROR' }] })).toBe('stop')
+  expect(kind({ sameDelivery: false })).toBe('stop')
+  expect(kind({ state: 'MERGED', sameDelivery: false })).toBe('stop')
+  expect(kind({ state: 'CLOSED' })).toBe('stop')
+  expect(kind({ baseMoved: true })).toBe('stop')
+  expect(kind({ mergeable: 'CONFLICTING' })).toBe('stop')
+  expect(kind({}, { strategy: 'squash' })).toBe('stop')
 })

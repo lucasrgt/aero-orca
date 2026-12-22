@@ -36469,12 +36469,16 @@
       },
       "title": "Rodar cards prontos automaticamente",
       "reading": "Lendo as execuções automáticas…",
+      "explainMerge": "Usa a sua cota do Claude sem perguntar a cada card. A sua autorização e a política estão em “merge”, então uma entrega totalmente provada e com CI verde é mesclada sem perguntar.",
       "explain": "Usa a sua cota do Claude sem perguntar a cada card e abre um PR em rascunho para você avaliar. Neste nível, nunca faz merge.",
       "minutes": "Minutos por execução",
       "budget": "US$ por execução",
       "saveLimits": "Salvar limites",
       "lastRefused": "{{when}}: “{{title}}” não começou. {{reason}}",
-      "lastStart": "{{when}}: “{{title}}” começou."
+      "lastStart": "{{when}}: “{{title}}” começou.",
+      "merged": "{{when}}: “{{title}}” foi mesclado.",
+      "mergeWaiting": "“{{title}}” espera o merge. {{reason}}",
+      "mergeStopped": "“{{title}}” não foi mesclado e fica para você avaliar. {{reason}}"
     }
   },
   "mcpServers": {

@@ -7,6 +7,7 @@ import { decideAeroAutonomyStart } from '../../../shared/aero/aero-autonomy-cont
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { parseAeroToml } from '../../../shared/aero/aero-toml-integers'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
+import type { AeroAutopilotEvaluationInput } from '../../../shared/aero/aero-autopilot-run'
 import {
   aeroAutonomyRepoKey,
   mutateAeroAutonomyControl,
@@ -14,14 +15,17 @@ import {
   readAeroAutonomyControl,
   setAeroDispatchLimits
 } from '../autonomy/aero-autonomy-store'
+import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
 import {
   createAeroAutopilotDispatcher,
   type AeroDispatchServices
 } from './aero-autopilot-dispatcher'
+import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
+import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 
 const LIMITS = { maxMinutes: 20, maxBudgetUsd: 2 }
 let data: string, root: string, now: number, started: string[]
-let start: AeroDispatchServices['start']
+let start: AeroDispatchServices['start'], evaluate: AeroDispatchServices['evaluate']
 const control = (change: Record<string, unknown>) =>
   mutateAeroAutonomyControl(data, root, { ...change, note: '' })
 
@@ -45,6 +49,10 @@ function dispatcher(overrides: Partial<AeroDispatchServices> = {}) {
     roots: async () => [root],
     requestUsage: () => {},
     start: (input, automatic) => start(input, automatic),
+    evaluate: (input, automatic) => evaluate(input, automatic),
+    readPullRequest: async () => {
+      throw new Error('offline')
+    },
     readSnapshot: async (project) => {
       const state = await readAeroAutonomyControl(data),
         repoKey = aeroAutonomyRepoKey(project)
@@ -66,7 +74,7 @@ function dispatcher(overrides: Partial<AeroDispatchServices> = {}) {
   })
 }
 
-function cardToml(id: string, priority: string): string {
+function cardToml(id: string, priority: string, run = ''): string {
   const text = `title = "Task ${id}"
 desc = ""
 [spec]
@@ -97,7 +105,7 @@ edited = true
 given = "a"
 when = "b"
 then = "c"
-`
+${run}`
 }
 
 async function writeBoard(cards: string): Promise<void> {
@@ -114,6 +122,12 @@ ${cards}`
   )
 }
 
+async function fingerprintOf(id: string): Promise<string> {
+  const board = await createAeroKanbanStore(root).read('autopilot')
+  const card = readTables(board!.tree, 'card').find((entry) => readString(entry, 'id') === id)
+  return aeroAutopilotCardFingerprint(card!)
+}
+
 beforeEach(async () => {
   // A Saturday noon: the free credit window, hours away from its end.
   now = new Date(2026, 11, 5, 12, 0).getTime()
@@ -125,6 +139,7 @@ beforeEach(async () => {
     started.push(input.card)
     return { id: randomUUID() }
   }
+  evaluate = async () => {}
   await mkdir(join(root, '.aerofortress', 'kanban'), { recursive: true })
   await writeFile(
     join(root, '.aerofortress', 'autopilot.toml'),
@@ -210,4 +225,109 @@ test('Stop pressed while the account is being read refuses the start', async () 
   }
   await dispatcher().tick()
   expect(refusal).toContain('no longer allowed')
+})
+
+const SHA = 'a'.repeat(40),
+  BASE = 'b'.repeat(40),
+  PR = 'https://github.com/fixture/project/pull/7'
+
+async function deliver(automatic: boolean): Promise<string> {
+  const run = randomUUID()
+  await writeBoard(
+    cardToml(
+      'done',
+      'low',
+      `[card.outcome]
+status = "completed"
+summary = "s"
+pr = "${PR}"
+fully_proven = true
+verified_sha = "${SHA}"
+[card.autopilot_run]
+id = "${run}"
+state = "review"
+level_cap = "merge"
+`
+    )
+  )
+  await mkdir(join(data, 'aero-autopilot', run), { recursive: true })
+  await writeFile(
+    join(data, 'aero-autopilot', run, 'run.json'),
+    JSON.stringify({
+      id: run,
+      automatic,
+      level_cap: automatic ? 'merge' : 'pr',
+      source: root,
+      started_at: new Date(0).toISOString(),
+      repository: 'fixture/project',
+      pr: PR,
+      branch: 'autopilot/done',
+      base_sha: BASE,
+      base_branch: 'main',
+      approval: { fingerprint: await fingerprintOf('done') },
+      verification: { verified_sha: SHA, fully_proven: true }
+    })
+  )
+  return run
+}
+const readPullRequest: AeroDispatchServices['readPullRequest'] = async () => ({
+  url: PR,
+  state: 'OPEN',
+  isDraft: true,
+  headRefOid: SHA,
+  headRefName: 'autopilot/done',
+  baseRefOid: BASE,
+  baseRefName: 'main',
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'DRAFT',
+  mergeCommit: null,
+  statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }]
+})
+
+test('only an automatic delivery at merge level merges, without a CI waiver, and a refusal is bounded', async () => {
+  const merges: AeroAutopilotEvaluationInput[] = []
+  evaluate = async (input) => {
+    merges.push(input)
+    throw new Error('GitHub has not confirmed a clean, mergeable pull request')
+  }
+  // The card claims merge level, but its private receipt says the owner approved a draft only.
+  await deliver(false)
+  await dispatcher({ readPullRequest }).tick()
+  expect(merges).toEqual([])
+
+  await deliver(true)
+  for (let tick = 0; tick < 5; tick++) {
+    await dispatcher({ readPullRequest }).tick()
+  }
+  expect(merges).toHaveLength(3)
+  expect(merges[0]).toMatchObject({ action: 'merge', waiveCi: false })
+  expect((await dispatcher().status(root)).lastMerge).toMatchObject({ state: 'stopped' })
+})
+
+test('lowering the grant stops a waiting merge and an evaluation the owner began is left alone', async () => {
+  let merges = 0
+  evaluate = async () => {
+    merges++
+  }
+  const run = await deliver(true)
+  await writeFile(
+    join(data, 'aero-autopilot', run, 'evaluation.json'),
+    JSON.stringify({
+      id: run,
+      source: root,
+      board: 'autopilot',
+      card: 'done',
+      intent: { action: 'discard', comment: '', waiveCi: false, pr: PR, sha: SHA },
+      state: 'pending'
+    })
+  )
+  await dispatcher({ readPullRequest }).tick()
+  expect((await dispatcher().status(root)).lastMerge).toBeUndefined()
+  await rm(join(data, 'aero-autopilot', run, 'evaluation.json'))
+  await control({ action: 'grant', level: 'pr' })
+  await dispatcher({ readPullRequest }).tick()
+  await control({ action: 'grant', level: 'merge' })
+  await dispatcher({ readPullRequest }).tick()
+  expect(merges).toBe(0)
+  expect((await dispatcher().status(root)).lastMerge).toMatchObject({ state: 'stopped' })
 })

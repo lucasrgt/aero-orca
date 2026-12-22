@@ -15,6 +15,8 @@ import { onAeroAutonomyControlChange } from '../aero/autonomy/aero-autonomy-cont
 import { setAeroDispatchLimits } from '../aero/autonomy/aero-autonomy-store'
 import { createAeroWakeTimer } from '../aero/aero-wake-timer'
 import { createAeroAutopilotDispatcher } from '../aero/autopilot/aero-autopilot-dispatcher'
+import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
+import { readAeroEvaluationPullRequest } from '../aero/autopilot/aero-autopilot-evaluation-github'
 import { startAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
 import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
@@ -74,7 +76,10 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
         throw new Error('The Orca CLI launcher is unavailable')
       }
       return startAeroAutopilotRun(input, authorize, dataDirectory, launcher, automatic)
-    }
+    },
+    evaluate: (input, automatic) =>
+      evaluateAeroAutopilotDelivery(input, authorize, dataDirectory, automatic),
+    readPullRequest: readAeroEvaluationPullRequest
   })
   let delay = TICK_MS
   const timer = createAeroWakeTimer('The Autopilot dispatcher', async () => {
