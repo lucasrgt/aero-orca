@@ -4,19 +4,15 @@ import { translate } from '@/i18n/i18n'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { parseAeroLaterCommand } from '../../../../../shared/aero/aero-later-command'
 import type { NativeChatStructuredComposerTransport } from '../../native-chat/composer/submit/native-chat-structured-composer-transport'
-import { nativeChatPendingAttachmentSnapshot } from '../../native-chat/attachments/chips/native-chat-pending-attachment-cache'
 import {
   clearNativeChatComposerDraftIfUnchanged,
   readNativeChatComposerDraft
 } from '../../native-chat/drafts/native-chat-composer-draft-store'
 import { structuredAgentSessionDraftScopeKey } from '../../native-chat/drafts/native-chat-draft-scope'
-import { promptHasAttachmentReferences } from '../../native-chat/composer/editor/native-chat-prompt-document'
-import { NATIVE_CHAT_PASTED_TEXT_TOKEN } from '../../native-chat/paste/native-chat-pasted-text-reference'
-import { mayHoldAgentReferences } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
-import { promptHasAgentReferences } from '../../native-chat/composer/pickers/native-chat-agent-reference-send'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { addAeroScheduledMessage } from './aero-scheduled-messages-store'
 import { aeroLaterWhen } from './aero-later-when'
+import { aeroDraftIsPlainText } from './aero-plain-draft'
 
 const INVALID: Record<string, () => string> = {
   'bad-time': () =>
@@ -79,13 +75,7 @@ export function useAeroLaterCommand(args: {
         return true
       }
       const submitted = readNativeChatComposerDraft(scopeKey)
-      if (
-        submitted.images.length > 0 ||
-        nativeChatPendingAttachmentSnapshot(scopeKey).length > 0 ||
-        promptHasAttachmentReferences(submitted.document) ||
-        NATIVE_CHAT_PASTED_TEXT_TOKEN.test(draft) ||
-        (mayHoldAgentReferences(draft) && promptHasAgentReferences(submitted.document))
-      ) {
+      if (!aeroDraftIsPlainText(scopeKey, submitted, draft)) {
         onError(
           translate(
             'aero.later.textOnly',

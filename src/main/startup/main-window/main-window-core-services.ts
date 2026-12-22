@@ -6,6 +6,7 @@ import { fenceMainProcessCloudOnQuit } from '../cloud-startup/cloud-lifecycle'
 import { mainProcessState as state } from '../main-process-state'
 import { startAeroDefinitionsAdoption } from '../../aero/import-apply/aero-import-definitions-startup'
 import { startAeroMcpAdoption } from '../../aero/import-apply/aero-import-mcp-startup'
+import { startAeroLoops } from '../../aero/loops/aero-loop-service'
 import { isFullTrustWindowSender, mainWindow } from '../../window/app-window-registry'
 import { sendToAllFullWindows } from '../../window/app-window-routing'
 import {
@@ -161,6 +162,7 @@ async function installMainWindowCoreServices(
   }
   startAeroDefinitionsAdoption(store, runtime)
   startAeroMcpAdoption(runtime)
+  startAeroLoops(runtime)
   automations.start()
   await attachMainWindowServices(
     window,

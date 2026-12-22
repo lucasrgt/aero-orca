@@ -4,6 +4,8 @@ import { registerAeroQuotaAlertHandlers } from '../aero-quota-alerts'
 import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-messages'
 import { registerAeroAgentModesHandlers } from '../aero-agent-modes'
 import { registerAeroQuickCaptureHandlers } from '../aero-quick-capture'
+import { registerAeroLoopsHandlers } from '../aero-loops'
+import { registerAeroGoalBudgetHandlers } from '../aero-goal-budget'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
@@ -148,6 +150,8 @@ export async function registerCoreHandlers(
     registerAeroScheduledMessagesHandlers()
     registerAeroAgentModesHandlers()
     registerAeroQuickCaptureHandlers()
+    registerAeroLoopsHandlers()
+    registerAeroGoalBudgetHandlers()
     registerAeroClaudeDesktopHandlers(store)
     registerNotificationHandlers(store, runtime)
     registerSettingsHandlers(store, agentAwakeService)
