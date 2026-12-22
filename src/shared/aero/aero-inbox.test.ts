@@ -34,18 +34,35 @@ describe('the inbox rules', () => {
     ])
   })
 
-  it('keeps 200 notes, giving up the oldest read ones before any unread', () => {
+  it('keeps 200 notes, giving up read ones, then low, normal and high, the oldest of each first', () => {
+    const priorities = ['high', 'normal', 'low', 'normal'] as const
     let notes: AeroInboxNote[] = []
     for (let at = 1; at <= 200; at += 1) {
-      notes = add(notes, { summary: 's' }, at).notes
+      notes = add(notes, { summary: 's', priority: priorities[at - 1] ?? 'high' }, at).notes
     }
-    notes = add(ackAeroInboxNotes(notes, ['n150']), { summary: 's' }, 201).notes
-    expect(notes).toHaveLength(200)
-    expect(notes.some((note) => note.id === 'n150')).toBe(false)
-    expect(notes.at(-1)?.id).toBe('n1')
-    notes = add(notes, { summary: 's' }, 202).notes
-    expect(notes).toHaveLength(200)
-    expect(notes.at(-1)?.id).toBe('n2')
+    notes = ackAeroInboxNotes(notes, ['n200'])
+    const gone: string[] = []
+    for (let at = 201; at <= 205; at += 1) {
+      const next = add(notes, { summary: 's', priority: 'high' }, at).notes
+      expect(next).toHaveLength(200)
+      gone.push(...notes.filter((note) => !next.includes(note)).map((note) => note.id))
+      notes = next
+    }
+    expect(gone).toEqual(['n200', 'n3', 'n2', 'n4', 'n1'])
+    expect(add(notes, { summary: 's', priority: 'low' }, 206)).toEqual({ notes, id: null })
+  })
+
+  it('strips control and direction characters, keeping the lines of a body', () => {
+    const { notes } = add(
+      [],
+      { summary: 'a\u202Eb\u0007\nc', body: 'x\r\n\u001B[31my\u2066\tz', source: 'r\u0000\u200Fs' },
+      1
+    )
+    expect([notes[0].summary, notes[0].body, notes[0].source]).toEqual([
+      'ab c',
+      'x\n[31my\tz',
+      'rs'
+    ])
   })
 
   it('refuses an empty summary and reads back only what it wrote', () => {

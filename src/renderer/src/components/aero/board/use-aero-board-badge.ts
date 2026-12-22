@@ -26,8 +26,9 @@ export function useAeroBoardBadge(
   const path = repo && getRepoExecutionHostId(repo) === 'local' ? repo.path : null
   const inbox = useAeroDecisionInbox(path).inbox
   const decisions = inbox?.badge ?? 0
-  const notes = useAeroInbox(path).filter((note) => !note.read && note.priority !== 'low').length
-  const count = decisions + notes
+  const { notes: inboxNotes, unreadable } = useAeroInbox(path)
+  const notes = inboxNotes.filter((note) => !note.read && note.priority !== 'low').length
+  const count = decisions + notes + (unreadable ? 1 : 0)
   // Keep the project's board folder watched while only the badge shows it, as the board panel does.
   const key = `aero-badge:${useId()}`
   const root = path ? (inbox?.root ?? path) : null
@@ -39,6 +40,7 @@ export function useAeroBoardBadge(
   )
   const countLabel = [
     ...(decisions > 0 ? [aeroDecisionBadgeLabel(t, decisions)] : []),
+    ...(unreadable ? [t('aero.inbox.bellUnreadable', 'Notes from agents cannot be read')] : []),
     ...(notes > 0
       ? [
           t('aero.inbox.badge', '{{count}} new notes from agents', {

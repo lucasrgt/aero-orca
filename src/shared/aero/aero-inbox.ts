@@ -4,6 +4,9 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 export const AERO_INBOX_PRIORITIES = ['low', 'normal', 'high'] as const
 export type AeroInboxPriority = (typeof AERO_INBOX_PRIORITIES)[number]
 
+/** The note that says earlier ones could not be read; its body is where that file was kept. */
+export const AERO_INBOX_SET_ASIDE_KIND = 'inbox-set-aside'
+
 const MAX_NOTES = 200
 const LIMITS = { summary: 300, body: 4000, source: 60, kind: 60, key: 200 } as const
 
@@ -43,10 +46,13 @@ export type AeroInboxDeposit = {
   coalesceKey?: string
 }
 
+/** `unreadable`: there is an inbox, but not one that can be read; never to be shown as an empty one. */
+export type AeroInboxListing = { notes: AeroInboxNote[]; unreadable: boolean }
+
 export type AeroInboxApi = {
-  list: (input: { path: string }) => Promise<AeroInboxNote[]>
+  list: (input: { path: string }) => Promise<AeroInboxListing>
   /** Marks these notes, or every one, read. */
-  ack: (input: { path: string; ids: string[] | 'all' }) => Promise<AeroInboxNote[]>
+  ack: (input: { path: string; ids: string[] | 'all' }) => Promise<AeroInboxListing>
   systemNotices: () => Promise<boolean>
   setSystemNotices: (enabled: boolean) => Promise<boolean>
   onChanged: (callback: () => void) => () => void
@@ -61,6 +67,16 @@ export function parseAeroInboxFile(raw: string): AeroInboxFile | null {
   }
 }
 
+/** Agents write these, and control or direction characters could make a note read as something else. */
+function lines(value: string): string {
+  return value
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/(?![\n\t])[\p{Cc}\p{Bidi_Control}]/gu, '')
+    .trim()
+}
+
+const oneLine = (value: string): string => lines(value).replace(/\s+/g, ' ')
+
 function clip(value: string, limit: number): string {
   // A cut never leaves half a surrogate pair behind.
   return value.length <= limit
@@ -68,28 +84,28 @@ function clip(value: string, limit: number): string {
     : `${value.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '')}…`
 }
 
-/** Newest first; past the cap the oldest read notes go before any unread one. */
+const worth = (note: AeroInboxNote): number =>
+  note.read ? -1 : AERO_INBOX_PRIORITIES.indexOf(note.priority)
+
+/** Newest first; past the cap read notes go, then low, normal and high ones, the oldest of each first. */
 function capped(notes: AeroInboxNote[]): AeroInboxNote[] {
   const sorted = notes.toSorted((a, b) => b.at - a.at)
-  let excess = sorted.length - MAX_NOTES
-  for (const readOnly of [true, false]) {
-    for (let index = sorted.length - 1; index >= 0 && excess > 0; index -= 1) {
-      if (!readOnly || sorted[index].read) {
-        sorted.splice(index, 1)
-        excess -= 1
-      }
-    }
-  }
-  return sorted
+  const dropped = new Set(
+    sorted
+      .toReversed()
+      .toSorted((a, b) => worth(a) - worth(b))
+      .slice(0, Math.max(0, sorted.length - MAX_NOTES))
+  )
+  return sorted.filter((note) => !dropped.has(note))
 }
 
-/** The inbox with the note in it, and the id it lives under (an existing note's when it adds nothing). */
+/** The inbox with the note in it and the id it lives under (an existing note's when it adds nothing); null when every kept one matters more. */
 export function depositAeroInboxNote(
   notes: readonly AeroInboxNote[],
   deposit: AeroInboxDeposit,
   given: { id: string; at: number }
-): { notes: AeroInboxNote[]; id: string } {
-  const summary = clip(deposit.summary.trim(), LIMITS.summary)
+): { notes: AeroInboxNote[]; id: string | null } {
+  const summary = clip(oneLine(deposit.summary), LIMITS.summary)
   if (summary === '') {
     throw new Error('summary is required')
   }
@@ -103,10 +119,10 @@ export function depositAeroInboxNote(
   const replaced = coalesceKey && unread.find((note) => note.coalesceKey === coalesceKey)
   const note: AeroInboxNote = {
     id: replaced ? replaced.id : given.id,
-    source: clip(deposit.source?.trim() || 'agent', LIMITS.source),
-    kind: clip(deposit.kind?.trim() || 'note', LIMITS.kind),
+    source: clip(oneLine(deposit.source ?? '') || 'agent', LIMITS.source),
+    kind: clip(oneLine(deposit.kind ?? '') || 'note', LIMITS.kind),
     summary,
-    body: clip(deposit.body?.trim() ?? '', LIMITS.body),
+    body: clip(lines(deposit.body ?? ''), LIMITS.body),
     priority: deposit.priority ?? 'normal',
     ...(dedupeKey ? { dedupeKey } : {}),
     ...(coalesceKey ? { coalesceKey } : {}),
@@ -114,7 +130,8 @@ export function depositAeroInboxNote(
     at: given.at,
     read: false
   }
-  return { notes: capped([note, ...notes.filter((entry) => entry.id !== note.id)]), id: note.id }
+  const kept = capped([note, ...notes.filter((entry) => entry.id !== note.id)])
+  return { notes: kept, id: kept.includes(note) ? note.id : null }
 }
 
 export function ackAeroInboxNotes(

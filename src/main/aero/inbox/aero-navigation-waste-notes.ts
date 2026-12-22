@@ -49,9 +49,11 @@ async function report(
 
 /** Fork: after upstream's own observer, leaves one low-priority note when a turn opened far more of an area than it changed. */
 export function observeAeroCommittedRows(records: Records, workspaces: Workspaces): CommittedRows {
-  // Never the chat's problem: a note that cannot be left is simply not left.
+  // Never the chat's problem: a note that cannot be left is only logged.
   const observeNavigation = createAeroNavigationObserver((sessionId, files) => {
-    void report(records, workspaces, sessionId, files).catch(() => {})
+    void report(records, workspaces, sessionId, files).catch((error: unknown) =>
+      console.warn('[aero] a navigation note could not be left', error)
+    )
   })
   return (sessionId, journal, rows) => {
     observePRWatchCommittedRows(sessionId, journal, rows)

@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
-import type { AeroInboxNote } from '../../../shared/aero/aero-inbox'
+import { AERO_INBOX_SET_ASIDE_KIND, type AeroInboxNote } from '../../../shared/aero/aero-inbox'
+import { redactProviderTokens } from '../../../shared/observability/redactor'
 import { translateMain } from '../../i18n/main-i18n'
 import { readAeroInboxFile } from './aero-inbox-store'
 import { readAeroInboxSystemNotices } from './aero-inbox-notice-setting'
@@ -10,9 +11,9 @@ const SPACING_MS = 30_000
 
 type Notice = { title: string; body: string }
 
-/** Agents and routines write these words, and some Linux notification servers read markup. */
+/** Agents and routines write these words, the OS keeps them in its history, and some Linux notification servers read markup. */
 function plain(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim()
+  const line = redactProviderTokens(text).replace(/\s+/g, ' ').trim()
   return process.platform === 'linux' ? line.replaceAll('<', '‹') : line
 }
 
@@ -58,7 +59,12 @@ export function createAeroInboxNotices(show: (notice: Notice) => void): {
         const since = seen.get(path) ?? startedAt
         seen.set(path, Math.max(since, ...file.notes.map((note) => note.at)))
         const fresh = file.notes.filter(
-          (note) => note.at > since && !note.read && note.priority !== 'low' && note.count === 1
+          (note) =>
+            note.at > since &&
+            !note.read &&
+            note.priority !== 'low' &&
+            note.count === 1 &&
+            note.kind !== AERO_INBOX_SET_ASIDE_KIND
         )
         if (wanted) {
           waiting.push(...fresh.map((note) => ({ note, project: basename(file.project) })))

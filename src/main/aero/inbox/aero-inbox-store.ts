@@ -1,18 +1,25 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, rename } from 'node:fs/promises'
-import { join } from 'node:path'
+import { constants } from 'node:fs'
+import { copyFile, readFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import {
+  AERO_INBOX_SET_ASIDE_KIND,
   ackAeroInboxNotes,
   depositAeroInboxNote,
   parseAeroInboxFile,
   type AeroInboxDeposit,
   type AeroInboxFile,
+  type AeroInboxListing,
   type AeroInboxNote
 } from '../../../shared/aero/aero-inbox'
 import { withAeroInboxLock } from '../../../cli/aero/aero-knowledge-lock'
-import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
-import { linkedWorktreePrimary } from '../data-store/aero-data-location'
+import { isWindowsRefusal, sleep } from '../../../cli/aero/aero-lock-file'
+import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
+import { linkedWorktreeCommonDir } from '../data-store/aero-data-location'
 import { aeroPathKey, aeroRealpath, aeroUserDataPath } from '../data-store/aero-data-store-file'
+
+const READ_TRIES = 5
+const READ_DELAY_MS = 40
 
 type AeroInboxLocation = { directory: string; key: string; file: string; project: string }
 
@@ -21,10 +28,19 @@ export function aeroInboxDirectory(userData: string = aeroUserDataPath()): strin
   return join(userData, 'aero-inbox')
 }
 
-/** A linked worktree shares its primary checkout's inbox, as it shares its boards. */
-async function locate(root: string, userData?: string): Promise<AeroInboxLocation> {
+/** Linked worktrees share the inbox of their primary checkout, or of their bare clone: never of the folder it sits in. */
+async function projectOf(root: string): Promise<string> {
   const real = await aeroRealpath(root).catch(() => root)
-  const project = (await linkedWorktreePrimary(real)) ?? real
+  const common = await linkedWorktreeCommonDir(real)
+  if (common === null) {
+    return real
+  }
+  const project = basename(common) === '.git' ? dirname(common) : common
+  return aeroRealpath(project).catch(() => project)
+}
+
+async function locate(root: string, userData?: string): Promise<AeroInboxLocation> {
+  const project = await projectOf(root)
   const key = createHash('sha256').update(aeroPathKey(project)).digest('hex').slice(0, 32)
   const directory = aeroInboxDirectory(userData)
   return { directory, key, file: join(directory, `${key}.json`), project }
@@ -34,52 +50,76 @@ async function locate(root: string, userData?: string): Promise<AeroInboxLocatio
 export async function readAeroInboxFile(
   file: string
 ): Promise<AeroInboxFile | 'unreadable' | null> {
-  let raw: string
-  try {
-    raw = await readFile(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return null
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return parseAeroInboxFile(await readFile(file, 'utf8')) ?? 'unreadable'
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return null
+      }
+      if (!isWindowsRefusal(error) || attempt >= READ_TRIES) {
+        throw error
+      }
+      await sleep(READ_DELAY_MS)
     }
-    throw error
   }
-  return parseAeroInboxFile(raw) ?? 'unreadable'
 }
 
-export async function listAeroInbox(root: string, userData?: string): Promise<AeroInboxNote[]> {
-  const file = await readAeroInboxFile((await locate(root, userData)).file)
-  return file === null || file === 'unreadable' ? [] : file.notes
+export async function listAeroInbox(root: string, userData?: string): Promise<AeroInboxListing> {
+  const { file } = await locate(root, userData)
+  const current = await readAeroInboxFile(file).catch(() => 'unreadable' as const)
+  return current === 'unreadable'
+    ? { notes: [], unreadable: true }
+    : { notes: current?.notes ?? [], unreadable: false }
+}
+
+/** A damaged file, or a newer version's, is copied aside before a fresh one replaces it, and a note says so. */
+async function setAside(file: string, notes: AeroInboxNote[]): Promise<AeroInboxNote[]> {
+  const at = Date.now()
+  const aside = `${file}.${at}.unreadable`
+  await copyFile(file, aside, constants.COPYFILE_EXCL)
+  return depositAeroInboxNote(
+    notes,
+    {
+      source: 'Aero Orca',
+      kind: AERO_INBOX_SET_ASIDE_KIND,
+      priority: 'high',
+      summary: 'Earlier notes could not be read and were set aside',
+      body: aside
+    },
+    { id: randomUUID(), at }
+  ).notes
 }
 
 async function change<T extends { notes: AeroInboxNote[] }>(
   root: string,
   userData: string | undefined,
   task: (notes: AeroInboxNote[]) => T
-): Promise<T> {
+): Promise<T & AeroInboxListing> {
   const { directory, key, file, project } = await locate(root, userData)
   return withAeroInboxLock(directory, key, async () => {
     const current = await readAeroInboxFile(file)
-    const notes = current === null || current === 'unreadable' ? [] : current.notes
-    const next = task(notes)
-    if (JSON.stringify(next.notes) === JSON.stringify(notes)) {
-      return next
+    const before = current === null || current === 'unreadable' ? [] : current.notes
+    const next = task(before)
+    if (JSON.stringify(next.notes) === JSON.stringify(before)) {
+      return { ...next, unreadable: current === 'unreadable' }
     }
-    if (current === 'unreadable') {
-      // A newer version may still read it: keep it beside the fresh one.
-      await rename(file, `${file}.${Date.now()}.unreadable`)
-    }
-    const contents: AeroInboxFile = { schema: 1, project, notes: next.notes }
-    await writePluginFileAtomically(file, `${JSON.stringify(contents)}\n`, { mode: 0o600 })
-    return next
+    const notes = current === 'unreadable' ? await setAside(file, next.notes) : next.notes
+    const contents: AeroInboxFile = { schema: 1, project, notes }
+    await writeFileDurable(durableWriteTempPath(file), file, `${JSON.stringify(contents)}\n`, 0o600)
+    return { ...next, notes, unreadable: false }
   })
 }
 
-/** Leaves a note for the user and returns its id; nothing is interrupted and no chat receives it. */
+/**
+ * Leaves a note for the user and returns its id; nothing is interrupted and no chat receives it. Null
+ * when the inbox is full of unread notes that matter more, so this one was not kept.
+ */
 export async function depositAeroInbox(
   root: string,
   deposit: AeroInboxDeposit,
   userData?: string
-): Promise<string> {
+): Promise<string | null> {
   const { id } = await change(root, userData, (notes) =>
     depositAeroInboxNote(notes, deposit, { id: randomUUID(), at: Date.now() })
   )
@@ -90,9 +130,9 @@ export async function ackAeroInbox(
   root: string,
   ids: readonly string[] | 'all',
   userData?: string
-): Promise<AeroInboxNote[]> {
-  const { notes } = await change(root, userData, (current) => ({
+): Promise<AeroInboxListing> {
+  const { notes, unreadable } = await change(root, userData, (current) => ({
     notes: ackAeroInboxNotes(current, ids)
   }))
-  return notes
+  return { notes, unreadable }
 }

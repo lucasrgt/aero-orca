@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Bell, ChevronRight } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -8,7 +9,10 @@ import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useNow } from '@/lib/window-activity/use-now'
-import type { AeroInboxNote } from '../../../../../shared/aero/aero-inbox'
+import {
+  AERO_INBOX_SET_ASIDE_KIND,
+  type AeroInboxNote
+} from '../../../../../shared/aero/aero-inbox'
 import { ackAeroInbox, useAeroInbox } from './aero-inbox-store'
 
 function InboxNote(props: {
@@ -43,7 +47,9 @@ function InboxNote(props: {
             {note.read ? null : (
               <span className="sr-only">{t('aero.inbox.unread', 'Unread')}: </span>
             )}
-            {note.summary}
+            {note.kind === AERO_INBOX_SET_ASIDE_KIND
+              ? t('aero.inbox.setAside', 'Earlier notes could not be read and were set aside')
+              : note.summary}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
             {note.source}
@@ -73,6 +79,7 @@ function InboxNote(props: {
 /** The popover's content: every note, newest first. */
 export function AeroInboxList(props: {
   notes: readonly AeroInboxNote[]
+  unreadable: boolean
   now: number
   onRead: (ids: string[] | 'all') => void
 }): React.JSX.Element {
@@ -87,7 +94,14 @@ export function AeroInboxList(props: {
           </Button>
         ) : null}
       </div>
-      {props.notes.length === 0 ? (
+      {props.unreadable ? (
+        <p role="alert" className="p-3 text-xs text-destructive">
+          {t(
+            'aero.inbox.unreadable',
+            'The notes of this project cannot be read. Their file is kept as it is.'
+          )}
+        </p>
+      ) : props.notes.length === 0 ? (
         <p className="p-3 text-xs text-muted-foreground">
           {t(
             'aero.inbox.empty',
@@ -113,14 +127,20 @@ export function AeroInboxList(props: {
 /** Fork: the project's inbox, one click from the Aero boards panel. */
 export function AeroInboxBell({ path }: { path: string }): React.JSX.Element {
   const t = useTranslate()
-  const notes = useAeroInbox(path)
+  const { notes, unreadable } = useAeroInbox(path)
   const [open, setOpen] = useState(false)
   const now = useNow(60_000, open)
   const unread = notes.filter((note) => !note.read).length
-  const label =
-    unread > 0
+  const label = unreadable
+    ? t('aero.inbox.bellUnreadable', 'Notes from agents cannot be read')
+    : unread > 0
       ? t('aero.inbox.bell', 'Notes from agents, {{count}} unread', { count: unread })
       : t('aero.inbox.title', 'Notes from agents')
+  const markRead = async (ids: string[] | 'all'): Promise<void> => {
+    if (!(await ackAeroInbox(path, ids))) {
+      toast.error(t('aero.inbox.readFailed', 'The notes could not be marked read. Try again.'))
+    }
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
@@ -128,7 +148,11 @@ export function AeroInboxBell({ path }: { path: string }): React.JSX.Element {
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" aria-label={label}>
               <Bell className="size-4" />
-              {unread > 0 ? (
+              {unreadable ? (
+                <Badge variant="destructive" aria-hidden="true">
+                  !
+                </Badge>
+              ) : unread > 0 ? (
                 <Badge variant="secondary" aria-hidden="true">
                   {unread}
                 </Badge>
@@ -141,7 +165,7 @@ export function AeroInboxBell({ path }: { path: string }): React.JSX.Element {
         </TooltipContent>
       </Tooltip>
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
-        <AeroInboxList notes={notes} now={now} onRead={(ids) => ackAeroInbox(path, ids)} />
+        <AeroInboxList notes={notes} unreadable={unreadable} now={now} onRead={markRead} />
       </PopoverContent>
     </Popover>
   )

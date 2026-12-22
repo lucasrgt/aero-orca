@@ -1,26 +1,28 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { AeroInboxNote } from '../../../../../shared/aero/aero-inbox'
+import type { AeroInboxListing } from '../../../../../shared/aero/aero-inbox'
 
-const EMPTY: readonly AeroInboxNote[] = []
-const inboxes = new Map<string, readonly AeroInboxNote[]>()
+const EMPTY: AeroInboxListing = { notes: [], unreadable: false }
+const inboxes = new Map<string, AeroInboxListing>()
 const watched = new Map<string, number>()
 const listeners = new Set<() => void>()
 const generations = new Map<string, number>()
 let unsubscribe: (() => void) | null = null
 
-function publish(path: string, notes: readonly AeroInboxNote[]): void {
-  inboxes.set(path, notes)
+function publish(path: string, listing: AeroInboxListing): void {
+  inboxes.set(path, listing)
   listeners.forEach((listener) => listener())
 }
 
-async function load(path: string, read: () => Promise<AeroInboxNote[]>): Promise<void> {
+/** Returns whether the inbox answered. */
+async function load(path: string, read: () => Promise<AeroInboxListing>): Promise<boolean> {
   const request = (generations.get(path) ?? 0) + 1
   generations.set(path, request)
-  const notes = await read().catch(() => null)
+  const listing = await read().catch(() => null)
   // Only the newest request may answer; an older one would bring read notes back.
-  if (notes && request === generations.get(path)) {
-    publish(path, notes)
+  if (listing && request === generations.get(path)) {
+    publish(path, listing)
   }
+  return listing !== null
 }
 
 const list = (path: string) => load(path, () => window.api.aeroInbox.list({ path }))
@@ -53,12 +55,15 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** The inbox of the local project at `path`, live; null reads nothing. */
-export function useAeroInbox(path: string | null): readonly AeroInboxNote[] {
-  const notes = useSyncExternalStore(subscribe, () => (path ? (inboxes.get(path) ?? EMPTY) : EMPTY))
+export function useAeroInbox(path: string | null): AeroInboxListing {
+  const listing = useSyncExternalStore(subscribe, () =>
+    path ? (inboxes.get(path) ?? EMPTY) : EMPTY
+  )
   useEffect(() => (path && window.api.aeroInbox ? watch(path) : undefined), [path])
-  return notes
+  return listing
 }
 
-export function ackAeroInbox(path: string, ids: string[] | 'all'): void {
-  void load(path, () => window.api.aeroInbox.ack({ path, ids }))
+/** Marks notes read; false when that failed, so the caller can say so. */
+export function ackAeroInbox(path: string, ids: string[] | 'all'): Promise<boolean> {
+  return load(path, () => window.api.aeroInbox.ack({ path, ids }))
 }
