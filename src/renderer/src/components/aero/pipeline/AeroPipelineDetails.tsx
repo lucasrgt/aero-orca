@@ -93,6 +93,7 @@ export function AeroPipelineDetails({ run }: { run: AeroPipelineProgress }): Rea
         {run.phases.map((phase, index) => {
           const steps = phase.steps.filter((step) => step.status === 'done').length
           return (
+            // oxlint-disable-next-line react-doctor/no-array-index-as-key -- hand-written files may repeat an id; rows hold no state.
             <li key={index} className="space-y-1">
               <StatusRow title={phase.title} status={phase.status}>
                 {phase.human ? (
@@ -128,6 +129,7 @@ export function AeroPipelineDetails({ run }: { run: AeroPipelineProgress }): Rea
           <p className="font-medium text-foreground">{t('aero.pipeline.criteria', 'Done when')}</p>
           <ul className="space-y-1">
             {run.criteria.map((criterion, index) => (
+              // oxlint-disable-next-line react-doctor/no-array-index-as-key -- hand-written files may repeat an id; rows hold no state.
               <ProofRow key={index} label={criterion.statement} verdict={criterion.verdict} />
             ))}
           </ul>

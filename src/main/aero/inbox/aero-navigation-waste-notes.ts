@@ -1,6 +1,6 @@
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { isNativeLocalLocation } from '../../../shared/execution-host/execution-host'
-import { translateMain } from '../../i18n/main-i18n'
+import { translate } from '../../host/aero-translate-port'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { observePRWatchCommittedRows } from '../../runtime/agent-session/lifecycle/pr-watch-runtime'
 import { hasAeroAgentData } from '../aero-agent-repo'
@@ -35,12 +35,12 @@ async function report(
     kind: 'navigation-waste',
     priority: 'low',
     coalesceKey: `navwaste:${waste.area}`,
-    summary: translateMain(
+    summary: translate(
       'aero.inbox.wasteSummary',
       '{{opened}} files opened and {{worked}} changed in {{area}} in one turn',
       waste
     ),
-    body: translateMain(
+    body: translate(
       'aero.inbox.wasteBody',
       'The agent searched this area far more than it changed it. A short CONTEXT.md there, saying what each file is for, saves that search next time.'
     )

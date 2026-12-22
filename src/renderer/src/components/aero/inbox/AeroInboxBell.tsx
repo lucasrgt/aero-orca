@@ -164,7 +164,7 @@ export function AeroInboxBell({ path }: { path: string }): React.JSX.Element {
           {label}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
+      <PopoverContent align="end" tone="panel" className="w-80 max-w-[calc(100vw-1rem)]">
         <AeroInboxList notes={notes} unreadable={unreadable} now={now} onRead={markRead} />
       </PopoverContent>
     </Popover>

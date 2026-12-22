@@ -10,6 +10,8 @@ import {
 import { createAeroInboxNotices } from '../aero/inbox/aero-inbox-notices'
 import { ackAeroInbox, listAeroInbox } from '../aero/inbox/aero-inbox-store'
 import { ensureAeroInboxWatch, stopAeroInboxWatch } from '../aero/inbox/aero-inbox-watch'
+import { setAeroTranslator } from '../host/aero-translate-port'
+import { translateMain } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import { mainWindow } from '../window/app-window-registry'
 import { sendToAllFullWindows } from '../window/app-window-routing'
@@ -30,6 +32,7 @@ function trusted(event: IpcMainInvokeEvent): void {
 
 /** The notes agents and routines leave: read and marked here, written by `orca aero mcp` and the app. */
 export function registerAeroInboxHandlers(store: Store): void {
+  setAeroTranslator(translateMain)
   const notices = createAeroInboxNotices((notice) => {
     // Someone looking at the app already sees the badge.
     if (BrowserWindow.getFocusedWindow() === null) {
