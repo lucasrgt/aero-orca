@@ -35983,7 +35983,7 @@
     },
     "updates": {
       "title": "Aero Orca updates",
-      "description": "Builds the latest fork commit on this machine and swaps it in on restart.",
+      "description": "Builds the latest fork commit on this machine and swaps it in when the app restarts or opens.",
       "version": "Aero Orca {{version}}",
       "check": "Check now",
       "build": "Build now",
@@ -35999,7 +35999,7 @@
       "applying": "Restarting to apply the update…",
       "failed": "Update failed: {{reason}} Log: {{path}}",
       "lastChecked": "Last checked {{time}}.",
-      "automaticDescription": "Builds new commits from the fork in the background and asks you to restart to apply them. It never restarts by itself.",
+      "automaticDescription": "Builds new commits from the fork in the background and applies them when you open the app or choose to restart. It never restarts by itself.",
       "keywords": {
         "aero": "aero",
         "build": "build"

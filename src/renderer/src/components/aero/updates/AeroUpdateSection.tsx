@@ -62,7 +62,7 @@ export function AeroUpdateSection(): React.JSX.Element {
       title={t('aero.updates.title', 'Aero Orca updates')}
       description={t(
         'aero.updates.description',
-        'Builds the latest fork commit on this machine and swaps it in on restart.'
+        'Builds the latest fork commit on this machine and swaps it in when the app restarts or opens.'
       )}
       keywords={getAeroUpdateKeywords()}
       className="space-y-3 py-3"
