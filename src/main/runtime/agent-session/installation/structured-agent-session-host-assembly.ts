@@ -42,7 +42,7 @@ import { createStructuredAgentSessionDispatchFollowUps } from '../lifecycle/stru
 import type { CatalogOwner } from '../model-catalog/structured-agent-model-catalog-wiring'
 import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
+import { observeAeroCommittedRows } from '../../../aero/inbox/aero-navigation-waste-notes'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
@@ -135,7 +135,8 @@ export async function installOnJournal(
       const record = store.getRecord(sessionId)
       return record && chatFileCleanup ? chatFileCleanup.chatAgentEnded(record) : Promise.resolve()
     },
-    observeCommittedRows: observePRWatchCommittedRows,
+    // Fork: observePRWatchCommittedRows, then the navigation note, in memory.
+    observeCommittedRows: observeAeroCommittedRows(store, deps),
     onSessionStatusChanged: structuredQuestionStatusObserver(deps, store),
     bindWorkerRuntime: deps.bindWorkerRuntime,
     ...(deps.readWorkerDockPresence ? { readWorkerDockPresence: deps.readWorkerDockPresence } : {}),

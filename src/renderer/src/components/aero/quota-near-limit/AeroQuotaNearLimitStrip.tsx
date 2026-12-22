@@ -43,6 +43,7 @@ export function AeroQuotaNearLimitStrip({
     <div
       className="flex h-7 shrink-0 items-center gap-2 px-3 text-xs text-muted-foreground"
       data-aero-quota-near-limit
+      data-composer-tray-row=""
     >
       <Gauge className="size-3.5 text-chat-warning" aria-hidden />
       <span className="min-w-0 flex-1 truncate" title={line}>

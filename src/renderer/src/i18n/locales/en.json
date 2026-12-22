@@ -36378,6 +36378,53 @@
     },
     "draftCount": {
       "tip": "{{chars}} characters, about {{tokens}} tokens"
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "progress_one": "{{done}} of {{count}} phase finished",
+      "progress_other": "{{done}} of {{count}} phases finished",
+      "running": "running",
+      "done": "finished",
+      "blocked": "blocked",
+      "skipped": "skipped",
+      "aborted": "aborted",
+      "pending": "pending",
+      "stale": "updated {{when}}",
+      "human": "you approve",
+      "proven": "proven",
+      "failed": "failed",
+      "unproven": "no proof yet",
+      "phases": "Phases",
+      "criteria": "Done when",
+      "unreadable": "The pipeline file cannot be read: {{reason}}",
+      "dismiss": "Dismiss",
+      "tooLarge": "The pipeline files are too large to show"
+    },
+    "inbox": {
+      "title": "Notes from agents",
+      "bell": "Notes from agents, {{count}} unread",
+      "readAll": "Mark all read",
+      "empty": "Nothing here yet. Agents and routines leave notes about this project here.",
+      "unread": "Unread",
+      "times": "{{count}} times",
+      "high": "important",
+      "badge_one": "{{count}} new note from an agent",
+      "badge_other": "{{count}} new notes from agents",
+      "noticeMany": "{{count}} new Aero notes",
+      "system": "System notification for new notes",
+      "systemDescription": "Notes always wait behind the bell in Aero boards. On, a new one also notifies you while Aero Orca is in the background, if notifications are on. Low priority notes never do.",
+      "settingsSearch": "Whether a note left by an agent or a routine also raises a system notification.",
+      "wasteSummary": "{{opened}} files opened and {{worked}} changed in {{area}} in one turn",
+      "wasteBody": "The agent searched this area far more than it changed it. A short CONTEXT.md there, saying what each file is for, saves that search next time.",
+      "keywords": {
+        "inbox": "inbox",
+        "notification": "notification",
+        "bell": "bell"
+      },
+      "unreadable": "The notes of this project cannot be read. Their file is kept as it is.",
+      "bellUnreadable": "Notes from agents cannot be read",
+      "setAside": "Earlier notes could not be read and were set aside",
+      "readFailed": "The notes could not be marked read. Try again."
     }
   },
   "activityInbox": {

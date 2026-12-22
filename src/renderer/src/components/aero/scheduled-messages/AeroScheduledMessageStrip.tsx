@@ -26,7 +26,11 @@ export function AeroScheduledMessageStrip({
     return null
   }
   return (
-    <div className="shrink-0 px-1.5 py-1 text-xs text-muted-foreground" data-aero-scheduled>
+    <div
+      className="shrink-0 px-1.5 py-1 text-xs text-muted-foreground"
+      data-aero-scheduled
+      data-composer-tray-row=""
+    >
       <div className="flex h-6 items-center gap-2 px-1.5 font-medium text-foreground">
         <AlarmClock className="size-3.5" aria-hidden />
         {t('aero.later.title', 'Scheduled')}

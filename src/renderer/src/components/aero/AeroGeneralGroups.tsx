@@ -15,6 +15,8 @@ import { AeroLoopsGroup } from './loops/AeroLoopsGroup'
 import { shouldShowAeroLoops } from './loops/aero-loops-search'
 import { AeroClaudeDesktopGroup } from './claude-desktop/AeroClaudeDesktopGroup'
 import { shouldShowAeroClaudeDesktop } from './claude-desktop/aero-claude-desktop-search'
+import { AeroInboxGroup } from './inbox/AeroInboxGroup'
+import { shouldShowAeroInbox } from './inbox/aero-inbox-search'
 
 /** The fork's Settings > General groups, each shown while it matches the search. */
 export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
@@ -23,6 +25,7 @@ export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Eleme
       {shouldShowAeroNewChat(query) ? <AeroNewChatGroup /> : null}
       {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
       {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
+      {shouldShowAeroInbox(query) ? <AeroInboxGroup /> : null}
       {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
       {shouldShowAeroSessionStrip(query) ? <AeroSessionStripGroup /> : null}
       {shouldShowAeroQuickCapture(query) ? <AeroQuickCaptureGroup /> : null}

@@ -18,6 +18,8 @@ import {
   usageLimitFixtureMessages,
   type UsageLimitFixtureState
 } from '../usage/native-chat-usage-limit-fixture-state'
+// Fork: the Aero pipeline row joins the tray.
+import { AeroPipelineRow } from '../../aero/pipeline/AeroPipelineStrip'
 
 // Dev-only: everything drawn around the message box, every neighbour on, in main's order.
 // Read composer/AGENTS.md before changing the composer or anything above or below it.
@@ -36,7 +38,7 @@ type Scene = {
   /** Chinese copy, whose times read in 24-hour form. */
   zh?: boolean | 'zh-Hant'
   /** Override which tray rows appear (for 1-row, 2-row, 4-row stack coverage). */
-  trayRows?: { tasks?: boolean; goal?: boolean; mcp?: boolean; queue?: boolean }
+  trayRows?: { tasks?: boolean; goal?: boolean; mcp?: boolean; queue?: boolean; pipeline?: boolean }
 }
 
 const mcpRow = (
@@ -45,6 +47,30 @@ const mcpRow = (
       MCP servers <span className="font-normal text-muted-foreground">· 2 connected</span>
     </span>
   </NativeChatComposerTabStrip>
+)
+
+const pipelineRow = (
+  <AeroPipelineRow
+    now={0}
+    onDismiss={() => {}}
+    reading={{
+      present: true,
+      updatedAt: 0,
+      error: null,
+      run: {
+        id: 'fixture',
+        title: 'Fix the blank export',
+        status: 'running',
+        reason: '',
+        heartbeat: null,
+        criteria: [],
+        phases: [
+          { title: 'Prove the bug', status: 'done', human: false, steps: [], sensors: [] },
+          { title: 'Fix and verify', status: 'running', human: false, steps: [], sensors: [] }
+        ]
+      }
+    }}
+  />
 )
 
 const limitHit: UsageLimitFixtureState = {
@@ -188,7 +214,13 @@ function scene(
                     : undefined,
                 {
                   goal: showGoal ? goal : undefined,
-                  mcp: showMcp ? mcpRow : undefined,
+                  mcp:
+                    showMcp || trayRows?.pipeline ? (
+                      <>
+                        {showMcp ? mcpRow : null}
+                        {trayRows?.pipeline ? pipelineRow : null}
+                      </>
+                    ) : undefined,
                   find: bare ? undefined : (rootRef) => <FindBar rootRef={rootRef} />,
                   queued: 2,
                   tasks: showTasks,
@@ -271,3 +303,11 @@ export const trayFourRows720 = scene(720, {
   stopped: false,
   trayRows: { tasks: true, goal: true, mcp: true, queue: true }
 })
+const trayPipeline: Scene = {
+  usage: back,
+  stopped: false,
+  trayRows: { tasks: true, goal: true, mcp: true, pipeline: true, queue: true }
+}
+export const trayPipeline320 = scene(320, trayPipeline)
+export const trayPipeline390 = scene(390, trayPipeline)
+export const trayPipeline720 = scene(720, trayPipeline)
