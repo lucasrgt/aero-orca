@@ -18,8 +18,7 @@ import { createAeroWakeTimer } from '../aero/aero-wake-timer'
 import { armAeroAutonomy, readAeroArming } from '../aero/autopilot/aero-autonomy-arming'
 import {
   configureAeroCardHold,
-  confirmAeroHeldCards,
-  readAeroReadyCards
+  confirmAeroHeldCards
 } from '../aero/autopilot/aero-autopilot-card-hold'
 import { createAeroAutopilotDispatcher } from '../aero/autopilot/aero-autopilot-dispatcher'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
@@ -43,13 +42,13 @@ const ChangeInput = lazyZodSchema(() =>
   StatusInput.extend({ change: AeroDispatchLimits.extend({ enabled: z.boolean() }) })
 )
 
-const digest = z.string().regex(/^[a-f0-9]{64}$/)
-const ArmInput = lazyZodSchema(() => z.strictObject({ digest }))
-const PolicyInput = lazyZodSchema(() => StatusInput.extend({ digest }))
+const Digest = lazyZodSchema(() => z.string().regex(/^[a-f0-9]{64}$/))
+const ArmInput = lazyZodSchema(() => z.strictObject({ digest: Digest }))
+const PolicyInput = lazyZodSchema(() => StatusInput.extend({ digest: Digest }))
 const CardsInput = lazyZodSchema(() =>
   StatusInput.extend({
     cards: z
-      .array(z.strictObject({ card: z.string().min(1).max(200), fingerprint: digest }))
+      .array(z.strictObject({ card: z.string().min(1).max(200), fingerprint: Digest }))
       .min(1)
       .max(1000)
   })
@@ -123,10 +122,6 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     const input = ChangeInput.parse(given)
     const root = await source(input.path)
     const { enabled, ...limits } = input.change
-    if (enabled && !(await dispatcher.status(root)).enabled) {
-      // Switching this on covers the cards that are ready now; later ones need the owner.
-      confirmAeroHeldCards(root, await readAeroReadyCards(root))
-    }
     await setAeroDispatchLimits(dataDirectory, root, enabled ? limits : null)
     return dispatcher.status(root)
   })

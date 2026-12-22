@@ -36156,8 +36156,8 @@
     "dispatch": {
       "title": "Run ready cards automatically",
       "reading": "Reading the automatic runs…",
-      "explainMerge": "Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.",
-      "explain": "Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.",
+      "explainMerge": "Uses your Claude quota to run each card you let run. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.",
+      "explain": "Uses your Claude quota to run each card you let run, and opens a draft PR for you to evaluate. It never merges at this level.",
       "minutes": "Minutes per run",
       "budget": "USD per run",
       "saveLimits": "Save run limits",
@@ -36206,9 +36206,12 @@
       },
       "reviewPolicy": "Review the policy change",
       "acceptPolicy": "Accept this policy",
-      "heldTitle": "These cards became ready or changed outside this window. Open each one, then let it run:",
+      "heldTitle": "These ready cards wait for you. Read each one: exactly this text will run.",
       "confirmCard": "Let it run",
-      "confirmCardNamed": "Let “{{title}}” run"
+      "confirmCardNamed": "Let “{{title}}” run",
+      "confirmAll": "Let all of these run",
+      "cardDescription": "Description",
+      "cardStory": "Story"
     },
     "windowOpener": {
       "title": "Claude 5-hour window",
@@ -36367,8 +36370,8 @@
       "projectsTitle": "Projects",
       "noProjects": "No project is authorized.",
       "none": "none",
-      "merges": "Runs ready cards and merges proven deliveries without asking you.",
-      "automatic": "Runs ready cards without asking and opens draft PRs. It does not merge.",
+      "merges": "Runs the cards you confirm and merges proven deliveries without asking you.",
+      "automatic": "Runs the cards you confirm and opens draft PRs. It does not merge.",
       "manual": "Runs only the cards you approve one by one.",
       "level": "Your authorization",
       "limits": "Each run",
@@ -36384,7 +36387,19 @@
       "policyInvalid": "cannot be used, so nothing can run",
       "cards": "Ready cards",
       "curator": "Curator",
-      "curatorOn": "reads each finished chat and proposes notes"
+      "curatorOn": "reads each finished chat and proposes notes",
+      "changed": "(changed)",
+      "baseBranch": "Base branch",
+      "e2e": "E2E command",
+      "doctor": "Doctor command",
+      "dailyRuns": "Runs per day",
+      "reserve": "Weekly reserve (%)",
+      "requiredChecks": "Required CI checks",
+      "curatorOff": "off",
+      "cardsWait": "They wait until you confirm them on the board: {{titles}}",
+      "compared": "What differs from your last review is marked. The marks only help you look, so check everything.",
+      "notCompared": "There is no earlier review to compare with.",
+      "noRuns": "No card runs here: the project is not authorized."
     },
     "knowledge": {
       "noteTitle": "Title",

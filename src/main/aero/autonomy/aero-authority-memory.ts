@@ -10,7 +10,13 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { readGuardedFile, type AeroGuardedRead } from '../aero-workspace-files'
 
 /** The private files that decide what unattended work may do: grants, Stop, starts, merges, answers. */
-export const AERO_AUTHORITY_FILES = ['control', 'decisions', 'dispatch', 'window-opener'] as const
+export const AERO_AUTHORITY_FILES = [
+  'control',
+  'decisions',
+  'dispatch',
+  'window-opener',
+  'curator-switch'
+] as const
 export type AeroAuthorityFile = (typeof AERO_AUTHORITY_FILES)[number]
 
 /**
@@ -23,6 +29,7 @@ const armed = new Set<string>()
 const pathOf = (root: string, name: AeroAuthorityFile) => join(root, `${name}.json`)
 export const aeroAuthorityText = (reading: AeroGuardedRead): string | null | undefined =>
   reading.status === 'read' ? reading.text : reading.status === 'missing' ? null : undefined
+const Curators = lazyZodSchema(() => z.object({ enabled: z.record(z.string(), z.literal(true)) }))
 export const readAeroAuthorityDisk = async (root: string, name: AeroAuthorityFile) =>
   aeroAuthorityText(await readGuardedFile(root, pathOf(root, name)))
 
@@ -32,14 +39,26 @@ function held(root: string): Map<AeroAuthorityFile, string | null> {
   return known
 }
 
+/** Where the curator's switch was kept before it had its own file. */
+async function formerCurators(root: string): Promise<string | null> {
+  const text = aeroAuthorityText(await readGuardedFile(root, join(root, 'curator.json')))
+  try {
+    const { enabled } = Curators.parse(JSON.parse(text ?? ''))
+    return Object.keys(enabled).length > 0 ? JSON.stringify({ version: 1, enabled }) : null
+  } catch {
+    return null
+  }
+}
+
 /** Reads every file on the first use of any, so none is first read after a run could have changed it. */
 async function load(root: string): Promise<Map<AeroAuthorityFile, string | null>> {
   const known = held(root)
   for (const name of AERO_AUTHORITY_FILES) {
     if (!known.has(name)) {
       const text = await readAeroAuthorityDisk(root, name)
-      if (text !== undefined && !known.has(name)) {
-        known.set(name, text)
+      const first = name === 'curator-switch' && text === null ? await formerCurators(root) : text
+      if (first !== undefined && !known.has(name)) {
+        known.set(name, first)
       }
     }
   }
@@ -133,8 +152,15 @@ export async function writeAeroAuthorityFile(
 const Opener = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
 
 /** Nothing saved lets the app work or spend by itself, so there is nothing for the owner to resume. */
-function isEmptyProposal(control: string | null, opener: string | null): boolean {
-  if (opener !== null && Opener.parse(JSON.parse(opener)).enabled) {
+function isEmptyProposal(
+  control: string | null,
+  opener: string | null,
+  curators: string | null
+): boolean {
+  if (
+    (opener !== null && Opener.parse(JSON.parse(opener)).enabled) ||
+    (curators !== null && Object.keys(Curators.parse(JSON.parse(curators)).enabled).length > 0)
+  ) {
     return false
   }
   if (control === null) {
@@ -147,24 +173,28 @@ function isEmptyProposal(control: string | null, opener: string | null): boolean
     state.budget.weeklyPct === null &&
     state.budget.temporary === null &&
     (state.credit?.approvedUntil ?? null) === null &&
-    (state.credit?.freePct ?? 100) === 100
+    (state.credit?.freePct ?? 100) === 100 &&
+    // The default is the loosest value: going back to it is only the owner's when the history says so.
+    (state.history.findLast((entry) => entry.action === 'free-budget')?.after ?? '100') === '100'
   )
 }
 
 /** A profile that starts with nothing to resume is armed at once: from here on only the owner adds. */
 function armWhenNothingWaits(root: string, known: Map<AeroAuthorityFile, string | null>): void {
   const control = known.get('control'),
-    opener = known.get('window-opener')
+    opener = known.get('window-opener'),
+    curators = known.get('curator-switch')
   if (
     armed.has(root) ||
     control === undefined ||
     opener === undefined ||
+    curators === undefined ||
     AERO_AUTHORITY_FILES.some((name) => !known.has(name))
   ) {
     return
   }
   try {
-    if (isEmptyProposal(control, opener)) {
+    if (isEmptyProposal(control, opener, curators)) {
       armed.add(root)
     }
   } catch {

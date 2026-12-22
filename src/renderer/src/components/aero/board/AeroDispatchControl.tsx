@@ -144,11 +144,11 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
         {status?.merges
           ? t(
               'aero.dispatch.explainMerge',
-              'Uses your Claude quota without asking for each card. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.'
+              'Uses your Claude quota to run each card you let run. Your authorization and the policy are at “merge”, so a fully proven delivery is merged without asking you once the CI the policy requires has passed.'
             )
           : t(
               'aero.dispatch.explain',
-              'Uses your Claude quota without asking for each card, and opens a draft PR for you to evaluate. It never merges at this level.'
+              'Uses your Claude quota to run each card you let run, and opens a draft PR for you to evaluate. It never merges at this level.'
             )}
       </p>
       <AeroNotSandboxNote />

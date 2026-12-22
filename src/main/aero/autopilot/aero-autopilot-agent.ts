@@ -180,7 +180,10 @@ export async function runAeroAutopilotAgent(input: {
     ],
     cwd: input.worktree,
     env: {
-      ...aeroCredentialFreeEnv(input.accountEnv ?? aeroAutopilotGitEnvironment(), input.scratch),
+      ...(await aeroCredentialFreeEnv(
+        input.accountEnv ?? aeroAutopilotGitEnvironment(),
+        input.scratch
+      )),
       ORCA_BACKGROUND_LAUNCH: '1'
     },
     input: prompt,

@@ -32,7 +32,7 @@ export async function runAeroAutopilotCheck(
     args: windows ? [] : [script],
     cwd: root,
     env: {
-      ...aeroCredentialFreeEnv(aeroAutopilotGitEnvironment(), scratch),
+      ...(await aeroCredentialFreeEnv(aeroAutopilotGitEnvironment(), scratch)),
       ORCA_BACKGROUND_LAUNCH: '1'
     },
     timeoutMs: 20 * 60 * 1000,

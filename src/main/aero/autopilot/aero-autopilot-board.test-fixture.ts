@@ -6,7 +6,10 @@ import {
 } from '../../../shared/aero/aero-autonomy-control'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
-import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import {
+  isAeroTomlTable,
+  renderAeroTomlDocument
+} from '../../../shared/aero/aero-toml-document-writer'
 import { parseAeroToml } from '../../../shared/aero/aero-toml-integers'
 
 const key = (root: string) => (process.platform === 'win32' ? root.toLowerCase() : root)
@@ -42,7 +45,7 @@ export function aeroSnapshotOf(
 }
 
 /** A specified card judged ready, in the first column. */
-export function aeroReadyCardToml(id: string, priority: string, run = ''): string {
+export function aeroReadyCardToml(id: string, priority: string, run = '', then = 'c'): string {
   const text = `title = "Task ${id}"
 desc = ""
 [spec]
@@ -50,7 +53,7 @@ edited = true
 [[spec.acceptance]]
 given = "a"
 when = "b"
-then = "c"
+then = "${then}"
 `
   const card = parseAeroToml(text)
   if (!isAeroTomlTable(card)) {
@@ -72,22 +75,27 @@ edited = true
 [[card.spec.acceptance]]
 given = "a"
 when = "b"
-then = "c"
+then = "${then}"
 ${run}`
 }
 
 export async function writeAeroBoard(root: string, cards: string): Promise<void> {
-  await mkdir(join(root, '.aerofortress', 'kanban'), { recursive: true })
-  await writeFile(
-    join(root, '.aerofortress', 'kanban', 'autopilot.toml'),
-    `name = "autopilot"
+  const board = parseAeroToml(`name = "autopilot"
 [[column]]
 id = "backlog"
 title = "Backlog"
 [[column]]
 id = "review"
 title = "Review"
-${cards}`
+${cards}`)
+  if (!isAeroTomlTable(board)) {
+    throw new Error('The fixture board is not a table')
+  }
+  await mkdir(join(root, '.aerofortress', 'kanban'), { recursive: true })
+  // The form the app writes, so its own changes to the board are accepted.
+  await writeFile(
+    join(root, '.aerofortress', 'kanban', 'autopilot.toml'),
+    renderAeroTomlDocument(board)
   )
 }
 

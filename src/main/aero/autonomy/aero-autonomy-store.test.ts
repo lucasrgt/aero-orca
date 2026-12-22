@@ -26,7 +26,7 @@ test('concurrent decisions are all retained and a damaged control file is never 
     await expect(
       mutateAeroAutonomyControl(data, repo, {
         action: 'temporary',
-        cap: { pct: 90, until: Date.now() - 1 },
+        cap: { pct: 90, until: Date.UTC(2020, 0, 1) },
         note: ''
       })
     ).rejects.toThrow('end in the future')

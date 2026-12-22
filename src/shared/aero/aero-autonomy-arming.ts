@@ -1,5 +1,6 @@
 import type { AeroAutonomyLevel } from './aero-autonomy-control'
 import type { AeroDispatchLimits } from './aero-autopilot-dispatch'
+import type { AeroFact } from './aero-facts'
 import type { AeroOpenerSchedule } from './aero-window-opener'
 
 export type AeroArmingPolicy =
@@ -7,11 +8,8 @@ export type AeroArmingPolicy =
   | {
       state: 'valid'
       level: string
-      build: string
-      test: string
-      requireCi: boolean
-      requiredChecks: string[]
-      protectedPaths: string[]
+      /** Every setting of the policy, also those left at their default. */
+      facts: AeroFact[]
     }
 
 export type AeroArmingProject = {
@@ -24,8 +22,10 @@ export type AeroArmingProject = {
   policy: AeroArmingPolicy
   /** The knowledge curator reads finished chats of this project by itself. */
   curator: boolean
-  /** Titles of the cards that could start by themselves. */
+  /** Titles of the ready cards. Resuming starts none: each waits for the owner to confirm its text. */
   cards: string[]
+  /** What differs from the last review: `level`, `limits`, `curator`, `policy` or a policy setting. */
+  changed: string[]
 }
 
 /** The saved proposal, exactly as one click would put it in force. */
@@ -41,4 +41,6 @@ export type AeroArming = {
   approvedUntil: number | null
   opener: { schedule: AeroOpenerSchedule; account: string } | null
   projects: AeroArmingProject[]
+  /** What differs from the last review outside the projects, by its name here; null when there was none. */
+  changed: string[] | null
 }

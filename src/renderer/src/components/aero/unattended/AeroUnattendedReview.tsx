@@ -2,18 +2,28 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AeroArming } from '../../../../../shared/aero/aero-autonomy-arming'
 import { AeroArmingProjectCard } from './AeroArmingProjectCard'
+import { AeroChangedMark } from './AeroFactRow'
 import { AeroNotSandboxNote } from './AeroNotSandboxNote'
 
 /** Exactly what one click puts in force. */
 export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.JSX.Element {
   const t = useTranslate()
   const { weeklyPct, temporary, freePct, approvedUntil, opener, projects } = arming
+  const mark = (name: string) => arming.changed?.includes(name) && <AeroChangedMark />
   const dateTime = uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' })
   const weekday = uiDateTimeFormat({ weekday: 'short' })
   // 2023-01-01 was a Sunday.
   const days = opener?.schedule.days.map((day) => weekday.format(new Date(2023, 0, 1 + day)))
   return (
     <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        {arming.changed
+          ? t(
+              'aero.unattended.compared',
+              'What differs from your last review is marked. The marks only help you look, so check everything.'
+            )
+          : t('aero.unattended.notCompared', 'There is no earlier review to compare with.')}
+      </p>
       {arming.stopped && (
         <p role="status" className="text-xs font-medium">
           {t(
@@ -31,6 +41,7 @@ export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.
             {weeklyPct === null
               ? t('aero.unattended.noBudget', 'No weekly budget is set, so no run can start.')
               : t('aero.unattended.weekly', 'Up to {{pct}}% of the week.', { pct: weeklyPct })}
+            {mark('weeklyPct')}
           </li>
           {temporary && (
             <li>
@@ -38,6 +49,7 @@ export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.
                 pct: temporary.pct,
                 when: dateTime.format(temporary.until)
               })}
+              {mark('temporary')}
             </li>
           )}
           <li>
@@ -48,12 +60,14 @@ export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.
                 pct: freePct
               }
             )}
+            {mark('freePct')}
           </li>
           {approvedUntil !== null && (
             <li>
               {t('aero.unattended.approved', 'Approved to work until {{when}}.', {
                 when: dateTime.format(approvedUntil)
               })}
+              {mark('approvedUntil')}
             </li>
           )}
         </ul>
@@ -73,6 +87,7 @@ export function AeroUnattendedReview({ arming }: { arming: AeroArming }): React.
                 times: opener.schedule.times.join(', ')
               }
             )}
+            {mark('opener')}
           </p>
         </section>
       )}

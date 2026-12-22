@@ -35,9 +35,9 @@ import {
   forgetGoneAeroCuratorRoots,
   isAeroCuratorFull,
   readAeroCurator,
-  setAeroCuratorEnabled,
   settleAeroCuratorProposal
 } from './aero-curator-store'
+import { readAeroCuratorProjects, setAeroCuratorEnabled } from './aero-curator-switch'
 import {
   changeAeroKnowledge,
   readAeroKnowledgeCorpus,
@@ -166,18 +166,18 @@ async function lookOnce(
   changed()
 }
 
-/** A finished turn in a watched project; everything else costs one small file read. */
+/** A finished turn in a watched project; everything else costs one lookup. */
 export async function curateAeroChatTurn(
   given: string,
   sessionId: string,
   authorize: AeroAuthorizePath
 ): Promise<void> {
-  const { enabled } = await readAeroCurator(dataDirectory())
-  if (Object.keys(enabled).length === 0) {
+  const watched = await readAeroCuratorProjects(dataDirectory())
+  if (watched.size === 0) {
     return
   }
   const project = await projectOf(given, authorize)
-  if (enabled[project]) {
+  if (watched.has(project)) {
     const root = await resolveAeroKnowledgePanelRoot(given, authorize)
     await lookOnce(root, sessionId, project, true)
   }
@@ -188,7 +188,7 @@ async function stateOf(root: string, project: string): Promise<AeroCuratorState>
   const { proposals } = aeroCuratorRootOf(file, root)
   const corpus = await readAeroKnowledgeCorpus(root)
   return {
-    enabled: file.enabled[project] === true,
+    enabled: (await readAeroCuratorProjects(dataDirectory())).has(project),
     running: looks.get(root)?.spending === true,
     last: outcomes.get(root) ?? null,
     cards: proposals.map((proposal) => aeroCuratorCard(corpus, proposal))

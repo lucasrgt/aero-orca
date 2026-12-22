@@ -4,6 +4,14 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AeroDispatchStatus } from '../../../../../shared/aero/aero-autopilot-dispatch'
 
+function policyDiff(change: { before: string; after: string }) {
+  let end = 0
+  return diffLines(change.before, change.after).map((part) => {
+    end += part.value.length
+    return { ...part, end }
+  })
+}
+
 /** The policy differs from the one the owner resumed with: shows what changed and accepts it. */
 export function AeroPolicyReview({
   change,
@@ -29,11 +37,11 @@ export function AeroPolicyReview({
       {shown && (
         <>
           <pre className="max-h-64 overflow-auto rounded-md border border-border bg-muted/30 p-2 text-xs scrollbar-sleek">
-            {diffLines(change.before, change.after).map((part, index) => {
+            {policyDiff(change).map((part) => {
               const sign = part.added ? '+' : part.removed ? '-' : ' '
               return (
                 <span
-                  key={index}
+                  key={part.end}
                   className={
                     part.added
                       ? 'text-(--diff-added)'

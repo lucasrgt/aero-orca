@@ -31,7 +31,7 @@ const Root = lazyZodSchema(() =>
 const CuratorFile = lazyZodSchema(() =>
   z.strictObject({
     version: z.literal(1),
-    /** Projects whose chats the curator watches, by the autonomy grant key. */
+    /** The former place of the switch, kept so an older app still reads the file; see aero-curator-switch. */
     enabled: z.record(z.string(), z.literal(true)),
     /** By notes folder, least recently written first. */
     roots: z.array(z.tuple([z.string(), Root]))
@@ -147,20 +147,6 @@ export async function forgetGoneAeroCuratorRoots(dataDirectory: string): Promise
       file.roots = file.roots.filter(([root]) => !gone.has(root))
     })
   }
-}
-
-export function setAeroCuratorEnabled(
-  dataDirectory: string,
-  project: string,
-  enabled: boolean
-): Promise<void> {
-  return change(dataDirectory, (file) => {
-    if (enabled) {
-      file.enabled[project] = true
-    } else {
-      delete file.enabled[project]
-    }
-  })
 }
 
 /** Adds the changes whose subject is neither waiting nor turned down; answers how many were new. */

@@ -844,7 +844,19 @@ function Find-OrcaProcess([string]$Query) {
     throw "appNotFound(`"$Query`")"
 }
 
+# Fork: the app's own windows approve unattended work, so an agent must never drive them.
+function Test-OrcaOwnApp([int]$ProcessId, [string]$Name, [string]$ExecutablePath) {
+    if ($Name -ieq "Orca") { return $true }
+    $ownId = 0
+    if (-not [int]::TryParse($env:ORCA_COMPUTER_APP_PID, [ref]$ownId)) { return $false }
+    if ($ProcessId -eq $ownId) { return $true }
+    if ([string]::IsNullOrEmpty($ExecutablePath)) { return $false }
+    $own = Get-Process -Id $ownId -ErrorAction SilentlyContinue
+    $null -ne $own -and [string]$own.Path -ieq $ExecutablePath
+}
+
 function Assert-OrcaProcessAllowed($Process, [string]$WindowTitle = "") {
+    if (Test-OrcaOwnApp $Process.Id $Process.ProcessName $Process.Path) { throw "appBlocked(`"$($Process.ProcessName)`")" }
     $values = @($Process.ProcessName, $Process.MainWindowTitle, $WindowTitle) | ForEach-Object { ([string]$_).ToLowerInvariant() }
     foreach ($fragment in $BlockedAppFragments) {
         foreach ($value in $values) {
@@ -2023,6 +2035,7 @@ function Invoke-OrcaLaunchApp($Operation) {
     foreach ($fragment in $BlockedAppFragments) {
         if ($name.Contains($fragment.Replace(" ", ""))) { throw "appBlocked(`"$name`")" }
     }
+    if (Test-OrcaOwnApp 0 $name $executable) { throw "appBlocked(`"$name`")" }
     $activate = [bool]$Operation.activate
     # Why: Orca runs this script with ELECTRON_RUN_AS_NODE=1, which would start an Electron app as bare Node.
     Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue

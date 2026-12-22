@@ -198,7 +198,12 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
           : {}),
         held: current.cards
           .filter((card) => card.skip === 'held')
-          .map(({ id, title, fingerprint }) => ({ card: id, title, fingerprint })),
+          .map(({ id, title, fingerprint, facts }) => ({
+            card: id,
+            title,
+            fingerprint,
+            facts: facts ?? []
+          })),
         ...(lastStart
           ? {
               lastStart: {

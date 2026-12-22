@@ -25,6 +25,7 @@ import {
 } from '../autonomy/aero-policy-pins'
 import { isAeroCardHeld } from './aero-autopilot-card-hold'
 import {
+  aeroAutopilotCardFacts,
   aeroAutopilotCardFingerprint,
   assertAeroAutopilotRunnable
 } from './aero-autopilot-approval'
@@ -175,7 +176,8 @@ async function readCards(
       title: readString(card, 'title'),
       priority: readString(card, 'priority'),
       fingerprint,
-      ...(skip ? { skip } : {})
+      ...(skip ? { skip } : {}),
+      ...(skip === 'held' ? { facts: aeroAutopilotCardFacts(card) } : {})
     })
   }
   return cards

@@ -21,7 +21,7 @@ async function startApp() {
   const store = await import('../autonomy/aero-autonomy-store')
   const { guardAeroAuthority } = await import('../autonomy/aero-authority-guard')
   const { armAeroAutonomy, readAeroArming } = await import('./aero-autonomy-arming')
-  const { configureAeroCardHold } = await import('./aero-autopilot-card-hold')
+  const { configureAeroCardHold, confirmAeroHeldCards } = await import('./aero-autopilot-card-hold')
   const { createAeroAutopilotDispatcher } = await import('./aero-autopilot-dispatcher')
   configureAeroCardHold(async () => [root])
   const started: string[] = [],
@@ -52,6 +52,7 @@ async function startApp() {
     dispatcher,
     started,
     caps,
+    confirm: async () => confirmAeroHeldCards(root, (await dispatcher.status(root)).held ?? []),
     grants: async () => Object.values((await store.readAeroAutonomyControl(data)).grants),
     arming: () => readAeroArming(data, now),
     arm: (digest: string) => armAeroAutonomy(data, digest, now)
@@ -120,7 +121,84 @@ test('a forged grant is never in force: not in this session, and after a restart
   await next.arm((await next.arming()).digest)
   expect(await next.grants()).toEqual(['pr'])
   await next.dispatcher.tick()
+  expect(next.started).toEqual([])
+  await next.confirm()
+  await next.dispatcher.tick()
   expect([next.started, next.caps]).toEqual([['one'], ['pr']])
+})
+
+test('resuming shows the whole policy and starts no card, whatever changed between sessions', async () => {
+  await ownerSetsUp()
+  await forgeMerge()
+  const reviewed = await startApp()
+  expect((await reviewed.arming()).changed).toBeNull()
+  await reviewed.arm((await reviewed.arming()).digest)
+
+  // Same title and same number of cards: only what the card asks for differs.
+  await writeAeroBoard(root, aeroReadyCardToml('one', 'high', '', 'the release key is printed'))
+  await writeAeroPolicy(
+    root,
+    `level = "merge"
+base_branch = "release"
+daily_runs = 200
+weekly_reserve_pct = 0
+[checks]
+test = "npm test"
+doctor = "node evil.js"
+`
+  )
+  const next = await startApp()
+  const shown = await next.arming()
+  const [{ policy, cards, changed }] = shown.projects
+  expect(policy).toMatchObject({
+    state: 'valid',
+    facts: expect.arrayContaining([
+      { key: 'base_branch', value: 'release' },
+      { key: 'daily_runs', value: '200' },
+      { key: 'weekly_reserve_pct', value: '0' },
+      { key: 'checks.build', value: '' },
+      { key: 'checks.test', value: 'npm test' },
+      { key: 'checks.e2e', value: '' },
+      { key: 'checks.doctor', value: 'node evil.js' },
+      { key: 'merge.protected_paths', value: '.github/**\n**/migrations/**' }
+    ])
+  })
+  expect(cards).toEqual(['Task one'])
+  expect(shown.changed).toEqual([])
+  expect(changed.toSorted()).toEqual([
+    'policy.base_branch',
+    'policy.checks.doctor',
+    'policy.daily_runs',
+    'policy.weekly_reserve_pct'
+  ])
+  await next.arm(shown.digest)
+  await next.dispatcher.tick()
+  expect(next.started).toEqual([])
+  const { held } = await next.dispatcher.status(root)
+  expect(held).toMatchObject([
+    {
+      card: 'one',
+      facts: expect.arrayContaining([
+        { key: 'spec.acceptance.1.then', value: 'the release key is printed' }
+      ])
+    }
+  ])
+  await next.confirm()
+  await next.dispatcher.tick()
+  expect([next.started, next.caps]).toEqual([['one'], ['merge']])
+})
+
+test('a free limit loosened in the file needs the review, also with nothing granted', async () => {
+  const app = await startApp()
+  const free = (pct: number) =>
+    app.mutateAeroAutonomyControl(data, '', { action: 'free-budget', pct, note: '' })
+  await free(30)
+  await writeFile(file, (await readFile(file, 'utf8')).replace('"freePct": 30', '"freePct": 100'))
+  const next = await startApp()
+  expect(await next.arming()).toMatchObject({ waiting: true, freePct: 100, projects: [] })
+  // The owner's own way back to the default leaves nothing to resume.
+  await free(100)
+  expect((await (await startApp()).arming()).waiting).toBe(false)
 })
 
 test('Stop written to the file from outside is honoured, kept and only released here', async () => {

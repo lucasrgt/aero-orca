@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { AeroAutonomyReading } from './aero-autonomy-control'
 import type { AeroCreditWindow } from './aero-credit-window'
+import type { AeroFact } from './aero-facts'
 
 /** autopilot_dispatch.rs `session_max_pct` and credit.rs `MIN_ROOM_PCT`. */
 export const AERO_DISPATCH_SESSION_MAX_PCT = 85
@@ -53,7 +54,7 @@ export type AeroDispatchReason = {
   skipped?: Partial<Record<AeroDispatchSkip, number>>
 }
 
-/** `held`: became ready outside the main window. `ran`: this exact text already had a run, so only the owner starts it again. */
+/** `held`: the owner did not confirm this exact text since the app started. `ran`: this exact text already had a run, so only the owner starts it again. */
 export const AERO_DISPATCH_SKIPS = [
   'held',
   'triage',
@@ -71,6 +72,8 @@ export type AeroDispatchCard = {
   priority: string
   fingerprint: string
   skip?: AeroDispatchSkip
+  /** Everything the fingerprint of a held card covers, for the owner to read before confirming it. */
+  facts?: AeroFact[]
 }
 
 export type AeroDispatchInputs = {
@@ -208,6 +211,7 @@ export type AeroDispatchMerge = {
   state: 'waiting' | 'stopped' | 'merged'
   reason: string
 }
+export type AeroHeldCard = { card: string; title: string; fingerprint: string; facts: AeroFact[] }
 /** What the Autonomy controls show for one project. */
 export type AeroDispatchStatus = {
   enabled: boolean
@@ -218,8 +222,8 @@ export type AeroDispatchStatus = {
   next?: string
   /** The policy differs from the one the owner accepted, so the project waits. */
   policyChange?: { before: string; after: string; digest: string }
-  /** Cards that became ready outside the main window and wait for the owner. */
-  held?: { card: string; title: string; fingerprint: string }[]
+  /** Ready cards that wait for the owner to confirm them. */
+  held?: AeroHeldCard[]
   lastStart?: AeroDispatchStart
   lastMerge?: AeroDispatchMerge
 }

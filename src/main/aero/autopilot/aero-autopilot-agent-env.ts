@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const CREDENTIALS = /^(?:GH|GITHUB|GITLAB|GLAB|GL|GCM|SSH)_|^(?:GIT_(?:SSH|SSH_COMMAND|ASKPASS))$/i
@@ -7,9 +7,12 @@ const CREDENTIALS = /^(?:GH|GITHUB|GITLAB|GLAB|GL|GCM|SSH)_|^(?:GIT_(?:SSH|SSH_C
  * The environment of anything that runs code an unattended agent wrote: no GitHub login, no Git
  * credential helper, no SSH agent. This is not a sandbox: the process still runs as the user.
  */
-export function aeroCredentialFreeEnv(env: NodeJS.ProcessEnv, scratch: string): NodeJS.ProcessEnv {
+export async function aeroCredentialFreeEnv(
+  env: NodeJS.ProcessEnv,
+  scratch: string
+): Promise<NodeJS.ProcessEnv> {
   const ghConfig = join(scratch, 'gh-config')
-  mkdirSync(ghConfig, { recursive: true, mode: 0o700 })
+  await mkdir(ghConfig, { recursive: true, mode: 0o700 })
   const settings = [
     // An empty helper clears the ones a repository configured.
     ['credential.helper', ''],

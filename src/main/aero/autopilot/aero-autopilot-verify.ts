@@ -167,10 +167,10 @@ export async function verifyAeroAutopilotCandidate(input: {
           fresh,
           { base },
           {
-            resolveJudge: () =>
+            resolveJudge: async () =>
               resolveAeroNyaJudge(source, {
                 signal: input.signal,
-                env: input.judgeEnv && aeroCredentialFreeEnv(input.judgeEnv, scratch),
+                env: input.judgeEnv && (await aeroCredentialFreeEnv(input.judgeEnv, scratch)),
                 quotaBound: Boolean(input.judgeEnv)
               })
           }

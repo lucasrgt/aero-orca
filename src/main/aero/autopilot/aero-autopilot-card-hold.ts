@@ -1,7 +1,4 @@
-import { z } from 'zod'
-import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
@@ -57,7 +54,7 @@ export function configureAeroCardHold(roots: () => Promise<string[]>): void {
 }
 export const registeredAeroProjects = (): Promise<string[]> => projects()
 
-/** Per project, the ready cards the owner accepted here; any other one waits, whoever wrote it. */
+/** Per project, the exact ready cards the owner confirmed since the app started. */
 const accepted = new Map<string, Set<string>>()
 
 export function isAeroCardHeld(
@@ -67,46 +64,11 @@ export function isAeroCardHeld(
   return accepted.get(aeroAutonomyRepoKey(root))?.has(keyOf(card)) !== true
 }
 
+/** Only the owner's click on the full text of these cards reaches this. */
 export function confirmAeroHeldCards(
   root: string,
   cards: readonly Pick<AeroReadyCard, 'card' | 'fingerprint'>[]
 ): void {
   const project = aeroAutonomyRepoKey(root)
   accepted.set(project, new Set([...(accepted.get(project) ?? []), ...cards.map(keyOf)]))
-}
-
-const OwnerChange = lazyZodSchema(() =>
-  z.object({
-    path: z.string(),
-    card: z.string().optional(),
-    args: z.object({ card: z.string().optional() }).optional()
-  })
-)
-
-/**
- * Runs a change the owner made to one card in the main window, and accepts that card when the change is
- * what made it ready. A card that was ready and held stays held.
- */
-export async function withAeroOwnerCardChange<T>(
-  given: unknown,
-  authorize: (path: string) => Promise<string>,
-  change: () => Promise<T>
-): Promise<T> {
-  const input = OwnerChange.safeParse(given).data
-  const id = input?.card ?? input?.args?.card
-  if (!input || !id) {
-    return change()
-  }
-  const root = await authorize(await resolveAeroKanbanRoot(await authorize(input.path)))
-  const find = async () => {
-    const cards = await readAeroReadyCards(root).catch(() => [])
-    return cards.find((card) => card.card === id)
-  }
-  const before = await find()
-  const result = await change()
-  const after = await find()
-  if (after && (!before || !isAeroCardHeld(root, before))) {
-    confirmAeroHeldCards(root, [after])
-  }
-  return result
 }

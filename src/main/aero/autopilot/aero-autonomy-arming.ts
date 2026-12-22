@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { AeroArming, AeroArmingPolicy } from '../../../shared/aero/aero-autonomy-arming'
 import { AeroAutonomyLevel } from '../../../shared/aero/aero-autonomy-control'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
+import { aeroFactsOf } from '../../../shared/aero/aero-facts'
 import { armAeroAuthorityMemory } from '../autonomy/aero-authority-memory'
 import { announceAeroAutonomyControlChange } from '../autonomy/aero-autonomy-control-signal'
 import {
@@ -14,14 +15,10 @@ import {
   readAeroPolicyText,
   setAeroPolicyPin
 } from '../autonomy/aero-policy-pins'
-import { readAeroCurator } from '../knowledge/aero-curator-store'
+import { readAeroCuratorProjects } from '../knowledge/aero-curator-switch'
 import { readAeroOpenerState } from '../window-opener/aero-window-opener-store'
-import {
-  confirmAeroHeldCards,
-  readAeroReadyCards,
-  registeredAeroProjects,
-  type AeroReadyCard
-} from './aero-autopilot-card-hold'
+import { markAeroArmingChanges, rememberAeroReview } from './aero-autonomy-last-review'
+import { readAeroReadyCards, registeredAeroProjects } from './aero-autopilot-card-hold'
 
 const mergeRank = AeroAutonomyLevel.options.indexOf('merge')
 const allowsMerge = (level: string) => {
@@ -34,33 +31,24 @@ function describePolicy(text: string | null): AeroArmingPolicy {
     return { state: 'missing' }
   }
   const { valid, level, policy } = parseAeroAutopilotPolicy(text)
-  return valid
-    ? {
-        state: 'valid',
-        level,
-        build: policy.checks.build,
-        test: policy.checks.test,
-        requireCi: policy.merge.require_ci,
-        requiredChecks: policy.merge.required_checks,
-        protectedPaths: policy.merge.protected_paths
-      }
-    : { state: 'invalid' }
+  return valid ? { state: 'valid', level, facts: aeroFactsOf(policy) } : { state: 'invalid' }
 }
 
 type Proposal = {
   arming: AeroArming
-  policies: { root: string; text: string | null; cards: AeroReadyCard[] }[]
+  policies: { root: string; text: string | null }[]
 }
 
 async function readProposal(dataDirectory: string, now: number): Promise<Proposal> {
   const waiting = !(await isAeroAutonomyArmed(dataDirectory))
   const control = await readSavedAeroAutonomyControl(dataDirectory)
   const opener = await readAeroOpenerState(dataDirectory)
-  const { enabled: curators } = await readAeroCurator(dataDirectory)
+  const curators = await readAeroCuratorProjects(dataDirectory)
   const registered = await registeredAeroProjects()
   const keys = new Set([
     ...Object.keys(control.grants).filter((key) => control.grants[key] !== 'off'),
-    ...Object.keys(control.dispatch ?? {})
+    ...Object.keys(control.dispatch ?? {}),
+    ...curators
   ])
   const arming: AeroArming = {
     waiting,
@@ -79,7 +67,8 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
     opener: opener.enabled
       ? { schedule: opener.schedule, account: opener.account?.email ?? '' }
       : null,
-    projects: []
+    projects: [],
+    changed: null
   }
   const policies: Proposal['policies'] = []
   for (const key of [...keys].toSorted()) {
@@ -92,8 +81,7 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
     const level = control.grants[key] ?? 'off',
       limits = control.dispatch?.[key] ?? null,
       policy = describePolicy(text)
-    const cards = await readAeroReadyCards(root)
-    policies.push({ root, text, cards })
+    policies.push({ root, text })
     arming.projects.push({
       path: root,
       level,
@@ -104,10 +92,12 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
         policy.state === 'valid' &&
         allowsMerge(policy.level),
       policy,
-      curator: curators[key] === true,
-      cards: limits ? cards.map((card) => card.title) : []
+      curator: curators.has(key),
+      cards: [],
+      changed: []
     })
   }
+  // Taken before the cards: resuming accepts none of them, so they are not part of what is resumed.
   arming.digest = createHash('sha256')
     .update(JSON.stringify([{ ...arming, waiting: false, stopped: false }, policies]))
     .digest('hex')
@@ -116,12 +106,19 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
 
 /** What waits for the owner after an app start. */
 export async function readAeroArming(dataDirectory: string, now = Date.now()): Promise<AeroArming> {
-  return (await readProposal(dataDirectory, now)).arming
+  const { arming } = await readProposal(dataDirectory, now)
+  for (const project of arming.projects) {
+    if (project.limits) {
+      project.cards = (await readAeroReadyCards(project.path)).map((card) => card.title)
+    }
+  }
+  const { root } = await openAeroAutonomyDirectory(dataDirectory)
+  return markAeroArmingChanges(root, arming)
 }
 
 /**
- * Puts the saved proposal in force for this app session, when it is still what `digest` names. Pins
- * each project's policy and accepts the ready cards that were listed.
+ * Puts the saved proposal in force for this app session, when it is still what `digest` names, and
+ * pins each project's policy. It confirms no card.
  */
 export async function armAeroAutonomy(
   dataDirectory: string,
@@ -135,11 +132,11 @@ export async function armAeroAutonomy(
   if (arming.digest !== digest) {
     throw new Error('What would be resumed changed; review it again')
   }
-  for (const { root, text, cards } of policies) {
+  for (const { root, text } of policies) {
     setAeroPolicyPin(root, text)
-    confirmAeroHeldCards(root, cards)
   }
   const { root } = await openAeroAutonomyDirectory(dataDirectory)
   await armAeroAuthorityMemory(root)
+  await rememberAeroReview(root, arming)
   announceAeroAutonomyControlChange()
 }

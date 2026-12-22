@@ -14,11 +14,7 @@ import {
   writeAeroBoard,
   writeAeroPolicy
 } from './aero-autopilot-board.test-fixture'
-import {
-  confirmAeroHeldCards,
-  readAeroReadyCards,
-  withAeroOwnerCardChange
-} from './aero-autopilot-card-hold'
+import { confirmAeroHeldCards, readAeroReadyCards } from './aero-autopilot-card-hold'
 import { readAeroDispatchView } from './aero-autopilot-dispatch-gather'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { createAeroAutopilotRunStore } from './aero-autopilot-run-store'
@@ -165,24 +161,5 @@ test('what a run changes in any project starts nothing until the owner reviews i
   expect(await skips(other)).toEqual([
     ['own', undefined],
     ['forged', undefined]
-  ])
-  // A process that outlived the run writes while nothing runs; the owner touching it changes nothing.
-  const own = aeroReadyCardToml('own', 'low')
-  const board = (priority: string) =>
-    writeAeroBoard(source, own + aeroReadyCardToml('late', priority))
-  await board('high')
-  const change = { path: source, args: { card: 'late' } }
-  const same = async (path: string) => path
-  await withAeroOwnerCardChange(change, same, () => board('urgent'))
-  expect(await skips(source)).toEqual([
-    ['own', undefined],
-    ['late', 'held']
-  ])
-  // What the owner makes ready in the main window needs no second click.
-  await writeAeroBoard(source, own)
-  await withAeroOwnerCardChange(change, same, () => board('high'))
-  expect(await skips(source)).toEqual([
-    ['own', undefined],
-    ['late', undefined]
   ])
 }, 60_000)
