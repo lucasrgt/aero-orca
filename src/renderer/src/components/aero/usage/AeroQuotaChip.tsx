@@ -189,6 +189,7 @@ export function AeroQuotaChip({
   compact,
   display,
   failed,
+  extra,
   hostLabel,
   measuring,
   className
@@ -201,6 +202,8 @@ export function AeroQuotaChip({
   display: UsagePercentageDisplay
   /** The last refresh failed, so these bars are kept from an earlier reading. */
   failed: boolean
+  /** Paid usage past the plan, once a window is spent. */
+  extra: string | null
   hostLabel?: string
   measuring: boolean
   className: string
@@ -244,6 +247,12 @@ export function AeroQuotaChip({
           />
         </React.Fragment>
       ))}
+      {extra ? (
+        <>
+          <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-border/80" />
+          <span className="tabular-nums whitespace-nowrap">{extra}</span>
+        </>
+      ) : null}
       {failed ? <AlertTriangle size={11} className="text-muted-foreground/80" /> : null}
     </span>
   )
