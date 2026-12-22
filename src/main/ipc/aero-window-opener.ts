@@ -8,6 +8,7 @@ import {
   aeroAutonomyRuntime,
   currentAeroAutonomyControl
 } from '../aero/autonomy/aero-autonomy-runtime'
+import { isAeroAutonomyArmed } from '../aero/autonomy/aero-autonomy-store'
 import {
   bindAeroClaudeAccount,
   currentAeroClaudeBinding,
@@ -32,6 +33,7 @@ export function registerAeroWindowOpenerHandlers(): void {
     dataDirectory: app.getPath('userData'),
     now: Date.now,
     closing: () => quitTeardownStartGate.hasStarted() || isNativeUpdateInstallUnderWay(),
+    armed: () => isAeroAutonomyArmed(app.getPath('userData')),
     stopped: async () => (await currentAeroAutonomyControl()).stop.engaged,
     currentAccount: async () => accountOf((await currentAeroClaudeBinding(usage())).binding),
     bind: async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { runProcess } from '@orca/process-host'
+import { missingAeroRequiredChecks } from '../../../shared/aero/aero-autopilot-auto-merge'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 
 /** GitHub could not be asked; it says nothing about the delivery. */
@@ -21,6 +22,9 @@ const PullRequest = z.object({
   statusCheckRollup: z
     .array(
       z.object({
+        name: z.string().optional(),
+        workflowName: z.string().optional(),
+        context: z.string().optional(),
         status: z.string().optional(),
         conclusion: z.string().optional(),
         state: z.string().optional()
@@ -103,7 +107,7 @@ export function assertAeroEvaluationPullRequest(
     base_branch: string
     verification: { verified_sha: string }
   },
-  requireCi: boolean,
+  rule: { require_ci: boolean; required_checks: readonly string[] },
   waiveCi: boolean
 ) {
   if (
@@ -120,8 +124,12 @@ export function assertAeroEvaluationPullRequest(
   if (pr.state !== 'OPEN' || pr.baseRefOid !== receipt.base_sha) {
     throw new Error('The pull request or its base changed; run fresh verification before merging')
   }
-  if (requireCi && !waiveCi) {
-    if (!aeroEvaluationChecksPassed(pr)) {
+  if (!waiveCi) {
+    const missing = missingAeroRequiredChecks(pr.statusCheckRollup ?? [], rule.required_checks)
+    if (missing.length > 0) {
+      throw new Error(`The policy requires checks that have not passed: ${missing.join(', ')}`)
+    }
+    if (rule.require_ci && !aeroEvaluationChecksPassed(pr)) {
       throw new Error(
         'CI has no completed passing proof; explicitly approve local proof with a comment to waive CI'
       )

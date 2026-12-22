@@ -53,6 +53,8 @@ export type AeroOpenerStatus = {
   /** The login that was active when the opener was switched on; no other one is ever used. */
   account?: string
   stopped: boolean
+  /** The app started and the owner has not resumed unattended work yet. */
+  paused: boolean
   next?: number
   last?: AeroOpenerLast
 }

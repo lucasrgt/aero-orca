@@ -21,6 +21,7 @@ export type AeroDispatchCode =
   | 'off'
   | 'stopped'
   | 'grant'
+  | 'policy-changed'
   | 'policy-missing'
   | 'policy-invalid'
   | 'policy-level'
@@ -52,8 +53,9 @@ export type AeroDispatchReason = {
   skipped?: Partial<Record<AeroDispatchSkip, number>>
 }
 
-/** `ran`: this exact text already had a run, so only the owner starts it again. */
+/** `held`: became ready while a run was active. `ran`: this exact text already had a run, so only the owner starts it again. */
 export const AERO_DISPATCH_SKIPS = [
+  'held',
   'triage',
   'blocked',
   'suggested',
@@ -214,6 +216,10 @@ export type AeroDispatchStatus = {
   merges: boolean
   reason: AeroDispatchReason
   next?: string
+  /** The policy differs from the one the owner accepted, so the project waits. */
+  policyChange?: { before: string; after: string; digest: string }
+  /** Cards that became ready while a run was active and wait for the owner. */
+  held?: { card: string; title: string; fingerprint: string }[]
   lastStart?: AeroDispatchStart
   lastMerge?: AeroDispatchMerge
 }

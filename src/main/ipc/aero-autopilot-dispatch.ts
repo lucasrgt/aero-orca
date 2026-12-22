@@ -13,7 +13,13 @@ import {
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 import { onAeroAutonomyControlChange } from '../aero/autonomy/aero-autonomy-control-signal'
 import { setAeroDispatchLimits } from '../aero/autonomy/aero-autonomy-store'
+import { acceptAeroPolicy } from '../aero/autonomy/aero-policy-pins'
 import { createAeroWakeTimer } from '../aero/aero-wake-timer'
+import { armAeroAutonomy, readAeroArming } from '../aero/autopilot/aero-autonomy-arming'
+import {
+  configureAeroCardHold,
+  confirmAeroHeldCards
+} from '../aero/autopilot/aero-autopilot-card-hold'
 import { createAeroAutopilotDispatcher } from '../aero/autopilot/aero-autopilot-dispatcher'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
 import {
@@ -36,12 +42,38 @@ const ChangeInput = lazyZodSchema(() =>
   StatusInput.extend({ change: AeroDispatchLimits.extend({ enabled: z.boolean() }) })
 )
 
-/** The automatic dispatcher: `aeroAutonomy:dispatch`, `aeroAutonomy:setDispatch` and its timer. */
+const digest = z.string().regex(/^[a-f0-9]{64}$/)
+const ArmInput = lazyZodSchema(() => z.strictObject({ digest }))
+const PolicyInput = lazyZodSchema(() => StatusInput.extend({ digest }))
+const CardsInput = lazyZodSchema(() =>
+  StatusInput.extend({
+    cards: z
+      .array(z.strictObject({ card: z.string().min(1).max(200), fingerprint: digest }))
+      .min(1)
+      .max(1000)
+  })
+)
+
+/** The automatic dispatcher and what the owner decides about it, all from the main window. */
 export function registerAeroAutopilotDispatchHandlers(store: Store): void {
   const dataDirectory = app.getPath('userData')
   const authorize = (requested: string) => resolveAuthorizedPath(requested, store)
   const source = async (requested: string) =>
     authorize(await resolveAeroKanbanRoot(await authorize(requested)))
+  const roots = async () => {
+    const found = new Set<string>()
+    for (const repo of store.getRepos()) {
+      if (getRepoExecutionHostId(repo) === 'local') {
+        // A project folder that is gone or offline is simply not served.
+        const root = await source(repo.path).catch(() => null)
+        if (root) {
+          found.add(root)
+        }
+      }
+    }
+    return [...found]
+  }
+  configureAeroCardHold(roots)
   const dispatcher = createAeroAutopilotDispatcher({
     dataDirectory,
     now: Date.now,
@@ -50,19 +82,7 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
       const control = await currentAeroAutonomyControl()
       return !control.stop.engaged && Object.keys(control.dispatch ?? {}).length > 0
     },
-    roots: async () => {
-      const roots = new Set<string>()
-      for (const repo of store.getRepos()) {
-        if (getRepoExecutionHostId(repo) === 'local') {
-          // A project folder that is gone or offline is simply not served.
-          const root = await source(repo.path).catch(() => null)
-          if (root) {
-            roots.add(root)
-          }
-        }
-      }
-      return [...roots]
-    },
+    roots,
     readSnapshot: (root) => readAeroAutonomySnapshot(root),
     requestUsage: () => {
       aeroAutonomyRuntime().rateLimits.requestUsageReading('claude', { notWithinMs: TICK_MS })
@@ -103,6 +123,31 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     const root = await source(input.path)
     const { enabled, ...limits } = input.change
     await setAeroDispatchLimits(dataDirectory, root, enabled ? limits : null)
+    return dispatcher.status(root)
+  })
+  ipcMain.handle('aeroAutonomy:arming', (event) => {
+    assertAeroTrustedSender(event)
+    return readAeroArming(dataDirectory)
+  })
+  ipcMain.handle('aeroAutonomy:arm', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
+    await armAeroAutonomy(dataDirectory, ArmInput.parse(given).digest)
+    return readAeroArming(dataDirectory)
+  })
+  ipcMain.handle('aeroAutonomy:acceptPolicy', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
+    const input = PolicyInput.parse(given)
+    const root = await source(input.path)
+    await acceptAeroPolicy(root, input.digest)
+    wake()
+    return dispatcher.status(root)
+  })
+  ipcMain.handle('aeroAutonomy:confirmCards', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
+    const input = CardsInput.parse(given)
+    const root = await source(input.path)
+    confirmAeroHeldCards(root, input.cards)
+    wake()
     return dispatcher.status(root)
   })
   const stopListening = onAeroAutonomyControlChange(wake)

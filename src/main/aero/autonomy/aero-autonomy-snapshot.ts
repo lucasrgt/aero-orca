@@ -1,4 +1,4 @@
-import { aeroAutonomyRepoKey } from './aero-autonomy-store'
+import { aeroAutonomyRepoKey, isAeroAutonomyArmed } from './aero-autonomy-store'
 import { aeroAutonomyRuntime, currentAeroAutonomyControl } from './aero-autonomy-runtime'
 import {
   aeroClaudeWeeklyReading,
@@ -46,6 +46,7 @@ export async function readAeroAutonomySnapshot(
     pace: aeroAutonomyPace(control, reading, now),
     freeCeiling: aeroAutonomyFreeCeiling(control, now),
     control,
+    paused: !(await isAeroAutonomyArmed(runtime.dataDirectory)),
     reading,
     ...(reading.known && limits.claude?.session
       ? { sessionPct: limits.claude.session.usedPercent }

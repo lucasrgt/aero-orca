@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import { openAeroAutonomyDirectory } from '../autonomy/aero-autonomy-store'
-import { readAeroAuthorityFile, writeAeroAuthorityFile } from '../autonomy/aero-authority-guard'
+import { writeGuardedAeroAuthorityFile } from '../autonomy/aero-authority-guard'
+import { readAeroAuthorityFile } from '../autonomy/aero-authority-memory'
 
 /** A start that failed before spending anything may be tried again after this. */
 export const AERO_DISPATCH_RETRY_MS = 15 * 60_000
@@ -37,6 +38,10 @@ const Merge = lazyZodSchema(() =>
     seenAt: z.number().finite(),
     /** When this app marked the draft ready. */
     readyAt: z.number().finite().optional(),
+    /** When the pull request was first seen out of draft, whoever marked it ready. */
+    openSince: z.number().finite().optional(),
+    /** The checks listed at the last look out of draft. */
+    checks: z.string().optional(),
     attempts: z.number().int().nonnegative(),
     state: z.enum(['waiting', 'stopped', 'merged']),
     reason: z.string(),
@@ -78,7 +83,7 @@ async function change<T>(
     ledger.starts = ledger.starts.slice(-KEEP)
     ledger.merges = ledger.merges.slice(-KEEP)
     await assertRoot()
-    await writeAeroAuthorityFile(root, 'dispatch', JSON.stringify(ledger, null, 2))
+    await writeGuardedAeroAuthorityFile(root, 'dispatch', JSON.stringify(ledger, null, 2))
     return result
   })
 }

@@ -1,4 +1,5 @@
 import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
+import { aeroPolicyChange } from '../autonomy/aero-policy-pins'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -89,6 +90,9 @@ export async function prepareAeroAutopilotRun(
   const reading = await readAeroAutopilotPolicyFile(source)
   if (reading.status !== 'read') {
     throw new Error('Autopilot requires a readable repository policy')
+  }
+  if (aeroPolicyChange(source, reading.text)) {
+    throw new Error('The project policy changed; review it in the Autonomy controls first')
   }
   const policy = assertAeroAutopilotRunnable(card, reading.text)
   if (stem !== slugifyAeroKanban(policy.board) || !policy.sources.includes('kanban')) {

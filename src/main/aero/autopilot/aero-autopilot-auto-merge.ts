@@ -5,6 +5,7 @@ import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { readStoredAeroOutcome } from '../../../shared/aero/aero-kanban-outcome'
 import {
+  aeroCheckList,
   decideAeroAutoMerge,
   type AeroAutoMergeVerdict
 } from '../../../shared/aero/aero-autopilot-auto-merge'
@@ -24,7 +25,7 @@ import {
   type AeroEvaluationPullRequest
 } from './aero-autopilot-evaluation-github'
 import { readAeroEvaluationRecord } from './aero-autopilot-evaluation-record'
-import { readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
+import { isAeroRunReceiptOwn, readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 
 /** A merge refused this many times is left to the owner. */
 const MAX_ATTEMPTS = 3
@@ -69,9 +70,10 @@ async function judge(
   view: AeroDispatchView,
   receipt: z.infer<typeof Receipt>,
   fingerprint: string,
-  waitedMs: number,
-  readyForMs: number | null
+  record: AeroDispatchMergeRecord
 ): Promise<AeroAutoMergeVerdict> {
+  const { waitedMs } = record,
+    now = services.now()
   const { policy } = view
   if (!view.merges || !policy) {
     return { kind: 'stop', reason: 'The project no longer allows automatic merges' }
@@ -85,6 +87,13 @@ async function judge(
     pr = await services.readPullRequest(view.root, receipt.repository, numberOf(receipt))
   } catch (error) {
     return { kind: waitedMs >= timeoutMs ? 'stop' : 'wait', reason: message(error) }
+  }
+  const previousChecks = record.checks ?? null,
+    wasReady = record.readyAt !== undefined || record.openSince !== undefined
+  if (!pr.isDraft) {
+    // Saved with the verdict, so the wait starts at the first sighting, whoever marked it ready.
+    record.openSince ??= now
+    record.checks = aeroCheckList(pr.statusCheckRollup ?? [])
   }
   return decideAeroAutoMerge(
     {
@@ -103,10 +112,13 @@ async function judge(
     },
     {
       requireCi: policy.merge.require_ci,
+      requiredChecks: policy.merge.required_checks,
       strategy: policy.merge.strategy,
       waitedMs,
       timeoutMs,
-      readyForMs
+      wasReady,
+      readyForMs: now - (record.openSince ?? now),
+      previousChecks
     }
   )
 }
@@ -122,7 +134,7 @@ async function advance(
   const id = readString(card, 'id'),
     now = services.now()
   const ledger = await readAeroDispatchLedger(dataDirectory)
-  // The receipt sits next to the run; only the guarded ledger says this run was started to be merged.
+  // The receipt sits next to the run; only this process's ledger says this run was started to be merged.
   const started = ledger.starts.some(
     (start) =>
       start.run === run &&
@@ -133,6 +145,10 @@ async function advance(
       start.card === id
   )
   if (!started) {
+    return false
+  }
+  // A delivery of an earlier app session, or an edited receipt, is the owner's to merge.
+  if (!(await isAeroRunReceiptOwn(dataDirectory, run))) {
     return false
   }
   const read = Receipt.safeParse(await readAeroAutopilotRunReceipt(dataDirectory, run))
@@ -188,14 +204,7 @@ async function advance(
     })
   }
   const fingerprint = aeroAutopilotCardFingerprint(card)
-  const verdict = await judge(
-    services,
-    view,
-    receipt,
-    fingerprint,
-    record.waitedMs,
-    record.readyAt === undefined ? null : now - record.readyAt
-  )
+  const verdict = await judge(services, view, receipt, fingerprint, record)
   if (verdict.kind === 'stop' || verdict.kind === 'wait') {
     await save({ state: verdict.kind === 'stop' ? 'stopped' : 'waiting', reason: verdict.reason })
     return true
@@ -230,7 +239,14 @@ async function advance(
         comment: '',
         waiveCi: false
       },
-      { assertAllowed: () => services.assertAllowed(view.root) }
+      {
+        assertAllowed: async () => {
+          await services.assertAllowed(view.root)
+          if (!(await isAeroRunReceiptOwn(dataDirectory, run))) {
+            throw new Error('The run receipt changed after the run')
+          }
+        }
+      }
     )
     await save({ state: 'merged' })
   } catch (error) {

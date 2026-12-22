@@ -11,7 +11,11 @@ import {
   aeroClaudeWeeklyReading,
   decideAeroAutonomyStart
 } from '../../../shared/aero/aero-autonomy-control'
-import { aeroAutonomyRepoKey, readAeroAutonomyControl } from './aero-autonomy-store'
+import {
+  aeroAutonomyRepoKey,
+  isAeroAutonomyArmed,
+  readAeroAutonomyControl
+} from './aero-autonomy-store'
 
 type Runtime = {
   dataDirectory: string
@@ -60,6 +64,11 @@ export async function prepareAeroAutonomyAdmission(source: string, policyLevel: 
   const initial = await currentAeroAutonomyControl()
   if (initial.stop.engaged) {
     throw new Error('Aero autonomy is stopped')
+  }
+  if (!(await isAeroAutonomyArmed(services.dataDirectory))) {
+    throw new Error(
+      'Aero autonomy is paused since the app started. Resume it in the main window before running Autopilot'
+    )
   }
   if (!['pr', 'merge', 'deploy'].includes(initial.grants[repoKey] ?? 'off')) {
     throw new Error('This project has no personal grant to run Autopilot')

@@ -8,7 +8,8 @@ import {
   aeroOpenerWindowEnd
 } from '../../../shared/aero/aero-window-opener'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { readAeroAuthorityFile, writeAeroAuthorityFile } from '../autonomy/aero-authority-guard'
+import { writeGuardedAeroAuthorityFile } from '../autonomy/aero-authority-guard'
+import { readAeroAuthorityFile } from '../autonomy/aero-authority-memory'
 import { openAeroAutonomyDirectory } from '../autonomy/aero-autonomy-store'
 
 const Account = lazyZodSchema(() => z.strictObject({ key: z.string().min(1), email: z.string() }))
@@ -55,7 +56,7 @@ async function change<T>(dataDirectory: string, apply: (state: AeroOpenerState) 
     const state = await readAeroOpenerState(dataDirectory)
     const result = apply(state)
     await assertRoot()
-    await writeAeroAuthorityFile(root, 'window-opener', JSON.stringify(state, null, 2))
+    await writeGuardedAeroAuthorityFile(root, 'window-opener', JSON.stringify(state, null, 2))
     return result
   })
 }

@@ -1,3 +1,13 @@
+export type AeroPullRequestCheck = {
+  /** A check run has a name and maybe a workflow; a commit status has a context. */
+  name?: string
+  workflowName?: string
+  context?: string
+  status?: string
+  conclusion?: string
+  state?: string
+}
+
 /** What GitHub reports about a delivery, reduced to what an automatic merge depends on. */
 export type AeroAutoMergeFacts = {
   state: 'OPEN' | 'CLOSED' | 'MERGED'
@@ -9,18 +19,36 @@ export type AeroAutoMergeFacts = {
   changesRequested: boolean
   mergeable: string
   mergeStateStatus: string
-  checks: { status?: string; conclusion?: string; state?: string }[]
+  checks: AeroPullRequestCheck[]
 }
 
 /** `ready`: nothing says no yet, so the draft is marked ready and its checks can run. */
 export type AeroAutoMergeVerdict = { kind: 'merge' | 'ready' | 'wait' | 'stop'; reason: string }
 
+/** The names of the reported checks; two equal lists mean that no check was added in between. */
+export function aeroCheckList(checks: readonly AeroPullRequestCheck[]): string {
+  return JSON.stringify(
+    checks
+      .map((check) => `${check.workflowName ?? ''}/${check.name ?? check.context ?? ''}`)
+      .toSorted()
+  )
+}
+
+/** The checks a policy requires that are absent or have not passed. */
+export function missingAeroRequiredChecks(
+  checks: readonly AeroPullRequestCheck[],
+  required: readonly string[]
+): string[] {
+  return required.filter((name) => {
+    const named = checks.filter((check) => (check.name ?? check.context) === name)
+    return named.length === 0 || named.some((check) => outcomeOf(check) !== 'pass')
+  })
+}
+
 /** Checks that start when a draft becomes ready take a moment to be listed. */
 const READY_SETTLE_MS = 60_000
 
-function outcomeOf(
-  check: AeroAutoMergeFacts['checks'][number]
-): 'pass' | 'skipped' | 'pending' | 'fail' {
+function outcomeOf(check: AeroPullRequestCheck): 'pass' | 'skipped' | 'pending' | 'fail' {
   const outcome = check.state ?? (check.status === 'COMPLETED' ? check.conclusion : undefined)
   if (outcome === 'SUCCESS') {
     return 'pass'
@@ -36,11 +64,16 @@ export function decideAeroAutoMerge(
   facts: AeroAutoMergeFacts,
   rule: {
     requireCi: boolean
+    requiredChecks: readonly string[]
     strategy: string
     waitedMs: number
     timeoutMs: number
-    /** Time since this app marked the draft ready, or null when it never did. */
-    readyForMs: number | null
+    /** This app marked the draft ready, or saw the pull request out of draft, before this look. */
+    wasReady: boolean
+    /** Time since the pull request was first seen out of draft. */
+    readyForMs: number
+    /** `aeroCheckList` of the previous look out of draft, or null on the first one. */
+    previousChecks: string | null
   }
 ): AeroAutoMergeVerdict {
   const stop = (reason: string): AeroAutoMergeVerdict => ({ kind: 'stop', reason })
@@ -74,13 +107,22 @@ export function decideAeroAutoMerge(
   if (rule.requireCi && outcomes.includes('fail')) {
     return stop('A check failed on the pull request')
   }
+  if (facts.isDraft && rule.wasReady) {
+    return stop('Somebody turned the pull request back into a draft')
+  }
   if (facts.isDraft) {
     return { kind: 'ready', reason: 'Marked ready for review; waiting for its checks' }
   }
-  if (rule.requireCi) {
-    if (rule.readyForMs !== null && rule.readyForMs < READY_SETTLE_MS) {
+  if (rule.requireCi || rule.requiredChecks.length > 0) {
+    if (rule.readyForMs < READY_SETTLE_MS || rule.previousChecks !== aeroCheckList(facts.checks)) {
       return wait('Waiting for the checks of the pull request to start')
     }
+    const missing = missingAeroRequiredChecks(facts.checks, rule.requiredChecks)
+    if (missing.length > 0) {
+      return wait(`Waiting for the checks the policy requires: ${missing.join(', ')}`)
+    }
+  }
+  if (rule.requireCi) {
     if (outcomes.length === 0) {
       return wait('No check has been reported yet')
     }

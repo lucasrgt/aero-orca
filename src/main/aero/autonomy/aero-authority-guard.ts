@@ -5,16 +5,20 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
-import { AERO_MAX_FILE_BYTES, readGuardedFile, type AeroGuardedRead } from '../aero-workspace-files'
-
-/** The private files that decide what an unattended run may do: grants, Stop, starts, merges, answers. */
-const AUTHORITY_FILES = ['control', 'decisions', 'dispatch', 'window-opener'] as const
-export type AeroAuthorityFile = (typeof AUTHORITY_FILES)[number]
+import { AERO_MAX_FILE_BYTES, readGuardedFile } from '../aero-workspace-files'
+import {
+  AERO_AUTHORITY_FILES,
+  aeroAuthorityText,
+  honourAeroStopOnDisk,
+  loadedAeroAuthority,
+  readAeroAuthorityDisk,
+  writeAeroAuthorityFile,
+  type AeroAuthorityFile
+} from './aero-authority-memory'
+import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
 
 type Guard = {
   root: string
-  /** What this process last wrote or found before the run; null is a file that did not exist. */
-  trusted: Map<AeroAuthorityFile, string | null>
   /** Receipts of other runs, which a later merge trusts; nothing writes them while a run is active. */
   receipts: Map<string, string | null>
   tampered: Set<string>
@@ -22,8 +26,6 @@ type Guard = {
 let guard: Guard | undefined
 
 const pathOf = (root: string, name: AeroAuthorityFile) => join(root, `${name}.json`)
-const textOf = (reading: AeroGuardedRead): string | null | undefined =>
-  reading.status === 'read' ? reading.text : reading.status === 'missing' ? null : undefined
 
 export class AeroAuthorityTamperedError extends Error {
   constructor(files: Iterable<string>) {
@@ -33,34 +35,17 @@ export class AeroAuthorityTamperedError extends Error {
   }
 }
 
-/** Reads an authority file. While a run is active the answer is this process's own copy, never the disk. */
-export async function readAeroAuthorityFile(
-  root: string,
-  name: AeroAuthorityFile
-): Promise<AeroGuardedRead> {
-  const trusted = guard?.root === root ? guard.trusted.get(name) : undefined
-  if (trusted !== undefined) {
-    return trusted === null ? { status: 'missing' } : { status: 'read', text: trusted }
-  }
-  return readGuardedFile(root, pathOf(root, name))
-}
-
 /** Writes an authority file; the caller holds that file's transaction lock. */
-export async function writeAeroAuthorityFile(
+export async function writeGuardedAeroAuthorityFile(
   root: string,
   name: AeroAuthorityFile,
   text: string
 ): Promise<void> {
-  const active = guard?.root === root ? guard : undefined
-  if (active?.trusted.has(name)) {
-    // This write replaces whatever is there, so an outside change is noted before it disappears.
-    const found = textOf(await readGuardedFile(root, pathOf(root, name)))
-    if (found !== active.trusted.get(name)) {
-      active.tampered.add(`${name}.json`)
-    }
+  // This write replaces whatever is there, so an outside change is noted before it disappears.
+  const { replaced } = await writeAeroAuthorityFile(root, name, text)
+  if (replaced && guard?.root === root) {
+    guard.tampered.add(`${name}.json`)
   }
-  await writePluginFileAtomically(pathOf(root, name), text, { mode: 0o600 })
-  active?.trusted.set(name, text)
 }
 
 /**
@@ -101,13 +86,33 @@ export async function writeAeroArchivedJson(
     }
   }
   await directory.assertRoot()
-  await writeAeroAuthorityFile(directory.root, name, text)
+  await writeGuardedAeroAuthorityFile(directory.root, name, text)
 }
 
 async function restore(path: string, text: string | null): Promise<void> {
   await (text === null
     ? rm(path, { recursive: true, force: true })
     : writePluginFileAtomically(path, text, { mode: 0o600 }))
+}
+
+/** Puts this process's own copy back wherever the disk differs, and names those files. */
+async function restoreAeroAuthorityFiles(root: string): Promise<AeroAuthorityFile[]> {
+  const changed: AeroAuthorityFile[] = []
+  const trusted = await loadedAeroAuthority(root)
+  for (const name of AERO_AUTHORITY_FILES) {
+    // Under the lock, so a write of this process is never seen half done.
+    await withFileTransactionLock(join(root, name), async () => {
+      const found = await readAeroAuthorityDisk(root, name)
+      if (found !== trusted.get(name)) {
+        if (name === 'control' && honourAeroStopOnDisk(root, found)) {
+          announceAeroAutonomyControlChange()
+        }
+        changed.push(name)
+        await restore(pathOf(root, name), trusted.get(name) ?? null)
+      }
+    })
+  }
+  return changed
 }
 
 async function readReceipts(parent: string): Promise<Map<string, string | null>> {
@@ -122,7 +127,7 @@ async function readReceipts(parent: string): Promise<Map<string, string | null>>
   for (const name of names.filter((entry) => z.uuid().safeParse(entry).success)) {
     for (const file of ['run.json', 'evaluation.json']) {
       const path = join(directory, name, file)
-      const text = textOf(await readGuardedFile(parent, path))
+      const text = aeroAuthorityText(await readGuardedFile(parent, path))
       if (text !== undefined) {
         receipts.set(path, text)
       }
@@ -138,18 +143,11 @@ async function inspect(active: Guard, parent: string): Promise<void> {
     await rm(active.root, { recursive: true, force: true })
     await mkdir(active.root, { recursive: true, mode: 0o700 })
   }
-  for (const name of AUTHORITY_FILES) {
-    // Under the lock, so a write of this process is never seen half done.
-    await withFileTransactionLock(join(active.root, name), async () => {
-      const trusted = active.trusted.get(name) ?? null
-      if (textOf(await readGuardedFile(active.root, pathOf(active.root, name))) !== trusted) {
-        active.tampered.add(`${name}.json`)
-        await restore(pathOf(active.root, name), trusted)
-      }
-    })
+  for (const name of await restoreAeroAuthorityFiles(active.root)) {
+    active.tampered.add(`${name}.json`)
   }
   for (const [path, trusted] of active.receipts) {
-    if (textOf(await readGuardedFile(parent, path)) !== trusted) {
+    if (aeroAuthorityText(await readGuardedFile(parent, path)) !== trusted) {
       active.tampered.add('the receipt of another run')
       await restore(path, trusted)
     }
@@ -170,7 +168,7 @@ export async function guardAeroAuthority(dataDirectory: string) {
   if ((await realpath(root)) !== root) {
     throw new Error('Aero autonomy refused a changed private data directory')
   }
-  const active: Guard = { root, trusted: new Map(), receipts: new Map(), tampered: new Set() }
+  const active: Guard = { root, receipts: new Map(), tampered: new Set() }
   guard = active
   const watchers: ReturnType<typeof watch>[] = []
   let queue: Promise<unknown> = Promise.resolve()
@@ -189,15 +187,13 @@ export async function guardAeroAuthority(dataDirectory: string) {
     return result
   }
   try {
-    for (const name of AUTHORITY_FILES) {
-      await withFileTransactionLock(join(root, name), async () => {
-        const text = textOf(await readGuardedFile(root, pathOf(root, name)))
-        if (text === undefined) {
-          throw new Error(`The Aero permission file ${name}.json cannot be read`)
-        }
-        active.trusted.set(name, text)
-      })
+    const known = await loadedAeroAuthority(root)
+    const unreadable = AERO_AUTHORITY_FILES.find((name) => !known.has(name))
+    if (unreadable) {
+      throw new Error(`The Aero permission file ${unreadable}.json cannot be read`)
     }
+    // An edit made between runs is no act of this run; it is only undone.
+    await restoreAeroAuthorityFiles(root)
     active.receipts = await readReceipts(parent)
   } catch (error) {
     guard = undefined
@@ -210,7 +206,7 @@ export async function guardAeroAuthority(dataDirectory: string) {
       const fail = (error: unknown) => abort.abort(error)
       try {
         const watcher = watch(root, (_event, name) => {
-          if (!name || AUTHORITY_FILES.some((file) => `${file}.json` === name.toString())) {
+          if (!name || AERO_AUTHORITY_FILES.some((file) => `${file}.json` === name.toString())) {
             void assertIntact().catch(fail)
           }
         })
@@ -220,7 +216,7 @@ export async function guardAeroAuthority(dataDirectory: string) {
         fail(error)
       }
     },
-    /** One last look, then the disk is trusted again. Resolves with what was wrong, if anything. */
+    /** One last look. Resolves with what was wrong, if anything. */
     release: async (): Promise<Error | null> => {
       for (const watcher of watchers) {
         watcher.close()

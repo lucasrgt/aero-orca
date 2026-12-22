@@ -108,7 +108,7 @@ export async function settleAeroEvaluationRemote(
   if (pr.state === 'OPEN' && !pr.isDraft && !context.automatic) {
     await settled()
   }
-  assertAeroEvaluationPullRequest(pr, receipt, policy.merge.require_ci, input.waiveCi)
+  assertAeroEvaluationPullRequest(pr, receipt, policy.merge, input.waiveCi)
   await assertAeroMergeBranchUnprotected(source, receipt.repository, receipt.base_branch)
   let undrafted = false
   try {
@@ -120,7 +120,7 @@ export async function settleAeroEvaluationRemote(
       pr = await read()
       await settled()
     }
-    assertAeroEvaluationPullRequest(pr, receipt, policy.merge.require_ci, input.waiveCi)
+    assertAeroEvaluationPullRequest(pr, receipt, policy.merge, input.waiveCi)
     if (
       pr.state === 'MERGED' &&
       (!pr.mergeCommit?.oid || !(await confirmAeroVerifiedMerge(context, pr.mergeCommit.oid)))

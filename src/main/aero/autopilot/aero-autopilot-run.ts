@@ -1,6 +1,7 @@
 import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
 import { watchAeroAutonomyRun } from '../autonomy/aero-autonomy-watch'
 import { guardAeroAuthority, type AeroAuthorityGuard } from '../autonomy/aero-authority-guard'
+import { watchAeroReadyCards } from './aero-autopilot-card-hold'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -22,8 +23,6 @@ import {
 } from './aero-autopilot-run-control'
 export {
   reserveAeroAutopilotStart,
-  isAeroAutopilotRunActive,
-  isAnyAeroAutopilotRunActive,
   stopAeroAutopilotRun,
   stopAllAeroAutopilotRuns
 } from './aero-autopilot-run-control'
@@ -272,8 +271,10 @@ export async function startAeroAutopilotRun(
   const release = reserveAeroAutopilotStart()
   let authority: AeroAuthorityGuard | undefined
   let context: RunContext
+  let holdNewCards: () => Promise<void>
   try {
     authority = await guardAeroAuthority(dataDirectory)
+    holdNewCards = await watchAeroReadyCards()
     context = await prepareAeroAutopilotRun(given, authorize, dataDirectory, automatic)
   } catch (error) {
     await authority?.release()
@@ -290,9 +291,10 @@ export async function startAeroAutopilotRun(
   )
   const dispose = await watchAeroAutonomyRun(context.autonomy, control)
   authority.watch(control.abort)
-  const completed = execute(context, launcher, control, authority).finally(() => {
+  const completed = execute(context, launcher, control, authority).finally(async () => {
     dispose()
-    releaseActive()
+    // Before another card may start: what became ready during this run waits for the owner.
+    await holdNewCards().finally(releaseActive)
   })
   void completed.catch((error: unknown) => {
     console.error('[aero] Autopilot run finalization failed', error)

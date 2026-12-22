@@ -18,7 +18,12 @@ import {
   type AeroDispatchSkip
 } from '../../../shared/aero/aero-autopilot-dispatch'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
-import { aeroAutonomyRepoKey } from '../autonomy/aero-autonomy-store'
+import {
+  aeroAutonomyRepoKey,
+  aeroPolicyChange,
+  type AeroPolicyChange
+} from '../autonomy/aero-policy-pins'
+import { isAeroCardHeld } from './aero-autopilot-card-hold'
 import {
   aeroAutopilotCardFingerprint,
   assertAeroAutopilotRunnable
@@ -38,11 +43,15 @@ export type AeroDispatchView = {
   decision: AeroDispatchDecision
   limits: AeroDispatchLimits
   enabled: boolean
+  granted: boolean
   stopped: boolean
   board: string
   /** Both the owner's grant and the repository policy allow merging. */
   merges: boolean
   policy?: AeroAutopilotPolicy
+  policyChange?: AeroPolicyChange
+  /** The first column of the policy board, with why each card may not start. */
+  cards: AeroDispatchCard[]
   /** A card could run once the other gates open. */
   waiting: boolean
 }
@@ -58,10 +67,20 @@ export type AeroDispatchOwnRun = {
 const DELIVERED = ['review', 'merged', 'discarded']
 const ACTIVE = ['starting', 'running', 'verifying', 'publishing', 'stopping']
 
-async function readPolicy(
-  root: string
-): Promise<{ text: string; policy?: AeroAutopilotPolicy; problem?: AeroDispatchReason }> {
+async function readPolicy(root: string): Promise<{
+  text: string
+  policy?: AeroAutopilotPolicy
+  problem?: AeroDispatchReason
+  change?: AeroPolicyChange
+}> {
   const file = await readAeroAutopilotPolicyFile(root)
+  const change =
+    file.status === 'skipped'
+      ? undefined
+      : aeroPolicyChange(root, file.status === 'read' ? file.text : null)
+  if (change) {
+    return { text: change.after, problem: { code: 'policy-changed' }, change }
+  }
   if (file.status === 'missing') {
     return { text: '', problem: { code: 'policy-missing' } }
   }
@@ -94,6 +113,9 @@ async function skipOf(
 ): Promise<AeroDispatchSkip | undefined> {
   if (card.suggested === true) {
     return 'suggested'
+  }
+  if (isAeroCardHeld(key.source, key)) {
+    return 'held'
   }
   if (isAeroTomlTable(card.autopilot_run)) {
     const state = readString(card.autopilot_run, 'state')
@@ -168,7 +190,7 @@ export async function readAeroDispatchView(
   own?: AeroDispatchOwnRun
 ): Promise<AeroDispatchView> {
   const limits = snapshot.control.dispatch?.[aeroAutonomyRepoKey(root)]
-  const { text, policy, problem } = await readPolicy(root)
+  const { text, policy, problem, change } = await readPolicy(root)
   const levels = AeroAutonomyLevel.options,
     mergeRank = levels.indexOf('merge'),
     policyLevel = AeroAutonomyLevel.safeParse(policy?.level)
@@ -187,11 +209,12 @@ export async function readAeroDispatchView(
   const runsToday = runnable
     ? await countAeroAutopilotRuns(dataDirectory, root, midnight.getTime()).catch(() => null)
     : 0
+  const granted = levels.indexOf(snapshot.grant) >= levels.indexOf('pr')
   const decision = decideAeroDispatch({
     enabled,
     limits: own?.limits ?? limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
     stopped: snapshot.control.stop.engaged,
-    granted: levels.indexOf(snapshot.grant) >= levels.indexOf('pr'),
+    granted,
     ...(problem ? { policyProblem: problem } : {}),
     checksConfigured: Boolean(policy?.checks.build.trim() || policy?.checks.test.trim()),
     budgetSet: aeroAutonomyCeiling(snapshot.control.budget, now) !== null,
@@ -215,9 +238,12 @@ export async function readAeroDispatchView(
     decision,
     limits: limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
     enabled,
+    granted,
     stopped: snapshot.control.stop.engaged,
     board,
     merges,
+    cards: cards ?? [],
+    ...(change ? { policyChange: change } : {}),
     waiting: cards?.some((card) => !card.skip) ?? false,
     ...(policy ? { policy } : {})
   }

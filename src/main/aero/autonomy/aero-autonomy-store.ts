@@ -9,8 +9,15 @@ import {
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
 import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
-import { readAeroAuthorityFile, writeAeroArchivedJson } from './aero-authority-guard'
+import { writeAeroArchivedJson } from './aero-authority-guard'
+import {
+  forgetDamagedAeroAuthorityFile,
+  isAeroAuthorityArmed,
+  noticeAeroStopOnDisk,
+  readAeroAuthorityFile
+} from './aero-authority-memory'
 import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
+import { aeroAutonomyRepoKey, pinAeroPolicy } from './aero-policy-pins'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 const percentage = z.number().finite().min(0).max(100)
@@ -46,6 +53,8 @@ export const AeroAutonomyMutation = z.discriminatedUnion('action', [
   })
 ])
 
+export { aeroAutonomyRepoKey }
+
 /** The private autonomy directory, refused when it is a link or moved after it was opened. */
 export async function openAeroAutonomyDirectory(dataDirectory: string) {
   const parent = await realpath(dataDirectory),
@@ -60,9 +69,12 @@ export async function openAeroAutonomyDirectory(dataDirectory: string) {
   return { parent, root, assertRoot }
 }
 
-export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
-  const parent = await realpath(dataDirectory)
-  const reading = await readAeroAuthorityFile(join(parent, 'aero-autonomy'), 'control')
+/** What the owner last saved. It allows nothing until this app session is armed. */
+export async function readSavedAeroAutonomyControl(
+  dataDirectory: string
+): Promise<AeroAutonomyControl> {
+  const root = join(await realpath(dataDirectory), 'aero-autonomy')
+  const reading = await readAeroAuthorityFile(root, 'control')
   if (reading.status === 'missing') {
     return defaultAeroAutonomyControl()
   }
@@ -74,12 +86,35 @@ export async function readAeroAutonomyControl(dataDirectory: string): Promise<Ae
   try {
     return AeroAutonomyControl.parse(JSON.parse(reading.text))
   } catch {
+    forgetDamagedAeroAuthorityFile(root, 'control')
     throw new Error('Aero autonomy controls are invalid; the existing file has been preserved')
   }
 }
 
-export function aeroAutonomyRepoKey(root: string): string {
-  return process.platform === 'win32' ? root.toLowerCase() : root
+export async function isAeroAutonomyArmed(dataDirectory: string): Promise<boolean> {
+  return isAeroAuthorityArmed(join(await realpath(dataDirectory), 'aero-autonomy'))
+}
+
+/**
+ * The controls in force, from this process's memory. Until the owner resumes unattended work after an
+ * app start, nothing saved is in force except Stop.
+ */
+export async function readAeroAutonomyControl(dataDirectory: string): Promise<AeroAutonomyControl> {
+  const root = join(await realpath(dataDirectory), 'aero-autonomy')
+  if (await noticeAeroStopOnDisk(root)) {
+    announceAeroAutonomyControlChange()
+  }
+  const state = await readSavedAeroAutonomyControl(dataDirectory)
+  if (await isAeroAuthorityArmed(root)) {
+    return state
+  }
+  return {
+    ...state,
+    grants: {},
+    dispatch: {},
+    budget: { weeklyPct: null, temporary: null },
+    ...(state.credit ? { credit: { ...state.credit, approvedUntil: null } } : {})
+  }
 }
 
 const ownerActivityMutation = z.strictObject({
@@ -159,11 +194,17 @@ async function changeControl(
   const input = z
     .union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation])
     .parse(given)
+  if (
+    (input.action === 'grant' && input.level !== 'off') ||
+    (input.action === 'dispatch' && input.limits !== null)
+  ) {
+    await pinAeroPolicy(repo)
+  }
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   const { parent, root, assertRoot } = directory
   const changed = await withFileTransactionLock(join(root, 'control'), async () => {
     await assertRoot()
-    const state = await readAeroAutonomyControl(parent)
+    const state = await readSavedAeroAutonomyControl(parent)
     const at = new Date().toISOString(),
       key = aeroAutonomyRepoKey(repo),
       id = randomUUID()

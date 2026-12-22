@@ -1,5 +1,6 @@
 import type { AeroDispatchChange, AeroDispatchStatus } from './aero-autopilot-dispatch'
 import type { AeroOpenerChange, AeroOpenerStatus } from './aero-window-opener'
+import type { AeroArming } from './aero-autonomy-arming'
 import type { AeroCreditWindow } from './aero-credit-window'
 import type { AeroDecisionInbox, AeroDecisionInput } from './aero-decisions'
 import type {
@@ -20,6 +21,8 @@ export type AeroAutonomySnapshot = {
   pace?: { at: number; ceiling: number | null }[]
   freeCeiling?: number
   control: AeroAutonomyControl
+  /** The app started and the owner has not resumed unattended work yet; `control` allows nothing. */
+  paused?: boolean
   grant: AeroAutonomyLevel
   reading: AeroAutonomyReading
   /** Usage of the 5-hour window in the same reading, when it has one. */
@@ -44,5 +47,12 @@ export type AeroAutonomyPanelApi = {
   setDispatch: (args: { path: string; change: AeroDispatchChange }) => Promise<AeroDispatchStatus>
   opener: () => Promise<AeroOpenerStatus>
   setOpener: (change: AeroOpenerChange) => Promise<AeroOpenerStatus>
+  arming: () => Promise<AeroArming>
+  arm: (args: { digest: string }) => Promise<AeroArming>
+  acceptPolicy: (args: { path: string; digest: string }) => Promise<AeroDispatchStatus>
+  confirmCards: (args: {
+    path: string
+    cards: { card: string; fingerprint: string }[]
+  }) => Promise<AeroDispatchStatus>
   reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }

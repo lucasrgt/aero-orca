@@ -192,6 +192,13 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
         merges: current.merges,
         reason: current.decision.reason,
         ...(current.decision.card ? { next: current.decision.card.title } : {}),
+        // Shown only once the owner allowed something here; before that there is nothing to review.
+        ...(current.policyChange && (current.enabled || current.granted)
+          ? { policyChange: current.policyChange }
+          : {}),
+        held: current.cards
+          .filter((card) => card.skip === 'held')
+          .map(({ id, title, fingerprint }) => ({ card: id, title, fingerprint })),
         ...(lastStart
           ? {
               lastStart: {
