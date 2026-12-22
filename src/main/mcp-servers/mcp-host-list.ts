@@ -20,6 +20,7 @@ import {
   listedBotOwnTools,
   readBotToolsSnapshot
 } from '../bots/bot-tools-file'
+import { aeroScopeBeforeOffOf, withAeroScopeBeforeOff } from '../aero/aero-mcp-scope-before-off'
 import { mcpServerSettingsOf as settingsOf } from './mcp-host-list-launch'
 import type { BotToolEntry } from '../bots/bot-tool-entry-extras'
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
@@ -49,6 +50,7 @@ const listedHostTools = (entries: readonly HostEntry[], folder: string): Promise
 function viewOf(entry: HostEntry, { signIn, keyMissing, ...tool }: BotOwnTool): McpServer {
   return {
     ...settingsOf(entry.extras),
+    ...aeroScopeBeforeOffOf(entry.extras), // Fork: what the System tools switch restores
     id: entry.id,
     name: tool.name,
     detail: tool.detail,
@@ -311,7 +313,7 @@ export function setMcpServerWorkspaces(
         : workspaces
       return JSON.stringify(next) === JSON.stringify(stored)
         ? entry.extras
-        : { ...entry.extras, workspaces: next }
+        : { ...withAeroScopeBeforeOff(entry.extras, stored, next), workspaces: next } // Fork: kept for the switch
     },
     folder
   )

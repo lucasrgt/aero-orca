@@ -11,6 +11,8 @@ import { AeroSessionStripGroup } from './session-strip/AeroSessionStripGroup'
 import { shouldShowAeroSessionStrip } from './session-strip/aero-session-strip-search'
 import { AeroQuickCaptureGroup } from './quick-capture/AeroQuickCaptureGroup'
 import { shouldShowAeroQuickCapture } from './quick-capture/aero-quick-capture-search'
+import { AeroClaudeDesktopGroup } from './claude-desktop/AeroClaudeDesktopGroup'
+import { shouldShowAeroClaudeDesktop } from './claude-desktop/aero-claude-desktop-search'
 
 /** The fork's Settings > General groups, each shown while it matches the search. */
 export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
@@ -22,6 +24,7 @@ export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Eleme
       {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
       {shouldShowAeroSessionStrip(query) ? <AeroSessionStripGroup /> : null}
       {shouldShowAeroQuickCapture(query) ? <AeroQuickCaptureGroup /> : null}
+      {shouldShowAeroClaudeDesktop(query) ? <AeroClaudeDesktopGroup /> : null}
     </>
   )
 }

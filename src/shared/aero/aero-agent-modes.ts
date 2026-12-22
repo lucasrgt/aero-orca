@@ -11,6 +11,8 @@ export type AeroAgentModes = {
   economy: boolean
   grill: boolean
   single: boolean
+  /** The System tools switch for OpenSrc, in Settings > MCP servers. */
+  openSrc: boolean
 }
 
 export const defaultAeroAgentModes = (): AeroAgentModes => ({
@@ -20,7 +22,8 @@ export const defaultAeroAgentModes = (): AeroAgentModes => ({
   ship: 'off',
   economy: false,
   grill: false,
-  single: false
+  single: false,
+  openSrc: false
 })
 
 export function normalizeAeroAgentModes(value: unknown): AeroAgentModes {
@@ -33,13 +36,15 @@ export function normalizeAeroAgentModes(value: unknown): AeroAgentModes {
     ship: record.ship === 'commit' || record.ship === 'push' ? record.ship : 'off',
     economy: flag('economy'),
     grill: flag('grill'),
-    single: flag('single')
+    single: flag('single'),
+    openSrc: flag('openSrc')
   }
 }
 
 export type AeroAgentModesApi = {
   get: () => Promise<AeroAgentModes>
-  set: (modes: AeroAgentModes) => Promise<AeroAgentModes>
+  /** Changes only the fields given, so two open settings pages never undo each other. */
+  set: (modes: Partial<AeroAgentModes>) => Promise<AeroAgentModes>
 }
 
 const NO_HESITATION = `## NO HESITATION mode (enabled by the user)
@@ -121,6 +126,14 @@ with your own tool calls. Skills remain fully allowed, as do all other tools.
 If a task genuinely needed a specialist, say so in one line and do it yourself
 anyway; never block waiting for delegation that is forbidden.`
 
+const OPEN_SRC = `## OpenSrc (enabled by the user)
+When you need to know what a dependency really does (its types, a signature, an
+option, a behavior), read its published source instead of guessing or reading
+transpiled node_modules. \`npx -y opensrc@0.7.3 path <pkg>\` fetches and caches it and
+prints the local path; search that folder with your usual tools. Refs: \`zod\` (npm),
+\`pypi:requests\`, \`crates:serde\`, \`github:owner/repo\`. The first fetch uses the
+network; nothing is installed into the project or run.`
+
 /** The text a new chat's system prompt gains; empty when every mode is off. */
 export function aeroAgentModesAppend(modes: AeroAgentModes): string {
   const parts: string[] = []
@@ -144,6 +157,9 @@ export function aeroAgentModesAppend(modes: AeroAgentModes): string {
   }
   if (modes.single) {
     parts.push(SINGLE)
+  }
+  if (modes.openSrc) {
+    parts.push(OPEN_SRC)
   }
   return parts.join('\n\n')
 }

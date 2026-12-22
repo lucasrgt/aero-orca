@@ -36444,6 +36444,52 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dispensar"
+    },
+    "claudeDesktop": {
+      "title": "Claude Desktop",
+      "searchDescription": "Permite que o app Claude Desktop use o conhecimento e os quadros de um projeto.",
+      "keywords": {
+        "connect": "conectar",
+        "mcp": "mcp",
+        "knowledge": "conhecimento"
+      },
+      "notInstalled": "O Claude Desktop não foi encontrado neste computador.",
+      "noLauncher": "Esta versão não tem o executável de linha de comando que o Claude Desktop precisa iniciar.",
+      "busy": "O Claude Desktop salvou as próprias configurações nesse meio-tempo. Tente de novo.",
+      "malformed": "{{file}} não é um JSON válido, então o Aero não mexeu nele. Corrija o arquivo e tente de novo.",
+      "restart": "Reinicie o Claude Desktop para aplicar.",
+      "failed": "Não foi possível alterar o Claude Desktop",
+      "unreadable": "Não foi possível ler as configurações do Claude Desktop.",
+      "checking": "Procurando o Claude Desktop…",
+      "older": "A conexão foi feita por outra versão. Reconecte para atualizá-la.",
+      "storeCopyRisk": "O conhecimento deste projeto fica dentro do AppData, onde o Windows pode dar ao Claude Desktop uma cópia privada. O que ele salvar ali pode não aparecer no Aero.",
+      "description": "O Claude Desktop pode ler e alterar o conhecimento, os quadros e as lições deste projeto.",
+      "quitBeforeUpdate": "Feche-o antes de atualizar o Aero, pois ele mantém arquivos do Aero abertos.",
+      "project": "Projeto",
+      "connectedTo": "Conectado a {{project}}",
+      "notConnected": "Não conectado",
+      "disconnected": "Desconectado do Claude Desktop",
+      "disconnect": "Desconectar",
+      "connected": "Claude Desktop conectado a {{project}}",
+      "reconnect": "Reconectar",
+      "connect": "Conectar"
+    },
+    "systemTools": {
+      "keywords": {
+        "codegraph": "codegraph",
+        "openSrc": "opensrc",
+        "chromeDevtools": "chrome devtools"
+      },
+      "title": "Ferramentas do sistema",
+      "description": "Vale para novos chats em todos os projetos.",
+      "turnedOn": "{{name}} ligado",
+      "turnedOff": "{{name}} desligado",
+      "codegraph": "Encontra símbolos, quem chama e o impacto sem varrer arquivos. Indexe cada projeto uma vez com “{{command}}”.",
+      "chromeDevtools": "Inspeciona e controla uma janela real do Chrome: console, rede, página e desempenho.",
+      "openSrc": "Orienta os chats do Claude e do Codex a ler o código-fonte real de uma dependência, baixado com npx, em vez de adivinhar a API."
+    },
+    "draftCount": {
+      "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
     }
   },
   "mcpServers": {

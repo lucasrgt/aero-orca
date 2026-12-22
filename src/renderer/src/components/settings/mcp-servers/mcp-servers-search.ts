@@ -16,7 +16,11 @@ export function getMcpServersPaneSearchEntries(t: Translate = translate): Settin
         ...translateSearchKeyword('settings.mcpServers.search.mcp', 'mcp'),
         ...translateSearchKeyword('settings.mcpServers.search.protocol', 'model context protocol'),
         ...translateSearchKeyword('settings.mcpServers.search.tools', 'tools'),
-        ...translateSearchKeyword('settings.mcpServers.search.servers', 'servers')
+        ...translateSearchKeyword('settings.mcpServers.search.servers', 'servers'),
+        // Fork: the System tools group's names.
+        ...translateSearchKeyword('aero.systemTools.keywords.codegraph', 'codegraph'),
+        ...translateSearchKeyword('aero.systemTools.keywords.openSrc', 'opensrc'),
+        ...translateSearchKeyword('aero.systemTools.keywords.chromeDevtools', 'chrome devtools')
       ]
     }
   ]

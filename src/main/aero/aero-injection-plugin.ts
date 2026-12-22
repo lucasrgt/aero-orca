@@ -21,7 +21,7 @@ export type AeroStdioServer = {
   env?: Record<string, string>
 }
 
-const USER_DATA_ENV = 'ORCA_USER_DATA_PATH'
+export const USER_DATA_ENV = 'ORCA_USER_DATA_PATH'
 
 /**
  * The `orca aero mcp` server, started the way each platform's launcher needs (a .cmd runs through cmd).
