@@ -17,6 +17,7 @@ import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { aeroKanbanCardTextHash } from '../../../shared/aero/aero-kanban-text-hash'
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
+import { AeroAutonomyPause } from '../autonomy/aero-autonomy-pause'
 import { runAeroAutopilotCheck, type AeroAutopilotCheck } from './aero-autopilot-check'
 import {
   readAeroAutopilotGitFacts,
@@ -170,6 +171,9 @@ export async function verifyAeroAutopilotCandidate(input: {
         nya = result.passed ? 'pass' : 'fail'
         nyaError = JSON.stringify(result)
       } catch (error) {
+        if (error instanceof AeroAutonomyPause) {
+          throw error
+        }
         nyaError = error instanceof Error ? error.message : String(error)
       }
     }

@@ -26,7 +26,11 @@ export const AeroSpendEntry = z.strictObject({
   usd: usd.nullable(),
   tokens: z.number().int().nonnegative().optional(),
   /** The run is over; `at` is then when it ended. */
-  settled: z.boolean().optional()
+  settled: z.boolean().optional(),
+  /** The app process that made the reservation; when it is gone, so is the run. */
+  owner: z
+    .strictObject({ pid: z.number().int().positive(), host: z.string(), platform: z.string() })
+    .optional()
 })
 export type AeroSpendEntry = z.infer<typeof AeroSpendEntry>
 export const AeroSpendLedger = z.strictObject({

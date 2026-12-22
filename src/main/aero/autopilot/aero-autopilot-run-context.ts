@@ -16,6 +16,7 @@ import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { hasActiveAeroAutopilotRun } from '../../../shared/aero/aero-autopilot-run'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
+import { aeroAutopilotJudgeMoney } from './aero-autopilot-judge-spend'
 import {
   assertAeroAutopilotRunnable,
   aeroAutopilotCardFingerprint,
@@ -197,6 +198,7 @@ export async function prepareAeroAutopilotRun(
   return {
     input,
     spendTarget,
+    judgeMoney: aeroAutopilotJudgeMoney(dataDirectory, spendTarget),
     autonomy,
     initialReceipt,
     source,

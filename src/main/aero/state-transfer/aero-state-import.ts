@@ -23,6 +23,7 @@ import type {
   AeroWindowSettings
 } from '../../../shared/aero/state-transfer/aero-state-file'
 import {
+  hasAeroAuthority,
   raisesAeroGrant,
   raisesAeroSetting,
   withoutRaisedAeroAuthority
@@ -160,13 +161,18 @@ async function prepare(
     if (known && aeroPathKey(known.store) === aeroPathKey(entry.store)) {
       continue
     }
-    dataStores.push(entry)
-    changes.push({
+    const change: AeroStateChange = {
       area: 'data-store',
       subject: entry.project,
       before: known?.store ?? null,
       after: entry.store
-    })
+    }
+    if (await hasAeroAuthority(current, entry.project)) {
+      withheld.push(change)
+      continue
+    }
+    dataStores.push(entry)
+    changes.push(change)
   }
 
   const remove: AeroStateAdded = { dataStores: [], scheduled: [] }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { CrashReportStore } from '../../crash-reporting/reports/crash-report-store'
+import { redactAeroCrashDetails } from './aero-crash-identity'
 import { previewAeroCrash, shownAeroCrashIssue } from './aero-crash-report'
 
 vi.mock('electron', () => ({ app: { getVersion: () => '1.0.0', getPath: () => '' } }))
@@ -37,8 +38,8 @@ it('stores and shows nothing of a path with spaces, and opens exactly what it sh
       reportId: report.id,
       notes: `I had ${secretPath} open`
     })
-    expect(preview.text).toContain('open [redacted-path] failed')
-    expect(preview.text).toContain('I had [redacted-path] open')
+    expect(preview.text).toContain('open [redacted-path]')
+    expect(preview.text).toContain('I had [redacted-path]')
     expect(preview.text).not.toMatch(leaks)
 
     const issue = shownAeroCrashIssue(preview.id)
@@ -47,4 +48,10 @@ it('stores and shows nothing of a path with spaces, and opens exactly what it sh
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('keeps no half of a token where a long value is cut', () => {
+  const token = `ghp_${'a1'.repeat(15)}`
+  const { stack } = redactAeroCrashDetails({ stack: `${'x '.repeat(7_990)}${token} end` })
+  expect(stack).toMatch(/x\.\.\.$/)
 })

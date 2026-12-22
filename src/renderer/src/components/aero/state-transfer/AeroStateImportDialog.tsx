@@ -150,7 +150,7 @@ export function AeroStateImportDialog({
             <DialogWarning>
               {t(
                 'aero.state.withheld',
-                'Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings.'
+                'Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings, or a data folder with `orca aero store set`.'
               )}
             </DialogWarning>
             <ChangeList changes={plan.withheld} />

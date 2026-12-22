@@ -17,7 +17,6 @@ import {
 import { resolveAeroAutopilotCommit, runAeroAutopilotGit } from './aero-autopilot-git'
 import { assertAeroAutopilotSnapshot, takeAeroAutopilotSnapshot } from './aero-autopilot-snapshot'
 import { runAeroAutopilotAgent } from './aero-autopilot-agent'
-import { aeroAutopilotJudgeSpend } from './aero-autopilot-judge-spend'
 import { verifyAeroAutopilotCandidate } from './aero-autopilot-verify'
 import {
   activateAeroAutopilotRun,
@@ -107,6 +106,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
     await assertAeroAutopilotSnapshot(sourceBefore)
     await phase('running')
     let assertAgentIntegrity = async () => {}
+    await context.judgeMoney.setAside()
     const result = await withAeroSpend(
       aeroAutonomyRuntime().dataDirectory,
       { ...context.spendTarget, maxUsd: input.maxBudgetUsd },
@@ -168,7 +168,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       bindings: result.criteria,
       signal: control.abort.signal,
       judgeEnv: context.autonomy.env,
-      judgeSpend: aeroAutopilotJudgeSpend(context.spendTarget)
+      judgeSpend: context.judgeMoney.spend
     })
     record.verification = verification
     await assertHostIntegrity()
@@ -257,6 +257,7 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
       .catch(() => {})
   } finally {
     clearTimeout(deadline)
+    await context.judgeMoney.close()
     record.finished_at = new Date().toISOString()
     try {
       await slot.write(record)

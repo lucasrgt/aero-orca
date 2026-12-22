@@ -36702,7 +36702,7 @@
       "confirm": "Fazer backup e importar",
       "leftOut_one": "{{count}} mensagem agendada parece conter uma senha ou token e ficou de fora.",
       "leftOut": "{{count}} mensagens agendadas parecem conter uma senha ou token e ficaram de fora.",
-      "withheld": "Não importado, porque deixaria o Aero fazer mais por conta própria. Ajuste você mesmo na aba Autonomia ou nas Configurações.",
+      "withheld": "Não importado, porque deixaria o Aero fazer mais por conta própria. Ajuste você mesmo na aba Autonomia ou nas Configurações, ou uma pasta de dados com `orca aero store set`.",
       "scheduledTo": "Mensagem agendada para {{chat}}",
       "unknownChat": "um chat que não está aberto aqui ({{id}})",
       "removed": "removida"

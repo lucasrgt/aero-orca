@@ -1,4 +1,8 @@
+import { join } from 'node:path'
 import { AeroAutonomyLevel } from '../../../shared/aero/aero-autonomy-control'
+import { readGuardedFile } from '../aero-workspace-files'
+import { aeroPrimaryCheckout } from '../data-store/aero-data-location'
+import { aeroPathKey } from '../data-store/aero-data-store-file'
 import type {
   AeroAutonomyTransfer,
   AeroStateSections,
@@ -38,6 +42,39 @@ export function raisesAeroSetting(
     default:
       return false
   }
+}
+
+/** Whether a project has a grant or an Autopilot policy here. Its data folder supplies the policy, so
+ *  a new folder would change what Aero may do there. A worktree and its primary checkout count as one. */
+export async function hasAeroAuthority(
+  current: AeroStateSections,
+  project: string
+): Promise<boolean> {
+  const checkouts = async (path: string) =>
+    [path, await aeroPrimaryCheckout(path)].map((checkout) => aeroPathKey(checkout))
+  const own = new Set(await checkouts(project))
+  for (const [granted, level] of Object.entries(current.autonomy.grants)) {
+    if (level !== 'off' && (await checkouts(granted)).some((checkout) => own.has(checkout))) {
+      return true
+    }
+  }
+  const folders = current.dataStores
+    .filter((mapped) => own.has(aeroPathKey(mapped.project)))
+    .map(({ store }) => ({ guard: store, file: join(store, 'autopilot.toml') }))
+  for (const checkout of [project, await aeroPrimaryCheckout(project)]) {
+    folders.push({ guard: checkout, file: join(checkout, '.aerofortress', 'autopilot.toml') })
+  }
+  for (const { guard, file } of folders) {
+    // A policy that cannot be read may still be one.
+    const status = await readGuardedFile(guard, file).then(
+      (reading) => reading.status,
+      () => 'unreadable'
+    )
+    if (status !== 'missing') {
+      return true
+    }
+  }
+  return false
 }
 
 const unlessRaised = <T extends AeroStateValue>(key: string, before: T, after: T): T =>

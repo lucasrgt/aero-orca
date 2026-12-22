@@ -17,6 +17,7 @@ import {
   type AeroSpendSnapshot,
   type AeroSpendSurface
 } from '../../../shared/aero/aero-spend'
+import { aeroSpendOwner, closeDeadAeroSpend } from './aero-spend-owner'
 import { AeroAutonomyPause } from './aero-autonomy-runtime'
 import {
   mutateAeroAutonomyAsOwner,
@@ -38,7 +39,7 @@ async function readEntries(directory: Directory): Promise<AeroSpendEntry[]> {
   }
   try {
     if (reading.status === 'read') {
-      return AeroSpendLedger.parse(JSON.parse(reading.text)).entries
+      return closeDeadAeroSpend(AeroSpendLedger.parse(JSON.parse(reading.text)).entries)
     }
   } catch {
     // Reported below, like a file that could not be read.
@@ -99,10 +100,11 @@ export async function assertAeroSpendAllowed(
   await decide(directory, await readEntries(directory), target)
 }
 
-/** Sets the run's limit aside, lowered to what the budgets still allow, before any token is spent. */
+/** Sets the run's limit aside, lowered to what the budgets still allow, before any token is spent.
+ *  `share` is the most of what is left that it may take, from 0 to 1. */
 export async function reserveAeroSpend(
   dataDirectory: string,
-  target: SpendTarget & { maxUsd: number }
+  target: SpendTarget & { maxUsd: number; share?: number }
 ): Promise<{ id: string; maxUsd: number }> {
   const { surface, key } = target
   await settleOpenSpend()
@@ -110,10 +112,18 @@ export async function reserveAeroSpend(
     const remaining = await decide(directory, entries, { surface, key })
     const maxUsd = Math.max(
       AERO_SPEND_MIN_USD,
-      remaining === null ? target.maxUsd : Math.min(target.maxUsd, remaining)
+      remaining === null ? target.maxUsd : Math.min(target.maxUsd, remaining * (target.share ?? 1))
     )
     const id = randomUUID()
-    entries.push({ id, at: Date.now(), surface, key, maxUsd, usd: null })
+    entries.push({
+      id,
+      at: Date.now(),
+      surface,
+      key,
+      maxUsd,
+      usd: null,
+      owner: aeroSpendOwner()
+    })
     return { id, maxUsd }
   })
 }

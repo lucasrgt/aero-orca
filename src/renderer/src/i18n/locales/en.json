@@ -36371,7 +36371,7 @@
       "confirm": "Back up and import",
       "leftOut_one": "{{count}} scheduled message looks like it holds a password or token, so it was left out.",
       "leftOut": "{{count}} scheduled messages look like they hold a password or token, so they were left out.",
-      "withheld": "Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings.",
+      "withheld": "Not imported, because it would let Aero do more on its own. Set it yourself in the Autonomy tab or in Settings, or a data folder with `orca aero store set`.",
       "scheduledTo": "Scheduled message to {{chat}}",
       "unknownChat": "a chat not open here ({{id}})",
       "removed": "removed"

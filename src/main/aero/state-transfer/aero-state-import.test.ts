@@ -227,6 +227,34 @@ describe('applyAeroStateImport', () => {
     expect((await authority()).autonomy).toEqual(lowered.autonomy)
   })
 
+  it('moves no data folder of a project with a grant or a policy, but a restore removes one', async () => {
+    const store = join(root, 'store')
+    await mkdir(store)
+    await writeFile(join(store, 'autopilot.toml'), 'level = "merge"')
+    const file = await exported(({ sections }) => sections.dataStores.push({ project, store }))
+    const plan = () => previewAeroStateImport(host, file, window)
+    const mapping = { area: 'data-store', before: null, after: store }
+
+    const policy = join(project, '.aerofortress', 'autopilot.toml')
+    await mkdir(join(project, '.aerofortress'))
+    await writeFile(policy, 'level = "suggest"')
+    expect(await plan()).toMatchObject({ changes: [], withheld: [mapping] })
+    await rm(policy)
+
+    const free = await plan()
+    expect(free).toMatchObject({ changes: [mapping], withheld: [] })
+    expect((await applyAeroStateImport(host, free.id, window)).status).toBe('applied')
+    await grant('merge')
+    const undo = await previewAeroStateImport(host, await savedBackup(), window)
+    expect((await applyAeroStateImport(host, undo.id, window)).status).toBe('applied')
+    expect(await readAeroDataStoreEntries(host.dataDirectory)).toEqual([])
+
+    const granted = await plan()
+    expect(granted).toMatchObject({ changes: [], withheld: [mapping] })
+    await applyAeroStateImport(host, granted.id, window)
+    expect(await readAeroDataStoreEntries(host.dataDirectory)).toEqual([])
+  })
+
   it.runIf(process.platform === 'win32')('opens no network, WSL or device path', async () => {
     const far = [
       '\\\\server.invalid\\share',

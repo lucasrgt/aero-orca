@@ -1,8 +1,9 @@
 import { build } from 'esbuild'
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -93,6 +94,27 @@ it('keeps counting a run still going after a reset and midnight, until it settle
   } finally {
     clock.mockRestore()
   }
+})
+
+it('lets a reset clear a run whose app has ended, but not one that may still run', async () => {
+  await setAeroSpendCaps(profile, { daily: 5, loop: null, agent: null })
+  await reserveAeroSpend(profile, card('a', 5))
+  const file = join(profile, 'aero-autonomy', 'spend.json')
+  const gone = Number(execFileSync(process.execPath, ['-p', 'process.pid'], { encoding: 'utf8' }))
+  const ownedBy = async (change: object) => {
+    const ledger = JSON.parse(await readFile(file, 'utf8'))
+    Object.assign(ledger.entries[0].owner, { pid: gone, ...change })
+    await writeFile(file, JSON.stringify(ledger))
+  }
+
+  await ownedBy({ host: 'another-computer' })
+  await resetAeroSpend(profile)
+  await expect(reserveAeroSpend(profile, card('b', 1))).rejects.toThrow('$5.00 of $5.00')
+
+  await ownedBy({ host: hostname() })
+  await setTimeout(5)
+  await resetAeroSpend(profile)
+  expect((await reserveAeroSpend(profile, card('b', 5))).maxUsd).toBe(5)
 })
 
 it('gives the reservation back only when the agent never launched', async () => {

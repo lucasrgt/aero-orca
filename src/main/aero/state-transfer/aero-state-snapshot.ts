@@ -3,7 +3,7 @@ import { aeroAutonomyTransferOf } from '../autonomy/aero-owner-mutation'
 import { readAeroDataStoreEntries } from '../data-store/aero-data-store-file'
 import type { AeroAgentModes } from '../../../shared/aero/aero-agent-modes'
 import type { AeroScheduledMessage } from '../../../shared/aero/aero-later-command'
-import { redactAeroSecrets } from '../../../shared/aero/aero-crash-redaction'
+import { holdsAeroSecret } from '../../../shared/aero/aero-crash-redaction'
 import {
   AERO_STATE_FORMAT,
   AERO_STATE_VERSION,
@@ -27,15 +27,13 @@ export type AeroStateHost = {
   removeScheduled: (id: string) => void
 }
 
-const holdsSecret = (text: string): boolean => redactAeroSecrets(text) !== text
-
 /** This profile's state. Messages that look like they carry a credential stay out and are counted. */
 export async function snapshotAeroState(
   host: AeroStateHost,
   window: AeroWindowSettings
 ): Promise<{ sections: AeroStateSections; leftOut: number }> {
   const scheduled = host.readScheduled()
-  const clean = scheduled.filter((message) => !holdsSecret(message.text))
+  const clean = scheduled.filter((message) => !holdsAeroSecret(message.text))
   return {
     sections: {
       window,
