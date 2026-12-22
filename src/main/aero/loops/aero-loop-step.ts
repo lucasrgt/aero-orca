@@ -30,6 +30,8 @@ export type AeroLoopChatView = {
   answeredBy: string | null
   /** Every turn that ended since the loop's last judged one, oldest first. */
   turns: readonly AeroLoopTurn[]
+  /** When a person last pressed Stop, whether or not a turn had opened. */
+  stoppedAt: number | null
 }
 
 export type AeroLoopStepEnv = {
@@ -113,6 +115,9 @@ function judge(
   return { ...clean, idleStreak: 0, phase: READY }
 }
 
+export const aeroLoopNewStop = (loop: AeroChatLoop, view: AeroLoopChatView): boolean =>
+  view.stoppedAt !== null && view.stoppedAt > loop.stopHandledAt
+
 /** A Stop or the done signal counts at once, whatever still runs or waits in the chat. */
 function finish(loop: AeroChatLoop, view: AeroLoopChatView): AeroChatLoop | null {
   const sending = loop.phase.kind === 'turn'
@@ -133,10 +138,11 @@ function finish(loop: AeroChatLoop, view: AeroLoopChatView): AeroChatLoop | null
     }
   }
   const stopped = view.turns.findLast((turn) => turn.end === 'cancelled')
-  if (stopped) {
-    const seen = { ...loop, seenTurn: stopped.id }
-    // Forgetting a message the chat still holds would send it twice.
-    return queued ? { ...seen, paused: 'stopped' } : held(seen, 'stopped')
+  // With no Stop behind it, a message still on its way to another agent may have cut the turn.
+  if (aeroLoopNewStop(loop, view) || (stopped && view.idle)) {
+    const seen = stopped ? { ...loop, seenTurn: stopped.id } : loop
+    // Forgetting a message the chat still holds would send it twice; a wait cut no turn of its own.
+    return queued || !sending ? { ...seen, paused: 'stopped' } : held(seen, 'stopped')
   }
   return sending && view.message === 'withdrawn' ? held(loop, 'stopped') : null
 }
@@ -216,7 +222,11 @@ export function aeroLoopEffect(
   return !loop.phase.sent && view.message === 'unsent' ? 'send' : null
 }
 
-export function actOnAeroLoop(loop: AeroChatLoop, action: AeroLoopAction): AeroChatLoop | null {
+export function actOnAeroLoop(
+  loop: AeroChatLoop,
+  action: AeroLoopAction,
+  now: number
+): AeroChatLoop | null {
   const { phase } = loop
   if (action === 'stop') {
     return null
@@ -227,9 +237,9 @@ export function actOnAeroLoop(loop: AeroChatLoop, action: AeroLoopAction): AeroC
   if (action === 'pause') {
     return loop.paused ? loop : { ...loop, paused: 'user' }
   }
-  const awake = loop.paused ? { ...loop, paused: null, errorStreak: 0 } : loop
+  const awake = loop.paused ? { ...loop, paused: null, errorStreak: 0, stopHandledAt: now } : loop
   return action === 'now' && phase.kind === 'waiting'
-    ? { ...awake, phase: { ...phase, until: 0 } }
+    ? { ...awake, stopHandledAt: now, phase: { ...phase, until: 0 } }
     : awake
 }
 
