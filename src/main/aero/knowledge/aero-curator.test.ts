@@ -15,14 +15,21 @@ import {
 import { addAeroCuratorProposals, readAeroCurator } from './aero-curator-store'
 import { createAeroKnowledge } from './aero-knowledge-panel'
 
-const model = vi.hoisted(() => ({ answer: '', runs: 0, prompt: '' }))
+const model = vi.hoisted(() => ({
+  answer: '',
+  runs: 0,
+  prompt: '',
+  whileRunning: async () => {}
+}))
 const chat = vi.hoisted(() => ({ user: '', answer: '' }))
 // The paid call and the chat journal are the only stand-ins; notes, controls and files are real.
 vi.mock('./aero-curator-model', async (original) => ({
   ...(await original<typeof CuratorModel>()),
-  runAeroCuratorModel: async ({ prompt }: { prompt: string }) => {
+  runAeroCuratorModel: async ({ prompt, signal }: { prompt: string; signal: AbortSignal }) => {
     model.runs += 1
     model.prompt = prompt
+    await model.whileRunning()
+    signal.throwIfAborted()
     return model.answer
   }
 }))
@@ -77,6 +84,7 @@ beforeEach(async () => {
   configureAeroAutonomyRuntime({ dataDirectory: data, rateLimits: unusedUsage })
   model.runs = 0
   model.answer = '{"ops":[]}'
+  model.whileRunning = async () => {}
   chat.user = 'The gateway timeout is sixty seconds now.'
   chat.answer = 'Updated the setting.'
 })
@@ -178,6 +186,17 @@ describe('the knowledge curator', () => {
     expect(cards.map(({ change }) => change)).toMatchObject([
       { id: whole.id, draft: { tags: ['constituicao'], evidence: 'settings.ts' } }
     ])
+  })
+
+  it('ends a look that is under way when the owner turns the curator off', async () => {
+    await watch()
+    model.answer =
+      '{"ops":[{"op":"create","slug":"billing","type":"rule","title":"Retry once","body":"Never twice.","provenance":"dito"}]}'
+    model.whileRunning = async () => {
+      await switchAeroCurator({ path: root, enabled: false }, allow)
+    }
+    await turn()
+    expect(await state()).toMatchObject({ enabled: false, cards: [], last: { outcome: 'off' } })
   })
 
   it('neither sends nor keeps a secret from the chat', async () => {
