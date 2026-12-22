@@ -21,6 +21,9 @@ const BUILTIN_JUDGE_COMMANDS: Record<string, readonly string[]> = {
     '--safe-mode',
     '--tools',
     '',
+    // For a CLI too old to know the switch against file mentions (`aero-claude-file-mentions.ts`).
+    '--disallowedTools',
+    'Read(//**)',
     '--no-session-persistence',
     '-p',
     '--json-schema',
