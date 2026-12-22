@@ -18,6 +18,9 @@ console.log(JSON.stringify({
     prompt: readFileSync(0, 'utf8'),
     cwd: process.cwd(),
     files: readdirSync('.'),
+    denied: JSON.parse(readFileSync(process.argv[process.argv.indexOf('--settings') + 1], 'utf8'))
+      .permissions.deny,
+    mentionsOff: process.env.CLAUDE_CODE_DISABLE_FILE_MENTIONS,
     orphan: child.pid
   }
 }))
@@ -53,12 +56,18 @@ const input = (signal: AbortSignal) => ({
 it('runs the CLI caged, in an empty folder that goes away with every process it left', async () => {
   const { answer, costUsd } = await runAeroRadarClaude(input(new AbortController().signal), program)
   expect(answer).toMatchObject({
-    args: aeroRadarClaudeArgs('research', 'sonnet'),
+    args: aeroRadarClaudeArgs(
+      'research',
+      'sonnet',
+      join(String(answer.cwd), '..', 'settings.json')
+    ),
+    denied: expect.arrayContaining(['WebFetch(domain:*.1)', 'WebFetch(domain:localhost)']),
+    mentionsOff: '1',
     prompt: 'find <work>\nnow',
     files: []
   })
   expect(costUsd).toBe(0.25)
-  expect(existsSync(String(answer.cwd))).toBe(false)
+  expect(existsSync(join(String(answer.cwd), '..'))).toBe(false)
   expect(() => process.kill(Number(answer.orphan), 0)).toThrow()
 })
 
@@ -73,8 +82,8 @@ it('gives research the web only, the board nothing, and neither a session or MCP
     const at = args.indexOf(flag) + 1
     return at === 0 ? null : args.slice(at, at + count)
   }
-  const research = aeroRadarClaudeArgs('research', 'sonnet')
-  const board = aeroRadarClaudeArgs('board', 'sonnet')
+  const research = aeroRadarClaudeArgs('research', 'sonnet', 'settings.json')
+  const board = aeroRadarClaudeArgs('board', 'sonnet', 'settings.json')
   expect(after(research, '--tools')).toEqual(['WebSearch,WebFetch'])
   expect(after(research, '--allowedTools', 3)).toEqual([
     'WebSearch',
@@ -85,7 +94,12 @@ it('gives research the web only, the board nothing, and neither a session or MCP
   expect(after(board, '--allowedTools')).toBeNull()
   for (const args of [research, board]) {
     expect(args).toEqual(
-      expect.arrayContaining(['--no-session-persistence', '--strict-mcp-config', 'Bash', 'Read'])
+      expect.arrayContaining([
+        '--no-session-persistence',
+        '--strict-mcp-config',
+        'Bash',
+        'Read(//**)'
+      ])
     )
     expect(after(args, '--setting-sources')).toEqual([''])
     expect(args.filter((arg) => /mcp-config$|permission/.test(arg))).toEqual([

@@ -1,5 +1,5 @@
-/** Control characters, text-direction controls, separators and invisible tag characters. */
-const HIDDEN = /[^\P{Cc}\n\t]|\p{Bidi_Control}|[\u2028\u2029\uFEFF]|[\u{E0000}-\u{E007F}]/gu
+/** Control characters, separators and everything that shows as nothing or reorders the text. */
+const HIDDEN = /[^\P{Cc}\n\t]|\p{Cf}|\p{Default_Ignorable_Code_Point}|[\u2028\u2029]/gu
 
 /** Text a model or a web page wrote, without what hides or reorders it, cut to `max` characters. */
 export function radarText(value: unknown, max: number): string {
@@ -23,12 +23,15 @@ export function radarLine(value: unknown, max: number): string {
     : ''
 }
 
-/** Text placed between the tags of a prompt, which it must not be able to close. */
+/** Text placed in a prompt: it cannot close its tags, and the CLI attaches no file that it names with `@`. */
 export function radarFenced(value: string): string {
-  return value.replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return value.replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;')
 }
 
 /** Only web addresses are kept, and the page opens nothing else. */
 export function isRadarUrl(value: string): boolean {
-  return value.length <= 500 && /^https?:\/\/[^\s\p{Cc}\p{Bidi_Control}]+$/iu.test(value)
+  return (
+    value.length <= 500 &&
+    /^https?:\/\/[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]+$/iu.test(value)
+  )
 }

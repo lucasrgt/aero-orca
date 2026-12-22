@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -19,15 +19,27 @@ const DENIED = [
   'Write',
   'NotebookEdit',
   'Read',
+  // A file named with `@` in the prompt is attached whatever `Read` alone says; this rule stops it.
+  'Read(//**)',
   'Glob',
   'Grep',
   'Task',
   'Agent',
   'Workflow',
-  'Skill',
-  'WebFetch(domain:localhost)',
-  'WebFetch(domain:127.0.0.1)'
+  'Skill'
 ]
+/** Hosts of this machine and its network. No public name ends in a number, so that is an IPv4 address;
+ *  the CLI itself refuses names without a dot, IPv6 addresses included. */
+const PRIVATE_HOSTS = [
+  ...Array.from({ length: 256 }, (_, last) => `*.${last}`),
+  ...['localhost', '*.localhost', '*.local', '*.internal', '*.lan', '*.home.arpa'].flatMap(
+    (name) => [name, `${name}.`]
+  )
+]
+/** In a file, because this many rules do not fit the command line of a Windows `.cmd`. */
+const SETTINGS = JSON.stringify({
+  permissions: { deny: PRIVATE_HOSTS.map((host) => `WebFetch(domain:${host})`) }
+})
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 
 export type AeroRadarModelInput = {
@@ -40,7 +52,11 @@ export type AeroRadarModelInput = {
   signal: AbortSignal
 }
 
-export function aeroRadarClaudeArgs(task: AeroRadarModelInput['task'], model: string): string[] {
+export function aeroRadarClaudeArgs(
+  task: AeroRadarModelInput['task'],
+  model: string,
+  settingsFile: string
+): string[] {
   const web = task === 'research'
   return [
     '-p',
@@ -51,6 +67,8 @@ export function aeroRadarClaudeArgs(task: AeroRadarModelInput['task'], model: st
     '--no-session-persistence',
     '--setting-sources',
     '',
+    '--settings',
+    settingsFile,
     '--strict-mcp-config',
     '--json-schema',
     web ? AERO_RADAR_FINDINGS_SCHEMA : AERO_RADAR_BOARD_SCHEMA,
@@ -71,14 +89,22 @@ export async function runAeroRadarClaude(
   program?: string
 ): Promise<{ answer: Record<string, unknown>; costUsd: number | null }> {
   const claude = program ?? (await resolveCliCommandAsync('claude'))
-  const cwd = await mkdtemp(join(tmpdir(), 'orca-radar-'))
+  const root = await mkdtemp(join(tmpdir(), 'orca-radar-'))
+  const cwd = join(root, 'work')
+  const settingsFile = join(root, 'settings.json')
   try {
+    await mkdir(cwd)
+    await writeFile(settingsFile, SETTINGS)
     input.signal.throwIfAborted()
     const result = await runAeroAutopilotContainedProcess({
       program: claude,
-      args: aeroRadarClaudeArgs(input.task, input.model),
+      args: aeroRadarClaudeArgs(input.task, input.model, settingsFile),
       cwd,
-      env: { ...input.env, ORCA_BACKGROUND_LAUNCH: '1' },
+      env: {
+        ...input.env,
+        ORCA_BACKGROUND_LAUNCH: '1',
+        CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1'
+      },
       input: input.prompt,
       signal: input.signal,
       timeoutMs: input.minutes * 60_000,
@@ -96,6 +122,6 @@ export async function runAeroRadarClaude(
     }
     return reply
   } finally {
-    await rm(cwd, { recursive: true, force: true }).catch(() => {})
+    await rm(root, { recursive: true, force: true }).catch(() => {})
   }
 }

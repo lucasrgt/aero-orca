@@ -46,7 +46,11 @@ describe('findings', () => {
 
   it('takes out control, direction and invisible characters', () => {
     const [found] = parse([
-      { lens: 'content', title: 'pay\u202Efdp\u0007 now', summary: 'a\u2066b\u{E0041}\nc' }
+      {
+        lens: 'content',
+        title: 'pay\u202Efdp\u0007 now',
+        summary: 'a\u2066b\u{E0041}\u200B\u2060\u00AD\u3164\u034F\u{E0100}\nc'
+      }
     ])
     expect([found.title, found.summary]).toEqual(['payfdp now', 'ab\nc'])
   })
@@ -117,7 +121,8 @@ it('accepts web addresses only', () => {
     'https://',
     '//a.test',
     'https://a b',
-    'https://a.test/\u202Egpj.exe'
+    'https://a.test/\u202Egpj.exe',
+    'https://a\u200B.test'
   ]
   expect(urls.filter(isRadarUrl)).toEqual(['https://a.test', 'HTTP://A.TEST/x?y=1'])
 })
