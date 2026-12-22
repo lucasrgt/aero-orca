@@ -116,7 +116,8 @@ async function execute(
         await slot.write(record)
         await context.assertPolicy()
         await context.autonomy.assertAllowed()
-        await context.automatic?.assertSpend((endsAt - Date.now()) / 60_000)
+        const hashes = attachments.map((file) => file.sha256)
+        await context.automatic?.assertSpend((endsAt - Date.now()) / 60_000, hashes)
         const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
           await context.store.boardPath(context.stem),
           ...paths,

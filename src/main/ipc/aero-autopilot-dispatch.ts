@@ -48,7 +48,13 @@ const PolicyInput = lazyZodSchema(() => StatusInput.extend({ digest: Digest }))
 const CardsInput = lazyZodSchema(() =>
   StatusInput.extend({
     cards: z
-      .array(z.strictObject({ card: z.string().min(1).max(200), fingerprint: Digest }))
+      .array(
+        z.strictObject({
+          card: z.string().min(1).max(200),
+          fingerprint: Digest,
+          attachments: Digest.or(z.literal('')).optional()
+        })
+      )
       .min(1)
       .max(1000)
   })

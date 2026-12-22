@@ -4,6 +4,7 @@ import type {
   AeroDispatchStatus
 } from '../../../shared/aero/aero-autopilot-dispatch'
 import type { AeroAutopilotRunInput } from '../../../shared/aero/aero-autopilot-run'
+import { aeroAttachmentsDigest } from './aero-autopilot-attachments'
 import { advanceAeroAutoMerges, type AeroAutoMergeServices } from './aero-autopilot-auto-merge'
 import { aeroAutonomyRepoKey, readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
@@ -77,8 +78,12 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
     return {
       levelCap: current.merges ? 'merge' : 'pr',
       assertStart: () => assertGates({ card, limits, started: false }),
-      assertSpend: (minutesLeft) =>
-        assertGates({ card, limits: { ...limits, maxMinutes: minutesLeft }, started: true }),
+      assertSpend: async (minutesLeft, hashes) => {
+        if (aeroAttachmentsDigest(hashes) !== (card.attachments ?? '')) {
+          throw new Error('An attachment changed after you let this card run; review it again')
+        }
+        await assertGates({ card, limits: { ...limits, maxMinutes: minutesLeft }, started: true })
+      },
       assertEnabled: async () => {
         const control = await readAeroAutonomyControl(services.dataDirectory)
         if (!control.dispatch?.[aeroAutonomyRepoKey(root)]) {
@@ -198,10 +203,11 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
           : {}),
         held: current.cards
           .filter((card) => card.skip === 'held')
-          .map(({ id, title, fingerprint, facts }) => ({
+          .map(({ id, title, fingerprint, attachments, facts }) => ({
             card: id,
             title,
             fingerprint,
+            attachments,
             facts: facts ?? []
           })),
         ...(lastStart

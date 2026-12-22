@@ -2,16 +2,17 @@ import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
+import type { AeroCardApproval } from '../../../shared/aero/aero-autopilot-dispatch'
 import { aeroAutonomyRepoKey, readAeroPolicyText } from '../autonomy/aero-policy-pins'
 import {
   aeroAutopilotCardFingerprint,
   assertAeroAutopilotRunnable
 } from './aero-autopilot-approval'
 
-export type AeroReadyCard = { card: string; title: string; fingerprint: string }
+export type AeroReadyCard = AeroCardApproval & { title: string }
 
-const keyOf = (card: Pick<AeroReadyCard, 'card' | 'fingerprint'>) =>
-  `${card.card}@${card.fingerprint}`
+const keyOf = (card: AeroCardApproval) =>
+  `${card.card}@${card.fingerprint}@${card.attachments ?? ''}`
 
 /** The cards of the policy board's first column that are specified and judged ready. */
 export async function readAeroReadyCards(root: string): Promise<AeroReadyCard[]> {
@@ -57,18 +58,12 @@ export const registeredAeroProjects = (): Promise<string[]> => projects()
 /** Per project, the exact ready cards the owner confirmed since the app started. */
 const accepted = new Map<string, Set<string>>()
 
-export function isAeroCardHeld(
-  root: string,
-  card: Pick<AeroReadyCard, 'card' | 'fingerprint'>
-): boolean {
+export function isAeroCardHeld(root: string, card: AeroCardApproval): boolean {
   return accepted.get(aeroAutonomyRepoKey(root))?.has(keyOf(card)) !== true
 }
 
 /** Only the owner's click on the full text of these cards reaches this. */
-export function confirmAeroHeldCards(
-  root: string,
-  cards: readonly Pick<AeroReadyCard, 'card' | 'fingerprint'>[]
-): void {
+export function confirmAeroHeldCards(root: string, cards: readonly AeroCardApproval[]): void {
   const project = aeroAutonomyRepoKey(root)
   accepted.set(project, new Set([...(accepted.get(project) ?? []), ...cards.map(keyOf)]))
 }

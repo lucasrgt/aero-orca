@@ -17,7 +17,8 @@ import {
   writeAeroPolicy
 } from './aero-autopilot-board.test-fixture'
 import { confirmAeroHeldCards, readAeroReadyCards } from './aero-autopilot-card-hold'
-import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
+import { aeroAutopilotApprovedCard, aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
+import { hashAeroAutopilotAttachments } from './aero-autopilot-attachments'
 import type { AeroAutomaticRun } from './aero-autopilot-run-context'
 import {
   createAeroAutopilotDispatcher,
@@ -106,6 +107,45 @@ test('cards start one per tick by priority and the same text never starts twice,
   expect((await dispatcher().status(root)).reason).toEqual({ code: 'cards', skipped: { ran: 2 } })
 })
 
+test('what an approved card can tell an agent is only what the owner saw', async () => {
+  const file = join(root, '.aerofortress', 'notes.md')
+  const attached = (
+    extra = ''
+  ) => `${aeroReadyCardToml('only', 'high').replace('priority =', `${extra}priority =`)}
+[[card.attachments]]
+name = "notes.md"
+path = "notes.md"
+kind = "file"
+note = ""
+`
+  await writeAeroBoard(root, attached())
+  await writeFile(file, 'seen')
+  const shown = (await dispatcher().status(root)).held!
+  await writeFile(file, 'swapped')
+  confirmAeroHeldCards(root, shown)
+  await dispatcher().tick()
+  expect(started).toEqual([])
+
+  await writeFile(file, 'seen')
+  await writeAeroBoard(root, attached('agent_note = "injected"\n'))
+  let automatic: AeroAutomaticRun | undefined
+  start = async (input, given) => {
+    started.push(input.card)
+    automatic = given
+    return { id: randomUUID() }
+  }
+  await dispatcher().tick()
+  expect(started).toEqual(['only'])
+  const board = await createAeroKanbanStore(root).read('autopilot')
+  const card = readTables(board!.tree, 'card')[0]
+  expect(card).toHaveProperty('agent_note')
+  expect(aeroAutopilotApprovedCard(card)).not.toHaveProperty('agent_note')
+  // The file is swapped between the start and the copy the agent reads.
+  await writeFile(file, 'swapped')
+  const copies = await hashAeroAutopilotAttachments(root, card)
+  await expect(automatic!.assertSpend(20, copies)).rejects.toThrow('attachment changed')
+})
+
 test('a crash inside a start leaves the card to the owner', async () => {
   // The process dies here: the start never settles and a new instance reads the same files.
   start = (input) => {
@@ -160,7 +200,7 @@ test('every gate is asked again on the reading taken right before the start and 
     vi.setSystemTime(now)
     start = async (_input, automatic) => {
       const assert = () =>
-        phase === 'start' ? automatic.assertStart() : automatic.assertSpend(LIMITS.maxMinutes)
+        phase === 'start' ? automatic.assertStart() : automatic.assertSpend(LIMITS.maxMinutes, [])
       await assert()
       await change()
       await assert().catch((error: Error) => refusals.push(error.message))

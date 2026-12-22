@@ -23,6 +23,7 @@ import {
   aeroPolicyChange,
   type AeroPolicyChange
 } from '../autonomy/aero-policy-pins'
+import { aeroAttachmentsDigest, hashAeroAutopilotAttachments } from './aero-autopilot-attachments'
 import { isAeroCardHeld } from './aero-autopilot-card-hold'
 import {
   aeroAutopilotCardFacts,
@@ -104,14 +105,40 @@ async function readPolicy(root: string): Promise<{
   return { text: file.text, policy, ...(problem ? { problem } : {}) }
 }
 
-async function skipOf(
+async function standingOf(
   store: AeroKanbanStore,
   card: AeroTomlTable,
   key: { source: string; board: string; card: string; fingerprint: string },
   policyText: string,
   ledger: AeroDispatchLedger,
   now: number
-): Promise<AeroDispatchSkip | undefined> {
+): Promise<Pick<AeroDispatchCard, 'skip' | 'attachments' | 'facts'>> {
+  const skip = aheadOfOwner(card, key, policyText, ledger, now)
+  if (skip) {
+    return { skip }
+  }
+  const hashes = await hashAeroAutopilotAttachments(key.source, card)
+  const attachments = aeroAttachmentsDigest(hashes)
+  if (isAeroCardHeld(key.source, { ...key, attachments })) {
+    const contents = hashes.map((value, index) => ({
+      key: `attachments.${index + 1}.sha256`,
+      value
+    }))
+    return { skip: 'held', attachments, facts: [...aeroAutopilotCardFacts(card), ...contents] }
+  }
+  return (await aeroAutopilotDependenciesDone(store, card))
+    ? { attachments }
+    : { skip: 'blocked', attachments }
+}
+
+/** What keeps a card back before the owner is asked about it. */
+function aheadOfOwner(
+  card: AeroTomlTable,
+  key: { source: string; board: string; card: string; fingerprint: string },
+  policyText: string,
+  ledger: AeroDispatchLedger,
+  now: number
+): AeroDispatchSkip | undefined {
   if (card.suggested === true) {
     return 'suggested'
   }
@@ -137,10 +164,7 @@ async function skipOf(
   } catch {
     return 'triage'
   }
-  if (isAeroCardHeld(key.source, key)) {
-    return 'held'
-  }
-  return (await aeroAutopilotDependenciesDone(store, card)) ? undefined : 'blocked'
+  return undefined
 }
 
 async function readCards(
@@ -163,7 +187,7 @@ async function readCards(
     }
     const id = readString(card, 'id'),
       fingerprint = aeroAutopilotCardFingerprint(card)
-    const skip = await skipOf(
+    const standing = await standingOf(
       store,
       card,
       { source: root, board, card: id, fingerprint },
@@ -176,8 +200,7 @@ async function readCards(
       title: readString(card, 'title'),
       priority: readString(card, 'priority'),
       fingerprint,
-      ...(skip ? { skip } : {}),
-      ...(skip === 'held' ? { facts: aeroAutopilotCardFacts(card) } : {})
+      ...standing
     })
   }
   return cards

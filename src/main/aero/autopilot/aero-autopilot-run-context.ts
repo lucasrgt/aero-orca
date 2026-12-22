@@ -33,8 +33,8 @@ export type AeroAutomaticRun = {
   levelCap: 'pr' | 'merge'
   /** Runs every gate again on the reading just taken, before the run exists. */
   assertStart: () => Promise<void>
-  /** Runs them once more when the agent is about to spend, with the time the run still has. */
-  assertSpend: (minutesLeft: number) => Promise<void>
+  /** Runs them once more when the agent is about to spend, with the time left and what it will read. */
+  assertSpend: (minutesLeft: number, attachmentHashes: string[]) => Promise<void>
   /** Refuses as soon as automatic runs are switched off for the project. */
   assertEnabled: () => Promise<void>
 }

@@ -71,6 +71,8 @@ export type AeroDispatchCard = {
   title: string
   priority: string
   fingerprint: string
+  /** Digest of its attachments' contents; the fingerprint covers only their names. */
+  attachments?: string
   skip?: AeroDispatchSkip
   /** Everything the fingerprint of a held card covers, for the owner to read before confirming it. */
   facts?: AeroFact[]
@@ -211,7 +213,9 @@ export type AeroDispatchMerge = {
   state: 'waiting' | 'stopped' | 'merged'
   reason: string
 }
-export type AeroHeldCard = { card: string; title: string; fingerprint: string; facts: AeroFact[] }
+/** Exactly what the owner lets run. */
+export type AeroCardApproval = { card: string; fingerprint: string; attachments?: string }
+export type AeroHeldCard = AeroCardApproval & { title: string; facts: AeroFact[] }
 /** What the Autonomy controls show for one project. */
 export type AeroDispatchStatus = {
   enabled: boolean

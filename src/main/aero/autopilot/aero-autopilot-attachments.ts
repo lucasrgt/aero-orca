@@ -21,14 +21,8 @@ export async function copyAeroAutopilotAttachments(
 }
 
 async function copyAttachments(source: string, scratch: string, card: AeroTomlTable) {
-  const files = readTables(card, 'attachments')
-  if (files.length > 32) {
-    throw new Error('Autopilot accepts at most 32 attachments per run')
-  }
-  const data = await realpath(await resolveAeroDataDir(source))
   const target = join(scratch, 'attachments')
   await mkdir(target, { mode: 0o700 })
-  let total = 0
   const inputs: {
     name: string
     path: string
@@ -37,7 +31,55 @@ async function copyAttachments(source: string, scratch: string, card: AeroTomlTa
     sha256: string
     bytes: number
   }[] = []
-  for (const [index, file] of files.entries()) {
+  for await (const { file, fileName, bytes } of readAttachments(source, card)) {
+    const path = join(target, `${inputs.length}-${fileName}`)
+    await writeFile(path, bytes, { flag: 'wx', mode: 0o400 })
+    inputs.push({
+      name: readString(file, 'name'),
+      path,
+      kind: readString(file, 'kind'),
+      note: readString(file, 'note'),
+      sha256: sha256(bytes),
+      bytes: bytes.length
+    })
+  }
+  return inputs
+}
+
+const sha256 = (value: string | Buffer) => createHash('sha256').update(value).digest('hex')
+
+/** One digest for the contents of a card's attachments, in order; '' for a card without any. */
+export function aeroAttachmentsDigest(hashes: readonly string[]): string {
+  return hashes.length === 0 ? '' : sha256(JSON.stringify(hashes))
+}
+
+/** The contents the owner is about to approve. A file that cannot be read has no hash, so it never matches a real one. */
+export async function hashAeroAutopilotAttachments(
+  source: string,
+  card: AeroTomlTable
+): Promise<string[]> {
+  const hashes: string[] = []
+  if (readTables(card, 'attachments').length === 0) {
+    return hashes
+  }
+  try {
+    for await (const { bytes } of readAttachments(source, card)) {
+      hashes.push(sha256(bytes))
+    }
+  } catch {
+    hashes.push('unreadable')
+  }
+  return hashes
+}
+
+async function* readAttachments(source: string, card: AeroTomlTable) {
+  const files = readTables(card, 'attachments')
+  if (files.length > 32) {
+    throw new Error('Autopilot accepts at most 32 attachments per run')
+  }
+  const data = await realpath(await resolveAeroDataDir(source))
+  let total = 0
+  for (const file of files) {
     const given = readString(file, 'path')
     const candidate = resolve(data, given)
     const actual = await realpath(candidate)
@@ -80,16 +122,6 @@ async function copyAttachments(source: string, scratch: string, card: AeroTomlTa
     } finally {
       await handle.close()
     }
-    const path = join(target, `${index}-${basename(actual)}`)
-    await writeFile(path, bytes, { flag: 'wx', mode: 0o400 })
-    inputs.push({
-      name: readString(file, 'name'),
-      path,
-      kind: readString(file, 'kind'),
-      note: readString(file, 'note'),
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-      bytes: bytes.length
-    })
+    yield { file, fileName: basename(actual), bytes }
   }
-  return inputs
 }

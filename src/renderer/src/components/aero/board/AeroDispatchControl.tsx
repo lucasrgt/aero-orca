@@ -134,7 +134,11 @@ export function AeroDispatchControl({ path }: { path: string }): React.JSX.Eleme
             void apply(
               window.api.aeroAutonomy.confirmCards({
                 path,
-                cards: cards.map(({ card, fingerprint }) => ({ card, fingerprint }))
+                cards: cards.map(({ card, fingerprint, attachments }) => ({
+                  card,
+                  fingerprint,
+                  attachments
+                }))
               })
             )
           }

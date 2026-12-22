@@ -1,4 +1,8 @@
-import type { AeroDispatchChange, AeroDispatchStatus } from './aero-autopilot-dispatch'
+import type {
+  AeroCardApproval,
+  AeroDispatchChange,
+  AeroDispatchStatus
+} from './aero-autopilot-dispatch'
 import type { AeroOpenerChange, AeroOpenerStatus } from './aero-window-opener'
 import type { AeroArming } from './aero-autonomy-arming'
 import type { AeroCreditWindow } from './aero-credit-window'
@@ -50,9 +54,6 @@ export type AeroAutonomyPanelApi = {
   arming: () => Promise<AeroArming>
   arm: (args: { digest: string }) => Promise<AeroArming>
   acceptPolicy: (args: { path: string; digest: string }) => Promise<AeroDispatchStatus>
-  confirmCards: (args: {
-    path: string
-    cards: { card: string; fingerprint: string }[]
-  }) => Promise<AeroDispatchStatus>
+  confirmCards: (args: { path: string; cards: AeroCardApproval[] }) => Promise<AeroDispatchStatus>
   reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }
