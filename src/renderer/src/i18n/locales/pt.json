@@ -36406,6 +36406,24 @@
       },
       "enable": "Mostrar a faixa de abas de agentes",
       "enableDescription": "Cada agente de cada projeto vira uma aba acima do workspace, com o estado dele; clique para ir até ele."
+    },
+    "quickCapture": {
+      "title": "Captura rápida",
+      "saved": "Capturado em {{board}} · {{project}}",
+      "failed": "Não foi possível capturar",
+      "hint": "Enter registra no board {{board}} de {{project}}. Shift+Enter quebra a linha.",
+      "noProject": "Selecione um projeto local para capturar.",
+      "placeholder": "Uma ideia, um bug, uma tarefa…",
+      "searchDescription": "Um atalho global que registra uma linha no board Inbox do projeto.",
+      "keywords": {
+        "shortcut": "atalho",
+        "inbox": "caixa de entrada",
+        "idea": "ideia"
+      },
+      "enable": "{{keys}} de qualquer lugar",
+      "taken": "Outro app está usando {{keys}}. Libere o atalho e desligue e ligue esta opção para tentar de novo.",
+      "enableDescription": "Abre uma linha de captura no Aero a partir de qualquer app; Enter registra no board Inbox do projeto selecionado.",
+      "unsupported": "O Wayland não oferece atalhos globais aos apps, então este fica indisponível aqui."
     }
   },
   "mcpServers": {

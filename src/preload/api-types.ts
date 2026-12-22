@@ -4,6 +4,7 @@ import type { AeroUpdatesApi } from '../shared/aero/updates/aero-update-status'
 import type { AeroQuotaAlertsApi } from '../shared/aero/aero-quota-alerts'
 import type { AeroScheduledMessagesApi } from '../shared/aero/aero-later-command'
 import type { AeroAgentModesApi } from '../shared/aero/aero-agent-modes'
+import type { AeroQuickCaptureApi } from '../shared/aero/aero-quick-capture'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -118,6 +119,7 @@ export type PreloadApi = {
   aeroQuotaAlerts: AeroQuotaAlertsApi
   aeroScheduledMessages: AeroScheduledMessagesApi
   aeroAgentModes: AeroAgentModesApi
+  aeroQuickCapture: AeroQuickCaptureApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi
