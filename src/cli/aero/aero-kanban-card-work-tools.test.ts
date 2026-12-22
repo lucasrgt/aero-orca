@@ -1,4 +1,5 @@
 import {
+  link,
   mkdir,
   mkdtemp,
   readFile,
@@ -10,7 +11,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aeroAutonomyRepoKey } from '../../main/aero/autonomy/aero-autonomy-store'
 import {
   defaultAeroAutonomyControl,
@@ -88,12 +89,12 @@ async function control(level: AeroAutonomyLevel, given: Controls = {}): Promise<
 }
 
 /** The app's own publisher, fed a reading of the bound account. */
-async function publishUsage(usedPercent: number): Promise<void> {
+async function publishUsage(usedPercent: number, updatedAt = NOW): Promise<void> {
   const limits: ProviderRateLimits = {
     provider: 'claude',
     status: 'ok',
     error: null,
-    updatedAt: NOW,
+    updatedAt,
     session: null,
     weekly: { usedPercent, windowMinutes: 10_080, resetsAt: RESETS_AT, resetDescription: null },
     usageMetadata: { readingAccount: { accountId: 'account', runtime: 'host', wslDistro: null } }
@@ -111,6 +112,8 @@ beforeEach(async () => {
   profile = await realpath(await mkdtemp(join(tmpdir(), 'aero-card-work-profile-')))
   asked = 0
   whileJudging = async () => {}
+  // the tests may run inside a chat of the app, which names its own folder
+  vi.stubEnv('ORCA_CHAT_SCRATCH_DIR', undefined)
   await mkdir(join(root, '.aerofortress'))
   await publishUsage(10)
   tools = createAeroKanbanTools(root, {
@@ -125,6 +128,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   if (savedConfig === undefined) {
     delete process.env.NYA_CONFIG
   } else {
@@ -220,6 +224,67 @@ describe('a triage an agent asks for', () => {
     await publishUsage(20)
     await triage()
     expect(asked).toBe(1)
+  })
+
+  it('never spends on a reading that is out of range or dated in the future', async () => {
+    const card = (await call('kanban_card_add', { board: 'work', title: 'Export' })).cards[0].id
+    const triage = () => tools.call('kanban_card_triage', { board: 'work', card })
+    await control('suggest')
+    const usage = join(profile, 'aero-autonomy', 'usage.json')
+    const published = JSON.parse(await readFile(usage, 'utf8'))
+    for (const usedPct of [-1, 100.5]) {
+      const reading = { ...published.reading, usedPct }
+      await writeFile(usage, JSON.stringify({ ...published, reading }), 'utf8')
+      await expect(triage()).rejects.toThrow(/usage reading is damaged/)
+    }
+    await writeFile(usage, JSON.stringify({ ...published, updatedAt: NOW + 1 }), 'utf8')
+    await expect(triage()).rejects.toThrow(/dated in the future/)
+    expect(asked).toBe(0)
+  })
+
+  it('runs one at a time in a profile, whatever the card', async () => {
+    for (const title of ['One', 'Two']) {
+      await call('kanban_card_add', { board: 'work', title })
+    }
+    const { cards } = await call('kanban_board', { board: 'work' })
+    const triage = (index: number) =>
+      tools.call('kanban_card_triage', { board: 'work', card: cards[index].id })
+    await control('suggest')
+    whileJudging = async () => {
+      whileJudging = async () => {}
+      await expect(triage(1)).rejects.toThrow(/another triage an agent asked for is running/)
+    }
+    await triage(0)
+    expect(asked).toBe(1)
+    await triage(1)
+    expect(asked).toBe(2)
+  })
+
+  it('takes three per published reading across processes, even when the verdict is cleared', async () => {
+    const card = (await call('kanban_card_add', { board: 'work', title: 'Export' })).cards[0].id
+    const retriage = async () => {
+      await tools.call('kanban_card_update', { board: 'work', card, readiness: null })
+      // a new set of tools is what another agent's process has
+      const other = createAeroKanbanTools(root, {
+        autonomyDirectory: () => profile,
+        now: () => new Date(NOW),
+        judge: async () => async () => {
+          asked += 1
+          return JSON.stringify({ ...ANSWER, split: [] })
+        }
+      })
+      await other.call('kanban_card_triage', { board: 'work', card })
+    }
+    await control('suggest')
+    await publishUsage(10, NOW - 1000)
+    for (let count = 0; count < 3; count += 1) {
+      await retriage()
+    }
+    await expect(retriage()).rejects.toThrow(/already triaged 3 cards/)
+    expect(asked).toBe(3)
+    await publishUsage(11)
+    await retriage()
+    expect(asked).toBe(4)
   })
 
   it('only pays a judge whose quota is the one that was measured', async () => {
@@ -318,7 +383,7 @@ describe('a triage an agent asks for', () => {
       location: await resolveAeroDataLocation(root),
       stem: 'work',
       cardId: parent,
-      grant: async () => 'suggest',
+      grant: async () => ({ level: 'suggest', stopped: false }),
       judge: async () => async () => JSON.stringify(ANSWER)
     })
     const { cards } = await call('kanban_board', { board: 'work' })
@@ -392,6 +457,14 @@ describe('a file an agent attaches', () => {
       'server.PEM',
       'credentials.json',
       '.npmrc',
+      'terraform.tfstate',
+      'terraform.tfstate.backup',
+      'prod.tfvars',
+      'token.json',
+      '.mcp.json',
+      'deploy_rsa',
+      'ssh_host_ed25519_key',
+      'app.env.local',
       '.git/config',
       '.ssh/known_hosts'
     ]) {
@@ -407,6 +480,24 @@ describe('a file an agent attaches', () => {
       'chart.txt',
       'spec.txt'
     ])
+  })
+
+  it('is refused as a stream or with a second hard link, and only secret names are secrets', async () => {
+    const { cards } = await call('kanban_card_add', { board: 'work', title: 'Export' })
+    const attach = (src: string) =>
+      tools.call('kanban_card_attach', { board: 'work', card: cards[0].id, src })
+    const outside = join(profile, 'private.txt')
+    await writeFile(outside, 'private', 'utf8')
+    await link(outside, join(root, 'notes.txt'))
+    await expect(attach(join(root, 'notes.txt'))).rejects.toThrow(/another hard link/)
+    if (process.platform === 'win32') {
+      await writeFile(join(root, 'ok.txt'), 'fine', 'utf8')
+      await writeFile(join(root, 'ok.txt:ads'), 'hidden', 'utf8')
+      await expect(attach(join(root, 'ok.txt:ads'))).rejects.toThrow(/names a stream/)
+    }
+    await writeFile(join(root, 'id_card.png'), 'picture', 'utf8')
+    const board = JSON.parse(await attach(join(root, 'id_card.png')))
+    expect(board.card[0].attachments[0].name).toBe('id_card.png')
   })
 
   it('may come from another worktree of the project', async () => {

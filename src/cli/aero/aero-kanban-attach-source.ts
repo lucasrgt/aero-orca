@@ -10,8 +10,13 @@ import { runAeroNyaGit } from './aero-nya-git'
 const SECRET_FOLDER = /^\.(git|ssh|aws|azure|gnupg|kube|docker)$/i
 const SECRET_FILE = [
   /^\.env/i,
-  /\.env$/i,
-  /^id_/i,
+  /\.env(\.|$)/i,
+  /^id_(rsa|dsa|ecdsa|ed25519|xmss)/i,
+  /[._-](rsa|dsa|ecdsa|ed25519)(_sk)?([._-]?key)?(\.(bak|old|orig|txt))?$/i,
+  /\.tfstate(\.|$)/i,
+  /\.tfvars(\.json)?$/i,
+  /(^|[._-])token\.json$/i,
+  /^\.?mcp\.json$/i,
   /credential/i,
   /^\.?secrets?([._-]|$)/i,
   /^service[._-]?account.*\.json$/i,
@@ -49,6 +54,10 @@ export async function readAeroKanbanAttachmentSource(
   if (!isAbsolute(source) || /^[\\/]{2}/.test(source)) {
     throw new AeroKanbanError('src must be the absolute path of an existing local file')
   }
+  // the name of an NTFS stream hides the file it belongs to from the checks below
+  if (process.platform === 'win32' && source.slice(2).includes(':')) {
+    throw new AeroKanbanError('src names a stream inside a file; attach the file itself')
+  }
   const found = await lstat(source).catch(() => undefined)
   if (found?.isSymbolicLink()) {
     throw new AeroKanbanError('src is a link; attach the file itself')
@@ -71,7 +80,9 @@ export async function readAeroKanbanAttachmentSource(
     if (isSecret(inside)) {
       throw new AeroKanbanError('src looks like a secret (a key, a credential or an env file)')
     }
-    const read = await readGuardedBytes(root, real, AERO_KANBAN_ATTACHMENT_MAX_BYTES)
+    const read = await readGuardedBytes(root, real, AERO_KANBAN_ATTACHMENT_MAX_BYTES, {
+      singleLink: true
+    })
     if (read.status !== 'read') {
       throw new AeroKanbanError(`src ${read.status === 'skipped' ? read.reason : 'disappeared'}`)
     }

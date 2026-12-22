@@ -7,6 +7,7 @@ import {
   currentAeroDataLocation,
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
+import { isReusedAeroPid, ownAeroProcessStart } from '../../main/aero/aero-process-start'
 import { prepareAeroGitLockDirectory, prepareAeroNyaLockDirectory } from './aero-nya-lock-directory'
 
 const ACQUIRE_TIMEOUT_MS = 5000
@@ -18,12 +19,18 @@ const UNREADABLE_LIMIT_MS = 30_000
 const BREAK_LIMIT_MS = 10_000
 const FIRST_DELAY_MS = 15
 const MAX_DELAY_MS = 250
-/** A triage waits minutes for its judge; only a holder that cannot be probed is given up on by age. */
+/** A triage waits minutes for its judge; its live holder is never given up on, whatever the age. */
 const TRIAGE_LIMIT_MS = 10 * 60_000
-const RELEASE_READ_TRIES = 4
-const RELEASE_READ_DELAY_MS = 25
+const RELEASE_TRIES = 4
+const RELEASE_DELAY_MS = 25
 
-type LockContent = { hostname: string; pid: number; at: number; token: string }
+type LockContent = {
+  hostname: string
+  pid: number
+  at: number
+  token: string
+  startedAt?: number | null
+}
 
 export type AeroKnowledgeLockOptions = { timeoutMs?: number }
 
@@ -34,7 +41,8 @@ type AeroLockTarget = {
   breakFile: string
   subject: string
   busy?: string
-  limitMs?: number
+  /** A paid task: only a holder on another host, or whose pid was reused, is given up on by age. */
+  paid?: boolean
 }
 
 const KNOWLEDGE_LOCK: AeroLockTarget = {
@@ -103,12 +111,14 @@ async function fileAgeMs(path: string): Promise<number | null> {
 /**
  * A same-host lock is stale once its pid is gone (at once) or it outlived the holder limit. A lock
  * from another host (or WSL versus Windows) cannot be probed by pid, so only its age counts, read
- * from the file's mtime. Unreadable content is judged by age alone.
+ * from the file's mtime. Unreadable content is judged by age alone. A live same-host holder of a `paid`
+ * lock keeps it, since the computer may have slept meanwhile, unless its pid is now another process's.
  */
 async function isStale(
   path: string,
   held: { content: LockContent | null },
-  limitMs: number = HOLDER_LIMIT_MS
+  limitMs: number = HOLDER_LIMIT_MS,
+  paid = false
 ): Promise<boolean> {
   const age = await fileAgeMs(path)
   if (age === null) {
@@ -117,10 +127,12 @@ async function isStale(
   if (!held.content) {
     return age > Math.min(limitMs, UNREADABLE_LIMIT_MS)
   }
-  if (held.content.hostname === hostname() && !isProcessAlive(held.content.pid)) {
+  const { pid, startedAt } = held.content
+  const isLocal = held.content.hostname === hostname()
+  if (isLocal && !isProcessAlive(pid)) {
     return true
   }
-  return age > limitMs
+  return age > limitMs && (!paid || !isLocal || (await isReusedAeroPid(pid, startedAt)))
 }
 
 async function ensureKnowledgeLockDirectory(root: AeroDataRoot): Promise<string> {
@@ -142,7 +154,7 @@ async function ensureKnowledgeLockDirectory(root: AeroDataRoot): Promise<string>
   return directory
 }
 
-async function tryCreate(path: string, token: string): Promise<boolean> {
+async function tryCreate(path: string, token: string, startedAt?: number | null): Promise<boolean> {
   let handle
   try {
     handle = await open(path, 'wx')
@@ -153,7 +165,13 @@ async function tryCreate(path: string, token: string): Promise<boolean> {
     throw error
   }
   try {
-    const content: LockContent = { hostname: hostname(), pid: process.pid, at: Date.now(), token }
+    const content: LockContent = {
+      hostname: hostname(),
+      pid: process.pid,
+      at: Date.now(),
+      token,
+      startedAt
+    }
     await handle.writeFile(JSON.stringify(content), 'utf8')
     await handle.close()
   } catch (error) {
@@ -171,10 +189,10 @@ async function readForRelease(path: string): Promise<{ content: LockContent | nu
       return await readLock(path)
     } catch (error) {
       const code = errorCode(error)
-      if ((code !== 'EPERM' && code !== 'EBUSY') || attempt >= RELEASE_READ_TRIES) {
+      if ((code !== 'EPERM' && code !== 'EBUSY') || attempt >= RELEASE_TRIES) {
         return null
       }
-      await sleep(RELEASE_READ_DELAY_MS)
+      await sleep(RELEASE_DELAY_MS)
     }
   }
 }
@@ -182,8 +200,18 @@ async function readForRelease(path: string): Promise<{ content: LockContent | nu
 async function release(path: string, token: string): Promise<void> {
   const held = await readForRelease(path)
   // Never remove a lock another process broke and took over in the meantime.
-  if (held?.content?.token === token) {
-    await unlink(path).catch(() => {})
+  if (held?.content?.token !== token) {
+    return
+  }
+  for (let attempt = 1; attempt <= RELEASE_TRIES; attempt += 1) {
+    const removed = await unlink(path).then(
+      () => true,
+      (error: unknown) => errorCode(error) === 'ENOENT'
+    )
+    if (removed) {
+      return
+    }
+    await sleep(RELEASE_DELAY_MS)
   }
 }
 
@@ -198,7 +226,8 @@ async function breakStale(
   breakPath: string,
   token: string,
   stale: { raw: string },
-  limitMs?: number
+  limitMs?: number,
+  paid?: boolean
 ): Promise<boolean> {
   if (!(await tryCreate(breakPath, token))) {
     // A crashed breaker's lock expires; a live one is simply waited out.
@@ -213,7 +242,7 @@ async function breakStale(
   }
   try {
     const current = await readLock(path)
-    if (current && current.raw === stale.raw && (await isStale(path, current, limitMs))) {
+    if (current && current.raw === stale.raw && (await isStale(path, current, limitMs, paid))) {
       await unlink(path).catch(() => {})
     }
   } finally {
@@ -240,14 +269,16 @@ async function withAeroLock<T>(
   const path = join(directory, target.lockFile)
   const breakPath = join(directory, target.breakFile)
   const token = randomBytes(8).toString('hex')
+  const limitMs = target.paid ? TRIAGE_LIMIT_MS : undefined
+  const startedAt = target.paid ? await ownAeroProcessStart() : undefined
   const deadline = Date.now() + (options.timeoutMs ?? ACQUIRE_TIMEOUT_MS)
   let delay = FIRST_DELAY_MS
-  while (!(await tryCreate(path, token))) {
+  while (!(await tryCreate(path, token, startedAt))) {
     const held = await readLock(path)
-    if (held && (await isStale(path, held, target.limitMs))) {
+    if (held && (await isStale(path, held, limitMs, target.paid))) {
       // Retry at once only after actually going through the break; a busy break lock means wait.
       if (
-        (await breakStale(path, breakPath, token, held, target.limitMs)) &&
+        (await breakStale(path, breakPath, token, held, limitMs, target.paid)) &&
         Date.now() < deadline
       ) {
         continue
@@ -307,7 +338,23 @@ export function withAeroKanbanTriageClaim<T>(
     breakFile: `.triage-${key}.lock.break`,
     subject: 'this triage',
     busy: 'a triage of this card is already running',
-    limitMs: TRIAGE_LIMIT_MS
+    paid: true
   }
   return withAeroLock(repo, target, task, { timeoutMs: options.timeoutMs ?? 1000 })
+}
+
+/** Holds the one triage agents may have at a time in a profile, whatever its card and project. */
+export function withAeroAgentTriageSlot<T>(
+  autonomyDirectory: string,
+  task: () => Promise<T>
+): Promise<T> {
+  const target: AeroLockTarget = {
+    prepare: async () => autonomyDirectory,
+    lockFile: '.agent-triage.lock',
+    breakFile: '.agent-triage.lock.break',
+    subject: 'this triage',
+    busy: 'another triage an agent asked for is running; try again when it ends',
+    paid: true
+  }
+  return withAeroLock(autonomyDirectory, target, task, { timeoutMs: 1000 })
 }

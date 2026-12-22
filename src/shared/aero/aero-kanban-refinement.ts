@@ -2,6 +2,7 @@
 // criteria, proposed by a triage or written by the user, plus the triage's own assumptions), the
 // clarifying questions (each with 2-4 clickable options), and the readiness verdict a triage computes
 // from eight yes/no checks (aero-kanban-verdict.ts).
+import { requireAeroKanbanCard } from './aero-kanban-card-ops'
 import type { AeroKanbanDocument } from './aero-kanban-document'
 import { newAeroKanbanClarificationId } from './aero-kanban-identifiers'
 import { cleanAeroKanbanAssumptions, normalizedAeroKanbanQuestion } from './aero-kanban-questions'
@@ -16,6 +17,7 @@ import {
   capChars,
   carryUnknownKeys,
   readString,
+  readStrings,
   readTables,
   setKnownKey
 } from './aero-kanban-tables'
@@ -108,6 +110,23 @@ function setSpecAssumptions(spec: AeroTomlTable, { items, tr }: AeroKanbanAssump
   if (assumptionsTr) {
     setKnownKey(spec, 'assumptions_tr', { ...assumptionsTr }, SPEC_ORDER)
   }
+}
+
+/** Notes on a cut card that its pieces are missing from their blockers' boards. */
+export function noteAeroKanbanUnlinkedPieces(
+  document: AeroKanbanDocument,
+  cardId: string,
+  reason: string
+): void {
+  const card = requireAeroKanbanCard(document, cardId)
+  const spec: AeroTomlTable = isAeroTomlTable(card.spec) ? card.spec : { story: '', acceptance: [] }
+  const note = `The new cards are not linked on their blockers' boards; press Triage to link them (${reason}).`
+  const tr = isAeroTomlTable(spec.assumptions_tr) ? spec.assumptions_tr : undefined
+  setSpecAssumptions(spec, {
+    items: [note, ...readStrings(spec, 'assumptions')],
+    tr: tr && { lang: readString(tr, 'lang'), items: [note, ...readStrings(tr, 'items')] }
+  })
+  setKnownKey(card, 'spec', spec, CARD_ORDER)
 }
 
 /**
