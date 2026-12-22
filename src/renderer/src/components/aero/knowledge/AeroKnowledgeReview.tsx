@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
+import { AeroCuratorSection } from './AeroCuratorSection'
+import type { AeroCuratorControls } from './use-aero-curator'
 import { useAeroKnowledgeAction } from './use-aero-knowledge-action'
 import { useAeroKnowledgeLoad } from './use-aero-knowledge-load'
 
@@ -11,11 +13,13 @@ const TITLE_BUTTON =
 export function AeroKnowledgeReview({
   path,
   version,
+  curator,
   onOpen,
   onChanged
 }: {
   path: string
   version: number
+  curator: AeroCuratorControls
   onOpen: (id: string) => void
   onChanged: () => Promise<void>
 }): React.JSX.Element {
@@ -31,6 +35,9 @@ export function AeroKnowledgeReview({
   }
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 scrollbar-sleek">
+      <div className="border-b border-border pb-3">
+        <AeroCuratorSection path={path} curator={curator} onChanged={onChanged} />
+      </div>
       {(error ?? loadError) && (
         <p role="alert" className="text-sm break-words text-destructive">
           {error ?? loadError}

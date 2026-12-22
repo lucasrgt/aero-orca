@@ -1,3 +1,4 @@
+import type { AeroCuratorApi } from './aero-curator'
 import type { AeroRelationOrigin } from './aero-knowledge-relations'
 
 export type AeroKnowledgeSort = 'relevance' | 'recent'
@@ -92,7 +93,7 @@ export type AeroScarCard = {
 /** `initialized` is false when the project never ran `nya init`. */
 export type AeroScarList = { initialized: boolean; scars: AeroScarCard[] }
 
-export type AeroKnowledgePanelApi = {
+export type AeroKnowledgePanelApi = AeroCuratorApi & {
   /** `refresh` re-checks the files; without it the last parsed store answers, so typing costs no disk. */
   list: (args: {
     path: string

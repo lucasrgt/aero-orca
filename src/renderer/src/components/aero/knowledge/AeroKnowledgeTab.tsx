@@ -6,6 +6,7 @@ import { AeroKnowledgeNotes } from './AeroKnowledgeNotes'
 import { AeroKnowledgeNoteView } from './AeroKnowledgeNoteView'
 import { AeroKnowledgeReview } from './AeroKnowledgeReview'
 import { AeroScars } from './AeroScars'
+import { useAeroCurator } from './use-aero-curator'
 import { useAeroKnowledge } from './use-aero-knowledge'
 
 const PANE = 'flex min-h-0 flex-1 flex-col overflow-hidden'
@@ -23,6 +24,7 @@ export function AeroKnowledgeTab({
   const [section, setSection] = useState('notes')
   const [trail, setTrail] = useState<string[]>([])
   const { list, refresh, version } = knowledge
+  const curator = useAeroCurator(path, version)
   const shown = trail.at(-1)
   const open = (id: string) => setTrail((current) => [...current, id])
   if (shown) {
@@ -39,7 +41,7 @@ export function AeroKnowledgeTab({
       />
     )
   }
-  const stale = list?.stale ?? 0
+  const toReview = (list?.stale ?? 0) + (curator.state?.cards.length ?? 0)
   return (
     <Tabs value={section} onValueChange={setSection} className="min-h-0 flex-1 gap-0">
       <div className="border-b border-border px-3 py-2">
@@ -47,13 +49,13 @@ export function AeroKnowledgeTab({
           <TabsTrigger value="notes">{t('aero.knowledge.notesTab', 'Notes')}</TabsTrigger>
           <TabsTrigger value="review">
             {t('aero.knowledge.reviewTab', 'Review')}
-            {stale > 0 && (
+            {toReview > 0 && (
               <>
                 <Badge variant="secondary" aria-hidden="true">
-                  {stale}
+                  {toReview}
                 </Badge>
                 <span className="sr-only">
-                  {t('aero.knowledge.staleCount', '{{value0}} notes to check', { value0: stale })}
+                  {t('aero.knowledge.reviewCount', '{{value0}} to review', { value0: toReview })}
                 </span>
               </>
             )}
@@ -65,7 +67,13 @@ export function AeroKnowledgeTab({
         <AeroKnowledgeNotes path={path} knowledge={knowledge} onOpen={open} />
       </TabsContent>
       <TabsContent value="review" className={PANE}>
-        <AeroKnowledgeReview path={path} version={version} onOpen={open} onChanged={refresh} />
+        <AeroKnowledgeReview
+          path={path}
+          version={version}
+          curator={curator}
+          onOpen={open}
+          onChanged={refresh}
+        />
       </TabsContent>
       <TabsContent value="scars" className={PANE}>
         <AeroScars path={path} version={version} />
