@@ -124,7 +124,7 @@ beforeEach(() => {
   host.detected = new Set(['claude', 'codex'])
   useAppStore.setState({
     activeModal: 'new-workspace-composer',
-    modalData: {},
+    modalData: { aeroShowDialog: true },
     settings: { ...getDefaultSettings('/home'), defaultTuiAgent: 'claude', disabledTuiAgents: [] },
     updateSettings: host.updateSettings
   })

@@ -1,4 +1,6 @@
 import type React from 'react'
+import { AeroNewChatGroup } from './new-chat/AeroNewChatGroup'
+import { shouldShowAeroNewChat } from './new-chat/aero-new-chat-search'
 import { AeroChatCleanupGroup } from './chat-cleanup/AeroChatCleanupGroup'
 import { shouldShowAeroChatCleanup } from './chat-cleanup/aero-chat-cleanup-search'
 import { AeroQuotaAlertsGroup } from './quota-alerts/AeroQuotaAlertsGroup'
@@ -11,17 +13,21 @@ import { AeroQuickCaptureGroup } from './quick-capture/AeroQuickCaptureGroup'
 import { shouldShowAeroQuickCapture } from './quick-capture/aero-quick-capture-search'
 import { AeroLoopsGroup } from './loops/AeroLoopsGroup'
 import { shouldShowAeroLoops } from './loops/aero-loops-search'
+import { AeroClaudeDesktopGroup } from './claude-desktop/AeroClaudeDesktopGroup'
+import { shouldShowAeroClaudeDesktop } from './claude-desktop/aero-claude-desktop-search'
 
 /** The fork's Settings > General groups, each shown while it matches the search. */
 export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
   return (
     <>
+      {shouldShowAeroNewChat(query) ? <AeroNewChatGroup /> : null}
       {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
       {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
       {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
       {shouldShowAeroSessionStrip(query) ? <AeroSessionStripGroup /> : null}
       {shouldShowAeroQuickCapture(query) ? <AeroQuickCaptureGroup /> : null}
       {shouldShowAeroLoops(query) ? <AeroLoopsGroup /> : null}
+      {shouldShowAeroClaudeDesktop(query) ? <AeroClaudeDesktopGroup /> : null}
     </>
   )
 }
