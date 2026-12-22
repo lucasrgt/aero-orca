@@ -7,6 +7,7 @@ import { AERO_SUGGEST_TIMEOUT_MS } from '../../../shared/aero/intake/aero-sugges
 import { AERO_SUGGEST_SCHEMA } from '../../../shared/aero/intake/aero-suggest-plan'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import { withAeroSpend, type AeroSpendRun } from '../autonomy/aero-spend-ledger'
 import { aeroCredentialFreeEnv } from '../autopilot/aero-autopilot-agent-env'
 import { runAeroAutopilotContainedProcess } from '../autopilot/aero-autopilot-process'
 
@@ -35,13 +36,21 @@ const Envelope = lazyZodSchema(() =>
   z.object({
     is_error: z.boolean().optional(),
     result: z.string().optional(),
+    total_cost_usd: z.number().nonnegative().optional(),
     structured_output: z.unknown()
   })
 )
 
-export type AeroSuggestQuestion = { prompt: string; env: NodeJS.ProcessEnv; signal: AbortSignal }
+export type AeroSuggestQuestion = {
+  dataDirectory: string
+  /** The project, by its autonomy grant key. */
+  key: string
+  prompt: string
+  env: NodeJS.ProcessEnv
+  signal: AbortSignal
+}
 
-export const aeroSuggestClaudeArgs = (): string[] => [
+const claudeArgs = (maxUsd: number): string[] => [
   '-p',
   '--output-format',
   'json',
@@ -50,7 +59,7 @@ export const aeroSuggestClaudeArgs = (): string[] => [
   '--effort',
   'low',
   '--max-budget-usd',
-  String(MAX_USD),
+  String(maxUsd),
   '--no-session-persistence',
   '--setting-sources',
   '',
@@ -64,11 +73,22 @@ export const aeroSuggestClaudeArgs = (): string[] => [
 ]
 
 /**
- * The only paid call of the suggestions: one turn without tools, settings, MCP, logins or a project
- * folder. A dollar reservation belongs around this function's process.
+ * The only paid call of the suggestions, inside the dollar budgets: one turn without tools, settings,
+ * MCP, logins or a project folder.
  */
 export async function askAeroSuggestions(
+  question: AeroSuggestQuestion,
+  program?: string
+): Promise<unknown> {
+  const { dataDirectory, key } = question
+  return withAeroSpend(dataDirectory, { surface: 'suggest', key, maxUsd: MAX_USD }, (spend) =>
+    ask(question, spend, program)
+  )
+}
+
+async function ask(
   { prompt, env, signal }: AeroSuggestQuestion,
+  spend: AeroSpendRun,
   given?: string
 ): Promise<unknown> {
   const program = given ?? (await resolveCliCommandAsync('claude'))
@@ -78,9 +98,10 @@ export async function askAeroSuggestions(
     await mkdir(cwd)
     const childEnv = await aeroCredentialFreeEnv(env, scratch)
     signal.throwIfAborted()
+    spend.started()
     const result = await runAeroAutopilotContainedProcess({
       program,
-      args: aeroSuggestClaudeArgs(),
+      args: claudeArgs(spend.maxUsd),
       cwd,
       env: { ...childEnv, ORCA_BACKGROUND_LAUNCH: '1', [CLAUDE_FILE_MENTIONS_OFF]: '1' },
       input: prompt,
@@ -90,11 +111,13 @@ export async function askAeroSuggestions(
       killOnOutputLimit: true,
       terminationBarrier: 'wait-for-posix-group'
     })
+    const envelope = Envelope.safeParse(result.outputTruncated ? null : jsonOf(result.stdout))
+    // Also when the answer is refused below: it was paid for.
+    spend.report({ usd: envelope.data?.total_cost_usd })
     signal.throwIfAborted()
     if (result.timedOut) {
       throw new Error('Claude did not answer in time')
     }
-    const envelope = Envelope.safeParse(result.outputTruncated ? null : jsonOf(result.stdout))
     if (result.code !== 0 || !envelope.success || envelope.data.is_error) {
       const said = envelope.success ? envelope.data.result : ''
       throw new Error(

@@ -89,6 +89,8 @@ export function createAeroIntake(services: AeroIntakeServices) {
     }
     signal.throwIfAborted()
     const answer = await services.ask({
+      dataDirectory,
+      key: aeroAutonomyRepoKey(root),
       prompt: aeroSuggestPrompt(offered, aeroKnownTitles(current.cards), current.room),
       env: account.env,
       signal

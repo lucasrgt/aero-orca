@@ -15,12 +15,22 @@ type LastReview = z.infer<typeof LastReview>
 const pathOf = (root: string) => join(root, 'last-review.json')
 
 function valuesOf(arming: AeroArming): LastReview {
-  const { weeklyPct, temporary, freePct, approvedUntil, opener } = arming
+  const { weeklyPct, temporary, freePct, approvedUntil, spendCaps, spendResetAt, opener } = arming
   const texts = (values: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]))
   return {
     version: 1,
-    shared: texts({ weeklyPct, temporary, freePct, approvedUntil, opener }),
+    shared: texts({
+      weeklyPct,
+      temporary,
+      freePct,
+      approvedUntil,
+      'spendCaps.daily': spendCaps.daily,
+      'spendCaps.agent': spendCaps.agent,
+      'spendCaps.loop': spendCaps.loop,
+      spendResetAt,
+      opener
+    }),
     projects: Object.fromEntries(
       arming.projects.map(({ path, level, limits, curator, suggests, policy }) => [
         aeroAutonomyRepoKey(path),

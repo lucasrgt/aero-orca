@@ -8,6 +8,7 @@ import {
 } from '../../../shared/aero/aero-autonomy-control'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { readGuardedFile, type AeroGuardedRead } from '../aero-workspace-files'
+import { lastAeroOwnerLimits, savesAeroSpendCaps } from './aero-owner-mutation'
 
 /** The private files that decide what unattended work may do: grants, Stop, starts, merges, answers. */
 export const AERO_AUTHORITY_FILES = [
@@ -179,7 +180,8 @@ function isEmptyProposal(
     (state.credit?.approvedUntil ?? null) === null &&
     (state.credit?.freePct ?? 100) === 100 &&
     // The default is the loosest value: going back to it is only the owner's when the history says so.
-    (state.history.findLast((entry) => entry.action === 'free-budget')?.after ?? '100') === '100'
+    lastAeroOwnerLimits(state).freePct === 100 &&
+    !savesAeroSpendCaps(state)
   )
 }
 

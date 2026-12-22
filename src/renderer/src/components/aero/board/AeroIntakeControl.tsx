@@ -60,7 +60,13 @@ export function AeroIntakeControl({ path }: { path: string }): React.JSX.Element
         </p>
       )}
       {status?.github.listed && (
-        <Button size="sm" variant="outline" disabled={saving} onClick={importIssues}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-auto max-w-full text-left whitespace-normal [overflow-wrap:anywhere]"
+          disabled={saving}
+          onClick={importIssues}
+        >
           {t('aero.intake.import', 'Import issues labelled “{{label}}”', {
             label: status.github.label
           })}

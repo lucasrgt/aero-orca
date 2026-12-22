@@ -8,6 +8,7 @@ import {
 } from '../../../shared/aero/intake/aero-suggest-gate'
 import { aeroSuggestionRoom } from '../../../shared/aero/intake/aero-suggest-plan'
 import { aeroAutonomyRepoKey } from '../autonomy/aero-policy-pins'
+import { assertAeroSpendAllowed } from '../autonomy/aero-spend-ledger'
 import type { AeroUnattendedUsage } from '../autonomy/aero-unattended-claude'
 import { isAnyAeroAutopilotRunActive } from '../autopilot/aero-autopilot-run-control'
 import { isAeroAutopilotSlotHeld } from '../autopilot/aero-autopilot-run-store'
@@ -56,6 +57,13 @@ export async function readAeroIntakeView(
     day = aeroLocalDay(at),
     cards = await readAeroIntakeBoard(root, board),
     usage = own?.usage ?? { reading: snapshot.reading, sessionPct: snapshot.sessionPct ?? null }
+  const dollarProblem = await assertAeroSpendAllowed(dataDirectory, {
+    surface: 'suggest',
+    key
+  }).then(
+    () => undefined,
+    (error: unknown) => (error instanceof Error ? error.message : String(error))
+  )
   const madeToday = state.made.filter((made) => made.repo === key && made.day === day).length
   const room = aeroSuggestionRoom(policy.suggest.max_per_day, madeToday, cards)
   const reason = decideAeroSuggest({
@@ -70,6 +78,7 @@ export async function readAeroIntakeView(
     ...usage,
     window: aeroAutonomyWindow(control, usage.reading, at),
     weeklyReservePct: policy.weekly_reserve_pct,
+    ...(dollarProblem === undefined ? {} : { dollarProblem }),
     busy: !own && (await isAeroRunInTheWay(dataDirectory)),
     now: at
   })

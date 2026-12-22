@@ -1,6 +1,7 @@
 import { parseAeroHookInput, formatAeroHookOutput } from '../../shared/aero/aero-agent-injection'
 import type { AeroHookEvent } from '../../shared/aero/aero-agent-injection'
 import type { CommandHandler } from '../dispatch/dispatch'
+import { recordAeroReturn } from '../../main/aero/aero-knowledge-returns-log'
 import { aeroPromptRecallContext, aeroSessionStartContext } from './aero-agent-context'
 import { assertAeroLocalExecution } from './aero-local-only'
 
@@ -58,7 +59,9 @@ async function runHook(
 export const AERO_HOOK_HANDLERS: Record<string, CommandHandler> = {
   'aero hook session-start': ({ flags, cwd }) =>
     runHook('orca aero hook session-start', 'SessionStart', flags, cwd, (_input, at) =>
-      aeroSessionStartContext(at, new Date())
+      aeroSessionStartContext(at, new Date(), ({ root, tokens, ids }) =>
+        recordAeroReturn(root, { kind: 'pack', tokens, ids })
+      )
     ),
   'aero hook prompt-submit': ({ flags, cwd }) =>
     runHook('orca aero hook prompt-submit', 'UserPromptSubmit', flags, cwd, (input, at) =>

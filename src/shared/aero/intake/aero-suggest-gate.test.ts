@@ -47,6 +47,7 @@ test('suggestions may look only while every gate is open, and each one refuses o
     [{ reading: { ...reading, sessionExhausted: true } }, 'session'],
     [{ sessionPct: 85 }, 'session'],
     [{ weeklyReservePct: 60 }, 'reserve'],
+    [{ dollarProblem: 'spent' }, 'dollars'],
     [{ busy: true }, 'busy']
   ]
   expect(closed.map(([change]) => decideAeroSuggest({ ...open, ...change }).code)).toEqual(

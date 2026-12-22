@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import {
   AeroAutonomyControl,
-  AeroAutonomyLevel,
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
-import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
+import type { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
 import { writeAeroArchivedJson } from './aero-authority-guard'
 import {
   forgetDamagedAeroAuthorityFile,
@@ -17,43 +15,11 @@ import {
   readAeroAuthorityFile
 } from './aero-authority-memory'
 import { announceAeroAutonomyControlChange } from './aero-autonomy-control-signal'
+import { AeroAutonomyMutation, AeroControlMutation } from './aero-autonomy-mutation'
+import { applyAeroOwnerMutation, type AeroOwnerMutation } from './aero-owner-mutation'
 import { aeroAutonomyRepoKey, pinAeroPolicy } from './aero-policy-pins'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
-const percentage = z.number().finite().min(0).max(100)
-export const AeroAutonomyMutation = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('free-budget'), pct: percentage, note: z.string().max(4000) }),
-  z.strictObject({
-    action: z.literal('work-block'),
-    until: z.number().finite().positive().nullable(),
-    /** Change only the block this history entry started; otherwise leave the controls as they are. */
-    onlyIf: z.uuid().optional(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('grant'),
-    level: AeroAutonomyLevel,
-    note: z.string().max(4000)
-  }),
-  z.strictObject({ action: z.literal('stop'), engaged: z.boolean(), note: z.string().max(4000) }),
-  z.strictObject({
-    action: z.literal('budget'),
-    pct: percentage.nullable(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('temporary'),
-    cap: z.strictObject({ pct: percentage, until: z.number().finite().positive() }).nullable(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('report-only'),
-    enabled: z.boolean(),
-    note: z.string().max(4000)
-  })
-])
-
-export { aeroAutonomyRepoKey }
+export { AeroAutonomyMutation, aeroAutonomyRepoKey }
 
 /** The private autonomy directory, refused when it is a link or moved after it was opened. */
 export async function openAeroAutonomyDirectory(dataDirectory: string) {
@@ -117,21 +83,6 @@ export async function readAeroAutonomyControl(dataDirectory: string): Promise<Ae
   }
 }
 
-const ownerActivityMutation = z.strictObject({
-  action: z.literal('owner-activity'),
-  accountId: z.string().min(1).max(4000),
-  at: z.number().finite().nonnegative(),
-  resetsAt: z.number().finite().positive(),
-  weekStartsAt: z.number().finite().nonnegative(),
-  note: z.string().max(4000)
-})
-const dispatchMutation = lazyZodSchema(() =>
-  z.strictObject({
-    action: z.literal('dispatch'),
-    limits: AeroDispatchLimits.nullable(),
-    note: z.string().max(4000)
-  })
-)
 const emptyCredit = (): NonNullable<AeroAutonomyControl['credit']> => ({
   freePct: 100,
   approvedUntil: null,
@@ -151,6 +102,14 @@ export async function noteAeroOwnerActivity(
     ...week,
     note: ''
   })
+}
+
+/** For the full-trust settings; the panel's general change call never reaches these. */
+export async function mutateAeroAutonomyAsOwner(
+  dataDirectory: string,
+  given: AeroOwnerMutation
+): Promise<AeroAutonomyControl> {
+  return changeControl(dataDirectory, '', given)
 }
 
 /** Switches the automatic dispatcher of one project; its own path, so only a full-trust caller reaches it. */
@@ -191,9 +150,7 @@ async function changeControl(
   given: unknown,
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
-  const input = z
-    .union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation])
-    .parse(given)
+  const input = AeroControlMutation.parse(given)
   if (
     (input.action === 'grant' && input.level !== 'off') ||
     (input.action === 'dispatch' && input.limits !== null)
@@ -273,6 +230,11 @@ async function changeControl(
         before = JSON.stringify(state.budget.temporary)
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
+        break
+      case 'spend-caps':
+      case 'spend-reset':
+      case 'import':
+        ;({ before, after } = applyAeroOwnerMutation(state, input, Date.now()))
         break
       case 'dispatch':
         state.dispatch ??= {}

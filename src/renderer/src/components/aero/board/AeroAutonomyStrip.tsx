@@ -11,6 +11,7 @@ import {
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutonomyForm } from './AeroAutonomyForm'
+import { AeroSpendBudget } from '../spend/AeroSpendBudget'
 import { AeroDailyReport } from './AeroDailyReport'
 import { AeroDispatchControl } from './AeroDispatchControl'
 import { AeroIntakeControl } from './AeroIntakeControl'
@@ -197,6 +198,7 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
           <AeroIntakeControl path={path} />
         </>
       )}
+      <AeroSpendBudget />
       <AeroDailyReport path={path} />
       <Button
         size="sm"

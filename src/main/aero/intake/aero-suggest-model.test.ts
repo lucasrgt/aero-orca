@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { readAeroSpendSnapshot } from '../autonomy/aero-spend-ledger'
 import { askAeroSuggestions } from './aero-suggest-model'
 
 // Stands in for the CLI: answers with how it was launched.
@@ -10,6 +11,7 @@ const FAKE_CLI = `
 const { readFileSync, readdirSync } = require('node:fs')
 console.log(JSON.stringify({
   is_error: false,
+  total_cost_usd: 0.02,
   structured_output: {
     args: process.argv.slice(2),
     prompt: readFileSync(0, 'utf8'),
@@ -21,6 +23,7 @@ console.log(JSON.stringify({
 }))
 `
 
+// It starts a real process, which is slow to begin on a busy Windows machine.
 test('the paid call has no tools, no mentioned files, no GitHub login and no project folder', async () => {
   const root = await mkdtemp(join(tmpdir(), 'aero-suggest-cli-'))
   try {
@@ -38,6 +41,8 @@ test('the paid call has no tools, no mentioned files, no GitHub login and no pro
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake CLI above answers this shape.
     const answer = (await askAeroSuggestions(
       {
+        dataDirectory: root,
+        key: 'project',
         prompt: 'signals\nhere',
         env: { ...process.env, GH_TOKEN: 'owner-token' },
         signal: new AbortController().signal
@@ -56,7 +61,9 @@ test('the paid call has no tools, no mentioned files, no GitHub login and no pro
     expect(answer.args.slice(answer.args.indexOf('--disallowedTools'))).toEqual(
       expect.arrayContaining(['Read', 'Read(//**)', 'Bash', 'WebFetch'])
     )
+    expect(answer.args[answer.args.indexOf('--max-budget-usd') + 1]).toBe('0.5')
     expect(existsSync(answer.cwd)).toBe(false)
+    expect((await readAeroSpendSnapshot(root)).today).toMatchObject({ recorded: 0.02, heldRuns: 0 })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

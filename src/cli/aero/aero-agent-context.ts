@@ -13,16 +13,28 @@ import { resolveAeroKnowledgeRoot } from './aero-knowledge-root'
 import { resolveAeroNyaRepository } from './aero-nya-git'
 import { recallAeroNya } from './aero-nya-operations'
 
+export type AeroPackNotice = { root: string; tokens: number; ids: string[] }
+
 /** The context an agent starts a session with, or null for a folder with no AeroFortress network. */
-export async function aeroSessionStartContext(cwd: string, now: Date): Promise<string | null> {
+export async function aeroSessionStartContext(
+  cwd: string,
+  now: Date,
+  onPack?: (pack: AeroPackNotice) => Promise<void>
+): Promise<string | null> {
   const root = await resolveAeroKnowledgeRoot(resolve(cwd), false).catch(() => null)
   if (root === null) {
     return null
   }
   const { index } = await createAeroKnowledgeCorpusReader(root).read()
-  return fitAeroPackContext((budgetTokens) =>
-    packAeroKnowledge(index, undefined, budgetTokens, now)
-  )
+  let ids: string[] = []
+  const context = fitAeroPackContext((budgetTokens) => {
+    ids = []
+    return packAeroKnowledge(index, undefined, budgetTokens, now, (id) => ids.push(id))
+  })
+  if (context !== null) {
+    await onPack?.({ root, tokens: Math.ceil(Buffer.byteLength(context) / 4), ids })
+  }
+  return context
 }
 
 /** nya.rs `status.initialized`: a config and a scars folder, so a bare `.nya` injects nothing. */

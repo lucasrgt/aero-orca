@@ -27,6 +27,7 @@ export type AeroSuggestCode =
   | 'window'
   | 'session'
   | 'reserve'
+  | 'dollars'
   | 'busy'
   | 'ready'
 export type AeroSuggestReason = { code: AeroSuggestCode; detail?: string }
@@ -51,6 +52,8 @@ export type AeroSuggestInputs = {
   sessionPct: number | null
   window: AeroCreditWindow
   weeklyReservePct: number
+  /** Why the dollar budgets refuse a paid call, or undefined. */
+  dollarProblem?: string
   /** A run is active or left its slot behind; the board may not change under it. */
   busy: boolean
   now: number
@@ -106,6 +109,9 @@ export function decideAeroSuggest(input: AeroSuggestInputs): AeroSuggestReason {
   }
   if (reading.usedPct >= 100 - input.weeklyReservePct) {
     return { code: 'reserve' }
+  }
+  if (input.dollarProblem !== undefined) {
+    return { code: 'dollars', detail: input.dollarProblem }
   }
   return { code: input.busy ? 'busy' : 'ready' }
 }

@@ -77,6 +77,8 @@ export function aeroSuggestStateLine(
         'aero.dispatch.state.reserve',
         'Waiting: what is left of the week is reserved for you by the policy.'
       )
+    case 'dollars':
+      return t('aero.intake.state.dollars', 'Waiting: {{detail}}.', { detail })
     case 'busy':
       return t('aero.intake.state.busy', 'Waiting: a run holds the board.')
     case 'ready':

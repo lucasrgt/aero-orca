@@ -33,6 +33,7 @@ async function boot(): Promise<void> {
     chat: aeroLoopChat(() => rig.host),
     globalStop: async () => stopEngaged,
     rotation: async () => true,
+    overBudget: async () => false,
     now: () => now,
     mintOperationId: newAeroLoopOperationId
   })
