@@ -42,8 +42,8 @@ export type AeroRadarServices = {
   model: (
     input: AeroRadarModelInput
   ) => Promise<{ answer: Record<string, unknown>; costUsd: number | null }>
-  /** Runs `task` on an interval; answers what ends it. */
-  every: (ms: number, task: () => void) => () => void
+  /** Runs `task` every `ms`, one at a time; answers what ends it. */
+  every: (ms: number, task: () => Promise<void>) => () => void
   quitting: () => boolean
   changed: () => void
 }
@@ -80,10 +80,9 @@ export class AeroRadar {
         this.stop('blocked:inactive')
       }
       this.endTicks?.()
-      this.endTicks =
-        this.permission.armed && this.permission.proposesWork()
-          ? services.every(TICK_MS, () => void this.tick())
-          : undefined
+      this.endTicks = this.permission.schedulesWork()
+        ? services.every(TICK_MS, () => this.tick())
+        : undefined
       services.changed()
     })
   }
@@ -138,6 +137,9 @@ export class AeroRadar {
     const tree = { ...saved, rounds: mergeAeroRadarRounds(saved.rounds, this.rounds) }
     const work = nextAeroRadarWork(tree, settings, now)
     const paceBlock = (manual: boolean): AeroRadarBlock | null => {
+      if (this.permission.waitsForResume === 'settings') {
+        return { code: 'resume' }
+      }
       if (!manual && !this.permission.isOn()) {
         return { code: 'inactive' }
       }
@@ -156,18 +158,11 @@ export class AeroRadar {
   ): Promise<{ block: AeroRadarBlock | null; resetsAt: number }> {
     const now = this.services.now().getTime()
     try {
-      const { reading, sessionPct } = await usage(now)
+      const current = await usage(now)
       const control = await this.services.control()
       return {
-        block: aeroRadarSpendBlock(
-          control,
-          reading,
-          sessionPct,
-          this.permission.settings,
-          manual,
-          now
-        ),
-        resetsAt: reading.known ? reading.resetsAt : now
+        block: aeroRadarSpendBlock(control, current, this.permission.settings, manual, now),
+        resetsAt: current.reading.known ? current.reading.resetsAt : now
       }
     } catch (error) {
       const { stop } = await this.services.control()
@@ -268,7 +263,7 @@ export class AeroRadar {
 
   async state(): Promise<AeroRadarState> {
     await this.permission.load()
-    const { settings, damaged, armed } = this.permission
+    const { settings, damaged, waitsForResume } = this.permission
     const { dataDirectory } = this.services
     const saved = await readAeroRadarTree(dataDirectory).catch(aeroRadarMessage)
     const treeError = typeof saved === 'string' ? saved : null
@@ -286,7 +281,7 @@ export class AeroRadar {
       settings,
       settingsDamaged: damaged,
       active: this.permission.isOn(),
-      waitsForResume: !armed,
+      waitsForResume,
       running: this.current?.work ? { ...this.current.work, manual: this.current.manual } : null,
       next: { origin: work.origin, title: targetOf(tree, work)?.title ?? null },
       blocked: await blockOf(false),

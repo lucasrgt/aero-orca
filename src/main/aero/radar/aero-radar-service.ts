@@ -9,6 +9,7 @@ import {
   readAeroUnattendedUsage,
   requestAeroUnattendedUsage
 } from '../autonomy/aero-unattended-claude'
+import { createAeroWakeTimer } from '../aero-wake-timer'
 import { aeroAutopilotGitEnvironment } from '../autopilot/aero-autopilot-git'
 import { AeroRadar } from './aero-radar'
 import { runAeroRadarClaude } from './aero-radar-model'
@@ -32,9 +33,12 @@ export function aeroRadar(): AeroRadar {
       refreshUsage: () => requestAeroUnattendedUsage(60_000),
       model: runAeroRadarClaude,
       every: (ms, task) => {
-        const timer = setInterval(task, ms)
-        timer.unref()
-        return () => clearInterval(timer)
+        const timer = createAeroWakeTimer('Radar', async () => {
+          await task()
+          return ms
+        })
+        timer.wake(ms)
+        return timer.dispose
       },
       quitting: () => quitTeardownStartGate.hasStarted(),
       changed: () => announce()

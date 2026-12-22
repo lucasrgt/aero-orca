@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
-import { openHttpLink } from '@/lib/browser/navigation/http-link-routing'
+import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import type { AeroRadarCard } from '../../../../../shared/aero/radar/aero-radar-panel'
 import { isRadarUrl } from '../../../../../shared/aero/radar/aero-radar-text'
 import {
@@ -220,7 +220,9 @@ export function AeroRadarFindingView({
               {[...new Map(sources.map((source) => [source.url, source])).values()].map(
                 ({ title, url }) => (
                   <li key={url}>
-                    <AeroNoteButton onClick={() => openHttpLink(url)}>
+                    <AeroNoteButton
+                      onClick={() => openOwnedHttpLink(url, { sourceOwner: { kind: 'local' } })}
+                    >
                       <span className="text-xs break-words">{title || url}</span>
                       <span className="text-2xs break-all text-muted-foreground">{url}</span>
                     </AeroNoteButton>

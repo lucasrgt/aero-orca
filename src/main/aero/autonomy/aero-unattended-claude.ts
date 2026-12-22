@@ -56,11 +56,15 @@ export async function bindAeroUnattendedClaude(baseEnv: NodeJS.ProcessEnv) {
   return {
     env: account.env,
     usage: (now: number) => usageOf(account.binding, account.limits, now),
-    /** A failed refresh is judged by the last good reading until that goes stale. */
+    /** A failed or missing refresh is judged by the last good reading until that goes stale; another
+     *  account throws `AeroClaudeAccountMismatch`, which must end a run at once. */
     refresh: async (now: number): Promise<AeroUnattendedUsage> => {
       const limits = (await services.getState()).claude
-      account.assertCurrent(limits)
-      last = limits?.status === 'ok' ? limits : last
+      account.assertSameAccount()
+      if (limits?.usageMetadata?.authProvenance) {
+        account.assertCurrent(limits)
+      }
+      last = limits?.status === 'ok' && limits.usageMetadata?.authProvenance ? limits : last
       return usageOf(account.binding, last, now)
     }
   }

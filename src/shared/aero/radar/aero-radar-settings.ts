@@ -110,12 +110,19 @@ export function isInAeroRadarWindow(now: Date, [start, end]: readonly [number, n
   return start < end ? minute >= start && minute < end : minute >= start || minute < end
 }
 
+/** A switch whose end has passed is off, so that a later end does not turn it on again. */
+export function settleAeroRadarSwitch(settings: AeroRadarSettings, now: Date): AeroRadarSettings {
+  const { active, active_until: until } = settings
+  return active && until !== '' && !(now.getTime() < Date.parse(until))
+    ? { ...settings, active: false }
+    : settings
+}
+
 /** On by the switch (until its end, an unreadable one being past) or inside a weekly window. */
 export function isAeroRadarActive(settings: AeroRadarSettings, now: Date): boolean {
-  const { active, active_until: until, windows } = settings
   return (
-    (active && (until === '' || now.getTime() < Date.parse(until))) ||
-    windows.some((text) => {
+    settleAeroRadarSwitch(settings, now).active ||
+    settings.windows.some((text) => {
       const window = parseAeroRadarWindow(text)
       return window !== null && isInAeroRadarWindow(now, window)
     })

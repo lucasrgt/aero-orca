@@ -11,6 +11,7 @@ import {
   type AeroRadarSettings
 } from '../../../shared/aero/radar/aero-radar-settings'
 import { armAeroAuthorityMemory } from '../autonomy/aero-authority-memory'
+import { AeroClaudeAccountMismatch } from '../autonomy/aero-claude-binding'
 import { readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import type { AeroUnattendedUsage } from '../autonomy/aero-unattended-claude'
 import { AeroRadar } from './aero-radar'
@@ -27,8 +28,9 @@ let control: AeroAutonomyControl
 let readControl: () => Promise<AeroAutonomyControl>
 let usage: AeroUnattendedUsage
 let calls: AeroRadarModelInput[]
-let timers: Set<{ ms: number; task: () => void }>
+let timers: Set<{ ms: number; task: () => Promise<void> }>
 let whileBinding: () => Promise<unknown>
+let refresh: () => Promise<AeroUnattendedUsage>
 let answer: (input: AeroRadarModelInput) => Promise<Record<string, unknown>>
 
 const fileOf = (name: string) => join(root, 'aero-autonomy', name)
@@ -53,7 +55,7 @@ const open = () =>
     usage: async () => usage,
     bind: async () => {
       await whileBinding()
-      return { env: { FAKE: '1' }, refresh: async () => usage }
+      return { env: { FAKE: '1' }, refresh: () => refresh() }
     },
     refreshUsage: () => {},
     model: async (input) => {
@@ -68,6 +70,13 @@ const open = () =>
     quitting: () => false,
     changed: () => {}
   })
+/** Switched on by the owner, whatever an earlier session of the test left in the file. */
+async function openOn() {
+  const radar = open()
+  await radar.resume()
+  await radar.setActive(true)
+  return radar
+}
 const settings = (more: Partial<AeroRadarSettings> = {}) => ({
   ...defaultAeroRadarSettings(),
   ...more
@@ -87,11 +96,7 @@ const untilAborted = ({ signal }: AeroRadarModelInput) =>
     signal.addEventListener('abort', () => reject(new Error('killed')), { once: true })
   })
 const watchTick = () =>
-  timers.forEach(({ ms, task }) => {
-    if (ms < 60_000) {
-      task()
-    }
-  })
+  Promise.all([...timers].flatMap(({ ms, task }) => (ms < 60_000 ? [task()] : [])))
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'aero-radar-'))
@@ -107,6 +112,7 @@ beforeEach(async () => {
   calls = []
   timers = new Set()
   whileBinding = async () => {}
+  refresh = async () => usage
   answer = async () => ANSWER
 })
 afterEach(() => rm(root, { recursive: true, force: true }))
@@ -120,11 +126,7 @@ describe('the switch', () => {
     const radar = open()
     await radar.tick()
     const state = await radar.state()
-    expect([state.settingsDamaged, state.active, state.waitsForResume]).toEqual([
-      true,
-      false,
-      false
-    ])
+    expect([state.settingsDamaged, state.active, state.waitsForResume]).toEqual([true, false, null])
     expect([calls.length, timers.size]).toEqual([0, 0])
     await radar.save(settings())
     const names = await readdir(join(root, 'aero-autonomy'))
@@ -136,17 +138,43 @@ describe('the switch', () => {
   })
 
   it('waits for the owner after a start of the app, whatever the file says', async () => {
+    const changes: Partial<AeroRadarSettings>[] = [
+      { model: 'opus' },
+      { profile: 'Read the disk.' },
+      { rounds_per_day: 48 },
+      { active: true, active_until: new Date(START - HOUR).toISOString() }
+    ]
+    for (const change of changes) {
+      await save('radar-settings.json', settings(change))
+      const radar = open()
+      expect(await radar.start(true)).toEqual({ code: 'resume' })
+      await expect(radar.setActive(true)).rejects.toThrow('Resume')
+      expect((await radar.state()).waitsForResume).toBe('settings')
+    }
     await save('radar-settings.json', settings({ active: true }))
     const radar = open()
     await radar.tick()
     await radar.save(settings({ active: true, windows: ['sat 00:00-23:00'] }))
     await radar.tick()
-    expect((await radar.state()).waitsForResume).toBe(true)
+    expect((await radar.state()).waitsForResume).toBe('settings')
     expect([calls.length, timers.size]).toEqual([0, 0])
     await radar.resume()
     await radar.tick()
     await idle(radar)
     expect(calls).toHaveLength(1)
+  })
+
+  it('stays off once its end has passed, also when a save takes the end away', async () => {
+    const until = new Date(START + HOUR).toISOString()
+    await save('radar-settings.json', settings({ active: true, active_until: until }))
+    const radar = open()
+    await radar.resume()
+    expect((await radar.state()).active).toBe(true)
+    now += HOUR
+    expect((await radar.state()).settings.active).toBe(false)
+    await radar.save(settings({ active: true }))
+    expect((await radar.state()).active).toBe(false)
+    expect(JSON.parse(await readFile(fileOf('radar-settings.json'), 'utf8')).active).toBe(false)
   })
 
   it('does not follow what is written to the file while the app runs', async () => {
@@ -170,8 +198,10 @@ describe('the switch', () => {
     expect([state.active, state.settings.active, state.waitsForResume]).toEqual([
       false,
       false,
-      true
+      'windows'
     ])
+    // The owner has seen these settings, so a round by hand needs no Resume.
+    expect(state.manualBlocked).toBeNull()
     expect(calls).toHaveLength(0)
   })
 })
@@ -206,8 +236,7 @@ describe('the gates', () => {
     ] as const) {
       calls = []
       await rm(fileOf('radar-tree.json'), { force: true })
-      const radar = open()
-      await radar.setActive(true)
+      const radar = await openOn()
       expect((await radar.start(byHand))?.code).toBe(code)
       await idle(radar)
       expect(calls).toHaveLength(code ? 0 : 1)
@@ -217,8 +246,7 @@ describe('the gates', () => {
   it('spends nothing until autonomy is resumed in this app session', async () => {
     await save('control.json', control)
     readControl = () => readAeroAutonomyControl(root)
-    const radar = open()
-    await radar.setActive(true)
+    const radar = await openOn()
     for (const byHand of [false, true]) {
       expect(await radar.start(byHand)).toEqual({ code: 'no-budget' })
     }
@@ -233,6 +261,13 @@ describe('the gates', () => {
     control.credit = { freePct: 100, approvedUntil: null, ownerActivity: { account: START - HOUR } }
     usage = known(81)
     expect(await open().start(true)).toEqual({ code: 'reserve' })
+    usage = known(80)
+    answer = untilAborted
+    const radar = open()
+    expect(await radar.start(true)).toBeNull()
+    usage = known(81)
+    await watchTick()
+    expect((await idle(radar)).last?.error).toBe('blocked:reserve')
   })
 
   it('looks once more right before spending, and a refused round costs no allowance', async () => {
@@ -245,8 +280,7 @@ describe('the gates', () => {
     for (const [change, code] of changes) {
       control.stop.engaged = false
       usage = known(30)
-      radar = open()
-      await radar.setActive(true)
+      radar = await openOn()
       whileBinding = async () => change()
       expect(await radar.start(false)).toEqual({ code })
       const { today, running } = await radar.state()
@@ -256,21 +290,21 @@ describe('the gates', () => {
   })
 
   it('ends a running round when it is turned off, stopped or out of credit', async () => {
+    const mismatch = new AeroClaudeAccountMismatch('another account')
     answer = untilAborted
     const ended = async (change: (radar: AeroRadar) => unknown) => {
+      refresh = async () => usage
       control.stop.engaged = false
       usage = known(30)
       await rm(fileOf('radar-tree.json'), { force: true })
-      const radar = open()
-      await radar.setActive(true)
+      const radar = await openOn()
       expect(await radar.start(false)).toBeNull()
       await change(radar)
       return (await idle(radar)).last?.error
     }
     const watch = async (looks: number) => {
       for (let look = 0; look < looks; look += 1) {
-        watchTick()
-        await readdir(root)
+        await watchTick()
       }
     }
     expect(await ended((radar) => radar.setActive(false))).toBe('blocked:inactive')
@@ -281,12 +315,23 @@ describe('the gates', () => {
         return watch(1)
       })
     ).toBe('blocked:stopped')
-    expect(
-      await ended(() => {
-        usage = known(80)
-        return watch(6)
+    const lost = async (change: () => void, looks = 1) =>
+      ended(() => {
+        change()
+        return watch(looks)
       })
-    ).toBe('blocked:ceiling')
+    expect(await lost(() => (usage = known(80)))).toBe('blocked:ceiling')
+    expect(await lost(() => (usage = known(30, 85)))).toBe('blocked:session')
+    expect(await lost(() => (refresh = () => Promise.reject(mismatch)))).toBe('blocked:account')
+    const unreadable = () => (refresh = () => Promise.reject(new Error('locked')))
+    expect(await lost(unreadable, 24)).toBe('blocked:no-reading')
+    expect(
+      await ended(async (radar) => {
+        unreadable()
+        await watch(23)
+        radar.stop()
+      })
+    ).toBe('stopped')
   })
 })
 

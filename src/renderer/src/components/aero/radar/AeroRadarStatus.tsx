@@ -4,61 +4,12 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
-import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AeroRadarBlock } from '../../../../../shared/aero/radar/aero-radar-gate'
 import type { AeroRadarState } from '../../../../../shared/aero/radar/aero-radar-panel'
+import { AeroRadarResumeNotice } from './AeroRadarResumeNotice'
 import { aeroRadarBlockText, aeroRadarErrorText, aeroRadarWorkText } from './aero-radar-labels'
 import type { AeroRadarControls } from './use-aero-radar'
-
-const DATE_TIME = { dateStyle: 'medium', timeStyle: 'short' } as const
-
-/** What Resume lets the Radar do again, in the owner's words. */
-function ResumeNotice({
-  state,
-  busy,
-  onResume
-}: {
-  state: AeroRadarState
-  busy: boolean
-  onResume: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const { settings } = state
-  return (
-    <div className="space-y-2 rounded-md border border-border p-3">
-      <p className="text-sm font-medium">
-        {t('aero.radar.resumeTitle', 'Radar is paused until you resume it')}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          'aero.radar.resumeHelp',
-          'It never starts by itself after the app opens. Resume uses the saved settings: up to {{value0}} rounds a day, keeping {{value1}}% of the week for you.',
-          { value0: settings.rounds_per_day, value1: settings.weekly_reserve_pct }
-        )}
-      </p>
-      {settings.active && (
-        <p className="text-xs break-words">
-          {settings.active_until
-            ? t('aero.radar.resumeUntil', 'On until {{value0}}', {
-                value0: uiDateTimeFormat(DATE_TIME).format(new Date(settings.active_until))
-              })
-            : t('aero.radar.resumeNoEnd', 'On until you turn it off')}
-        </p>
-      )}
-      {settings.windows.length > 0 && (
-        <p className="text-xs break-words">
-          {t('aero.radar.resumeWindows', 'Weekly windows: {{value0}}', {
-            value0: settings.windows.join(', ')
-          })}
-        </p>
-      )}
-      <Button size="sm" disabled={busy} onClick={onResume}>
-        {t('aero.radar.resume', 'Resume Radar')}
-      </Button>
-    </div>
-  )
-}
 
 function Today({ state }: { state: AeroRadarState }): React.JSX.Element {
   const t = useTranslate()
@@ -129,7 +80,7 @@ export function AeroRadarStatus({
         <Switch
           id={`${id}-on`}
           checked={state.settings.active && !state.waitsForResume}
-          disabled={busy}
+          disabled={busy || state.waitsForResume === 'settings'}
           onCheckedChange={(active) => void act(() => window.api.aeroRadar.setActive(active))}
         />
         <div className="min-w-0 space-y-1">
@@ -145,11 +96,7 @@ export function AeroRadarStatus({
         </div>
       </div>
       {state.waitsForResume && (
-        <ResumeNotice
-          state={state}
-          busy={busy}
-          onResume={() => void act(() => window.api.aeroRadar.resume())}
-        />
+        <AeroRadarResumeNotice settings={state.settings} controls={controls} />
       )}
       {state.active && !state.settings.active && (
         <p className="text-xs">

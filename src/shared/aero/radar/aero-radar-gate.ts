@@ -18,6 +18,7 @@ export type AeroRadarBlock =
       code:
         | 'running'
         | 'inactive'
+        | 'resume'
         | 'waiting'
         | 'full'
         | 'rounds'
@@ -35,6 +36,24 @@ export type AeroRadarBlock =
 const MIN_ROOM_PCT = 2
 /** The 5-hour window belongs to the owner past this. */
 const SESSION_MAX_PCT = 85
+
+export type AeroRadarUsage = {
+  reading: AeroAutonomyReading
+  /** The 5-hour window; null when the account has none. */
+  sessionPct: number | null
+}
+
+/** What stays the owner's in the 5-hour window and in the week, before and during a round. */
+function ownersShare(
+  usedPct: number,
+  sessionPct: number | null,
+  settings: AeroRadarSettings
+): AeroRadarBlock | null {
+  if ((sessionPct ?? 0) >= SESSION_MAX_PCT) {
+    return { code: 'session' }
+  }
+  return 100 - usedPct < Math.max(settings.weekly_reserve_pct, 0.01) ? { code: 'reserve' } : null
+}
 
 /** The daily pace and the time since the last round; one the owner starts skips the wait. */
 export function aeroRadarPaceBlock(
@@ -58,8 +77,7 @@ export function aeroRadarPaceBlock(
  */
 export function aeroRadarSpendBlock(
   control: AeroAutonomyControl,
-  reading: AeroAutonomyReading,
-  sessionPct: number | null,
+  { reading, sessionPct }: AeroRadarUsage,
   settings: AeroRadarSettings,
   manual: boolean,
   now: number
@@ -74,8 +92,11 @@ export function aeroRadarSpendBlock(
   if (!reading.known) {
     return { code: 'no-reading' }
   }
-  if (reading.sessionExhausted || (sessionPct ?? 0) >= SESSION_MAX_PCT) {
-    return { code: 'session' }
+  const share = reading.sessionExhausted
+    ? ({ code: 'session' } as const)
+    : ownersShare(reading.usedPct, sessionPct, settings)
+  if (share?.code === 'session') {
+    return share
   }
   const { kind, ceiling } = aeroAutonomyWindow(control, reading, now)
   if (kind === 'unknown') {
@@ -88,15 +109,14 @@ export function aeroRadarSpendBlock(
   if (manual ? room <= 0 : room < MIN_ROOM_PCT) {
     return { code: 'ceiling' }
   }
-  return 100 - reading.usedPct < Math.max(settings.weekly_reserve_pct, 0.01)
-    ? { code: 'reserve' }
-    : null
+  return share
 }
 
 /** The same question while a round runs: the room it started with may be used up to the ceiling. */
 export function aeroRadarStopBlock(
   control: AeroAutonomyControl,
-  reading: AeroAutonomyReading,
+  { reading, sessionPct }: AeroRadarUsage,
+  settings: AeroRadarSettings,
   startedReset: number,
   manual: boolean,
   now: number
@@ -124,5 +144,7 @@ export function aeroRadarStopBlock(
   if (reading.sessionExhausted) {
     return { code: 'session' }
   }
-  return reading.usedPct >= (ceiling ?? weekly) ? { code: 'ceiling' } : null
+  return reading.usedPct >= (ceiling ?? weekly)
+    ? { code: 'ceiling' }
+    : ownersShare(reading.usedPct, sessionPct, settings)
 }

@@ -1,7 +1,8 @@
-import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
+import { uiDateTimeFormat, uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import type { Translate } from '@/i18n/use-translate'
 import type { AeroRadarBlock } from '../../../../../shared/aero/radar/aero-radar-gate'
 import type { AeroRadarState } from '../../../../../shared/aero/radar/aero-radar-panel'
+import { parseAeroRadarWindow } from '../../../../../shared/aero/radar/aero-radar-settings'
 import type {
   AeroRadarBoard,
   AeroRadarDecision,
@@ -11,7 +12,17 @@ import type {
 
 const REAIS = { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 } as const
 
+const WEEK_TIME = { weekday: 'short', hour: '2-digit', minute: '2-digit' } as const
+
 export const formatRadarReais = (amount: number): string => uiNumberFormat(REAIS).format(amount)
+
+/** `fri 17:00-sun 04:00` with the days in the language of the app. */
+export function aeroRadarWindowText(text: string): string {
+  const window = parseAeroRadarWindow(text)
+  // 2024-01-01 was a Monday.
+  const at = (minute: number) => uiDateTimeFormat(WEEK_TIME).format(new Date(2024, 0, 1, 0, minute))
+  return window ? window.map(at).join(' – ') : text
+}
 
 export function aeroRadarBlockText(t: Translate, block: AeroRadarBlock): string {
   switch (block.code) {
@@ -27,6 +38,8 @@ export function aeroRadarBlockText(t: Translate, block: AeroRadarBlock): string 
       return t('aero.radar.block.running', 'A round is already running.')
     case 'inactive':
       return t('aero.radar.block.inactive', 'Radar is off.')
+    case 'resume':
+      return t('aero.radar.block.resume', 'The saved settings wait until you resume Radar.')
     case 'waiting':
       return t('aero.radar.block.waiting', 'There is nothing left to do today.')
     case 'full':
@@ -72,7 +85,8 @@ const CODES = [
   'waiting-for-week',
   'ask',
   'session',
-  'ceiling'
+  'ceiling',
+  'reserve'
 ] as const
 
 /** Why the last round failed: a code of ours, or what the CLI said. */
@@ -82,6 +96,8 @@ export function aeroRadarErrorText(t: Translate, error: string): string {
     return aeroRadarBlockText(t, { code })
   }
   switch (error) {
+    case 'blocked:account':
+      return t('aero.radar.error.account', 'The Claude account changed while it ran.')
     case 'stopped':
       return t('aero.radar.error.stopped', 'You stopped it.')
     case 'interrupted':
@@ -110,7 +126,7 @@ export function aeroRadarWorkText(t: Translate, { origin, title }: AeroRadarStat
       return t('aero.radar.work.adjacent', 'Scan for themes next to the hottest ones')
     case 'wait':
       return t('aero.radar.work.wait', 'Nothing left for today')
-    default:
+    case 'scan':
       return t('aero.radar.work.scan', 'Scan the lenses for new themes')
   }
 }

@@ -7,17 +7,17 @@ import type {
   AeroRadarRound,
   AeroRadarTree
 } from '../../../shared/aero/radar/aero-radar-tree'
+import { AeroClaudeAccountMismatch } from '../autonomy/aero-claude-binding'
 import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import type { AeroRadarServices } from './aero-radar'
 import type { AeroRadarRunnable, AeroRadarTask } from './aero-radar-round'
 import { appendAeroRadarReport } from './aero-radar-store'
 
 const WATCH_MS = 5_000
-/** Of the watch: the credit is looked at every 30 seconds, and read again every 5 minutes. */
-const CREDIT_EVERY = 6
+/** Of the watch: the credit is read again every 5 minutes. */
 const REFRESH_EVERY = 60
-/** The quota may be unreadable for this many looks in a row before the round is given up. */
-const UNREADABLE_LOOKS = 4
+/** The quota may be unreadable for 2 minutes in a row before the round is given up. */
+const UNREADABLE_LOOKS = 24
 
 export type AeroRadarRun = {
   services: AeroRadarServices
@@ -40,40 +40,41 @@ export type AeroRadarRun = {
 export const aeroRadarMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/** Ends a round whose permission or credit goes away while it runs. */
+const accountLost = (error: unknown): AeroRadarBlock =>
+  error instanceof AeroClaudeAccountMismatch
+    ? { code: 'account', detail: error.message }
+    : { code: 'no-reading' }
+
+/** Ends a round whose permission, account or credit goes away while it runs. */
 function watch(run: AeroRadarRun): () => void {
-  const { services, controller, manual, account } = run
+  const { services, settings, controller, manual, account } = run
   let looks = 0
   let unreadable = 0
-  const permission = async (): Promise<AeroRadarBlock | null> => {
+  const judge = async (): Promise<AeroRadarBlock | null> => {
     if (services.quitting() || (!manual && !run.isOn())) {
       return { code: 'inactive' }
     }
-    return (await services.control()).stop.engaged ? { code: 'stopped' } : null
-  }
-  const credit = async (): Promise<AeroRadarBlock | null> => {
+    const control = await services.control()
+    if (control.stop.engaged) {
+      return { code: 'stopped' }
+    }
     const now = services.now().getTime()
-    const { reading } = await account.refresh(now)
-    return aeroRadarStopBlock(await services.control(), reading, run.resetsAt, manual, now)
+    const usage = await account.refresh(now).catch(accountLost)
+    return 'code' in usage
+      ? usage
+      : aeroRadarStopBlock(control, usage, settings, run.resetsAt, manual, now)
   }
-  const unclear = (): AeroRadarBlock => ({ code: 'no-reading' })
-  const look = async (withCredit: boolean) => {
-    // Controls that cannot be read allow nothing, so they stop the round at once.
-    const gone = await permission().catch((): AeroRadarBlock => ({ code: 'stopped' }))
-    const block = gone ?? (withCredit ? await credit().catch(unclear) : null)
-    if (withCredit) {
-      unreadable = block?.code === 'no-reading' ? unreadable + 1 : 0
-    }
-    if (block && (block.code !== 'no-reading' || unreadable >= UNREADABLE_LOOKS)) {
-      controller.abort(new Error(`blocked:${block.code}`))
-    }
-  }
-  return services.every(WATCH_MS, () => {
+  return services.every(WATCH_MS, async () => {
     looks += 1
     if (looks % REFRESH_EVERY === 0) {
       services.refreshUsage()
     }
-    void look(looks % CREDIT_EVERY === 0)
+    // Controls that cannot be read allow nothing, so they stop the round at once.
+    const block = await judge().catch((): AeroRadarBlock => ({ code: 'stopped' }))
+    unreadable = block?.code === 'no-reading' ? unreadable + 1 : 0
+    if (block && (block.code !== 'no-reading' || unreadable >= UNREADABLE_LOOKS)) {
+      controller.abort(new Error(`blocked:${block.code}`))
+    }
   })
 }
 
@@ -138,7 +139,7 @@ export async function runAeroRadarRound(run: AeroRadarRun): Promise<string | nul
     return unsaved ?? unreported
   } catch (error) {
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : error
-    return finish(
+    return await finish(
       { error: radarLine(aeroRadarMessage(reason), 300) || 'no-answer' },
       (tree) => tree
     )
