@@ -1,8 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { revealDashboardAgent } from '@/components/dashboard/navigation/reveal-dashboard-agent'
-import { getFocusedAgentPaneKeyForWorktree } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
+import { useFocusedAgentPaneKey } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { AeroSessionStripTabs, type AeroStripCard } from './AeroSessionStripTabs'
@@ -16,9 +15,7 @@ function LiveAeroSessionStrip(): React.JSX.Element {
   const cards = useAeroSessionStripCards()
   const worktreeId = useAppStoreKey('activeWorktreeId')
   // The sidebar's own rule: the focused leaf of the active tab, chat panes included.
-  const focusedPaneKey = useAppStore((state) =>
-    worktreeId ? getFocusedAgentPaneKeyForWorktree(state, worktreeId) : null
-  )
+  const focusedPaneKey = useFocusedAgentPaneKey(worktreeId ?? '')
   const open = useCallback((card: AeroStripCard) => {
     revealDashboardAgent({
       repoId: card.repoId,

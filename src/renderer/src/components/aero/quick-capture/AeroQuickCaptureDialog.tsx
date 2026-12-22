@@ -80,11 +80,11 @@ export function AeroQuickCaptureDialog(): React.JSX.Element | null {
       )
       setText('')
       setOpen(false)
+      setBusy(false)
     } catch (error) {
       toast.error(t('aero.quickCapture.failed', 'Could not capture'), {
         description: error instanceof Error ? error.message : String(error)
       })
-    } finally {
       setBusy(false)
     }
   }
