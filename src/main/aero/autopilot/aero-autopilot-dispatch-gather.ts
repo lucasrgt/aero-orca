@@ -23,6 +23,7 @@ import {
   aeroPolicyChange,
   type AeroPolicyChange
 } from '../autonomy/aero-policy-pins'
+import { visibleAeroText } from '../../../shared/aero/aero-facts'
 import { aeroAttachmentsDigest, hashAeroAutopilotAttachments } from './aero-autopilot-attachments'
 import { isAeroCardHeld } from './aero-autopilot-card-hold'
 import {
@@ -197,7 +198,7 @@ async function readCards(
     )
     cards.push({
       id,
-      title: readString(card, 'title'),
+      title: visibleAeroText(readString(card, 'title')),
       priority: readString(card, 'priority'),
       fingerprint,
       ...standing

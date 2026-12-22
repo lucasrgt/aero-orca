@@ -51,19 +51,17 @@ export function aeroAutopilotCardFingerprint(card: AeroTomlTable): string {
   return createHash('sha256').update(text).digest('hex')
 }
 
-/** What an agent may be told of a card: only what the owner could read before letting it run. */
-export function aeroAutopilotApprovedCard(card: AeroTomlTable): Record<string, unknown> {
-  return Object.fromEntries(
-    coveredFields(card).flatMap(({ field, value }) => (value === null ? [] : [[field, value]]))
-  )
-}
-
 /** Everything the fingerprint covers, except what is empty and the hashes of the text itself. */
 export function aeroAutopilotCardFacts(card: AeroTomlTable): AeroFact[] {
   const textHash = aeroKanbanCardTextHash(card)
   return coveredFields(card)
     .flatMap(({ field, value }) => aeroFactsOf(value, field))
     .filter(({ value }) => value !== '' && value !== textHash)
+}
+
+/** What an agent is told of a card: the very list the owner reads, so nothing left off the screen gets in. */
+export function aeroAutopilotApprovedCard(card: AeroTomlTable): Record<string, string> {
+  return Object.fromEntries(aeroAutopilotCardFacts(card).map(({ key, value }) => [key, value]))
 }
 
 export function aeroAutopilotPanelFields(card: AeroTomlTable, runningHere = false) {
