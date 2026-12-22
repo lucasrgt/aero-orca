@@ -379,9 +379,10 @@ describe('a round', () => {
 
 describe('a damaged tree', () => {
   const DAMAGED = '{ "findings": [ broken'
+  const NEWER = '{ "version": 2, "findings": [{ "id": "a", "title": "t", "later": 1 }] }'
 
-  it('is an error: nothing runs and the file is left alone', async () => {
-    await save('radar-tree.json', DAMAGED)
+  it.each([DAMAGED, NEWER])('is an error: nothing runs and the file is left alone', async (raw) => {
+    await save('radar-tree.json', raw)
     const radar = open()
     await radar.setActive(true)
     await radar.tick()
@@ -389,7 +390,7 @@ describe('a damaged tree', () => {
     await expect(radar.decide('a', 'discard', '')).rejects.toThrow('radar-tree.json')
     const state = await radar.state()
     expect([state.treeError === null, state.findings, calls.length]).toEqual([false, [], 0])
-    expect(await readFile(fileOf('radar-tree.json'), 'utf8')).toBe(DAMAGED)
+    expect(await readFile(fileOf('radar-tree.json'), 'utf8')).toBe(raw)
   })
 
   it('found when a round ends keeps the paid answer in the report', async () => {

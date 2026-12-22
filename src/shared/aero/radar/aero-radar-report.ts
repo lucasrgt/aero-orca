@@ -17,6 +17,14 @@ const WORDS = {
     estimate: (f: AeroRadarFinding) =>
       `R$${f.monthly_brl_low}-${f.monthly_brl_high} a month, first income in ${f.months_to_first_income} months, ${f.hours_per_week} h/week, R$${f.capital_brl} up front`,
     unestimated: 'no estimates',
+    grades: (f: AeroRadarFinding) =>
+      `complexity ${f.complexity}/5, evidence ${f.evidence_strength}/5`,
+    confidence: 'Confidence',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    potential: 'Potential',
+    effort: 'Effort',
     heat: 'heat',
     kill: 'Kill',
     park: 'Park',
@@ -48,6 +56,14 @@ const WORDS = {
     estimate: (f: AeroRadarFinding) =>
       `R$${f.monthly_brl_low}-${f.monthly_brl_high} por mês, primeira renda em ${f.months_to_first_income} meses, ${f.hours_per_week} h/semana, R$${f.capital_brl} de início`,
     unestimated: 'sem estimativas',
+    grades: (f: AeroRadarFinding) =>
+      `complexidade ${f.complexity}/5, evidência ${f.evidence_strength}/5`,
+    confidence: 'Confiança',
+    low: 'baixa',
+    medium: 'média',
+    high: 'alta',
+    potential: 'Potencial',
+    effort: 'Esforço',
     heat: 'calor',
     kill: 'Matar',
     park: 'Guardar',
@@ -105,11 +121,17 @@ export function aeroRadarReportSection(input: {
   for (const finding of found) {
     lines.push(
       `### ${finding.title}`,
-      `${finding.lens} · ${finding.evidence_strength > 0 ? words.estimate(finding) : words.unestimated} · ${words.heat} ${aeroRadarHeat(finding, settings).heat.toFixed(0)}`,
+      `${finding.lens} · ${finding.evidence_strength > 0 ? `${words.estimate(finding)}, ${words.grades(finding)}` : words.unestimated} · ${words.heat} ${aeroRadarHeat(finding, settings).heat.toFixed(0)}`,
+      `${words.confidence}: ${words[finding.confidence]}`,
       '',
       finding.summary,
       ''
     )
+    for (const name of ['potential', 'effort'] as const) {
+      if (finding[name]) {
+        lines.push(`${words[name]}: ${finding[name]}`, '')
+      }
+    }
     if (finding.next_step) {
       lines.push(`${words.next}: ${finding.next_step}`, '')
     }

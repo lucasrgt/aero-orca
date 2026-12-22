@@ -7,6 +7,7 @@ import {
 } from '../../../shared/aero/radar/aero-radar-settings'
 import {
   emptyAeroRadarTree,
+  formatAeroRadarTree,
   parseAeroRadarTree,
   trimAeroRadarTree,
   type AeroRadarTree
@@ -88,8 +89,10 @@ export async function readAeroRadarTree(dataDirectory: string): Promise<AeroRada
   }
   try {
     return parseAeroRadarTree(text)
-  } catch {
-    throw new Error(`${TREE}: not valid; the file was left as it is`)
+  } catch (error) {
+    // A schema error is long and quotes the file.
+    const newer = error instanceof Error && error.message.startsWith('saved by')
+    throw new Error(`${TREE}: ${newer ? error.message : 'not valid'}; the file was left as it is`)
   }
 }
 
@@ -101,7 +104,9 @@ export async function changeAeroRadarTree(
   const { root, assertRoot } = await openAeroAutonomyDirectory(dataDirectory)
   await withFileTransactionLock(join(root, 'radar-tree'), async () => {
     await assertRoot()
-    const text = `${JSON.stringify(trimAeroRadarTree(change(await readAeroRadarTree(dataDirectory))), null, 1)}\n`
+    const text = formatAeroRadarTree(
+      trimAeroRadarTree(change(await readAeroRadarTree(dataDirectory)))
+    )
     if (Buffer.byteLength(text) > AERO_MAX_FILE_BYTES) {
       throw new Error(`${TREE}: too large to be saved`)
     }

@@ -113,10 +113,21 @@ export function emptyAeroRadarTree(): AeroRadarTree {
   return { findings: [], rounds: [] }
 }
 
-/** Throws on a damaged file, which the caller must then leave alone. */
+/** A file without a version is AeroFortress's or older than versions: 1. */
+const TREE_VERSION = 1
+const Version = lazyZodSchema(() => z.object({ version: z.number().default(TREE_VERSION) }))
+
+/** Throws on a file that is damaged or newer than this app, which the caller must then leave alone. */
 export function parseAeroRadarTree(raw: string): AeroRadarTree {
-  return Tree.parse(JSON.parse(raw))
+  const saved: unknown = JSON.parse(raw)
+  if (Version.parse(saved).version > TREE_VERSION) {
+    throw new Error('saved by a newer version of the app')
+  }
+  return Tree.parse(saved)
 }
+
+export const formatAeroRadarTree = (tree: AeroRadarTree): string =>
+  `${JSON.stringify({ version: TREE_VERSION, ...tree }, null, 1)}\n`
 
 export const newAeroRadarFinding = (
   fields: Partial<AeroRadarFinding> & Pick<AeroRadarFinding, 'id' | 'title'>
