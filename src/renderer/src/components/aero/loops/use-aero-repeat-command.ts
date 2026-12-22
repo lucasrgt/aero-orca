@@ -25,8 +25,12 @@ const usage = (): string =>
     'Use /repeat <prompt>, /repeat 20 <prompt> (up to 500 turns) or /repeat loop:<name> for a loop saved in .aerofortress/loops.'
   )
 
+const tooLong = (): string =>
+  translate('aero.loop.tooLong', 'A loop prompt takes up to 20,000 characters.')
+
 const REFUSED: Record<Extract<AeroLoopStartResult, { ok: false }>['reason'], () => string> = {
   invalid: usage,
+  'too-long': tooLong,
   'chat-unavailable': () =>
     translate(
       'aero.loop.unavailable',
@@ -103,11 +107,7 @@ export function useAeroRepeatCommand(args: {
         return true
       }
       if (command.kind === 'invalid') {
-        onError(
-          command.reason === 'too-long'
-            ? translate('aero.loop.tooLong', 'A loop prompt takes up to 20,000 characters.')
-            : usage()
-        )
+        onError(command.reason === 'too-long' ? tooLong() : usage())
         return true
       }
       const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)

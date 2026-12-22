@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   AERO_LOOP_DEFAULT_TURNS,
+  parseAeroChatLoops,
   parseAeroRepeatCommand,
   type AeroChatLoop,
   type AeroLoopAction,
@@ -159,6 +160,10 @@ export async function startAeroChatLoop(
     seenTurn: null,
     idleStreak: 0,
     errorStreak: 0
+  }
+  // A saved loop's file can hold more than a loop takes; it would not survive a restart.
+  if (parseAeroChatLoops(JSON.stringify([loop])).length === 0) {
+    return { ok: false, reason: 'too-long' }
   }
   const view = await chat.read(loop)
   if (!view || view === 'missing' || view.closed) {

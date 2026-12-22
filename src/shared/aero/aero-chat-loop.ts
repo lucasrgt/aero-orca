@@ -108,6 +108,7 @@ export type AeroLoopStartResult =
       ok: false
       reason:
         | 'invalid'
+        | 'too-long'
         | 'chat-unavailable'
         | 'already-looping'
         | 'global-stop'
