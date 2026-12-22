@@ -6,10 +6,12 @@ import {
 } from '../../main/aero/aero-knowledge-mcp-sdk'
 import { AERO_KANBAN_BOARD_TOOLS } from './aero-kanban-board-tool-schemas'
 import { AERO_KANBAN_CARD_TOOLS } from './aero-kanban-card-tool-schemas'
+import { AERO_KANBAN_CARD_WORK_TOOLS } from './aero-kanban-card-work-tool-schemas'
 import {
   pinAeroDataLocation,
   type AeroDataRoot
 } from '../../main/aero/data-store/aero-data-location'
+import { getDefaultUserDataPath } from '../runtime/profile/metadata'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
 import { createAeroKnowledgeTools } from './aero-knowledge-tools'
@@ -36,7 +38,7 @@ function buildServer(
   // A pinned location (see `serveAeroKnowledge`) is shared by every tool of this server, which refuses if the mapping moves.
   const knowledge = createAeroKnowledgeTools(root)
   const nya = createAeroNyaTools(typeof root === 'string' ? root : root.repo)
-  const kanban = createAeroKanbanTools(root)
+  const kanban = createAeroKanbanTools(root, { autonomyDirectory: getDefaultUserDataPath })
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
   const allowed = new Set(['query', 'explore', 'read', 'pack', 'nya_recall'])
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -44,6 +46,7 @@ function buildServer(
       ...AERO_KNOWLEDGE_TOOLS,
       ...AERO_KANBAN_BOARD_TOOLS,
       ...AERO_KANBAN_CARD_TOOLS,
+      ...AERO_KANBAN_CARD_WORK_TOOLS,
       ...AERO_NYA_TOOLS
     ].filter((tool) => !options.readOnly || allowed.has(tool.name))
   }))

@@ -1,8 +1,12 @@
+// Fork: the release also ships the Aero themes.
+import {
+  isAeroBundledPluginKey,
+  mayShipAsBundledPlugin
+} from '../../../shared/aero/aero-bundled-plugins'
 import type { PluginInstallSource } from '../../../shared/plugins/installation/plugin-install-lockfile'
 import {
   isOfficialMarketplaceGitSource,
   isOfficialOrganizationGitSource,
-  hasOfficialPluginPublisher,
   isReservedPluginIdentity
 } from '../../../shared/plugins/catalog/plugin-marketplace'
 
@@ -11,9 +15,13 @@ export function pluginInstallTrustError(
   source: PluginInstallSource
 ): string | null {
   if (source.kind === 'bundled') {
-    return source.bundleId === pluginKey && hasOfficialPluginPublisher(pluginKey)
+    return source.bundleId === pluginKey && mayShipAsBundledPlugin(pluginKey)
       ? null
       : 'bundled plugins must use the official stablyai publisher'
+  }
+  // Fork: an Aero theme comes only with the app.
+  if (isAeroBundledPluginKey(pluginKey)) {
+    return `${pluginKey} is part of the app and cannot be installed from another source`
   }
   if (!isReservedPluginIdentity(pluginKey)) {
     return null

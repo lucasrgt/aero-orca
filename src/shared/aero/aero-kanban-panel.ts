@@ -2,6 +2,28 @@ import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopi
 
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
+export type AeroKanbanPanelQuestion = {
+  id: string
+  question: string
+  answer: string
+  options: string[]
+  /** The triage's translation, in the language `lang` names; the English above is what is stored. */
+  tr?: { lang: string; question: string; options: string[] }
+}
+
+export type AeroKanbanAttachmentPreview =
+  | { kind: 'image'; mime: string; bytes: Uint8Array }
+  | { kind: 'text'; text: string; truncated: boolean }
+  | { kind: 'missing' | 'unsupported' }
+
+/** Whether answering a card's questions triaged it again, or why it did not. */
+export type AeroKanbanRetriage =
+  | 'triaged'
+  | 'open-questions'
+  | 'stopped'
+  | 'not-granted'
+  | 'no-judge'
+
 export type AeroKanbanPanelCard = {
   id: string
   title: string
@@ -31,6 +53,10 @@ export type AeroKanbanPanelCard = {
     risk: string
     estimateMin: number
     stale: boolean
+    /** The cards a split cut out of this one. */
+    splitInto?: string[]
+    /** The triage found this card too big for one run and left it whole. */
+    splitSuggested?: boolean
   }
   spec?: {
     story: string
@@ -43,9 +69,11 @@ export type AeroKanbanPanelCard = {
     acceptance: { given: string; when: string; then: string }[]
   }
   attachments?: { name: string; path: string; kind: string; note: string }[]
+  /** The card this one was cut out of. */
+  splitFrom?: string
   blockedBy?: string[]
   blocks?: string[]
-  clarifications?: { id: string; question: string; answer: string; options: string[] }[]
+  clarifications?: AeroKanbanPanelQuestion[]
   subtasks: { title: string; done: boolean }[]
 }
 
@@ -83,7 +111,19 @@ export type AeroKanbanPanelApi = {
     id: string
   }) => Promise<AeroKanbanPanelSnapshot>
   /** Runs the user's judge on the card and stores its readiness, spec proposal and questions. */
-  triage: (args: { path: string; board: string; card: string }) => Promise<AeroKanbanPanelSnapshot>
+  triage: (args: {
+    path: string
+    board: string
+    card: string
+    /** Cut the card into smaller ones when the judge finds it too big, whatever the grant. */
+    split?: boolean
+  }) => Promise<AeroKanbanPanelSnapshot>
+  /** After an answer: judges the card again when no question is open and the user's controls allow it. */
+  retriageAnswered: (args: {
+    path: string
+    board: string
+    card: string
+  }) => Promise<AeroKanbanRetriage>
   /** Stores the spec as the user wrote it; an empty story with no criteria clears it. */
   saveSpec: (args: {
     path: string
@@ -98,6 +138,12 @@ export type AeroKanbanPanelApi = {
       | { action: 'detach'; attachmentPath: string }
     )
   ) => Promise<AeroKanbanPanelSnapshot>
+  attachmentPreview: (args: {
+    path: string
+    board: string
+    card: string
+    attachmentPath: string
+  }) => Promise<AeroKanbanAttachmentPreview>
   list: (args: { path: string }) => Promise<AeroKanbanPanelSnapshot>
   mutate: (args: {
     path: string
