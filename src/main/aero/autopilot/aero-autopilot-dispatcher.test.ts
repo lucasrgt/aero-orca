@@ -140,9 +140,7 @@ note = ""
   const board = await createAeroKanbanStore(root).read('autopilot')
   const card = readTables(board!.tree, 'card')[0]
   expect(card).toHaveProperty('agent_note')
-  // SAFETY: the fixture card always has a specification.
-  // oxlint-disable-next-line typescript/consistent-type-assertions
-  Object.assign(card.spec as object, { 'run evil.js': '', nested: { 'and this': [] } })
+  Object.assign(card.spec ?? {}, { 'run evil.js': '', nested: { 'and this': [] } })
   const told = Object.entries(aeroAutopilotApprovedCard(card))
   expect(told).toEqual(
     facts.filter(({ key }) => !key.endsWith('.sha256')).map(({ key, value }) => [key, value])

@@ -53,8 +53,7 @@ let root: string
 const invoke = async (name: string, given: object) =>
   app.handlers.get(name)!({}, { path: root, ...given })
 const heldAfter = async (name: string, given: object) => {
-  // SAFETY: every handler called through here answers the dispatch status.
-  // oxlint-disable-next-line typescript/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every handler called through here answers the dispatch status.
   const { held } = (await invoke(name, given)) as AeroDispatchStatus
   return held?.map(({ card, facts }) => [
     card,
@@ -77,12 +76,11 @@ beforeEach(async () => {
     requestUsageReading: () => {},
     usageReadingAccount: () => null
   }
-  // SAFETY: the handlers under test only read the repositories and an unknown usage.
-  // oxlint-disable-next-line typescript/consistent-type-assertions
-  registerAeroKanbanHandlers(
-    { getRepos: () => [] } as unknown as Store,
-    unused as unknown as RateLimitService
-  )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handlers under test only read the repositories.
+  const store = { getRepos: () => [] } as unknown as Store
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: they only read an unknown usage.
+  const usage = unused as unknown as RateLimitService
+  registerAeroKanbanHandlers(store, usage)
 })
 afterEach(() => rm(join(root, '..'), { recursive: true, force: true }))
 
@@ -106,8 +104,7 @@ test('a card rewritten by another process during an owner action stays held', as
   expect(await heldAfter('aeroAutonomy:dispatch', {})).toEqual([['one', 'forged']])
 
   // Confirming releases the text that was shown and nothing written after it.
-  // SAFETY: this handler answers the dispatch status.
-  // oxlint-disable-next-line typescript/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this handler answers the dispatch status.
   const { held } = (await invoke('aeroAutonomy:dispatch', {})) as AeroDispatchStatus
   await writeAeroBoard(root, aeroReadyCardToml('one', 'high', '', 'forged again'))
   const cards = held!.map(({ card, fingerprint }) => ({ card, fingerprint }))
