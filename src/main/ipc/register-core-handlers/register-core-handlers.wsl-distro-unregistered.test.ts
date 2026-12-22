@@ -6,6 +6,7 @@ import { registerCoreHandlers } from './register-core-handlers'
 // Every registrar is stubbed: this checks which ones run, not what they register.
 vi.mock('electron', () => ({ app: { once: vi.fn() }, ipcMain: { handle: vi.fn() } }))
 vi.mock('../aero-knowledge', () => ({ registerAeroKnowledgeHandlers: vi.fn() }))
+vi.mock('../aero-radar', () => ({ registerAeroRadarHandlers: vi.fn() }))
 vi.mock('../aero-kanban', () => ({ registerAeroKanbanHandlers: vi.fn() }))
 vi.mock('../aero-updates', () => ({ registerAeroUpdateHandlers: vi.fn() }))
 vi.mock('../aero-quota-alerts', () => ({ registerAeroQuotaAlertHandlers: vi.fn() }))

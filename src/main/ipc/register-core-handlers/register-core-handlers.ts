@@ -1,5 +1,6 @@
 import { registerAeroKanbanHandlers } from '../aero-kanban'
 import { registerAeroKnowledgeHandlers } from '../aero-knowledge'
+import { registerAeroRadarHandlers } from '../aero-radar'
 import { registerAeroUpdateHandlers } from '../aero-updates'
 import { registerAeroQuotaAlertHandlers } from '../aero-quota-alerts'
 import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-messages'
@@ -154,6 +155,7 @@ export async function registerCoreHandlers(
     registerStatsHandlers(stats)
     registerAeroKanbanHandlers(store, rateLimits)
     registerAeroKnowledgeHandlers(store)
+    registerAeroRadarHandlers()
     registerAeroUpdateHandlers()
     registerAeroQuotaAlertHandlers(store)
     registerAeroScheduledMessagesHandlers()

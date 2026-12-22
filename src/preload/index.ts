@@ -16,6 +16,7 @@ import { aeroPhoneApi } from './api/aero/aero-phone-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { aeroKnowledgeApi } from './api/aero/aero-knowledge-bridge'
+import { aeroRadarApi } from './api/aero/aero-radar-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
 import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pump'
 import type { PreloadApi } from './api-types'
@@ -139,6 +140,7 @@ const telemetryGetConsentStateApi: PreloadApi['telemetryGetConsentState'] = () =
 const api = {
   aeroKanban: aeroKanbanApi,
   aeroKnowledge: aeroKnowledgeApi,
+  aeroRadar: aeroRadarApi,
   aeroAutonomy: aeroAutonomyApi,
   aeroUpdates: aeroUpdatesApi,
   aeroQuotaAlerts: aeroQuotaAlertsApi,

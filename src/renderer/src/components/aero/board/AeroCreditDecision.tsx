@@ -10,13 +10,7 @@ import {
   type AeroDecisionInput,
   type AeroPendingDecision
 } from '../../../../../shared/aero/aero-decisions'
-
-/** The `datetime-local` value of an instant, in local time to the minute. */
-function localDateTime(at: number): string {
-  const date = new Date(at)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+import { localDateTime } from './aero-local-date-time'
 
 export function AeroCreditDecision({
   item,

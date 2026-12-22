@@ -21,6 +21,8 @@ export type AeroClaudeBinding = {
   key: string
   login: { email: string; organizationUuid: string | null }
 }
+/** The account or its reading is another one, unlike a login that could not be read just now. */
+export class AeroClaudeAccountMismatch extends Error {}
 export type AeroUsageService = Pick<
   RateLimitService,
   'getState' | 'onStateChange' | 'requestUsageReading' | 'usageReadingAccount'
@@ -81,7 +83,9 @@ function assertSource(
     source.provenance !== binding.provenance ||
     limits?.usageMetadata?.authProvenance !== binding.provenance
   ) {
-    throw new Error('The Claude usage reading comes from a different account route')
+    throw new AeroClaudeAccountMismatch(
+      'The Claude usage reading comes from a different account route'
+    )
   }
   if (binding.route === 'account') {
     const account = limits?.usageMetadata?.readingAccount
@@ -91,10 +95,12 @@ function assertSource(
       account.runtime !== 'host' ||
       account.wslDistro
     ) {
-      throw new Error('The Claude usage reading belongs to another saved account')
+      throw new AeroClaudeAccountMismatch(
+        'The Claude usage reading belongs to another saved account'
+      )
     }
   } else if (!isAeroClaudeSystemReading(limits)) {
-    throw new Error('The Claude System default reading cannot be verified')
+    throw new AeroClaudeAccountMismatch('The Claude System default reading cannot be verified')
   }
 }
 
@@ -209,11 +215,16 @@ export async function bindAeroClaudeAccount(
       'The runner environment does not select the Claude account whose quota was read'
     )
   }
-  const assertCurrent = (reading: ProviderRateLimits | null) => {
+  const assertSameAccount = () => {
     if (JSON.stringify(describe(router, router.preparation())) !== JSON.stringify(binding)) {
-      throw new Error('The Claude account changed; the autonomy budget cannot be measured')
+      throw new AeroClaudeAccountMismatch(
+        'The Claude account changed; the autonomy budget cannot be measured'
+      )
     }
+  }
+  const assertCurrent = (reading: ProviderRateLimits | null) => {
+    assertSameAccount()
     assertSource(binding, reading, service)
   }
-  return { binding, env, limits, assertCurrent }
+  return { binding, env, limits, assertSameAccount, assertCurrent }
 }
