@@ -2941,7 +2941,8 @@
         "exampleChord": "Use um atalho como Ctrl+Shift+P ou Cmd+K.",
         "modOrPlatform": "Use Mod ou um modificador específico da plataforma, não os dois.",
         "needModifier": "Inclua pelo menos uma tecla modificadora.",
-        "needNonModifier": "Pressione uma tecla, não apenas um modificador."
+        "needNonModifier": "Pressione uma tecla, não apenas um modificador.",
+        "doubleTapUnsupported": "Este atalho não aceita toque duplo. Pressione uma tecla com um modificador."
       },
       "diagnostics": {
         "sectionNotObject": "{{section}} deve ser um objeto.",
@@ -24679,7 +24680,9 @@
         "uploadNotSent": "Não enviada: não é possível acessar {{host}}.",
         "uploadHostUnreachable": "Não é possível acessar {{host}}.",
         "uploadIncomplete": "O upload de {{name}} não foi concluído. {{reason}}",
-        "searchBotChats": "Buscar chats"
+        "searchBotChats": "Buscar chats",
+        "shellCommandAttachmentsUnsupported": "Remova os anexos antes de rodar um comando com !.",
+        "shellCommandFailed": "Não foi possível iniciar o comando com ! em um terminal."
       },
       "tool": {
         "exitCode": "saída {{value0}}",
@@ -26874,6 +26877,9 @@
         "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s",
         "minutesSeconds": "{{minutes}}m {{seconds}}s",
         "seconds": "{{seconds}}s"
+      },
+      "longMessage": {
+        "showFull": "Mostrar a mensagem inteira ({{size}})"
       }
     },
     "tab": {
@@ -26917,6 +26923,10 @@
         "chatTab": {
           "newChat": "Novo chat"
         }
+      },
+      "group": {
+        "restoreSplit": "Restaurar divisão",
+        "maximizePane": "Maximizar painel"
       }
     },
     "workspace": {
@@ -27333,7 +27343,12 @@
         "backgroundCompactionCopy": "Prepara resumos do contexto enquanto o agente trabalha no Codex, Claude, Pi e OpenCode 2.3.1 ou posterior. Os resumos preparados com antecedência contam para o limite de uso mesmo que o chat termine antes da compactação do contexto.",
         "backgroundCompactionSearchCompact": "compactar",
         "backgroundCompactionSearchBackground": "segundo plano",
-        "backgroundCompactionSearchContext": "contexto"
+        "backgroundCompactionSearchContext": "contexto",
+        "expandFinishedTurnsTitle": "Manter turnos concluídos expandidos",
+        "expandFinishedTurnsCopy": "Mantém visível a atividade acima de cada resposta final. Você ainda pode recolher cada turno.",
+        "expandFinishedTurnsSearchWorkedFor": "trabalhou por",
+        "codeWrapTitle": "Quebrar linhas nos blocos de código",
+        "codeWrapCopy": "Quebra linhas longas nos blocos de código do chat por padrão."
       },
       "voice": {
         "dictationLanguage": {
@@ -30139,7 +30154,9 @@
       "botItemBack": "Voltar aos itens",
       "editorNavigateBack": "Navegar para trás",
       "editorNavigateForward": "Navegar para frente",
-      "editorGoToSymbolInWorkspace": "Ir para símbolo no espaço de trabalho"
+      "editorGoToSymbolInWorkspace": "Ir para símbolo no espaço de trabalho",
+      "chatTogglePlanMode": "Ativar ou desativar o modo Plan",
+      "tabGroupToggleMaximize": "Maximizar / restaurar grupo de abas"
     },
     "group": {
       "global": "Global",

@@ -147,8 +147,9 @@ export function NativeChatMessageList({
     settledTurns,
     thinking: useNativeChatTranscriptThinking(journalItems, latestTurn, subagentId !== null)
   })
-  const expandFinishedTurns = useAppStore(
-    (state) => state.settings?.nativeChatExpandFinishedTurns === true
+  const expandFinishedTurns = useAppStoreKey(
+    'settings',
+    (settings) => settings?.nativeChatExpandFinishedTurns === true
   )
   const [expandedTurnIds, toggleExpandedTurn] = useNativeChatExpandedTurns(
     transcriptKey,
