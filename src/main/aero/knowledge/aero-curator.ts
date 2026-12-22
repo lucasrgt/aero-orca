@@ -4,8 +4,6 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import type {
-  AeroCuratorCard,
-  AeroCuratorNoteView,
   AeroCuratorOutcome,
   AeroCuratorProposal,
   AeroCuratorState
@@ -21,13 +19,10 @@ import {
   isTrivialAeroExchange,
   prepareAeroCuratorExchange
 } from '../../../shared/aero/aero-curator-prompt'
-import {
-  aeroKnowledgeRevision,
-  type AeroKnowledgeCorpus
-} from '../../../cli/aero/aero-knowledge-corpus'
-import type { AeroKnowledgeIndex } from '../../../shared/aero/aero-knowledge-index'
+import { aeroKnowledgeRevision } from '../../../cli/aero/aero-knowledge-corpus'
 import { aeroAutonomyRuntime } from '../autonomy/aero-autonomy-runtime'
 import { aeroAutonomyRepoKey } from '../autonomy/aero-autonomy-store'
+import { aeroCuratorCard } from './aero-curator-cards'
 import { latestAeroCuratorChat, readAeroCuratorExchange } from './aero-curator-chats'
 import {
   AeroCuratorRefusal,
@@ -37,6 +32,7 @@ import {
 import {
   addAeroCuratorProposals,
   aeroCuratorRootOf,
+  forgetGoneAeroCuratorRoots,
   isAeroCuratorFull,
   readAeroCurator,
   setAeroCuratorEnabled,
@@ -96,6 +92,7 @@ async function lookAt(root: string, sessionId: string, look: Look) {
     return 'trivial'
   }
   const exchange = prepareAeroCuratorExchange(said)
+  await forgetGoneAeroCuratorRoots(dataDirectory())
   const file = await readAeroCurator(dataDirectory())
   if (isAeroCuratorFull(file, root)) {
     return 'full'
@@ -186,39 +183,6 @@ export async function curateAeroChatTurn(
   }
 }
 
-function viewOf(index: AeroKnowledgeIndex, id: string): AeroCuratorNoteView | null {
-  const item = index.byId.get(id)
-  return item
-    ? {
-        title: item.title,
-        body: item.body,
-        type: item.type,
-        provenance: item.provenance,
-        tags: item.tags,
-        evidence: item.evidence ?? ''
-      }
-    : null
-}
-
-function cardOf(corpus: AeroKnowledgeCorpus, proposal: AeroCuratorProposal): AeroCuratorCard {
-  const { change } = proposal
-  const { index } = corpus
-  if (change.op === 'create') {
-    return { ...proposal, note: null, other: null, outdated: false }
-  }
-  if (change.op === 'link') {
-    const note = viewOf(index, change.from)
-    const other = viewOf(index, change.to)
-    return { ...proposal, note, other, outdated: !note || !other }
-  }
-  return {
-    ...proposal,
-    note: viewOf(index, change.id),
-    other: null,
-    outdated: aeroKnowledgeRevision(corpus, change.id) !== change.revision
-  }
-}
-
 async function stateOf(root: string, project: string): Promise<AeroCuratorState> {
   const file = await readAeroCurator(dataDirectory())
   const { proposals } = aeroCuratorRootOf(file, root)
@@ -227,7 +191,7 @@ async function stateOf(root: string, project: string): Promise<AeroCuratorState>
     enabled: file.enabled[project] === true,
     running: looks.get(root)?.spending === true,
     last: outcomes.get(root) ?? null,
-    cards: proposals.map((proposal) => cardOf(corpus, proposal))
+    cards: proposals.map((proposal) => aeroCuratorCard(corpus, proposal))
   }
 }
 

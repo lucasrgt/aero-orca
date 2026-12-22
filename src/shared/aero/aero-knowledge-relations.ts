@@ -1,3 +1,4 @@
+import type { AeroIndexSteps } from './aero-index-steps'
 import { aeroIdPrefix, slugifyAeroTitle } from './aero-item-serializer'
 import type { AeroKnowledgeItem } from './aero-knowledge-item'
 
@@ -39,19 +40,93 @@ function wikiTokens(body: string): string[] {
 
 type TitleForms = { lower: string; slug: string }
 
-function resolveWikiToken(
+/** First item a `[[wiki]]` token names: by the start of its id, its whole title, or its title slug. */
+function wikiTokenResolver(
   items: readonly AeroKnowledgeItem[],
-  titles: readonly TitleForms[],
-  token: string
-) {
-  const lower = token.toLowerCase()
-  const tokenSlug = slugifyAeroTitle(token)
-  return items.find(
-    (item, index) =>
-      item.id.startsWith(lower) ||
-      titles[index].lower === lower ||
-      (tokenSlug.length > 0 && titles[index].slug === tokenSlug)
-  )
+  titles: readonly TitleForms[]
+): (token: string) => AeroKnowledgeItem | undefined {
+  const byTitle = new Map<string, number>()
+  const bySlug = new Map<string, number>()
+  titles.forEach(({ lower, slug }, position) => {
+    if (!byTitle.has(lower)) {
+      byTitle.set(lower, position)
+    }
+    if (!bySlug.has(slug)) {
+      bySlug.set(slug, position)
+    }
+  })
+  const byIdStart = new Map<number, Map<string, number>>()
+  const idsStartingWith = (length: number): Map<string, number> => {
+    let starts = byIdStart.get(length)
+    if (!starts) {
+      starts = new Map()
+      for (const [position, { id }] of items.entries()) {
+        const start = id.slice(0, length)
+        if (id.length >= length && !starts.has(start)) {
+          starts.set(start, position)
+        }
+      }
+      byIdStart.set(length, starts)
+    }
+    return starts
+  }
+  return (token) => {
+    const lower = token.toLowerCase()
+    const slug = slugifyAeroTitle(token)
+    const first = Math.min(
+      idsStartingWith(lower.length).get(lower) ?? Infinity,
+      byTitle.get(lower) ?? Infinity,
+      (slug.length > 0 ? bySlug.get(slug) : undefined) ?? Infinity
+    )
+    return items[first]
+  }
+}
+
+const HASH_BASE = 0x01000193
+const HASH_FILTER_SIZE = 1 << 18
+
+/**
+ * Finds every title appearing anywhere in a text in one pass over the text: a rolling hash of
+ * `MIN_CITED_TITLE_CHARS` units picks the few titles that may start there, then those are compared.
+ */
+function titleFinder(
+  titles: readonly { lower: string; position: number }[]
+): (text: string, found: Set<number>) => void {
+  let leading = 1
+  for (let step = 1; step < MIN_CITED_TITLE_CHARS; step += 1) {
+    leading = Math.imul(leading, HASH_BASE)
+  }
+  const filter = new Uint8Array(HASH_FILTER_SIZE)
+  const byStart = new Map<number, { lower: string; position: number }[]>()
+  for (const title of titles) {
+    let hash = 0
+    for (let at = 0; at < MIN_CITED_TITLE_CHARS; at += 1) {
+      hash = (Math.imul(hash, HASH_BASE) + title.lower.charCodeAt(at)) | 0
+    }
+    filter[hash & (HASH_FILTER_SIZE - 1)] = 1
+    const sharing = byStart.get(hash)
+    if (sharing) {
+      sharing.push(title)
+    } else {
+      byStart.set(hash, [title])
+    }
+  }
+  return (text, found) => {
+    let hash = 0
+    for (let at = 0; titles.length > 0 && at < text.length; at += 1) {
+      if (at >= MIN_CITED_TITLE_CHARS) {
+        hash = (hash - Math.imul(text.charCodeAt(at - MIN_CITED_TITLE_CHARS), leading)) | 0
+      }
+      hash = (Math.imul(hash, HASH_BASE) + text.charCodeAt(at)) | 0
+      if (at >= MIN_CITED_TITLE_CHARS - 1 && filter[hash & (HASH_FILTER_SIZE - 1)] === 1) {
+        for (const { lower, position } of byStart.get(hash) ?? []) {
+          if (!found.has(position) && text.startsWith(lower, at + 1 - MIN_CITED_TITLE_CHARS)) {
+            found.add(position)
+          }
+        }
+      }
+    }
+  }
 }
 
 /** Which UTF-16 units appear in any id prefix: a window holding another one cannot be a citation. */
@@ -89,7 +164,9 @@ function citedIdPrefixes(
  * network.rs `reindex` + `infer_edges`: the explicit `links:` edges, then a `references` edge for
  * every body that names another item by `[[wiki]]` token, by id prefix, or by its whole title.
  */
-export function deriveAeroRelations(items: readonly AeroKnowledgeItem[]): AeroRelation[] {
+export function* aeroRelationSteps(
+  items: readonly AeroKnowledgeItem[]
+): AeroIndexSteps<AeroRelation[]> {
   const relations: AeroRelation[] = []
   const seen = new Set<string>()
   for (const item of items) {
@@ -116,36 +193,36 @@ export function deriveAeroRelations(items: readonly AeroKnowledgeItem[]): AeroRe
     }
   })
   const units = prefixUnits(owners)
-  const titles = items.map((item) => ({
-    lower: item.title.toLowerCase(),
-    slug: slugifyAeroTitle(item.title)
-  }))
+  const titles: TitleForms[] = []
+  for (const item of items) {
+    titles.push({ lower: item.title.toLowerCase(), slug: slugifyAeroTitle(item.title) })
+    yield
+  }
+  const resolveWikiToken = wikiTokenResolver(items, titles)
   const citableTitles =
     items.length <= MAX_ITEMS_FOR_TITLE_CITATIONS
       ? titles.flatMap(({ lower }, position) =>
           [...lower].length >= MIN_CITED_TITLE_CHARS ? [{ lower, position }] : []
         )
       : []
-  items.forEach((item, own) => {
+  const findTitles = titleFinder(citableTitles)
+  for (const [own, item] of items.entries()) {
+    yield
     for (const token of wikiTokens(item.body)) {
-      const target = resolveWikiToken(items, titles, token)
+      const target = resolveWikiToken(token)
       if (target) {
         addInferred(item.id, target.id)
       }
     }
     const lowerBody = item.body.toLowerCase()
     const cited = citedIdPrefixes(lowerBody, owners, units)
-    for (const { lower, position } of citableTitles) {
-      if (lowerBody.includes(lower)) {
-        cited.add(position)
-      }
-    }
+    findTitles(lowerBody, cited)
     for (const position of [...cited].sort((a, b) => a - b)) {
       if (position !== own) {
         addInferred(item.id, items[position].id)
       }
     }
-  })
+  }
   return relations
 }
 

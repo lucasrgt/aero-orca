@@ -1,7 +1,11 @@
 import type { AeroCuratorChange } from './aero-curator'
 import type { AeroKnowledgeDebt } from './aero-curator-debt'
 import type { AeroCuratorPool } from './aero-curator-pool'
-import { fitAeroCuratorText, redactAeroCuratorText } from './aero-curator-text'
+import {
+  excerptAeroCuratorText,
+  fitAeroCuratorText,
+  redactAeroCuratorText
+} from './aero-curator-text'
 import { aeroIdPrefix } from './aero-item-serializer'
 import { isAeroItemStale, type AeroKnowledgeItem } from './aero-knowledge-item'
 
@@ -27,10 +31,9 @@ export function isTrivialAeroExchange({ user, answer }: AeroCuratorExchange): bo
 
 function describeItem(item: AeroKnowledgeItem, now: Date): string {
   const stale = isAeroItemStale(item.decay, item.validated, now) ? ' (STALE)' : ''
-  const snippet = [...item.body.slice(0, 2000).replaceAll(/\s+/g, ' ')].slice(0, 100).join('')
-  return redactAeroCuratorText(
-    `- id:${aeroIdPrefix(item.id)} [${item.slug}/${item.type}] ${item.title}${stale} — ${snippet}`
-  )
+  const title = redactAeroCuratorText(item.title)
+  const snippet = excerptAeroCuratorText(item.body, 100)
+  return `- id:${aeroIdPrefix(item.id)} [${item.slug}/${item.type}] ${title}${stale} — ${snippet}`
 }
 
 function describeWhole(item: AeroKnowledgeItem): string {

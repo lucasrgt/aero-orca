@@ -12,7 +12,10 @@ function noteLines(t: Translate, note: AeroCuratorNoteView): string {
     [t('aero.knowledge.curator.tags', 'Tags'), note.tags.join(', ') || '—'],
     [t('aero.knowledge.evidence', 'Evidence'), note.evidence || '—']
   ]
-  return `${facts.map(([name, value]) => `${name}: ${value}`).join('\n')}\n\n${note.body.trim()}\n`
+  return `${facts.map(([name, value]) => `${name}: ${value}`).join('\n')}\n\n${note.body.trim()}\n`.replaceAll(
+    '\r\n',
+    '\n'
+  )
 }
 
 function diffParts(before: string, after: string) {

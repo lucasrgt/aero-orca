@@ -1,5 +1,5 @@
-import { join } from 'node:path'
-import { realpath } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { lstat, realpath } from 'node:fs/promises'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { AeroCuratorProposal, type AeroCuratorChange } from '../../../shared/aero/aero-curator'
@@ -21,7 +21,9 @@ const Root = lazyZodSchema(() =>
   z.strictObject({
     proposals: z.array(AeroCuratorProposal),
     /** Subjects the owner turned down, oldest first. */
-    dismissed: z.array(z.string())
+    dismissed: z.array(z.string()),
+    /** The volume the folder was on, to tell a deleted folder from an unmounted drive. */
+    device: z.string().optional()
   })
 )
 const CuratorFile = lazyZodSchema(() =>
@@ -54,6 +56,26 @@ export async function readAeroCurator(dataDirectory: string): Promise<CuratorFil
 
 export function aeroCuratorRootOf(file: CuratorFile, root: string): AeroCuratorRoot {
   return file.roots.find(([key]) => key === root)?.[1] ?? { proposals: [], dismissed: [] }
+}
+
+const deviceOf = async (folder: string): Promise<string> =>
+  String((await lstat(folder, { bigint: true })).dev)
+
+const isMissing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT'
+
+/** Deleted for certain: missing, while the nearest folder left above it is on the same volume. */
+async function isGone(root: string, device: string | undefined): Promise<boolean> {
+  for (let folder = root; ; folder = dirname(folder)) {
+    try {
+      const found = await deviceOf(folder)
+      return folder !== root && found === device
+    } catch (error) {
+      if (!isMissing(error) || folder === dirname(folder)) {
+        return false
+      }
+    }
+  }
 }
 
 export function isAeroCuratorFull(file: CuratorFile, root: string): boolean {
@@ -96,6 +118,22 @@ function changeRoot(
   })
 }
 
+/** Forgets the folders that were deleted: nobody can decide what is waiting there. */
+export async function forgetGoneAeroCuratorRoots(dataDirectory: string): Promise<void> {
+  const { roots } = await readAeroCurator(dataDirectory)
+  const gone = new Set<string>()
+  for (const [root, { device }] of roots) {
+    if (await isGone(root, device)) {
+      gone.add(root)
+    }
+  }
+  if (gone.size > 0) {
+    await change(dataDirectory, (file) => {
+      file.roots = file.roots.filter(([root]) => !gone.has(root))
+    })
+  }
+}
+
 export function setAeroCuratorEnabled(
   dataDirectory: string,
   project: string,
@@ -117,10 +155,12 @@ export async function addAeroCuratorProposals(
   proposals: readonly AeroCuratorProposal[]
 ): Promise<number> {
   let added = 0
+  const device = await deviceOf(root).catch(() => undefined)
   await changeRoot(dataDirectory, root, (state, file) => {
     if (isAeroCuratorFull(file, root)) {
       return
     }
+    state.device = device ?? state.device
     const taken = new Set([
       // A note may be proposed again after a later chat; a turned-down new note may not.
       ...state.dismissed.filter((subject) => !subject.startsWith('item:')),

@@ -12,7 +12,11 @@ import {
   readAeroCuratorState,
   switchAeroCurator
 } from './aero-curator'
-import { addAeroCuratorProposals, readAeroCurator } from './aero-curator-store'
+import {
+  addAeroCuratorProposals,
+  forgetGoneAeroCuratorRoots,
+  readAeroCurator
+} from './aero-curator-store'
 import { createAeroKnowledge } from './aero-knowledge-panel'
 
 const model = vi.hoisted(() => ({
@@ -254,5 +258,27 @@ describe('the knowledge curator', () => {
     }
     const file = await readAeroCurator(data)
     expect(file.roots.map(([, { proposals }]) => proposals.length)).toEqual(Array(25).fill(1))
+  })
+  it('forgets what waits in a deleted folder, and keeps it when the volume is what went away', async () => {
+    const deleted = join(root, 'deleted')
+    const unmounted = join(root, 'unmounted')
+    for (const [n, folder] of [deleted, unmounted, root].entries()) {
+      await mkdir(folder, { recursive: true })
+      await addAeroCuratorProposals(data, folder, [
+        {
+          id: `00000000-0000-4000-8000-00000000000${n}`,
+          at: '2026-01-01T00:00:00.000Z',
+          change: { op: 'link', from: 'a', to: 'b', kind: 'references' }
+        }
+      ])
+    }
+    const path = join(data, 'aero-autonomy', 'curator.json')
+    const stored = JSON.parse(await readFile(path, 'utf8'))
+    stored.roots[1][1].device = 'another volume'
+    await writeFile(path, JSON.stringify(stored))
+    await rm(deleted, { recursive: true })
+    await rm(unmounted, { recursive: true })
+    await forgetGoneAeroCuratorRoots(data)
+    expect((await readAeroCurator(data)).roots.map(([folder]) => folder)).toEqual([unmounted, root])
   })
 })

@@ -107,7 +107,7 @@ export class AeroWriteConflictError extends Error {}
 /**
  * Writes one file: a temp file in the same folder, then a rename over the target. The write stays
  * under `<base>/<folders>`, follows no symlink and never replaces a non-file; `create` also refuses
- * to replace a file. `beforeRename` runs once the temp file is durable, right before the rename;
+ * to replace a file. `beforeRename` runs once the temp file is durable, right before each try;
  * a false answer abandons the write with `AeroWriteConflictError`. Returns the absolute path written.
  */
 export async function writeAeroGuardedFile(
@@ -129,10 +129,16 @@ export async function writeAeroGuardedFile(
   const temp = join(directory, `.${fileName}.tmp-${randomBytes(8).toString('hex')}`)
   try {
     await writeDurableFile(temp, text)
-    if (beforeRename && !(await beforeRename())) {
-      throw new AeroWriteConflictError(`${fileName} changed while it was being rewritten`)
-    }
-    await retryWhileBusy(() => rename(temp, target))
+    // Checked again on every try: the wait for a busy file is when another program saves it.
+    await retryWhileBusy(async () => {
+      if (mode === 'create' && (await inspectTarget(target)) !== 'absent') {
+        throw new Error(`${fileName} already exists; refusing to replace it`)
+      }
+      if (beforeRename && !(await beforeRename())) {
+        throw new AeroWriteConflictError(`${fileName} changed while it was being rewritten`)
+      }
+      await rename(temp, target)
+    })
   } catch (error) {
     await unlink(temp).catch(() => {})
     throw error
@@ -194,6 +200,37 @@ async function compareFiles(
   } catch {
     return 'unknown'
   }
+}
+
+const MAX_NAME_TRIES = 100
+
+/**
+ * Where a note may be written: `fileName`, or the first `-2`, `-3`… of it that is free or already
+ * one of the note's `own` files. Names carry only the start of an id, so another note can hold one.
+ */
+export async function pickAeroItemFileName(
+  root: AeroDataRoot,
+  folders: readonly string[],
+  fileName: string,
+  own: readonly string[]
+): Promise<{ fileName: string; mode: 'create' | 'replace' }> {
+  const { dataDir } = await currentAeroDataLocation(root)
+  const stem = fileName.replace(/\.md$/, '')
+  for (let attempt = 1; attempt <= MAX_NAME_TRIES; attempt += 1) {
+    const candidate = attempt === 1 ? fileName : `${stem}-${attempt}.md`
+    const target = join(dataDir, ITEMS_FOLDER, ...folders, candidate)
+    const found = await inspectTarget(target)
+    if (found !== 'file') {
+      return { fileName: candidate, mode: 'create' }
+    }
+    const stat = await lstat(target, { bigint: true })
+    for (const file of own) {
+      if (file === target || (await compareFiles(file, target, stat)) === 'same') {
+        return { fileName: candidate, mode: 'replace' }
+      }
+    }
+  }
+  throw new Error(`every file name like ${fileName} is taken by other notes`)
 }
 
 /**

@@ -100,7 +100,8 @@ async function lastUserText(sessionId: string): Promise<string | null> {
       }
       const entry = agentChatEntryOf(item, () => false)
       if (entry?.kind === 'message' && entry.role === 'user') {
-        return entry.text
+        // A message the history cut may end in half a secret, which nothing here would recognise.
+        return item.shortened ? null : entry.text
       }
     }
     if (!page.hasOlder) {
@@ -117,7 +118,7 @@ export async function readAeroCuratorExchange(
 ): Promise<AeroCuratorExchange | null> {
   const page = await getStructuredAgentSessionHost()?.reads.agentReadPage(sessionId, 1)
   const reply = page?.entries.at(-1)
-  if (page?.state !== 'done' || reply?.kind !== 'message') {
+  if (page?.state !== 'done' || reply?.kind !== 'message' || reply.shortened) {
     return null
   }
   const user = await lastUserText(sessionId)
