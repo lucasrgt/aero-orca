@@ -1,11 +1,8 @@
 import { app } from 'electron'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess, spawnProcess } from '@orca/process-host'
 import { resolveExecutableCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
-  AERO_EXECUTABLE_NAME,
   AERO_FORK_BRANCH,
   AERO_INSTALL_MARKER_NAME,
   AERO_FORK_REMOTE_URL,
@@ -18,12 +15,7 @@ import {
   deriveAeroUpdateStatus,
   parseRemoteHead
 } from './aero-update-decision'
-import {
-  AERO_HELPER_FILE_NAME,
-  buildAeroSwapEnvironment,
-  buildAeroSwapLaunch,
-  buildAeroSwapScript
-} from './aero-update-swap-script'
+import { launchAeroSwap } from './aero-update-swap-launch'
 import {
   checkAeroInstallFolder,
   consumeApplyResult,
@@ -220,35 +212,10 @@ class AeroUpdater {
       this.applyFailure = `This copy is not an Aero Orca install; run pnpm aero:install first (it marks ${AERO_INSTALL_MARKER_NAME} in the folder)`
       return this.status()
     }
-    let folder: string | null = null
     try {
-      folder = await mkdtemp(join(tmpdir(), 'aero-orca-apply-'))
-      await writeFile(join(folder, AERO_HELPER_FILE_NAME), buildAeroSwapScript(), 'utf8')
-      const environment = buildAeroSwapEnvironment({
-        pid: process.pid,
-        installDir: this.paths.installDir,
-        stagedDir: join(this.paths.workDir, `staged-${staged.sha}`),
-        stagedRecordPath: join(this.paths.workDir, 'staged.json'),
-        executableName: AERO_EXECUTABLE_NAME,
-        installMarkerName: AERO_INSTALL_MARKER_NAME,
-        logPath: join(this.paths.workDir, 'apply.log'),
-        resultPath: join(this.paths.workDir, 'apply-result.txt'),
-        helperDir: folder,
-        waitSeconds: APPLY_WAIT_SECONDS
-      })
       this.applyFailure = null
       this.applying = true
-      // Hidden, and started so it outlives the app without a console of its own (see buildAeroSwapLaunch). It
-      // starts in its own folder, which is how it is found; the script then moves out before deleting it.
-      const launch = buildAeroSwapLaunch()
-      spawnProcess({
-        program: process.env.ComSpec || 'cmd.exe',
-        args: launch.args,
-        windowsVerbatimArguments: launch.windowsVerbatimArguments,
-        cwd: folder,
-        env: { ...process.env, ...environment },
-        stdio: 'ignore'
-      }).unref()
+      launchAeroSwap(this.paths, staged.sha, APPLY_WAIT_SECONDS)
       await this.options.onBeforeQuit?.()
       app.quit()
       setTimeout(
@@ -261,9 +228,6 @@ class AeroUpdater {
     } catch (error) {
       this.applying = false
       this.applyFailure = message(error)
-      if (folder) {
-        await rm(folder, { recursive: true, force: true }).catch(() => undefined)
-      }
     }
     return this.status()
   }
