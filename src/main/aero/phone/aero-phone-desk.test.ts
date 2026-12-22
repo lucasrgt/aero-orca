@@ -165,9 +165,9 @@ test('strangers, groups and forged presses are dropped without a word, even with
     message('/stop', { ...stranger, chat: { id: STRANGER, type: 'private' } }),
     message('hello', { ...stranger, chat: { id: STRANGER, type: 'private' } }),
     message('/stop', { chat: { id: -100, type: 'supergroup' } }),
-    pressed(tokens.Discard, STRANGER, STRANGER),
-    pressed(tokens.Discard, STRANGER),
-    pressed(tokens.Discard, OWNER, -100)
+    pressed(tokens.Merge, STRANGER, STRANGER),
+    pressed(tokens.Merge, STRANGER),
+    pressed(tokens.Merge, OWNER, -100)
   ]
   for (const update of dropped) {
     expect(await desk.gate(cred, update)).toBe(true)
