@@ -15,6 +15,14 @@ function noteLines(t: Translate, note: AeroCuratorNoteView): string {
   return `${facts.map(([name, value]) => `${name}: ${value}`).join('\n')}\n\n${note.body.trim()}\n`
 }
 
+function diffParts(before: string, after: string) {
+  let line = 0
+  return diffLines(before, after).map((part) => {
+    line += part.count
+    return { ...part, id: `line-${line}` }
+  })
+}
+
 /** The whole note line by line, with what accepting removes and adds. */
 export function AeroCuratorNoteDiff({
   before,
@@ -24,11 +32,7 @@ export function AeroCuratorNoteDiff({
   after: AeroCuratorNoteView
 }): React.JSX.Element {
   const t = useTranslate()
-  let line = 0
-  const parts = diffLines(noteLines(t, before), noteLines(t, after)).map((part) => {
-    line += part.count
-    return { ...part, id: `line-${line}` }
-  })
+  const parts = diffParts(noteLines(t, before), noteLines(t, after))
   return (
     <div className="max-h-80 overflow-y-auto rounded-md border border-border py-1 text-xs scrollbar-sleek">
       {parts.map((part) => (
