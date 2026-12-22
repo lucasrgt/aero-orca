@@ -47,6 +47,7 @@ it('keeps every line when several agent processes write at once', async () => {
     )
   )
   expect((await readAeroReturns(project, profile)).pulls).toBe(200)
+  // Bundles a script and starts four processes that wait on one lock.
 }, 60_000)
 
 it('skips a line a crash cut short, counts used notes and drops old files', async () => {

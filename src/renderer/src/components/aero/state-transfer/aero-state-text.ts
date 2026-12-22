@@ -1,4 +1,5 @@
 import type { Translate } from '@/i18n/use-translate'
+import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import { useAppStore } from '@/store/index'
 import { chatTabLabel } from '../../tab-bar/model/tab-bar-item-label'
 import type { AeroAutonomyLevel } from '../../../../../shared/aero/aero-autonomy-control'
@@ -88,7 +89,7 @@ function levelText(level: AeroAutonomyLevel, t: Translate): string {
 }
 
 function readChatName(sessionId: string, t: Translate): string | undefined {
-  const tab = Object.values(useAppStore.getState().unifiedTabsByWorktree)
+  const tab = ownWorkspaceValues(useAppStore.getState().unifiedTabsByWorktree)
     .flat()
     .find((entry) => entry.contentType === 'agent-session' && entry.entityId === sessionId)
   return tab && (tab.customLabel ?? chatTabLabel(tab.label, t))

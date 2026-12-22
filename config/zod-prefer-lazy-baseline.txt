@@ -6,7 +6,6 @@
 2 src/main/aero/aero-import-history.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/aero-import-stage.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/aero-profile-inspection.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
-3 src/main/aero/autonomy/aero-autonomy-store.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/aero/autopilot/aero-autopilot-agent.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 1 src/main/aero/autopilot/aero-autopilot-approval.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary
 2 src/main/aero/autopilot/aero-autopilot-evaluation-context.ts # fork: Aero module; schemas validate its TOML/JSON files and IPC payloads at the boundary

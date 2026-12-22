@@ -1,6 +1,7 @@
 // Fork: AeroFortress memory ROI, whether the notes put into every chat get used. A mirror only:
 // nothing here ranks or changes a note.
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const DAY_MS = 24 * 60 * 60_000
 /** A note of the pack counts as used when an agent opened it on demand in this window. */
@@ -11,14 +12,16 @@ export const AERO_RETURNS_MAX_IDS = 100
 export const AERO_KNOWLEDGE_PULLS = ['query', 'explore', 'read', 'pack', 'nya_recall'] as const
 export type AeroKnowledgePull = (typeof AERO_KNOWLEDGE_PULLS)[number]
 
-const at = z.number().finite().nonnegative()
-const ids = z.array(z.string().max(200)).max(AERO_RETURNS_MAX_IDS)
-const AeroReturnsEvent = z.discriminatedUnion('kind', [
-  /** The pack a chat started with: its size and the notes in it. */
-  z.object({ kind: z.literal('pack'), at, tokens: z.number().int().nonnegative(), ids }),
-  /** One on-demand call, with the notes it handed over whole. */
-  z.object({ kind: z.literal('pull'), at, op: z.enum(AERO_KNOWLEDGE_PULLS), ids })
-])
+const at = lazyZodSchema(() => z.number().finite().nonnegative())
+const ids = lazyZodSchema(() => z.array(z.string().max(200)).max(AERO_RETURNS_MAX_IDS))
+const AeroReturnsEvent = lazyZodSchema(() =>
+  z.discriminatedUnion('kind', [
+    /** The pack a chat started with: its size and the notes in it. */
+    z.object({ kind: z.literal('pack'), at, tokens: z.number().int().nonnegative(), ids }),
+    /** One on-demand call, with the notes it handed over whole. */
+    z.object({ kind: z.literal('pull'), at, op: z.enum(AERO_KNOWLEDGE_PULLS), ids })
+  ])
+)
 export type AeroReturnsEvent = z.infer<typeof AeroReturnsEvent>
 
 /** One event per line; a line cut by a crash is skipped, never the rest of the file. */

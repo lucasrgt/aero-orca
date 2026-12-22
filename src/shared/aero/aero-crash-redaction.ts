@@ -27,7 +27,7 @@ const TOKENS = [
   /\bAIza[A-Za-z0-9_-]{30,}/g,
   /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}/g,
   /\bBasic\s+[A-Za-z0-9+/]{16,}={0,2}/gi,
-  /(?<![A-Za-z0-9])[a-f0-9]{40,}(?![A-Za-z0-9])/gi,
+  /(?<![A-Za-z0-9])(?=[a-f]*\d)[a-f0-9]{40,}(?![A-Za-z0-9])/gi,
   // Any long run mixing cases and digits: a token whose prefix nobody listed.
   /(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{32,}/g
 ]

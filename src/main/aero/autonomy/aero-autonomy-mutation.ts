@@ -4,47 +4,55 @@ import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { AeroOwnerMutation } from './aero-owner-mutation'
 
-const percentage = z.number().finite().min(0).max(100)
-export const AeroAutonomyMutation = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('free-budget'), pct: percentage, note: z.string().max(4000) }),
+const percentage = lazyZodSchema(() => z.number().finite().min(0).max(100))
+export const AeroAutonomyMutation = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    z.strictObject({
+      action: z.literal('free-budget'),
+      pct: percentage,
+      note: z.string().max(4000)
+    }),
+    z.strictObject({
+      action: z.literal('work-block'),
+      until: z.number().finite().positive().nullable(),
+      /** Change only the block this history entry started; otherwise leave the controls as they are. */
+      onlyIf: z.uuid().optional(),
+      note: z.string().max(4000)
+    }),
+    z.strictObject({
+      action: z.literal('grant'),
+      level: AeroAutonomyLevel,
+      note: z.string().max(4000)
+    }),
+    z.strictObject({ action: z.literal('stop'), engaged: z.boolean(), note: z.string().max(4000) }),
+    z.strictObject({
+      action: z.literal('budget'),
+      pct: percentage.nullable(),
+      note: z.string().max(4000)
+    }),
+    z.strictObject({
+      action: z.literal('temporary'),
+      cap: z.strictObject({ pct: percentage, until: z.number().finite().positive() }).nullable(),
+      note: z.string().max(4000)
+    }),
+    z.strictObject({
+      action: z.literal('report-only'),
+      enabled: z.boolean(),
+      note: z.string().max(4000)
+    })
+  ])
+)
+
+const ownerActivityMutation = lazyZodSchema(() =>
   z.strictObject({
-    action: z.literal('work-block'),
-    until: z.number().finite().positive().nullable(),
-    /** Change only the block this history entry started; otherwise leave the controls as they are. */
-    onlyIf: z.uuid().optional(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('grant'),
-    level: AeroAutonomyLevel,
-    note: z.string().max(4000)
-  }),
-  z.strictObject({ action: z.literal('stop'), engaged: z.boolean(), note: z.string().max(4000) }),
-  z.strictObject({
-    action: z.literal('budget'),
-    pct: percentage.nullable(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('temporary'),
-    cap: z.strictObject({ pct: percentage, until: z.number().finite().positive() }).nullable(),
-    note: z.string().max(4000)
-  }),
-  z.strictObject({
-    action: z.literal('report-only'),
-    enabled: z.boolean(),
+    action: z.literal('owner-activity'),
+    accountId: z.string().min(1).max(4000),
+    at: z.number().finite().nonnegative(),
+    resetsAt: z.number().finite().positive(),
+    weekStartsAt: z.number().finite().nonnegative(),
     note: z.string().max(4000)
   })
-])
-
-const ownerActivityMutation = z.strictObject({
-  action: z.literal('owner-activity'),
-  accountId: z.string().min(1).max(4000),
-  at: z.number().finite().nonnegative(),
-  resetsAt: z.number().finite().positive(),
-  weekStartsAt: z.number().finite().nonnegative(),
-  note: z.string().max(4000)
-})
+)
 const dispatchMutation = lazyZodSchema(() =>
   z.strictObject({
     action: z.literal('dispatch'),
@@ -53,9 +61,6 @@ const dispatchMutation = lazyZodSchema(() =>
   })
 )
 /** Every change the controls take; the ones beyond the panel's have their own entry points. */
-export const AeroControlMutation = z.union([
-  AeroAutonomyMutation,
-  ownerActivityMutation,
-  dispatchMutation,
-  AeroOwnerMutation
-])
+export const AeroControlMutation = lazyZodSchema(() =>
+  z.union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation, AeroOwnerMutation])
+)

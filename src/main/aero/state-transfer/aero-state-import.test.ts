@@ -26,6 +26,7 @@ const window: AeroWindowSettings = {
   sessionStrip: true,
   newChatDialog: false
 }
+// ast-grep-ignore: test-no-wall-clock -- the import compares the time with the real clock
 const message = (id: string, text: string, runAt = Date.now() + 3_600_000) => ({
   id,
   sessionId: 's',

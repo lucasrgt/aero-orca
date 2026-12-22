@@ -3,20 +3,23 @@ import { z } from 'zod'
 import type { AeroAutonomyControl } from '../../../shared/aero/aero-autonomy-control'
 import { AeroSpendCaps, hasAeroSpendCaps, noAeroSpendCaps } from '../../../shared/aero/aero-spend'
 import { AeroAutonomyTransfer } from '../../../shared/aero/state-transfer/aero-state-file'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
-const note = z.string().max(4000)
+const note = lazyZodSchema(() => z.string().max(4000))
 /** Changes with their own full-trust entry point, kept out of the panel's general `change` call. */
-export const AeroOwnerMutation = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('spend-caps'), caps: AeroSpendCaps, note }),
-  z.strictObject({ action: z.literal('spend-reset'), note }),
-  z.strictObject({
-    action: z.literal('import'),
-    /** What the user saw being replaced; controls that moved since are left alone. */
-    expected: AeroAutonomyTransfer,
-    next: AeroAutonomyTransfer,
-    note
-  })
-])
+export const AeroOwnerMutation = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('spend-caps'), caps: AeroSpendCaps, note }),
+    z.strictObject({ action: z.literal('spend-reset'), note }),
+    z.strictObject({
+      action: z.literal('import'),
+      /** What the user saw being replaced; controls that moved since are left alone. */
+      expected: AeroAutonomyTransfer,
+      next: AeroAutonomyTransfer,
+      note
+    })
+  ])
+)
 export type AeroOwnerMutation = z.infer<typeof AeroOwnerMutation>
 
 /** The part of the controls an export carries and an import replaces. */

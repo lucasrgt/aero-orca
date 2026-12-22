@@ -1,14 +1,19 @@
 // Fork: AeroFortress dollar budgets, the daily brake on what Aero spends while nobody watches.
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const DAY_MS = 24 * 60 * 60_000
 /** Claude refuses a smaller `--max-budget-usd`, so less than this left counts as spent. */
 export const AERO_SPEND_MIN_USD = 0.01
 export const AERO_SPEND_MAX_CAP_USD = 10_000
 
-const cap = z.number().finite().min(AERO_SPEND_MIN_USD).max(AERO_SPEND_MAX_CAP_USD).nullable()
+const cap = lazyZodSchema(() =>
+  z.number().finite().min(AERO_SPEND_MIN_USD).max(AERO_SPEND_MAX_CAP_USD).nullable()
+)
 /** Dollars per local day; null is no cap. `loop` bounds one loop, `agent` one card's agent. */
-export const AeroSpendCaps = z.strictObject({ daily: cap, loop: cap, agent: cap })
+export const AeroSpendCaps = lazyZodSchema(() =>
+  z.strictObject({ daily: cap, loop: cap, agent: cap })
+)
 export type AeroSpendCaps = z.infer<typeof AeroSpendCaps>
 export const hasAeroSpendCaps = (caps: AeroSpendCaps | undefined): boolean =>
   Object.values(caps ?? {}).some((value) => value !== null)
@@ -16,29 +21,33 @@ export const noAeroSpendCaps = (): AeroSpendCaps => ({ daily: null, loop: null, 
 
 export type AeroSpendSurface = 'loop' | 'agent'
 
-const usd = z.number().finite().nonnegative()
-export const AeroSpendEntry = z.strictObject({
-  id: z.uuid(),
-  at: z.number().finite().nonnegative(),
-  surface: z.enum(['loop', 'agent', 'opener']),
-  key: z.string().max(4000),
-  /** What the run may cost at most; it counts in full until a cost is reported. */
-  maxUsd: usd,
-  /** The cost the provider reported; null while running, or when a stopped run reported none. */
-  usd: usd.nullable(),
-  tokens: z.number().int().nonnegative().optional(),
-  /** The run is over; `at` is then when it ended. */
-  settled: z.boolean().optional(),
-  /** The app process that made the reservation; when it is gone, so is the run. */
-  owner: z
-    .strictObject({ pid: z.number().int().positive(), host: z.string(), platform: z.string() })
-    .optional()
-})
+const usd = lazyZodSchema(() => z.number().finite().nonnegative())
+export const AeroSpendEntry = lazyZodSchema(() =>
+  z.strictObject({
+    id: z.uuid(),
+    at: z.number().finite().nonnegative(),
+    surface: z.enum(['loop', 'agent', 'opener']),
+    key: z.string().max(4000),
+    /** What the run may cost at most; it counts in full until a cost is reported. */
+    maxUsd: usd,
+    /** The cost the provider reported; null while running, or when a stopped run reported none. */
+    usd: usd.nullable(),
+    tokens: z.number().int().nonnegative().optional(),
+    /** The run is over; `at` is then when it ended. */
+    settled: z.boolean().optional(),
+    /** The app process that made the reservation; when it is gone, so is the run. */
+    owner: z
+      .strictObject({ pid: z.number().int().positive(), host: z.string(), platform: z.string() })
+      .optional()
+  })
+)
 export type AeroSpendEntry = z.infer<typeof AeroSpendEntry>
-export const AeroSpendLedger = z.strictObject({
-  version: z.literal(1),
-  entries: z.array(AeroSpendEntry)
-})
+export const AeroSpendLedger = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    entries: z.array(AeroSpendEntry)
+  })
+)
 
 /** Local midnight, or the owner's own reset when that came later. */
 export function aeroSpendCountedFrom(now: number, resetAt: number | undefined): number {

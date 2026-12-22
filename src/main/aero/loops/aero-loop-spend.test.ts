@@ -69,4 +69,5 @@ it('counts a turn still running, for other loops, for Autopilot and across a res
     async () => expect((await readAeroSpendSnapshot(root)).today.recorded).toBeCloseTo(before + 80),
     { timeout: 15_000, interval: 250 }
   )
+  // Longer than the wait above, which spans the timer that writes the cost.
 }, 20_000)

@@ -59,6 +59,7 @@ it('never reserves past the daily cap when several processes start runs at once'
   const ledger = JSON.parse(await readFile(join(profile, 'aero-autonomy', 'spend.json'), 'utf8'))
   const held = ledger.entries.map((entry: { maxUsd: number }) => entry.maxUsd).toSorted()
   expect(held).toEqual([0.2, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])
+  // Bundles a script and starts four processes that wait on one lock.
 }, 60_000)
 
 it('counts an unreported cost at its limit and a reported one as it was', async () => {
@@ -115,6 +116,7 @@ it('lets a reset clear a run whose app has ended, but not one that may still run
   await expect(reserveAeroSpend(profile, card('b', 1))).rejects.toThrow('$5.00 of $5.00')
 
   await ownedBy({ host: hostname() })
+  // ast-grep-ignore: test-no-real-time-wait -- the ledger stamps the reset with the real clock, one tick after the run
   await setTimeout(5)
   await resetAeroSpend(profile)
   expect((await reserveAeroSpend(profile, card('b', 5))).maxUsd).toBe(5)

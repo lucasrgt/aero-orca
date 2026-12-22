@@ -12,86 +12,102 @@ import {
   type AeroQuotaAlertSettings
 } from '../aero-quota-alerts'
 import { AeroSpendCaps } from '../aero-spend'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const AERO_STATE_FORMAT = 'aero-orca-state'
 export const AERO_STATE_VERSION = 1
 export const AERO_STATE_MAX_BYTES = 2 * 1024 * 1024
 
-const path = z.string().min(1).max(4096)
-const percent = z.number().finite().min(0).max(100)
-const id = z.string().min(1).max(500)
-const time = z.number().finite().positive()
+const path = lazyZodSchema(() => z.string().min(1).max(4096))
+const percent = lazyZodSchema(() => z.number().finite().min(0).max(100))
+const id = lazyZodSchema(() => z.string().min(1).max(500))
+const time = lazyZodSchema(() => z.number().finite().positive())
 
 /** The settings each app window keeps in its own storage. */
-export const AeroWindowSettings = z.strictObject({
-  chatCleanup: z.strictObject({
-    enabled: z.boolean(),
-    idleDays: z.number().int().min(AERO_CHAT_CLEANUP_MIN_DAYS).max(AERO_CHAT_CLEANUP_MAX_DAYS)
-  }) satisfies z.ZodType<AeroChatCleanupSettings>,
-  quotaAlerts: z.strictObject({
-    session: z.number().int().min(AERO_QUOTA_ALERT_MIN).max(AERO_QUOTA_ALERT_OFF),
-    weekly: z.number().int().min(AERO_QUOTA_ALERT_MIN).max(AERO_QUOTA_ALERT_OFF)
-  }) satisfies z.ZodType<AeroQuotaAlertSettings>,
-  sessionStrip: z.boolean(),
-  newChatDialog: z.boolean()
-})
+export const AeroWindowSettings = lazyZodSchema(() =>
+  z.strictObject({
+    chatCleanup: z.strictObject({
+      enabled: z.boolean(),
+      idleDays: z.number().int().min(AERO_CHAT_CLEANUP_MIN_DAYS).max(AERO_CHAT_CLEANUP_MAX_DAYS)
+    }) satisfies z.ZodType<AeroChatCleanupSettings>,
+    quotaAlerts: z.strictObject({
+      session: z.number().int().min(AERO_QUOTA_ALERT_MIN).max(AERO_QUOTA_ALERT_OFF),
+      weekly: z.number().int().min(AERO_QUOTA_ALERT_MIN).max(AERO_QUOTA_ALERT_OFF)
+    }) satisfies z.ZodType<AeroQuotaAlertSettings>,
+    sessionStrip: z.boolean(),
+    newChatDialog: z.boolean()
+  })
+)
 export type AeroWindowSettings = z.infer<typeof AeroWindowSettings>
 
-const AgentModes = z.strictObject({
-  noHesitation: z.boolean(),
-  autoDecide: z.boolean(),
-  autoFollowUp: z.boolean(),
-  ship: z.enum(['off', 'commit', 'push']),
-  economy: z.boolean(),
-  grill: z.boolean(),
-  single: z.boolean(),
-  openSrc: z.boolean()
-}) satisfies z.ZodType<AeroAgentModes>
+const AgentModes = lazyZodSchema(
+  () =>
+    z.strictObject({
+      noHesitation: z.boolean(),
+      autoDecide: z.boolean(),
+      autoFollowUp: z.boolean(),
+      ship: z.enum(['off', 'commit', 'push']),
+      economy: z.boolean(),
+      grill: z.boolean(),
+      single: z.boolean(),
+      openSrc: z.boolean()
+    }) satisfies z.ZodType<AeroAgentModes>
+)
 
 /** What of the autonomy controls travels: never Stop, the history, account ids or an approved block. */
-export const AeroAutonomyTransfer = z.strictObject({
-  grants: z.record(path, AeroAutonomyLevel),
-  reportOnly: z.record(path, z.boolean()),
-  weeklyPct: percent.nullable(),
-  freePct: percent,
-  spendCaps: AeroSpendCaps
-})
+export const AeroAutonomyTransfer = lazyZodSchema(() =>
+  z.strictObject({
+    grants: z.record(path, AeroAutonomyLevel),
+    reportOnly: z.record(path, z.boolean()),
+    weeklyPct: percent.nullable(),
+    freePct: percent,
+    spendCaps: AeroSpendCaps
+  })
+)
 export type AeroAutonomyTransfer = z.infer<typeof AeroAutonomyTransfer>
 
-const ScheduledMessage = z.strictObject({
-  id,
-  sessionId: id,
-  worktreeId: z.string().min(1).max(4096),
-  text: z.string().min(1).max(200_000),
-  runAt: time,
-  createdAt: time
-})
+const ScheduledMessage = lazyZodSchema(() =>
+  z.strictObject({
+    id,
+    sessionId: id,
+    worktreeId: z.string().min(1).max(4096),
+    text: z.string().min(1).max(200_000),
+    runAt: time,
+    createdAt: time
+  })
+)
 
-export const AeroStateSections = z.strictObject({
-  window: AeroWindowSettings,
-  quickCapture: z.boolean(),
-  loopRotation: z.boolean(),
-  agentModes: AgentModes,
-  autonomy: AeroAutonomyTransfer,
-  dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),
-  scheduled: z.array(ScheduledMessage).max(1000)
-})
+export const AeroStateSections = lazyZodSchema(() =>
+  z.strictObject({
+    window: AeroWindowSettings,
+    quickCapture: z.boolean(),
+    loopRotation: z.boolean(),
+    agentModes: AgentModes,
+    autonomy: AeroAutonomyTransfer,
+    dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),
+    scheduled: z.array(ScheduledMessage).max(1000)
+  })
+)
 export type AeroStateSections = z.infer<typeof AeroStateSections>
 
-const AeroStateAdded = z.strictObject({
-  dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),
-  scheduled: z.array(id).max(1000)
-})
+const AeroStateAdded = lazyZodSchema(() =>
+  z.strictObject({
+    dataStores: z.array(z.strictObject({ project: path, store: path })).max(1000),
+    scheduled: z.array(id).max(1000)
+  })
+)
 export type AeroStateAdded = z.infer<typeof AeroStateAdded>
 
-export const AeroStateFile = z.strictObject({
-  format: z.literal(AERO_STATE_FORMAT),
-  version: z.literal(AERO_STATE_VERSION),
-  exportedAt: z.iso.datetime(),
-  sections: AeroStateSections,
-  /** Only in a backup: what the import after it added, so restoring takes it away again. */
-  added: AeroStateAdded.optional()
-})
+export const AeroStateFile = lazyZodSchema(() =>
+  z.strictObject({
+    format: z.literal(AERO_STATE_FORMAT),
+    version: z.literal(AERO_STATE_VERSION),
+    exportedAt: z.iso.datetime(),
+    sections: AeroStateSections,
+    /** Only in a backup: what the import after it added, so restoring takes it away again. */
+    added: AeroStateAdded.optional()
+  })
+)
 export type AeroStateFile = z.infer<typeof AeroStateFile>
 
 export type AeroStateFileFailure =
