@@ -2,8 +2,9 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useTranslate } from '@/i18n/use-translate'
-import type { AeroKanbanPanelCard } from '../../../../../shared/aero/aero-kanban-panel'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import type { AeroKanbanPanelQuestion } from '../../../../../shared/aero/aero-kanban-panel'
+import { aeroQuestionFor } from '../../../../../shared/aero/aero-kanban-translation'
 
 /** One card question: its answer once given, otherwise its options and a free answer. */
 export function AeroQuestionAnswer({
@@ -11,18 +12,19 @@ export function AeroQuestionAnswer({
   busy,
   onAnswer
 }: {
-  question: NonNullable<AeroKanbanPanelCard['clarifications']>[number]
+  question: AeroKanbanPanelQuestion
   busy: boolean
   onAnswer: (answer: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const field = useId()
   const [answer, setAnswer] = useState('')
+  const shown = aeroQuestionFor(question, useIntlLocale())
   if (question.answer) {
     return (
       <div className="space-y-1 text-sm">
-        <p>{question.question}</p>
-        <p className="whitespace-pre-wrap break-words">{question.answer}</p>
+        <p>{shown.question}</p>
+        <p className="whitespace-pre-wrap break-words">{shown.answer}</p>
       </div>
     )
   }
@@ -36,19 +38,19 @@ export function AeroQuestionAnswer({
         }
       }}
     >
-      <Label htmlFor={field}>{question.question}</Label>
-      {question.options.length > 0 && (
+      <Label htmlFor={field}>{shown.question}</Label>
+      {shown.options.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {question.options.map((option) => (
+          {shown.options.map(({ value, label }) => (
             <Button
-              key={option}
+              key={value}
               type="button"
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => onAnswer(option)}
+              onClick={() => onAnswer(value)}
             >
-              {option}
+              {label}
             </Button>
           ))}
         </div>

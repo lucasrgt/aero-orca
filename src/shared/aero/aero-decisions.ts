@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { AeroAutonomyReading } from './aero-autonomy-control'
 import { AeroAutopilotEvaluationInput } from './aero-autopilot-run'
 import type { AeroCreditWindow } from './aero-credit-window'
-import type { AeroKanbanPanelCard } from './aero-kanban-panel'
+import type { AeroKanbanPanelCard, AeroKanbanPanelQuestion } from './aero-kanban-panel'
 
 export const AERO_DECISION_NOTE_MAX = 4000
 /** Credit is one account-wide window, so its decisions belong to no single project. */
@@ -119,7 +119,7 @@ export type AeroPendingDecision =
       board: string
       boardName: string
       card: { id: string; title: string }
-      question: { id: string; question: string; options: string[]; answer: string }
+      question: AeroKanbanPanelQuestion
     }
   | ({
       kind: 'credit'

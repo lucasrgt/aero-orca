@@ -7,6 +7,7 @@ import { readString, readTables, setKnownKey } from '../../../shared/aero/aero-k
 import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { isAeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
+import { hasActiveAeroAutopilotRun } from '../../../shared/aero/aero-autopilot-run'
 import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import { recoverAeroAutopilotSlot, readAeroAutopilotRunReceipt } from './aero-autopilot-run-store'
 import { reconcileAeroAutopilotDelivery } from './aero-autopilot-delivery'
@@ -44,11 +45,7 @@ export async function recoverAeroAutopilotRun(
     ) {
       throw new Error('This interrupted run has no verifiable local owner')
     }
-    if (
-      !['starting', 'running', 'verifying', 'publishing', 'stopping'].includes(
-        readString(run, 'state')
-      )
-    ) {
+    if (!hasActiveAeroAutopilotRun(card)) {
       throw new Error('This Autopilot run is already terminal and cannot be recovered')
     }
     const original = JSON.stringify(aeroTomlToJson(run))

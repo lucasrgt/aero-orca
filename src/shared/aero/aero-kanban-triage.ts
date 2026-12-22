@@ -1,101 +1,17 @@
-// What a readiness judge is asked and how its answer is read (autopilot.rs `build_prompt_in`,
-// `TRIAGE_SCHEMA` and `parse_model_output_in`, for an English interface). The card is untrusted data
+// What a readiness judge is asked and how its answer is read (autopilot.rs `build_prompt_in` and
+// `parse_model_output_in`; the schema is in aero-kanban-triage-schema.ts). The card is untrusted data
 // inside a fence; the answer is read strictly where it gates (the eight checks) and leniently where it
 // only proposes (the spec, the assumptions, the questions and the split).
 import { tidyAeroKanbanText, type AeroKanbanProposedQuestion } from './aero-kanban-questions'
-import {
-  cleanAeroKanbanCriteria,
-  type AeroKanbanRisk,
-  type AeroKanbanTriageAnswer
-} from './aero-kanban-refinement'
+import { cleanAeroKanbanCriteria } from './aero-kanban-refinement'
 import { readString, readTables } from './aero-kanban-tables'
 import { trimLikeRust } from './aero-kanban-text-hash'
 import { isAeroTomlTable, type AeroTomlTable } from './aero-toml-document-writer'
+import { aeroKanbanLanguageName } from './aero-kanban-translation'
+import type { AeroKanbanRisk, AeroKanbanTriageAnswer } from './aero-kanban-verdict'
 
 const MAX_DESC_CHARS = 12_000
 const MAX_ESTIMATE_MIN = 100_000
-
-/* oxlint-disable unicorn/no-thenable -- SAFETY: `then` is the Given/When/Then schema field, not promise behavior. */
-export const AERO_KANBAN_TRIAGE_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  properties: {
-    checks: {
-      type: 'array',
-      items: { type: 'boolean' },
-      description: 'exactly 8 booleans, in rubric order'
-    },
-    spec: {
-      type: 'object',
-      properties: {
-        story: { type: 'string', description: 'the outcome as one user story' },
-        acceptance: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              given: { type: 'string' },
-              when: { type: 'string' },
-              then: { type: 'string' }
-            },
-            required: ['given', 'when', 'then'],
-            additionalProperties: false
-          },
-          description: '1 to 6 verifiable Given/When/Then criteria'
-        }
-      },
-      required: ['story', 'acceptance'],
-      additionalProperties: false
-    },
-    assumptions: {
-      type: 'array',
-      items: { type: 'string' },
-      description:
-        'at most 6 short sentences, in English: the technical decisions you made yourself'
-    },
-    questions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          q: {
-            type: 'string',
-            description: 'a plain-words question in English of at most 140 characters'
-          },
-          options: {
-            type: 'array',
-            items: { type: 'string' },
-            description: '2 to 4 short English options, at most 40 characters each'
-          },
-          recommended: {
-            type: 'integer',
-            description: '0-based index of the recommended option'
-          }
-        },
-        required: ['q', 'options', 'recommended'],
-        additionalProperties: false
-      },
-      description: 'at most 2 product or priority decisions only the user can make; usually empty'
-    },
-    split: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          desc: { type: 'string', description: 'what to build, including its own acceptance' }
-        },
-        required: ['title', 'desc'],
-        additionalProperties: false
-      },
-      description: 'empty, or 2 to 4 smaller cards when this one is too big for one run'
-    },
-    risk: { type: 'string', enum: ['low', 'medium', 'high'] },
-    estimate_min: { type: 'integer', description: 'estimated minutes of agent work' }
-  },
-  required: ['checks', 'spec', 'assumptions', 'questions', 'split', 'risk', 'estimate_min'],
-  additionalProperties: false
-}
-/* oxlint-enable unicorn/no-thenable */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -119,7 +35,7 @@ function text(value: unknown, key: string): string {
   return typeof entry === 'string' ? entry : ''
 }
 
-function question(value: unknown): AeroKanbanProposedQuestion | undefined {
+function question(value: unknown, language?: string): AeroKanbanProposedQuestion | undefined {
   if (typeof value === 'string') {
     // the old shape: a question without options, which is never put to the user
     return { question: value, options: [] }
@@ -127,12 +43,15 @@ function question(value: unknown): AeroKanbanProposedQuestion | undefined {
   if (!isRecord(value)) {
     return undefined
   }
-  const recommended = value.recommended
+  const { recommended, tr } = value
   return {
     question: text(value, 'q') || text(value, 'question'),
     options: strings(value.options),
     ...(typeof recommended === 'number' && Number.isFinite(recommended) && recommended >= 0
       ? { recommended: Math.trunc(recommended) }
+      : {}),
+    ...(language !== undefined && isRecord(tr)
+      ? { tr: { lang: language, question: text(tr, 'q'), options: strings(tr.options) } }
       : {})
   }
 }
@@ -140,9 +59,12 @@ function question(value: unknown): AeroKanbanProposedQuestion | undefined {
 /**
  * The judge's whole stdout as a triage. Eight real booleans or it is refused: a malformed answer must
  * never be read as "ready". Everything else is a proposal, and what is malformed in it is dropped; an
- * unknown risk is the cautious `medium`, never `low`.
+ * unknown risk is the cautious `medium`, never `low`. `language` is the one a translation was asked for.
  */
-export function parseAeroKanbanTriageAnswer(output: string): AeroKanbanTriageAnswer {
+export function parseAeroKanbanTriageAnswer(
+  output: string,
+  language?: string
+): AeroKanbanTriageAnswer {
   let parsed: unknown
   try {
     parsed = JSON.parse(output)
@@ -172,7 +94,7 @@ export function parseAeroKanbanTriageAnswer(output: string): AeroKanbanTriageAns
     }))
   )
   const questions = (Array.isArray(parsed.questions) ? parsed.questions : [])
-    .map(question)
+    .map((entry: unknown) => question(entry, language))
     .filter((entry): entry is AeroKanbanProposedQuestion => entry !== undefined)
     .slice(0, 10)
   // an answer from before options existed: its open questions have none, so they end up assumptions
@@ -184,9 +106,16 @@ export function parseAeroKanbanTriageAnswer(output: string): AeroKanbanTriageAns
     .map((piece: unknown) => ({ title: text(piece, 'title'), desc: text(piece, 'desc') }))
   const risk = typeof parsed.risk === 'string' ? parsed.risk.trim().toLowerCase() : ''
   const estimate = typeof parsed.estimate_min === 'number' ? parsed.estimate_min : 0
+  const assumptions = strings(parsed.assumptions)
+  const assumptionsTr = strings(parsed.assumptions_tr)
   return {
     checks,
-    assumptions: strings(parsed.assumptions),
+    assumptions,
+    ...(language !== undefined &&
+    assumptionsTr.length > 0 &&
+    assumptionsTr.length === assumptions.length
+      ? { assumptionsTr: { lang: language, items: assumptionsTr } }
+      : {}),
     questions,
     split,
     story: trimLikeRust(text(spec, 'story')),
@@ -278,15 +207,25 @@ export function aeroKanbanTriageContext(
 
 export type AeroKanbanProofCommands = { build: string; test: string; e2e: string; doctor: string }
 
+/** autopilot.rs `translation_rule`: a mirror of the English, only for an interface in another language. */
+function translationRule(language: string | undefined): string {
+  if (language === undefined) {
+    return ''
+  }
+  const name = aeroKanbanLanguageName(language)
+  return `- The user reads the interface in ${name}. Besides the English, fill \`tr\` of each question with \`q\` (the question) and \`options\` (the options) translated into ${name}: exactly the same number of options in the same order, each a faithful translation of the English one. Also fill \`assumptions_tr\` with every assumption translated into ${name}: the same length and order as \`assumptions\`. The translation only mirrors the English; never add or drop anything.\n`
+}
+
 /**
- * autopilot.rs `build_prompt_in` for an English interface. The card (often a ticket written by a
- * stranger) is UNTRUSTED data inside explicit delimiters; the repo context and the policy's proof
+ * autopilot.rs `build_prompt_in` for an interface in `language` (absent: English). The card (often a
+ * ticket written by a stranger) is UNTRUSTED data inside explicit delimiters; the repo context and the policy's proof
  * commands are context, not instructions.
  */
 export function buildAeroKanbanTriagePrompt(
   card: AeroTomlTable,
   proof: AeroKanbanProofCommands,
-  context: string
+  context: string,
+  language?: string
 ): string {
   const subtaskList = readTables(card, 'subtasks')
   const subtasks =
@@ -320,7 +259,9 @@ export function buildAeroKanbanTriagePrompt(
     '- Ask a question ONLY for a real product or priority decision that nobody but the user can make (what the product should do for people, which of two behaviours to ship, how much it matters) and that the card text does not settle. Most cards need none. At most 2 questions, most important first.\n',
     '- Every question: at most 140 characters, never open-ended, with 2 to 4 short options (at most 40 characters each) and exactly one recommended, given as its 0-based index in `options`. The user may also type free text, so the options need not be exhaustive.\n',
     "- Everything under `clarifications` in the card is FINAL, including answers marked as given by the user's delegate agent. Never ask the same thing again and never ask for a confirmation of an answer.\n",
-    '- A card too big for one autonomous run (more than about 90 minutes of agent work, or several independent deliverables) is never a question for the user. Return `split`: 2 to 4 smaller cards, each one deliverable that stands alone, with a `title` (at most 80 characters) and a `desc` (what to build, including its own acceptance) in the language of the card. Otherwise `split` is an empty list. A card that is already part of a split (part_of_a_split: yes) is never split again.\n\n',
+    '- A card too big for one autonomous run (more than about 90 minutes of agent work, or several independent deliverables) is never a question for the user. Return `split`: 2 to 4 smaller cards, each one deliverable that stands alone, with a `title` (at most 80 characters) and a `desc` (what to build, including its own acceptance) in the language of the card. Otherwise `split` is an empty list. A card that is already part of a split (part_of_a_split: yes) is never split again.\n',
+    translationRule(language),
+    '\n',
     'Also return:\n',
     '- spec.story: the outcome as one user story ("As a ..., I want ..., so that ..."), in the language of the card.\n',
     '- spec.acceptance: 1 to 6 acceptance criteria, each a verifiable Given/When/Then, in the language of the card. Base them on the card text; do not invent requirements. If the card already carries a spec written by the user, keep its meaning.\n',
