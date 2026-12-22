@@ -25,7 +25,7 @@ const PublishedUsage = lazyZodSchema(() =>
       z.strictObject({ known: z.literal(false), reason: z.string() }),
       z.strictObject({
         known: z.literal(true),
-        usedPct: z.number().finite(),
+        usedPct: z.number().finite().min(0).max(100),
         resetsAt: z.number().finite(),
         weekStartsAt: z.number().finite(),
         accountId: z.string(),
@@ -59,6 +59,10 @@ export function verifiedAeroClaudeReading(
       ? binding.accountId
       : { key: binding.key, system: true }
   )
+}
+
+export function writeAeroPrivateJson(file: string, value: unknown): Promise<void> {
+  return writePluginFileAtomically(file, JSON.stringify(value), { mode: 0o600 })
 }
 
 /** Keeps the file current with the app's own readings; it never asks for one. Returns the publisher. */
@@ -95,11 +99,11 @@ export function createAeroUsagePublisher(
     }
     const directory = await openAeroAutonomyDirectory(dataDirectory)
     await directory.assertRoot()
-    await writePluginFileAtomically(
-      join(directory.root, USAGE_FILE),
-      JSON.stringify({ version: 1, updatedAt, ...usage }),
-      { mode: 0o600 }
-    )
+    await writeAeroPrivateJson(join(directory.root, USAGE_FILE), {
+      version: 1,
+      updatedAt,
+      ...usage
+    })
     last = comparable
     publishedKey = key
   }
@@ -111,11 +115,11 @@ export function createAeroUsagePublisher(
   }
 }
 
-/** What the app last published; anything missing, damaged or old reads as unknown, never as free. */
+/** What the app last published; missing, damaged, old or future-dated reads as unknown, never as free. */
 export async function readAeroPublishedUsage(
   dataDirectory: string,
   now: number
-): Promise<AeroPublishedUsage> {
+): Promise<AeroPublishedUsage & { updatedAt?: number }> {
   const parent = await realpath(dataDirectory)
   const read = await readGuardedFile(parent, join(parent, 'aero-autonomy', USAGE_FILE))
   if (read.status !== 'read') {
@@ -127,8 +131,11 @@ export async function readAeroPublishedUsage(
   } catch {
     return unknown('The published Claude usage reading is damaged')
   }
-  if (usage.updatedAt > now + 60_000 || now - usage.updatedAt > AERO_USAGE_STALE_MS) {
+  if (usage.updatedAt > now) {
+    return unknown('The published Claude usage reading is dated in the future; check the clock')
+  }
+  if (now - usage.updatedAt > AERO_USAGE_STALE_MS) {
     return unknown('Claude usage is stale; bring Aero Orca to the front to refresh it')
   }
-  return { configDir: usage.configDir, reading: usage.reading }
+  return { configDir: usage.configDir, reading: usage.reading, updatedAt: usage.updatedAt }
 }

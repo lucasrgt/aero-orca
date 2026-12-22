@@ -126,12 +126,14 @@ export function probeFile(root: string, file: string): Promise<AeroProbe> {
  * Reads a fixed file once `probe` trusts it. The handle is checked after it is open
  * (same device and inode as the `lstat`, regular, within the cap), so a swap between the check and
  * the read cannot redirect it, and the read is bounded by the cap whatever the file grows to.
- * Other read failures propagate.
+ * Other read failures propagate. With `singleLink` a file that has another hard link is skipped: the
+ * same bytes may live outside `root`, and no system says where cheaply.
  */
 export async function readGuardedBytes(
   root: string,
   file: string,
-  maxBytes: number
+  maxBytes: number,
+  { singleLink = false }: { singleLink?: boolean } = {}
 ): Promise<AeroGuardedBytes> {
   const result = await probe(root, file, 'file', maxBytes)
   if (result.status !== 'ok') {
@@ -149,6 +151,9 @@ export async function readGuardedBytes(
       opened.ino !== before.ino
     ) {
       return { status: 'skipped', reason: 'changed while it was being read; skipped' }
+    }
+    if (singleLink && opened.nlink > 1n) {
+      return { status: 'skipped', reason: 'has another hard link, which may be outside; skipped' }
     }
     if (opened.size > BigInt(maxBytes)) {
       return { status: 'skipped', reason: tooLarge(maxBytes) }
