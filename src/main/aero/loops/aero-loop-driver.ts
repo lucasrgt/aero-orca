@@ -16,7 +16,7 @@ export type AeroLoopDriverDeps = {
   /** Rejects while the autonomy controls are not readable: nothing is sent then. */
   globalStop: () => Promise<boolean>
   /** Whether a loop may clear a nearly full chat and go on from a handoff. */
-  rotation: () => boolean
+  rotation: () => Promise<boolean>
   now: () => number
   mintOperationId: (now: number) => string
 }
@@ -109,8 +109,8 @@ export class AeroLoopDriver {
       const newMessage =
         next.phase.kind === 'turn' && (loop.phase.kind !== 'turn' || next.turn !== loop.turn)
       // The first message goes to the chat as the user left it.
-      if (newMessage && next.turn > 1 && this.deps.rotation()) {
-        const handoff = await chat.handoff(loop)
+      if (newMessage && next.turn > 1) {
+        const handoff = (await this.deps.rotation()) ? await chat.handoff(loop) : null
         if (store.get(id) !== loop) {
           return true
         }

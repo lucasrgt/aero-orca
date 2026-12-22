@@ -1,7 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { z } from 'zod'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
+
+const settingsSchema = lazyZodSchema(() => z.object({ enabled: z.boolean() }))
 
 let enabled: boolean | null = null
 
@@ -9,15 +13,15 @@ const settingsPath = (): string =>
   join(getAppEnvironment().getPath('userData'), 'aero-loop-rotation.json')
 
 /** Off unless turned on: the agents already compact a full chat themselves. */
-export function readAeroLoopRotation(): boolean {
-  if (enabled === null) {
-    try {
-      const saved = JSON.parse(readFileSync(settingsPath(), 'utf8')) as { enabled?: unknown }
-      enabled = saved.enabled === true
-    } catch {
-      enabled = false
-    }
+export async function readAeroLoopRotation(): Promise<boolean> {
+  if (enabled !== null) {
+    return enabled
   }
+  const saved = await readFile(settingsPath(), 'utf8')
+    .then((raw) => settingsSchema.parse(JSON.parse(raw)).enabled)
+    .catch(() => false)
+  // A choice made during the read wins.
+  enabled ??= saved
   return enabled
 }
 

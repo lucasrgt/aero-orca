@@ -2,9 +2,10 @@ import { claudeTokenUsage } from '../../claude/context-usage/claude-context-usag
 
 const MAX_MESSAGES = 200
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const record = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
 
 /** Tokens a Claude session spends, from its own frames: input and output, cached reads left out.
  *  One response is restated by several frames, so each counts only what it adds to its message. */

@@ -24,12 +24,14 @@ import { readAeroLoopRotation } from './aero-loop-rotation'
 import { AeroLoopsStore } from './aero-loops-store'
 
 const FILE = 'aero-chat-loops.json'
-/** Turn ends wake a loop at once; this covers waits, restarts and anything missed. */
+/** Turn ends wake a loop at once; while one is live, this covers waits, restarts and misses. */
 const TICK_MS = 15_000
 
 type Service = { store: AeroLoopsStore; driver: AeroLoopDriver }
 
-let service: Service | null = null
+let service: Promise<Service> | null = null
+let tick: (() => Promise<void>) | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
 let changed: (list: AeroChatLoop[]) => void = () => {}
 // Quit cuts the running turns; a loop judges that only after the restart.
 const chat = aeroLoopChat(() =>
@@ -38,44 +40,59 @@ const chat = aeroLoopChat(() =>
 
 const globalStop = async (): Promise<boolean> => (await currentAeroAutonomyControl()).stop.engaged
 
-function loops(): Service {
-  if (!service) {
-    const store = new AeroLoopsStore(join(getAppEnvironment().getPath('userData'), FILE), (list) =>
-      changed(list)
-    )
-    const driver = new AeroLoopDriver({
-      store,
-      chat,
-      globalStop,
-      rotation: readAeroLoopRotation,
-      now: Date.now,
-      mintOperationId: newAeroLoopOperationId
-    })
-    service = { store, driver }
+const isLive = (loop: AeroChatLoop): boolean => loop.paused === null && loop.phase.kind !== 'ended'
+
+async function openLoops(): Promise<Service> {
+  const path = join(getAppEnvironment().getPath('userData'), FILE)
+  const store = await AeroLoopsStore.open(path, (list) => {
+    changed(list)
+    scheduleTick(list)
+  })
+  const driver = new AeroLoopDriver({
+    store,
+    chat,
+    globalStop,
+    rotation: readAeroLoopRotation,
+    now: Date.now,
+    mintOperationId: newAeroLoopOperationId
+  })
+  return { store, driver }
+}
+
+const loops = (): Promise<Service> => (service ??= openLoops())
+
+function scheduleTick(list: AeroChatLoop[]): void {
+  if (timer || !tick || !list.some(isLive)) {
+    return
   }
-  return service
+  const run = tick
+  timer = setTimeout(() => {
+    void run()
+      .catch((error: unknown) => console.warn('[aero] Chat loops could not run', error))
+      .then(async () => {
+        timer = null
+        scheduleTick((await loops()).store.read())
+      })
+  }, TICK_MS)
+  timer.unref?.()
 }
 
 export function onAeroLoopsChanged(listener: (list: AeroChatLoop[]) => void): void {
   changed = listener
 }
 
-export const listAeroLoops = (): AeroChatLoop[] => loops().store.read()
+export const listAeroLoops = async (): Promise<AeroChatLoop[]> => (await loops()).store.read()
 
-export const actOnAeroChatLoop = (id: string, action: AeroLoopAction): boolean =>
-  loops().driver.act(id, action)
-
-let started = false
+export const actOnAeroChatLoop = async (id: string, action: AeroLoopAction): Promise<boolean> =>
+  (await loops()).driver.act(id, action)
 
 /** Loops saved by the last run carry on once their chats' host is up. */
 export function startAeroLoops(
   runtime: Pick<OrcaRuntimeService, 'ensureStructuredAgentSessionHost'>
 ): void {
-  if (started) {
+  if (tick) {
     return
   }
-  started = true
-  const { store, driver } = loops()
   let stopWatching = (): void => {}
   const watch = (): void => {
     stopWatching()
@@ -84,15 +101,16 @@ export function startAeroLoops(
         id: 'aero-loops',
         emit: (event) => {
           if (event.type === 'completion') {
-            void driver.tick(event.completion.sessionId)
+            void loops().then(({ driver }) => driver.tick(event.completion.sessionId))
           }
         }
       }) ?? (() => {})
   }
   onStructuredAgentSessionHostChanged(watch)
   watch()
-  const tick = async (): Promise<void> => {
-    if (!store.read().some((loop) => loop.paused === null && loop.phase.kind !== 'ended')) {
+  tick = async () => {
+    const { store, driver } = await loops()
+    if (!store.read().some(isLive)) {
       return
     }
     if (!getStructuredAgentSessionHost()) {
@@ -100,12 +118,7 @@ export function startAeroLoops(
     }
     await driver.tick()
   }
-  const timer = setInterval(
-    () =>
-      void tick().catch((error: unknown) => console.warn('[aero] Chat loops could not run', error)),
-    TICK_MS
-  )
-  timer.unref?.()
+  void loops().then(({ store }) => scheduleTick(store.read()))
 }
 
 /** The saved loop as its file reads now, one the agent wrote in this very turn included. */
@@ -145,7 +158,7 @@ export async function startAeroChatLoop(
   if (await globalStop()) {
     return { ok: false, reason: 'global-stop' }
   }
-  const { store, driver } = loops()
+  const { store, driver } = await loops()
   const now = Date.now()
   const loop: AeroChatLoop = {
     id: randomUUID(),

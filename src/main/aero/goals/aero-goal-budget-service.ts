@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   AERO_GOAL_BUDGET_MAX,
   AERO_GOAL_BUDGET_MIN,
@@ -19,7 +19,8 @@ import {
 
 const SAVE_MS = 5_000
 
-let budgets: AeroGoalBudget[] | null = null
+let budgets: AeroGoalBudget[] = []
+let loading: Promise<void> | null = null
 let changed: (list: AeroGoalBudget[]) => void = () => {}
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let writing: Promise<void> = Promise.resolve()
@@ -29,19 +30,20 @@ function path(): string {
   return join(getAppEnvironment().getPath('userData'), 'aero-goal-budgets.json')
 }
 
-export function listAeroGoalBudgets(): AeroGoalBudget[] {
-  if (!budgets) {
-    let raw: string | null = null
-    try {
-      raw = hasAppEnvironment() ? readFileSync(path(), 'utf8') : null
-    } catch {
-      // No file yet: no goal has a budget.
-    }
-    // A stop the last run did not finish starts over on the next usage.
-    budgets = parseAeroGoalBudgets(raw).map((budget) =>
-      budget.state === 'stopping' ? { ...budget, state: 'counting' } : budget
-    )
-  }
+async function load(): Promise<void> {
+  // No file yet: no goal has a budget.
+  const raw = await readFile(path(), 'utf8').catch(() => null)
+  // A stop the last run did not finish starts over on the next usage.
+  budgets = parseAeroGoalBudgets(raw).map((budget) =>
+    budget.state === 'stopping' ? { ...budget, state: 'counting' } : budget
+  )
+}
+
+/** Runs at startup, since the usage hook reads only memory; every writer waits for it. */
+export const loadAeroGoalBudgets = (): Promise<void> => (loading ??= load())
+
+export async function listAeroGoalBudgets(): Promise<AeroGoalBudget[]> {
+  await loadAeroGoalBudgets()
   return budgets
 }
 
@@ -51,7 +53,7 @@ export function onAeroGoalBudgetsChanged(listener: (list: AeroGoalBudget[]) => v
 
 function save(): void {
   saveTimer = null
-  const contents = `${JSON.stringify(listAeroGoalBudgets(), null, 2)}\n`
+  const contents = `${JSON.stringify(budgets, null, 2)}\n`
   writing = writing
     .then(() => writePluginFileAtomically(path(), contents))
     .catch((error: unknown) => console.warn('[aero] Saving goal budgets failed', error))
@@ -59,10 +61,7 @@ function save(): void {
 
 /** Usage arrives many times a turn; it is shown and saved every few seconds at most. */
 function put(sessionId: string, next: AeroGoalBudget | null, now = true): void {
-  budgets = [
-    ...listAeroGoalBudgets().filter((budget) => budget.sessionId !== sessionId),
-    ...(next ? [next] : [])
-  ]
+  budgets = [...budgets.filter((budget) => budget.sessionId !== sessionId), ...(next ? [next] : [])]
   if (now) {
     if (saveTimer) {
       clearTimeout(saveTimer)
@@ -74,14 +73,14 @@ function put(sessionId: string, next: AeroGoalBudget | null, now = true): void {
   if (!saveTimer) {
     saveTimer = setTimeout(() => {
       save()
-      changed(listAeroGoalBudgets())
+      changed(budgets)
     }, SAVE_MS)
     saveTimer.unref?.()
   }
 }
 
 const budgetOf = (sessionId: string): AeroGoalBudget | undefined =>
-  listAeroGoalBudgets().find((budget) => budget.sessionId === sessionId)
+  budgets.find((budget) => budget.sessionId === sessionId)
 
 async function stopGoal(budget: AeroGoalBudget): Promise<void> {
   const { sessionId } = budget
@@ -153,6 +152,7 @@ export async function setAeroGoalBudget(
   if (chat.agent !== 'claude') {
     return { ok: false, reason: 'unsupported' }
   }
+  await loadAeroGoalBudgets()
   meters.delete(sessionId)
   put(
     sessionId,
@@ -163,7 +163,8 @@ export async function setAeroGoalBudget(
   return { ok: true }
 }
 
-export function dismissAeroGoalBudget(sessionId: string): void {
+export async function dismissAeroGoalBudget(sessionId: string): Promise<void> {
+  await loadAeroGoalBudgets()
   if (budgetOf(sessionId)?.state === 'spent') {
     put(sessionId, null)
   }

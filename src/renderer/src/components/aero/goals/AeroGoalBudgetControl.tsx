@@ -63,14 +63,14 @@ export function AeroGoalBudgetControl({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="xs" className="text-muted-foreground">
+        <Button type="button" variant="ghost-muted" size="xs">
           <Gauge aria-hidden className="size-3.5" />
           <span className="tabular-nums">{label}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-80 p-3">
+      <PopoverContent side="top" align="end" className="w-80">
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-2 p-3"
           onSubmit={(event) => {
             event.preventDefault()
             if (tokens !== null && !saving) {

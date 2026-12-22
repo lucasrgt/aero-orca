@@ -25,13 +25,13 @@ let now: number
 let store: AeroLoopsStore
 let driver: AeroLoopDriver
 
-function boot(): void {
-  store = new AeroLoopsStore(join(rig.root, 'aero-chat-loops.json'), () => {})
+async function boot(): Promise<void> {
+  store = await AeroLoopsStore.open(join(rig.root, 'aero-chat-loops.json'), () => {})
   driver = new AeroLoopDriver({
     store,
     chat: aeroLoopChat(() => rig.host),
     globalStop: async () => false,
-    rotation: () => true,
+    rotation: async () => true,
     now: () => now,
     mintOperationId: newAeroLoopOperationId
   })
@@ -54,7 +54,7 @@ const LOOP: AeroChatLoop = {
 beforeEach(async () => {
   now = HOST_TEST_NOW
   rig = await createQueuedMessageTestRig({ restartable: true, now: () => now })
-  boot()
+  await boot()
   store.add(LOOP)
 })
 afterEach(() => rig.dispose())
@@ -126,7 +126,7 @@ it('after a crash mid-turn, waits, then repeats that turn once', async () => {
   await turn(await handed(1), null)
   await store.saved()
   await rig.crashRestartHostFromDisk()
-  boot()
+  await boot()
   await driver.tick()
   expect(store.get('loop')).toMatchObject({ turn: 1, phase: { kind: 'waiting', why: 'error' } })
   expect(rig.dispatch).toHaveBeenCalledTimes(1)
@@ -143,9 +143,11 @@ it('a message the chat took before the app died is not sent again', async () => 
   const first = await handed(1)
   await store.saved()
   // The crash fell between the send and saving that it was sent.
-  store.update('loop', (loop) => ({ ...loop, phase: { ...loop.phase, sent: false } as never }))
+  store.update('loop', (loop) =>
+    loop.phase.kind === 'turn' ? { ...loop, phase: { ...loop.phase, sent: false } } : loop
+  )
   await store.saved()
-  boot()
+  await boot()
   await driver.tick()
   await turn(first, '⟦LOOP-STOP⟧')
   await driver.tick()

@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import {
   dismissAeroGoalBudget,
   listAeroGoalBudgets,
+  loadAeroGoalBudgets,
   onAeroGoalBudgetsChanged,
   setAeroGoalBudget
 } from '../aero/goals/aero-goal-budget-service'
@@ -15,6 +16,7 @@ function trusted(event: IpcMainInvokeEvent): void {
 }
 
 export function registerAeroGoalBudgetHandlers(): void {
+  void loadAeroGoalBudgets()
   onAeroGoalBudgetsChanged((list) => sendToAllFullWindows('aeroGoalBudget:changed', list))
   for (const channel of ['list', 'set', 'dismiss']) {
     ipcMain.removeHandler(`aeroGoalBudget:${channel}`)
@@ -29,10 +31,10 @@ export function registerAeroGoalBudgetHandlers(): void {
       ? setAeroGoalBudget(sessionId, tokens)
       : { ok: false, reason: 'invalid' }
   })
-  ipcMain.handle('aeroGoalBudget:dismiss', (event, sessionId: unknown) => {
+  ipcMain.handle('aeroGoalBudget:dismiss', async (event, sessionId: unknown) => {
     trusted(event)
     if (typeof sessionId === 'string') {
-      dismissAeroGoalBudget(sessionId)
+      await dismissAeroGoalBudget(sessionId)
     }
   })
 }

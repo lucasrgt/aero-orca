@@ -88,14 +88,14 @@ afterEach(() => rm(root, { recursive: true, force: true }))
 const file = () => join(root, 'loops.json')
 
 /** A new store and driver over the same file is what a restart leaves. */
-function boot(): { store: AeroLoopsStore; driver: AeroLoopDriver } {
+async function boot(): Promise<{ store: AeroLoopsStore; driver: AeroLoopDriver }> {
   let minted = 0
-  const store = new AeroLoopsStore(file(), () => {})
+  const store = await AeroLoopsStore.open(file(), () => {})
   const driver = new AeroLoopDriver({
     store,
     chat,
     globalStop: async () => stopEngaged,
-    rotation: () => true,
+    rotation: async () => true,
     now: () => now,
     mintOperationId: (at) => `${at}-${String((minted += 1)).padStart(32, '0')}`
   })
@@ -112,7 +112,7 @@ function endTurn(id: string, reply: string, over: Partial<AeroLoopTurn> = {}): v
 
 describe('AeroLoopDriver', () => {
   it('repeats until the done signal, and stops at the turn limit without one', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     await driver.tick()
     endTurn('t1', 'one fixed\n⟦LOOP-CONTINUE⟧')
@@ -139,14 +139,14 @@ describe('AeroLoopDriver', () => {
   })
 
   it('does not send twice when the app dies between the delivery and saving it', async () => {
-    const first = boot()
+    const first = await boot()
     first.store.add(LOOP)
     chat.dieAfterDelivery = true
     await first.driver.tick()
     await first.store.saved()
 
     chat.dieAfterDelivery = false
-    const second = boot()
+    const second = await boot()
     expect(second.store.get('loop')?.phase).toMatchObject({ kind: 'turn', sent: false })
     await second.driver.tick()
     expect(chat.delivered).toHaveLength(1)
@@ -157,13 +157,13 @@ describe('AeroLoopDriver', () => {
   })
 
   it('sends nothing whose state could not be saved', async () => {
-    const store = new AeroLoopsStore(join(root, 'loops.json', 'under-a-file'), () => {})
+    const store = await AeroLoopsStore.open(join(root, 'loops.json', 'under-a-file'), () => {})
     await import('node:fs/promises').then((fs) => fs.writeFile(file(), 'not a folder'))
     const driver = new AeroLoopDriver({
       store,
       chat,
       globalStop: async () => false,
-      rotation: () => false,
+      rotation: async () => false,
       now: () => now,
       mintOperationId: (at) => `${at}-${'a'.repeat(32)}`
     })
@@ -173,7 +173,7 @@ describe('AeroLoopDriver', () => {
   })
 
   it('waits as asked, keeps the wait through a user turn, then sends again', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     await driver.tick()
     endTurn('t1', 'CI is running\n⟦LOOP-WAIT:20⟧')
@@ -189,7 +189,7 @@ describe('AeroLoopDriver', () => {
   })
 
   it('repeats the same turn after a usage limit resets, and gives up after repeated errors', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     await driver.tick()
     const resetsAt = now + 60 * MINUTE
@@ -215,7 +215,7 @@ describe('AeroLoopDriver', () => {
   })
 
   it('pauses when the user stops the turn or the global Stop is engaged, and resumes on request', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     await driver.tick()
     endTurn('t1', '', { end: 'cancelled' })
@@ -239,7 +239,7 @@ describe('AeroLoopDriver', () => {
   })
 
   it('clears a full chat between turns and goes on at once, without counting it as progress or done', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     full = true
     await driver.tick()
@@ -262,7 +262,7 @@ describe('AeroLoopDriver', () => {
   })
 
   it('carries a clear a restart interrupted through under the same operation', async () => {
-    const first = boot()
+    const first = await boot()
     first.store.add({
       ...LOOP,
       turn: 2,
@@ -274,14 +274,14 @@ describe('AeroLoopDriver', () => {
       }
     })
     await first.store.saved()
-    await boot().driver.tick()
+    await (await boot()).driver.tick()
     expect(chat.cleared).toEqual([`${START}-${'b'.repeat(32)}`])
     expect(chat.texts).toHaveLength(1)
     expect(chat.texts[0]).toContain('HANDOFF')
   })
 
   it('does not send when the user stops the loop while it is deciding', async () => {
-    const { store, driver } = boot()
+    const { store, driver } = await boot()
     store.add(LOOP)
     const run = driver.tick()
     driver.act('loop', 'stop')

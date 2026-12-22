@@ -1,5 +1,6 @@
 // Fork: AeroFortress loops, as `/repeat [max] <prompt>` in a chat's composer.
 import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const MAX_TURNS = 500
 export const AERO_LOOP_DEFAULT_TURNS = 10
@@ -9,50 +10,54 @@ const COMMAND = /^\/repeat(?:\s+|$)/i
 /** AeroFortress's own spelling for a loop saved in `.aerofortress/loops`. */
 const SAVED_NAME = /^loop:(\S+)$/i
 
-const phaseSchema = z.discriminatedUnion('kind', [
-  /** One message, under one durable operation id until its turn settles. */
-  z.object({
-    kind: z.literal('turn'),
-    operationId: z.string().min(1),
-    /** The host took the message; before that, a restart sends it again under the same id. */
-    sent: z.boolean(),
-    /** The turn was cut or refused before, so its message says to check what is already done. */
-    retry: z.boolean(),
-    /** What a chat just cleared to make room needs to go on. */
-    handoff: z.string().optional()
-  }),
-  /** The chat is being cleared under one operation id; the next message carries the handoff. */
-  z.object({
-    kind: z.literal('rotating'),
-    operationId: z.string().min(1),
-    retry: z.boolean(),
-    handoff: z.string()
-  }),
-  z.object({
-    kind: z.literal('waiting'),
-    why: z.enum(['idle', 'limit', 'error', 'held']),
-    until: z.number().finite()
-  }),
-  z.object({ kind: z.literal('ended'), why: z.enum(['done', 'cap']) })
-])
+const phaseSchema = lazyZodSchema(() =>
+  z.discriminatedUnion('kind', [
+    /** One message, under one durable operation id until its turn settles. */
+    z.object({
+      kind: z.literal('turn'),
+      operationId: z.string().min(1),
+      /** The host took the message; before that, a restart sends it again under the same id. */
+      sent: z.boolean(),
+      /** The turn was cut or refused before, so its message says to check what is already done. */
+      retry: z.boolean(),
+      /** What a chat just cleared to make room needs to go on. */
+      handoff: z.string().optional()
+    }),
+    /** The chat is being cleared under one operation id; the next message carries the handoff. */
+    z.object({
+      kind: z.literal('rotating'),
+      operationId: z.string().min(1),
+      retry: z.boolean(),
+      handoff: z.string()
+    }),
+    z.object({
+      kind: z.literal('waiting'),
+      why: z.enum(['idle', 'limit', 'error', 'held']),
+      until: z.number().finite()
+    }),
+    z.object({ kind: z.literal('ended'), why: z.enum(['done', 'cap']) })
+  ])
+)
 
-const loopSchema = z.object({
-  id: z.string().min(1),
-  sessionId: z.string().min(1),
-  /** The saved loop it came from, when it did. */
-  name: z.string().optional(),
-  prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
-  max: z.number().int().min(1).max(MAX_TURNS),
-  /** Messages sent so far; a retry repeats its number. */
-  turn: z.number().int().min(0),
-  createdAt: z.number().finite(),
-  phase: phaseSchema,
-  paused: z.enum(['user', 'stopped', 'removed', 'global-stop', 'errors', 'closed']).nullable(),
-  /** The newest turn already judged, so one turn never counts twice. */
-  seenTurn: z.string().nullable(),
-  idleStreak: z.number().int().min(0),
-  errorStreak: z.number().int().min(0)
-})
+const loopSchema = lazyZodSchema(() =>
+  z.object({
+    id: z.string().min(1),
+    sessionId: z.string().min(1),
+    /** The saved loop it came from, when it did. */
+    name: z.string().optional(),
+    prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
+    max: z.number().int().min(1).max(MAX_TURNS),
+    /** Messages sent so far; a retry repeats its number. */
+    turn: z.number().int().min(0),
+    createdAt: z.number().finite(),
+    phase: phaseSchema,
+    paused: z.enum(['user', 'stopped', 'removed', 'global-stop', 'errors', 'closed']).nullable(),
+    /** The newest turn already judged, so one turn never counts twice. */
+    seenTurn: z.string().nullable(),
+    idleStreak: z.number().int().min(0),
+    errorStreak: z.number().int().min(0)
+  })
+)
 
 export type AeroChatLoop = z.infer<typeof loopSchema>
 export type AeroChatLoopPhase = AeroChatLoop['phase']

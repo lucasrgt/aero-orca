@@ -76,7 +76,9 @@ async function messageState(
       return submission?.dispatchState === 'rejected' ? 'withdrawn' : 'lost'
     case 'refused':
       return 'refused'
-    default:
+    case 'edited':
+    case 'shared':
+    case 'turn':
       return 'delivered'
   }
 }

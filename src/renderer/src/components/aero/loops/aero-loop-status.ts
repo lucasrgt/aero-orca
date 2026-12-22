@@ -16,7 +16,8 @@ function pausedStatus(loop: AeroChatLoop, t: Translate): string {
       })
     case 'closed':
       return t('aero.loop.pausedClosed', 'Paused: the chat was closed')
-    default:
+    case 'user':
+    case null:
       return t('aero.loop.paused', 'Paused')
   }
 }
