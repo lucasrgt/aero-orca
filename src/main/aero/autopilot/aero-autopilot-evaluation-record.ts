@@ -25,7 +25,9 @@ export const AeroEvaluationRecord = z.object({
     .string()
     .regex(/^[a-f0-9]{40}$/)
     .optional(),
-  merge_commit: z.string().optional()
+  merge_commit: z.string().optional(),
+  /** Written by the automatic merge; only these are resumed without the owner. */
+  automatic: z.boolean().optional()
 })
 export async function readAeroEvaluationRecord(dataDirectory: string, id: string) {
   z.uuid().parse(id)

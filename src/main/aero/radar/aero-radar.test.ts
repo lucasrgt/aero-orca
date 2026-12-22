@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -10,6 +10,8 @@ import {
   defaultAeroRadarSettings,
   type AeroRadarSettings
 } from '../../../shared/aero/radar/aero-radar-settings'
+import { armAeroAuthorityMemory } from '../autonomy/aero-authority-memory'
+import { readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import type { AeroUnattendedUsage } from '../autonomy/aero-unattended-claude'
 import { AeroRadar } from './aero-radar'
 import type { AeroRadarModelInput } from './aero-radar-model'
@@ -22,6 +24,7 @@ const ANSWER = { findings: [{ lens: 'content', title: 'Sell shovels', summary: '
 let root: string
 let now: number
 let control: AeroAutonomyControl
+let readControl: () => Promise<AeroAutonomyControl>
 let usage: AeroUnattendedUsage
 let calls: AeroRadarModelInput[]
 let timers: Set<{ ms: number; task: () => void }>
@@ -46,7 +49,7 @@ const open = () =>
   new AeroRadar({
     dataDirectory: root,
     now: () => new Date(now),
-    control: async () => structuredClone(control),
+    control: readControl,
     usage: async () => usage,
     bind: async () => {
       await whileBinding()
@@ -99,6 +102,7 @@ beforeEach(async () => {
     budget: { weeklyPct: 60, temporary: null },
     credit: { freePct: 80, approvedUntil: null, ownerActivity: { account: START - 110 * HOUR } }
   }
+  readControl = async () => structuredClone(control)
   usage = known(30)
   calls = []
   timers = new Set()
@@ -208,6 +212,20 @@ describe('the gates', () => {
       await idle(radar)
       expect(calls).toHaveLength(code ? 0 : 1)
     }
+  })
+
+  it('spends nothing until autonomy is resumed in this app session', async () => {
+    await save('control.json', control)
+    readControl = () => readAeroAutonomyControl(root)
+    const radar = open()
+    await radar.setActive(true)
+    for (const byHand of [false, true]) {
+      expect(await radar.start(byHand)).toEqual({ code: 'no-budget' })
+    }
+    await armAeroAuthorityMemory(join(await realpath(root), 'aero-autonomy'))
+    expect(await radar.start(false)).toBeNull()
+    await idle(radar)
+    expect(calls).toHaveLength(1)
   })
 
   it('keeps the weekly reserve', async () => {

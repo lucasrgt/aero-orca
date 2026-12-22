@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -22,9 +22,16 @@ const record = (comment: string) => ({
   comment
 })
 
+/** A profile whose file already reads like this when the app starts. */
+async function startedWith(parent: string, name: string, text: string): Promise<string> {
+  const data = await mkdtemp(join(parent, 'start-'))
+  await mkdir(join(data, 'aero-autonomy'))
+  await writeFile(join(data, 'aero-autonomy', name), text)
+  return data
+}
+
 test('decisions append and reopen under one lock; a damaged log is refused and kept; archives keep all', async () => {
   const data = await mkdtemp(join(tmpdir(), 'aero-decision-log-'))
-  const file = join(data, 'aero-autonomy', 'decisions.json')
   try {
     const entries = await Promise.all(
       ['one', 'two', 'three'].map((comment) => appendAeroDecision(data, record(comment)))
@@ -58,24 +65,29 @@ test('decisions append and reopen under one lock; a damaged log is refused and k
       id: randomUUID(),
       comment: `${index}`.padEnd(4000, '.')
     }))
-    await writeFile(file, JSON.stringify({ version: 1, entries: many }))
-    await appendAeroDecision(data, record('last'))
-    const kept = await readAeroDecisionLog(data)
-    const archives = (await readdir(join(data, 'aero-autonomy'))).filter((name) =>
+    const full = await startedWith(
+      data,
+      'decisions.json',
+      JSON.stringify({ version: 1, entries: many })
+    )
+    await appendAeroDecision(full, record('last'))
+    const kept = await readAeroDecisionLog(full)
+    const archives = (await readdir(join(full, 'aero-autonomy'))).filter((name) =>
       /^decisions-.+\.json$/.test(name)
     )
     expect(archives).toHaveLength(1)
     const archived: { id: string }[] = JSON.parse(
-      await readFile(join(data, 'aero-autonomy', archives[0]), 'utf8')
+      await readFile(join(full, 'aero-autonomy', archives[0]), 'utf8')
     )
     expect(kept.at(-1)?.comment).toBe('last')
     expect(new Set([...archived, ...kept].map((entry) => entry.id)).size).toBe(601)
 
-    await writeFile(file, '{"version":1}')
-    await expect(readAeroDecisionLog(data)).rejects.toThrow('invalid')
+    const damaged = await startedWith(data, 'decisions.json', '{"version":1}')
+    const file = join(damaged, 'aero-autonomy', 'decisions.json')
+    await expect(readAeroDecisionLog(damaged)).rejects.toThrow('invalid')
     let acted = false
     await expect(
-      recordAeroDecision(data, async () => {
+      recordAeroDecision(damaged, async () => {
         acted = true
         return record('refused')
       })
@@ -115,8 +127,8 @@ test('a decision that cannot be recorded is rolled back, and pending entries set
 test('a rollback that fails stops autonomy and every run, and says when the stop was not saved', async () => {
   const data = await mkdtemp(join(tmpdir(), 'aero-decision-log-'))
   let stops = 0
-  const failing = () =>
-    recordAeroDecision(data, async () => ({ ...record('x'), label: 'x'.repeat(5000) }), {
+  const failing = (profile: string) =>
+    recordAeroDecision(profile, async () => ({ ...record('x'), label: 'x'.repeat(5000) }), {
       undo: async () => {
         throw new Error('controls unwritable')
       },
@@ -125,14 +137,14 @@ test('a rollback that fails stops autonomy and every run, and says when the stop
       }
     })
   try {
-    const saved = failing()
+    const saved = failing(data)
     await expect(saved).rejects.toThrow(/stopped[\s\S]*controls unwritable/)
     await expect(saved).rejects.not.toThrow('until the app restarts')
     expect((await readAeroAutonomyControl(data)).stop.engaged).toBe(true)
     expect(stops).toBe(1)
 
-    await writeFile(join(data, 'aero-autonomy', 'control.json'), 'not json')
-    await expect(failing()).rejects.toThrow(
+    const damaged = await startedWith(data, 'control.json', 'not json')
+    await expect(failing(damaged)).rejects.toThrow(
       /stop to the controls failed too[\s\S]*until the app restarts/
     )
     expect(stops).toBe(2)
@@ -153,18 +165,21 @@ test('the log archives by size, so large decisions never keep it past the read c
       choice: 'c'.repeat(4000)
     })
     const many = Array.from({ length: 199 }, (_, index) => wide(index))
-    await appendAeroDecision(data, record('first'))
-    const file = join(data, 'aero-autonomy', 'decisions.json')
-    await writeFile(file, JSON.stringify({ version: 1, entries: many }))
-    await appendAeroDecision(data, record('last'))
-    const kept = await readAeroDecisionLog(data)
+    const full = await startedWith(
+      data,
+      'decisions.json',
+      JSON.stringify({ version: 1, entries: many })
+    )
+    const file = join(full, 'aero-autonomy', 'decisions.json')
+    await appendAeroDecision(full, record('last'))
+    const kept = await readAeroDecisionLog(full)
     expect(Buffer.byteLength(await readFile(file, 'utf8'))).toBeLessThan(AERO_MAX_FILE_BYTES / 2)
     const archived = (
       await Promise.all(
-        (await readdir(join(data, 'aero-autonomy')))
+        (await readdir(join(full, 'aero-autonomy')))
           .filter((name) => /^decisions-.+\.json$/.test(name))
           .map(async (name) =>
-            JSON.parse(await readFile(join(data, 'aero-autonomy', name), 'utf8'))
+            JSON.parse(await readFile(join(full, 'aero-autonomy', name), 'utf8'))
           )
       )
     ).flat()

@@ -22,6 +22,10 @@ export function isAeroAutopilotRunActive(source: string, board: string, card: st
   return active.has(keyOf(source, board, card))
 }
 
+export function isAnyAeroAutopilotRunActive(): boolean {
+  return starting || active.size > 0
+}
+
 export function activateAeroAutopilotRun(
   source: string,
   board: string,

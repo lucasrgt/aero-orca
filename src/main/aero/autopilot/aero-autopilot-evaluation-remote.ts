@@ -1,5 +1,7 @@
 import type { AeroAutopilotEvaluationContext } from './aero-autopilot-evaluation-context'
 import {
+  AeroMergeNotReadyError,
+  aeroEvaluationChangesRequested,
   aeroEvaluationGitHub,
   readAeroEvaluationPullRequest,
   assertAeroMergeBranchUnprotected,
@@ -11,8 +13,11 @@ import {
   AeroUnappliedMergeError
 } from './aero-autopilot-merge'
 
+const UNKNOWN_RETRIES = 5
+const UNKNOWN_WAIT_MS = 2000
+
 export async function settleAeroEvaluationRemote(
-  context: AeroAutopilotEvaluationContext,
+  context: AeroAutopilotEvaluationContext & { automatic?: boolean },
   beforeMutation: () => void,
   onPrepared: (sha: string) => Promise<void>
 ) {
@@ -85,7 +90,25 @@ export async function settleAeroEvaluationRemote(
   if (policy.merge.strategy !== 'merge') {
     throw new Error('Atomic verified-base delivery supports merge commits only')
   }
-  assertAeroEvaluationPullRequest(pr, receipt, policy.merge.require_ci, input.waiveCi)
+  // Nobody approved this one by hand, so it only finishes a pull request that is already ready.
+  if (
+    context.automatic &&
+    pr.state === 'OPEN' &&
+    (pr.isDraft || aeroEvaluationChangesRequested(pr))
+  ) {
+    throw new AeroMergeNotReadyError('The pull request is a draft or a reviewer requested changes')
+  }
+  const settled = async () => {
+    // GitHub takes a moment to say whether a pull request just marked ready can be merged.
+    for (let tries = 0; tries < UNKNOWN_RETRIES && pr.mergeable === 'UNKNOWN'; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, UNKNOWN_WAIT_MS))
+      pr = await read()
+    }
+  }
+  if (pr.state === 'OPEN' && !pr.isDraft && !context.automatic) {
+    await settled()
+  }
+  assertAeroEvaluationPullRequest(pr, receipt, policy.merge, input.waiveCi)
   await assertAeroMergeBranchUnprotected(source, receipt.repository, receipt.base_branch)
   let undrafted = false
   try {
@@ -95,8 +118,9 @@ export async function settleAeroEvaluationRemote(
       await gh(['pr', 'ready', number])
       undrafted = true
       pr = await read()
+      await settled()
     }
-    assertAeroEvaluationPullRequest(pr, receipt, policy.merge.require_ci, input.waiveCi)
+    assertAeroEvaluationPullRequest(pr, receipt, policy.merge, input.waiveCi)
     if (
       pr.state === 'MERGED' &&
       (!pr.mergeCommit?.oid || !(await confirmAeroVerifiedMerge(context, pr.mergeCommit.oid)))
@@ -121,7 +145,7 @@ export async function settleAeroEvaluationRemote(
     }
     return { mergeCommit: commit, deliveryChanged: false }
   } catch (error) {
-    if (undrafted) {
+    if (undrafted && !(error instanceof AeroMergeNotReadyError)) {
       const current = await read().catch(() => null)
       if (current?.state === 'OPEN') {
         await gh(['pr', 'ready', number, '--undo']).catch(() => {})

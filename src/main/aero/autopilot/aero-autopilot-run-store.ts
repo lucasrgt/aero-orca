@@ -5,6 +5,11 @@ import { join, relative, isAbsolute } from 'node:path'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 import { z } from 'zod'
 import { readGuardedFile } from '../aero-workspace-files'
+import {
+  interruptedAeroRuns,
+  noteInterruptedAeroRun,
+  settleInterruptedAeroRun
+} from './aero-autopilot-interrupted'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 
 const LockOwner = z.object({
@@ -31,6 +36,19 @@ export async function readAeroAutopilotRunReceipt(
     throw new Error('The interrupted run receipt has a different identity')
   }
   return receipt
+}
+
+/** What this process last wrote for each of its runs; an edited or older receipt is not one of these. */
+const receipts = new Map<string, string>()
+
+/** True while the receipt on disk is the one this app session wrote. */
+export async function isAeroRunReceiptOwn(dataDirectory: string, id: string): Promise<boolean> {
+  const root = await realpath(dataDirectory)
+  const read = await readGuardedFile(
+    root,
+    join(root, 'aero-autopilot', z.uuid().parse(id), 'run.json')
+  )
+  return read.status === 'read' && receipts.get(id) === read.text
 }
 
 async function readSlot(root: string): Promise<string | null> {
@@ -61,6 +79,22 @@ function processAlive(pid: number): boolean {
   }
 }
 
+/** True while a run, or one that was interrupted and not recovered, holds the only execution slot. */
+export async function isAeroAutopilotSlotHeld(dataDirectory: string): Promise<boolean> {
+  const root = join(await realpath(dataDirectory), 'aero-autopilot')
+  const raw = await readSlot(root)
+  if (raw === null) {
+    return (await interruptedAeroRuns(root)).size > 0
+  }
+  const owner = LockOwner.parse(JSON.parse(raw))
+  const isHeld =
+    owner.phase !== 'allocating' || owner.hostname !== hostname() || processAlive(owner.pid)
+  if (isHeld && owner.pid !== process.pid) {
+    await noteInterruptedAeroRun(root, owner.id)
+  }
+  return isHeld
+}
+
 export async function recoverAeroAutopilotSlot(
   dataDirectory: string,
   expectedId: string
@@ -76,6 +110,7 @@ export async function recoverAeroAutopilotSlot(
       const lock = join(root, 'active.lock')
       const raw = await readSlot(root)
       if (raw === null) {
+        await settleInterruptedAeroRun(root, expectedId)
         return
       }
       const owner = LockOwner.parse(JSON.parse(raw))
@@ -90,6 +125,7 @@ export async function recoverAeroAutopilotSlot(
         throw new Error('The Autopilot execution slot changed during recovery')
       }
       await rm(lock)
+      await settleInterruptedAeroRun(root, expectedId)
     },
     { retries: 0 }
   )
@@ -134,6 +170,8 @@ export async function createAeroAutopilotRunStore(dataDirectory: string, source:
           throw new Error('The Autopilot execution slot changed during recovery')
         }
         await rm(lock)
+      } else if ((await interruptedAeroRuns(root)).size > 0) {
+        throw new Error('Recover the interrupted Autopilot run from its card before another one')
       }
       const handle = await open(lock, 'wx', 0o600)
       try {
@@ -207,6 +245,7 @@ export async function createAeroAutopilotRunStore(dataDirectory: string, source:
       const text = JSON.stringify({ id, ...record }, null, 2)
       await writePluginFileAtomically(join(directory, 'run.json'), text, { mode: 0o600 })
       lastRecord = text
+      receipts.set(id, text)
     },
     release: async () => {
       if ((await readSlot(root)) !== token) {

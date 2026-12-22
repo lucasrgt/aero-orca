@@ -533,7 +533,18 @@ def find_app(query):
     raise RuntimeError(f'appNotFound("{query}")')
 
 
+# Fork: the app's own windows approve unattended work, so an agent must never drive them.
+def is_own_app(pid):
+    own = parse_positive_pid(os.environ.get("ORCA_COMPUTER_APP_PID", ""))
+    executable = attempt(lambda: os.readlink(f"/proc/{pid}/exe"), "")
+    return (own is not None and pid == own) or (executable != "" and (
+        os.path.basename(executable) == "orca-ide"
+        or (own is not None and executable == attempt(lambda: os.readlink(f"/proc/{own}/exe")))))
+
+
 def reject_blocked_app(app):
+    if is_own_app(pid_of(app)):
+        raise RuntimeError(f'appBlocked("{name_of(app)}")')
     haystacks = [name_of(app).lower()] + [name_of(window).lower() for _, window in windows_for(app)]
     if any(fragment in value for fragment in BLOCKED_APP_FRAGMENTS for value in haystacks):
         raise RuntimeError(f'appBlocked("{name_of(app)}")')

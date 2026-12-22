@@ -10,6 +10,11 @@ export const LAZY_HOST_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     ['agentHooks.'],
     async () => (await import('./agent-hooks/agent-hooks')).AGENT_HOOK_METHODS
   ),
+  // Fork: `orca aero mcp` asks the running app before it spends.
+  prefixRpcMethodGroup(
+    ['aero.'],
+    async () => (await import('./aero/aero-agent-credit-method')).AERO_AGENT_CREDIT_METHODS
+  ),
   prefixRpcMethodGroup(
     [],
     async () => (await import('./host-management/host-capabilities')).HOST_CAPABILITY_METHODS,

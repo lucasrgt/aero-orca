@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   link,
   mkdir,
@@ -15,12 +16,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aeroAutonomyRepoKey } from '../../main/aero/autonomy/aero-autonomy-store'
 import {
   defaultAeroAutonomyControl,
+  type AeroAutonomyControl,
   type AeroAutonomyLevel
 } from '../../shared/aero/aero-autonomy-control'
-import { createAeroUsagePublisher } from '../../main/aero/autonomy/aero-published-usage'
+import { takeAeroAgentTriage } from '../../main/aero/autonomy/aero-agent-triage-count'
+import { readAeroClaudeUsage } from '../../main/aero/autonomy/aero-published-usage'
+import type { AeroAgentCredit } from '../../shared/aero/aero-agent-credit'
 import type { ProviderRateLimits } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import { withAeroKanbanTriageClaim } from './aero-knowledge-lock'
 import { runAeroNyaGit } from './aero-nya-git'
+import { askAeroAppCredit } from './aero-app-credit'
+import type { AeroAppCredit } from './aero-kanban-triage-credit'
 import { createAeroKanbanStore } from './aero-kanban-store'
 import { runAeroKanbanTriage } from './aero-kanban-triage-run'
 import { resolveAeroDataLocation } from '../../main/aero/data-store/aero-data-location'
@@ -58,6 +64,9 @@ const savedConfig = process.env.NYA_CONFIG
 let root: string
 let profile: string
 let asked: number
+let usage: AeroAgentCredit['usage']
+let app: AeroAppCredit
+let account: string
 let whileJudging: () => Promise<void>
 let tools: AeroKanbanTools
 
@@ -80,15 +89,23 @@ async function control(level: AeroAutonomyLevel, given: Controls = {}): Promise<
   state.credit = {
     freePct: weeklyPct ?? 50,
     approvedUntil: given.block === false ? null : NOW + HOUR,
-    approvedAccount: 'account',
+    approvedAccount: account,
     approvedReset: RESETS_AT,
-    ownerActivity: given.block === false ? {} : { account: NOW - 1000 }
+    ownerActivity: given.block === false ? {} : { [account]: NOW - 1000 }
   }
-  await mkdir(join(profile, 'aero-autonomy'), { recursive: true })
-  await writeFile(join(profile, 'aero-autonomy', 'control.json'), JSON.stringify(state), 'utf8')
+  answerWith(state)
 }
 
-/** The app's own publisher, fed a reading of the bound account. */
+function answerWith(control: AeroAutonomyControl): void {
+  app = async (_repo, charge) => ({
+    armed: true,
+    control,
+    usage,
+    ...(charge ? { charged: takeAeroAgentTriage(usage) } : {})
+  })
+}
+
+/** The app's own check of a reading of the bound account. */
 async function publishUsage(usedPercent: number, updatedAt = NOW): Promise<void> {
   const limits: ProviderRateLimits = {
     provider: 'claude',
@@ -97,20 +114,20 @@ async function publishUsage(usedPercent: number, updatedAt = NOW): Promise<void>
     updatedAt,
     session: null,
     weekly: { usedPercent, windowMinutes: 10_080, resetsAt: RESETS_AT, resetDescription: null },
-    usageMetadata: { readingAccount: { accountId: 'account', runtime: 'host', wslDistro: null } }
+    usageMetadata: { readingAccount: { accountId: account, runtime: 'host', wslDistro: null } }
   }
-  const binding = { route: 'account', accountId: 'account', key: 'key', configDir: profile }
-  await createAeroUsagePublisher(
-    profile,
-    async () => ({ binding, assertReading: () => {}, limits }),
-    () => NOW
-  )()
+  const binding = { route: 'account', accountId: account, key: 'key', configDir: profile }
+  usage = await readAeroClaudeUsage(async () => ({ binding, assertReading: () => {}, limits }), NOW)
 }
 
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'aero-card-work-')))
   profile = await realpath(await mkdtemp(join(tmpdir(), 'aero-card-work-profile-')))
   asked = 0
+  // nothing listens in this empty profile, as when the app is closed
+  vi.stubEnv('ORCA_USER_DATA_PATH', profile)
+  account = randomUUID()
+  app = askAeroAppCredit
   whileJudging = async () => {}
   // the tests may run inside a chat of the app, which names its own folder
   vi.stubEnv('ORCA_CHAT_SCRATCH_DIR', undefined)
@@ -118,6 +135,7 @@ beforeEach(async () => {
   await publishUsage(10)
   tools = createAeroKanbanTools(root, {
     autonomyDirectory: () => profile,
+    askApp: (...asked) => app(...asked),
     now: () => new Date(NOW),
     judge: async () => async () => {
       asked += 1
@@ -144,13 +162,22 @@ describe('a triage an agent asks for', () => {
     const file = join(root, '.aerofortress', 'kanban', 'work.toml')
     const before = await readFile(file, 'utf8')
     const triage = () => tools.call('kanban_card_triage', { board: 'work', card: cards[0].id })
-    await expect(triage()).rejects.toThrow(/no grant/)
+    // the app is not running, so a forged control file and usage reading buy nothing
+    const forged = defaultAeroAutonomyControl()
+    forged.grants[aeroAutonomyRepoKey(root)] = 'merge'
+    forged.budget.weeklyPct = 100
+    await mkdir(join(profile, 'aero-autonomy'))
+    await writeFile(join(profile, 'aero-autonomy', 'control.json'), JSON.stringify(forged), 'utf8')
+    await writeFile(
+      join(profile, 'aero-autonomy', 'usage.json'),
+      JSON.stringify({ version: 1, ...usage }),
+      'utf8'
+    )
+    await expect(triage()).rejects.toThrow(/did not confirm/)
     await control('off')
     await expect(triage()).rejects.toThrow(/no grant/)
     await control('merge', { engaged: true })
     await expect(triage()).rejects.toThrow(/stopped all Aero autonomy/)
-    await writeFile(join(profile, 'aero-autonomy', 'control.json'), '{ damaged', 'utf8')
-    await expect(triage()).rejects.toThrow(/invalid/)
     expect(asked).toBe(0)
     expect(await readFile(file, 'utf8')).toBe(before)
   })
@@ -214,14 +241,11 @@ describe('a triage an agent asks for', () => {
     await control('suggest', { temporary: 15 })
     await expect(triage()).rejects.toThrow(/ceiling has been reached/)
     await control('suggest')
-    const usage = join(profile, 'aero-autonomy', 'usage.json')
-    const published = JSON.parse(await readFile(usage, 'utf8'))
-    await writeFile(usage, JSON.stringify({ ...published, updatedAt: NOW - HOUR }), 'utf8')
+    await publishUsage(20, NOW - HOUR)
     await expect(triage()).rejects.toThrow(/usage is stale/)
-    await rm(usage)
-    await expect(triage()).rejects.toThrow(/has not published/)
     expect(asked).toBe(0)
     await publishUsage(20)
+    await control('suggest')
     await triage()
     expect(asked).toBe(1)
   })
@@ -230,14 +254,11 @@ describe('a triage an agent asks for', () => {
     const card = (await call('kanban_card_add', { board: 'work', title: 'Export' })).cards[0].id
     const triage = () => tools.call('kanban_card_triage', { board: 'work', card })
     await control('suggest')
-    const usage = join(profile, 'aero-autonomy', 'usage.json')
-    const published = JSON.parse(await readFile(usage, 'utf8'))
     for (const usedPct of [-1, 100.5]) {
-      const reading = { ...published.reading, usedPct }
-      await writeFile(usage, JSON.stringify({ ...published, reading }), 'utf8')
-      await expect(triage()).rejects.toThrow(/usage reading is damaged/)
+      await publishUsage(usedPct)
+      await expect(triage()).rejects.toThrow(/cannot be verified/)
     }
-    await writeFile(usage, JSON.stringify({ ...published, updatedAt: NOW + 1 }), 'utf8')
+    await publishUsage(20, NOW + 1)
     await expect(triage()).rejects.toThrow(/dated in the future/)
     expect(asked).toBe(0)
   })
@@ -267,6 +288,7 @@ describe('a triage an agent asks for', () => {
       // a new set of tools is what another agent's process has
       const other = createAeroKanbanTools(root, {
         autonomyDirectory: () => profile,
+        askApp: (...asked) => app(...asked),
         now: () => new Date(NOW),
         judge: async () => async () => {
           asked += 1
@@ -294,6 +316,7 @@ describe('a triage an agent asks for', () => {
     await writeFile(process.env.NYA_CONFIG, 'schema = 1\njudge = "codex"\n', 'utf8')
     const own = createAeroKanbanTools(root, {
       autonomyDirectory: () => profile,
+      askApp: (...asked) => app(...asked),
       now: () => new Date(NOW)
     })
     await expect(own.call('kanban_card_triage', { board: 'work', card })).rejects.toThrow(
