@@ -22,7 +22,10 @@ import { aeroLoopMessage } from './aero-loop-signal'
 
 type Reads = Awaited<ReturnType<StructuredAgentSessionHost['journalReads']>>
 
-export type AeroLoopJournalView = Pick<AeroLoopChatView, 'message' | 'answeredBy' | 'turns'> & {
+export type AeroLoopJournalView = Pick<
+  AeroLoopChatView,
+  'message' | 'answeredBy' | 'turns' | 'stoppedAt'
+> & {
   /** The loop's message still waits in the queue, so no turn is its own yet. */
   queued: boolean
   /** The loop's own turn while it runs. */
@@ -56,15 +59,16 @@ export function aeroLoopTurnsSince(
     if (outcome !== 'cancellation' && isStructuredAgentSessionCommandTurnId(turn.turnId)) {
       return []
     }
-    // Cut only to take a newer message (Claude: superseded), whose own turn speaks for it.
+    const stopFollowed = stoppedAt !== null && stoppedAt >= openedAt
     const steered = turn.steered === true || outcome === 'superseded'
-    if (steered && id !== all.at(-1)?.id) {
+    // Cut only to take a newer message, whose own turn speaks for it. Sending one to another agent
+    // cancels the turn with no Stop.
+    const gaveWay = steered || (outcome === 'cancellation' && !stopFollowed)
+    if (gaveWay && id !== all.at(-1)?.id) {
       return []
     }
     // That message has no turn: the user stopped it before one opened, or it was lost.
-    const stopped = steered
-      ? stoppedAt !== null && stoppedAt >= openedAt
-      : outcome === 'cancellation'
+    const stopped = steered ? stopFollowed : outcome === 'cancellation'
     const limit =
       outcome === 'failure' ? findInNativeChatTurn(items, id, nativeChatUsageLimitOfRow) : null
     return [
@@ -97,8 +101,10 @@ export async function readAeroLoopJournal(
     withoutToolOutput: true
   })
   const stop = (await reads.latestStop())?.event
+  const stoppedAt = stop && stopIsAPersons(stop.reason) ? stop.at : null
   const view = {
-    turns: aeroLoopTurnsSince(snapshot, loop, stop && stopIsAPersons(stop.reason) ? stop.at : null),
+    turns: aeroLoopTurnsSince(snapshot, loop, stoppedAt),
+    stoppedAt,
     answeredBy: null,
     queued: false,
     runningTurnId: null
