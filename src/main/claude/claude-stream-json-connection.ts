@@ -9,10 +9,9 @@ import { buildClaudeChildProcessEnv } from './child-process/claude-child-process
 import { withoutInheritedClaudeConfigDir } from './structured/launch/claude-config-dir-pin'
 import { withoutRejectedClaudeApiKey } from './configuration/claude-rejected-api-key'
 import {
-  createClaudeControlSurface,
-  type ClaudeControlSurface
-} from './sdk-transport/claude-agent-sdk-control-requests'
-import * as remote from './sdk-transport/claude-agent-sdk-remote-control'
+  createClaudeSessionControls,
+  type ClaudeSessionControls
+} from './sdk-transport/claude-agent-sdk-remote-control'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import type { DescendantTreeVerdict } from '../pty/process-retirement/pty-descendant-exit-verification'
 import { claudeChildCloseProven } from './child-process/claude-child-exit-proof-ladder'
@@ -78,27 +77,26 @@ export type ClaudeChildExitVerdict = {
   outcomeLost?: true
 }
 
-export type ClaudeStreamJsonConnection = ClaudeControlSurface &
-  remote.ClaudeRemoteControl & {
-    readonly pid: number | undefined
-    /** Settles once the CLI starts or its launch fails. */
-    readonly spawned?: Promise<void>
-    readonly closed: boolean
-    /** Its transport failed while no close was asked for and its agent was not seen to exit. */
-    readonly faulted?: boolean
-    /** What the ladder has observed so far; read after a `close()` that returned false. */
-    readonly exitVerdict: ClaudeChildExitVerdict
-    readonly executableMissing?: boolean
-    /** Handed to the terminal host at quit, where the agent keeps running. */
-    readonly handedOff?: boolean
-    exited?: Promise<Error>
-    startupFailure?: () => Error | undefined
-    pauseReading?: () => void
-    resumeReading?: () => void
-    send: (message: Record<string, unknown>, beforeDispatch?: () => Promise<void>) => Promise<void>
-    /** Resolves true after processless settlement, or root exit plus observed tree exit. */
-    close: (options?: ProviderProcessCloseOptions) => Promise<boolean>
-  }
+export type ClaudeStreamJsonConnection = ClaudeSessionControls & {
+  readonly pid: number | undefined
+  /** Settles once the CLI starts or its launch fails. */
+  readonly spawned?: Promise<void>
+  readonly closed: boolean
+  /** Its transport failed while no close was asked for and its agent was not seen to exit. */
+  readonly faulted?: boolean
+  /** What the ladder has observed so far; read after a `close()` that returned false. */
+  readonly exitVerdict: ClaudeChildExitVerdict
+  readonly executableMissing?: boolean
+  /** Handed to the terminal host at quit, where the agent keeps running. */
+  readonly handedOff?: boolean
+  exited?: Promise<Error>
+  startupFailure?: () => Error | undefined
+  pauseReading?: () => void
+  resumeReading?: () => void
+  send: (message: Record<string, unknown>, beforeDispatch?: () => Promise<void>) => Promise<void>
+  /** Resolves true after processless settlement, or root exit plus observed tree exit. */
+  close: (options?: ProviderProcessCloseOptions) => Promise<boolean>
+}
 
 export async function openClaudeStreamJsonConnection(
   launch: ClaudeStreamJsonLaunch,
@@ -307,8 +305,7 @@ export async function openClaudeStreamJsonConnection(
   }
 
   return {
-    ...createClaudeControlSurface(session),
-    ...remote.createClaudeRemoteControl(session),
+    ...createClaudeSessionControls(session),
     startupFailure: startup.failure,
     exited: exited.promise,
     spawned: spawner.spawned,
