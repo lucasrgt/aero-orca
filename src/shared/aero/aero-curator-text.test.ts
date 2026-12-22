@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aeroCuratorPrompt } from './aero-curator-prompt'
 import { fitAeroCuratorText, redactAeroCuratorText } from './aero-curator-text'
-import { makeAeroItem } from './aero-knowledge-test-items'
+import { makeAeroItem, TEST_NOW } from './aero-knowledge-test-items'
 
 // Every secret here is invented.
 const WORD = 'Zx9!Quimera'
@@ -49,7 +49,7 @@ describe('what the curator sends', () => {
         pool: { items: [makeAeroItem({ id: 'note-1', body })], editable: new Set() },
         debt: null,
         waiting: [],
-        now: new Date()
+        now: TEST_NOW
       })
       expect(prompt).not.toContain('Quim')
     }

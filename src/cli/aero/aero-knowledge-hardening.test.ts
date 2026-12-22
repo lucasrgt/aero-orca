@@ -57,6 +57,9 @@ const baseFields = {
   links: ''
 }
 
+/** Recorded in a lock, never compared: only the file's mtime ages it. */
+const LOCKED_AT = 1_790_000_000_000
+
 const itemsDirectory = () => join(root, '.aerofortress', 'items')
 const lockFile = () => join(root, '.aerofortress', '.knowledge.lock')
 const breakLockFile = () => join(root, '.aerofortress', '.knowledge.lock.break')
@@ -66,6 +69,7 @@ const writeLock = (content: Record<string, unknown>) =>
 
 /** Moves a file's mtime into the past, as if it had been sitting there. */
 async function ageFile(file: string, ms: number): Promise<void> {
+  // ast-grep-ignore: test-no-wall-clock -- the lock compares the file's mtime with the real clock
   const then = new Date(Date.now() - ms)
   await utimes(file, then, then)
 }
@@ -170,8 +174,7 @@ describe('duplicate ids', () => {
   it('shows two equal copies once, and an update leaves exactly one', async () => {
     await placeItem('arch', '11111111-hand.md', { id })
     await placeItem('geral', '11111111-hand.md', { id })
-    const hits = JSON.parse(await tools.call('query', { q: 'hand' })) as { id: string }[]
-    expect(hits.map((hit) => hit.id)).toEqual([id])
+    expect(JSON.parse(await tools.call('query', { q: 'hand' }))).toMatchObject([{ id }])
 
     await tools.call('store', { ...note, id })
     expect(await listItemFiles()).toHaveLength(1)
@@ -225,7 +228,7 @@ describe('text that is not UTF-8', () => {
     await writeFile(file, bytes)
     await expect(tools.call('validate', { id: 'ansi-note' })).rejects.toThrow(/not UTF-8/)
     await expect(tools.call('store', { ...note, id: 'ansi-note' })).rejects.toThrow(/not UTF-8/)
-    expect(await readFile(file)).toEqual(bytes)
+    expect((await readFile(file)).equals(bytes)).toBe(true)
   })
 })
 
@@ -288,7 +291,7 @@ describe('cross-process lock', () => {
   it('breaks a lock whose same-host process is dead at once', async () => {
     const id = await storeNote()
     const dead = spawnSync(process.execPath, ['-e', ''])
-    await writeLock({ hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'dead' })
+    await writeLock({ hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'dead' })
     await tools.call('validate', { id })
     await expect(stat(lockFile())).rejects.toThrow()
   })
@@ -296,7 +299,7 @@ describe('cross-process lock', () => {
   it('never breaks a live same-host holder before the long limit', async () => {
     const id = await storeNote()
     const impatient = createAeroKnowledgeTools(root, { timeoutMs: 300 })
-    const lock = { hostname: hostname(), pid: process.pid, at: Date.now(), token: 'live' }
+    const lock = { hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'live' }
     await writeLock(lock)
 
     await expect(impatient.call('store', { ...note, id })).rejects.toThrow(/locked/)
@@ -335,9 +338,9 @@ describe('cross-process lock', () => {
 
   it('does not break a stale lock while another breaker holds the break lock', async () => {
     const dead = spawnSync(process.execPath, ['-e', ''])
-    const stale = { hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'stale' }
+    const stale = { hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'stale' }
     await writeLock(stale)
-    const breaker = { hostname: hostname(), pid: process.pid, at: Date.now(), token: 'breaker' }
+    const breaker = { hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'breaker' }
     await writeFile(breakLockFile(), JSON.stringify(breaker))
 
     await expect(
@@ -355,7 +358,7 @@ describe('cross-process lock', () => {
 
   it('never lets two breakers of one stale lock hold it together', async () => {
     const dead = spawnSync(process.execPath, ['-e', ''])
-    await writeLock({ hostname: hostname(), pid: dead.pid, at: Date.now(), token: 'stale' })
+    await writeLock({ hostname: hostname(), pid: dead.pid, at: LOCKED_AT, token: 'stale' })
     let inside = 0
     let overlap = 0
     const contender = () =>
@@ -364,6 +367,7 @@ describe('cross-process lock', () => {
         async () => {
           inside += 1
           overlap = Math.max(overlap, inside)
+          // ast-grep-ignore: test-no-real-time-wait -- holds the file lock while the others poll it
           await new Promise((resolve) => setTimeout(resolve, 40))
           inside -= 1
         },
@@ -377,7 +381,7 @@ describe('cross-process lock', () => {
 
   it('never lists the lock file as an item', async () => {
     const id = await storeNote()
-    await writeLock({ hostname: hostname(), pid: process.pid, at: Date.now(), token: 'x' })
+    await writeLock({ hostname: hostname(), pid: process.pid, at: LOCKED_AT, token: 'x' })
     const hits = JSON.parse(await tools.call('query', { q: 'grass' })) as { id: string }[]
     expect(hits.map((hit) => hit.id)).toEqual([id])
   })
