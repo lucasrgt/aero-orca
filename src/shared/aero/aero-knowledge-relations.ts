@@ -54,12 +54,32 @@ function resolveWikiToken(
   )
 }
 
-/** Every position of `body` that starts one of the 8-character id prefixes. */
-function citedIdPrefixes(body: string, owners: ReadonlyMap<string, AeroKnowledgeItem[]>) {
-  const cited = new Set<AeroKnowledgeItem>()
-  for (let start = 0; start + ID_PREFIX_CHARS <= body.length; start += 1) {
-    for (const owner of owners.get(body.slice(start, start + ID_PREFIX_CHARS)) ?? []) {
-      cited.add(owner)
+/** Which UTF-16 units appear in any id prefix: a window holding another one cannot be a citation. */
+function prefixUnits(owners: ReadonlyMap<string, number[]>): Set<number> {
+  const units = new Set<number>()
+  for (const prefix of owners.keys()) {
+    for (let at = 0; at < prefix.length; at += 1) {
+      units.add(prefix.charCodeAt(at))
+    }
+  }
+  return units
+}
+
+/** The positions of the items whose 8-character id prefix appears anywhere in `body`. */
+function citedIdPrefixes(
+  body: string,
+  owners: ReadonlyMap<string, number[]>,
+  units: ReadonlySet<number>
+): Set<number> {
+  const cited = new Set<number>()
+  let run = 0
+  for (let at = 0; at < body.length; at += 1) {
+    run = units.has(body.charCodeAt(at)) ? run + 1 : 0
+    if (run >= ID_PREFIX_CHARS) {
+      const start = at + 1 - ID_PREFIX_CHARS
+      for (const owner of owners.get(body.slice(start, at + 1)) ?? []) {
+        cited.add(owner)
+      }
     }
   }
   return cited
@@ -85,17 +105,28 @@ export function deriveAeroRelations(items: readonly AeroKnowledgeItem[]): AeroRe
       relations.push({ from, to, kind: 'references', origin: 'inferida' })
     }
   }
-  const owners = new Map<string, AeroKnowledgeItem[]>()
-  for (const item of items) {
+  const owners = new Map<string, number[]>()
+  items.forEach((item, position) => {
     const prefix = aeroIdPrefix(item.id)
-    owners.set(prefix, [...(owners.get(prefix) ?? []), item])
-  }
-  const citeTitles = items.length <= MAX_ITEMS_FOR_TITLE_CITATIONS
+    const sharing = owners.get(prefix)
+    if (sharing) {
+      sharing.push(position)
+    } else {
+      owners.set(prefix, [position])
+    }
+  })
+  const units = prefixUnits(owners)
   const titles = items.map((item) => ({
     lower: item.title.toLowerCase(),
     slug: slugifyAeroTitle(item.title)
   }))
-  for (const item of items) {
+  const citableTitles =
+    items.length <= MAX_ITEMS_FOR_TITLE_CITATIONS
+      ? titles.flatMap(({ lower }, position) =>
+          [...lower].length >= MIN_CITED_TITLE_CHARS ? [{ lower, position }] : []
+        )
+      : []
+  items.forEach((item, own) => {
     for (const token of wikiTokens(item.body)) {
       const target = resolveWikiToken(items, titles, token)
       if (target) {
@@ -103,19 +134,18 @@ export function deriveAeroRelations(items: readonly AeroKnowledgeItem[]): AeroRe
       }
     }
     const lowerBody = item.body.toLowerCase()
-    const citedByPrefix = citedIdPrefixes(lowerBody, owners)
-    items.forEach((other, index) => {
-      if (other === item) {
-        return
+    const cited = citedIdPrefixes(lowerBody, owners, units)
+    for (const { lower, position } of citableTitles) {
+      if (lowerBody.includes(lower)) {
+        cited.add(position)
       }
-      const title = titles[index].lower
-      const citesTitle =
-        citeTitles && [...title].length >= MIN_CITED_TITLE_CHARS && lowerBody.includes(title)
-      if (citedByPrefix.has(other) || citesTitle) {
-        addInferred(item.id, other.id)
+    }
+    for (const position of [...cited].sort((a, b) => a - b)) {
+      if (position !== own) {
+        addInferred(item.id, items[position].id)
       }
-    })
-  }
+    }
+  })
   return relations
 }
 
