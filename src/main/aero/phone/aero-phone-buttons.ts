@@ -7,6 +7,8 @@ const DAY_MS = 24 * 60 * 60_000
 /** One message: its text and what each button does; the answer replaces the message. */
 export type AeroPhoneCard = {
   text: string
+  /** Names the card when it cannot be sent. */
+  title?: string
   /** What the buttons decide. Newer buttons for it end the older ones. */
   subject?: string
   ttlMs?: number

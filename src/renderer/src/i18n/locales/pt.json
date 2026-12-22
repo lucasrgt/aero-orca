@@ -37133,10 +37133,10 @@
       }
     },
     "phone": {
-      "help": "Aero Orca\n/inbox: decisões e avisos que esperam por você\n/run: iniciar uma das suas automações\n/stop: parar todo o trabalho autônomo\n\nQualquer outra mensagem vai para o agente deste bot. Liberar a parada, permissões e limites só no aplicativo.",
+      "help": "Aero Orca\n/inbox: decisões e avisos que esperam por você\n/run: iniciar uma das suas automações\n/stop: parar o trabalho do próprio Aero\n\nQualquer outra mensagem vai para o agente deste bot. Liberar a parada, permissões e limites só no aplicativo.",
       "unreadable": "[{{project}}] não pôde ser lido: {{reason}}",
       "more": "Também esperam no aplicativo: {{total}}",
-      "notes": "Avisos não lidos: {{total}}",
+      "notes": "Avisos dos agentes não lidos: {{total}}",
       "nothing": "Nada espera por você.",
       "started": "Iniciada: {{name}}",
       "notStarted": "Não iniciada: {{name}}. {{reason}}",
@@ -37144,8 +37144,8 @@
       "noAutomation": "Nenhuma automação corresponde.",
       "runMany": "Qual automação deve começar? Estas são as primeiras; envie /run com parte do nome para filtrar.",
       "run": "Qual automação deve começar?",
-      "stopped": "Parado. Nenhum trabalho autônomo roda até você liberar a parada no aplicativo.",
-      "stoppedUnsaved": "Parado, mas não foi possível salvar a parada: ela vale só até o Aero Orca reiniciar.",
+      "stopped": "O trabalho do próprio Aero parou. Bots e automações do Orca não são afetados. Um PR que já está sendo publicado termina com segurança. Só o aplicativo pode liberar a parada.",
+      "stoppedUnsaved": "O trabalho do próprio Aero parou, mas não foi possível salvar a parada: ela vale só até o Aero Orca reiniciar. Os bots e as automações do Orca não são afetados.",
       "expired": "Este botão não funciona mais. Envie /inbox.",
       "manyNew": "{{total}} decisões novas esperam por você. Envie /inbox.",
       "applying": "Já está sendo aplicada: {{title}}",
@@ -37186,7 +37186,12 @@
       "connectFirst": "Conecte um bot ao Telegram primeiro: em Bots, abra os conectores de um bot, adicione o Telegram e envie a ele o código de pareamento pelo celular.",
       "description": "Ele envia a você decisões e avisos novos e aceita /inbox, /run e /stop. Enquanto estiver ligado, responde só a você, na sua conversa privada: ignora grupos e pessoas com quem você o compartilhou. Títulos e resumos dos seus quadros passam pelo Telegram.",
       "openBots": "Abrir Bots",
-      "off": "Desligado"
+      "off": "Desligado",
+      "reason": "Motivo",
+      "notWhole": "Esta pergunta não cabe inteira aqui, então responda no Aero Orca.",
+      "fromAgent": "Aviso de um agente",
+      "runChanged": "Não iniciada: {{name}} mudou depois desta lista. Envie /run de novo.",
+      "unsent": "Não foi possível enviar por aqui ({{total}}): {{titles}}. Abra o Aero Orca para ver."
     }
   },
   "mcpServers": {

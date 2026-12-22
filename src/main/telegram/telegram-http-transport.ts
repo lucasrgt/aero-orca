@@ -1,5 +1,4 @@
 // Low-level HTTPS JSON, multipart upload, and file download transport for Telegram Bot API.
-import { redactProviderTokens } from '../../shared/observability/redactor'
 import { mainSessionFetch } from '../network/main-session-fetch'
 import { isPrivateTelegramChatId } from './telegram-addressing'
 import {
@@ -127,8 +126,7 @@ export class TelegramHttpTransport {
     const form = new FormData()
     form.append('chat_id', String(params.chatId))
     if (params.caption !== undefined) {
-      // Fork: as for message text.
-      form.append('caption', redactProviderTokens(params.caption))
+      form.append('caption', params.caption)
     }
     if (params.parseMode) {
       form.append('parse_mode', params.parseMode)

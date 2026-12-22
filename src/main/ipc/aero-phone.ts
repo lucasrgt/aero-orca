@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
 import type { AeroPhoneState } from '../../shared/aero/aero-phone'
+import { getAutomationRunRepoId } from '../../shared/automations/history/automation-run-identity'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { retriageAnsweredAeroKanbanCard } from '../aero/aero-kanban-triage'
@@ -13,9 +14,13 @@ import {
 import { mutateAeroAutonomyControl } from '../aero/autonomy/aero-autonomy-store'
 import { createAeroInboxNotices } from '../aero/inbox/aero-inbox-notices'
 import { listAeroInbox } from '../aero/inbox/aero-inbox-store'
-import { readAeroPhoneChoice, saveAeroPhoneChoice } from '../aero/phone/aero-phone-choice'
+import {
+  readAeroPhoneChoice,
+  saveAeroPhoneChoice,
+  type AeroPhoneChoice
+} from '../aero/phone/aero-phone-choice'
 import type { AeroPhoneProject } from '../aero/phone/aero-phone-decisions'
-import { createAeroPhoneDesk, type AeroPhoneChoice } from '../aero/phone/aero-phone-desk'
+import { createAeroPhoneDesk } from '../aero/phone/aero-phone-desk'
 import { setAeroPhoneGate } from '../aero/phone/aero-phone-gate'
 import { mainI18n } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
@@ -73,10 +78,18 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       : null
 
   const made = createAeroPhoneDesk({
+    saved: () => chosen,
     chosen: active,
     client: (id) => runtime.telegramHost?.getClient(id) ?? null,
-    claim: async (id, updateId) =>
-      (await runtime.telegramHost?.stateStore.claimMessage(id, `u:${updateId}`)) ?? false,
+    claim: async (id, updateId) => {
+      // Its first updates can come in before the runtime holds the host.
+      const host =
+        runtime.telegramHost ?? (await runtime.telegramHostLifecycle?.startIfConfigured())
+      if (!host) {
+        throw new Error('The Telegram connector is not running')
+      }
+      return host.stateStore.claimMessage(id, `u:${updateId}`)
+    },
     projects: listProjects,
     services: () => aeroDecisionServices(authorize),
     retriage: (path, board, card) =>
@@ -86,7 +99,25 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       }),
     language: () => mainI18n.language,
     notes: async (root) => (await listAeroInbox(root)).notes,
-    automations: () => store.listAutomations(),
+    automations: () =>
+      store.listAutomations().map((automation) => {
+        const {
+          nextRunAt: _next,
+          lastRunAt: _last,
+          updatedAt: _updated,
+          ...definition
+        } = automation
+        const repoId = getAutomationRunRepoId(automation)
+        return {
+          id: automation.id,
+          name: automation.name,
+          project:
+            store.getBots().find((bot) => bot.id === automation.bot?.botId)?.name ??
+            store.getRepos().find((repo) => repo.id === repoId)?.displayName ??
+            repoId,
+          definition: JSON.stringify(definition)
+        }
+      }),
     runAutomation: (id) => runtime.runAutomationNow(id),
     stopped: () =>
       currentAeroAutonomyControl().then(
@@ -105,25 +136,40 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     }
   })
   desk = made
-  setAeroPhoneGate(made.gate)
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const look = (delay: number): void => {
     timer = setTimeout(() => {
-      made.announce().then(
-        () => look(LOOK_MS),
-        () => look(Math.min(delay * 2, MAX_LOOK_MS))
-      )
+      load()
+        .then(made.announce)
+        .then(
+          () => look(LOOK_MS),
+          () => look(Math.min(delay * 2, MAX_LOOK_MS))
+        )
     }, delay)
   }
-  const ready = readAeroPhoneChoice().then((saved) => {
-    chosen = saved
-    look(LOOK_MS)
+  let loading: Promise<void> | null = null
+  /** Reads the saved choice once; a failed read is tried again by whoever needs it next. */
+  const load = (): Promise<void> =>
+    (loading ??= readAeroPhoneChoice().then(
+      (saved) => {
+        chosen = saved
+      },
+      (error: unknown) => {
+        loading = null
+        throw error
+      }
+    ))
+  setAeroPhoneGate(async (cred, update) => {
+    await load()
+    return made.gate(cred, update)
   })
+  look(LOOK_MS)
   app.once('will-quit', () => clearTimeout(timer))
 
   async function state(): Promise<AeroPhoneState> {
-    await ready
+    // Unreadable shows as off, and choosing again repairs it.
+    await load().catch(() => undefined)
     const host = await runtime.telegramHostLifecycle?.startIfConfigured().catch(() => null)
     const bots = (host?.listBotStatuses() ?? []).filter((bot) => bot.ownerTelegramUserId)
     return {
@@ -142,7 +188,7 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
   ipcMain.handle('aeroPhone:choose', async (event, given: unknown) => {
     assertAeroTrustedSender(event)
     const id = ChooseInput.parse(given)
-    await ready
+    await load().catch(() => undefined)
     const ownerUserId = id === null ? null : runtime.telegramHost?.getCredential(id)?.ownerUserId
     if (id !== null && !ownerUserId) {
       throw new Error('That Telegram bot is not paired with its owner')
@@ -153,6 +199,7 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     await saveAeroPhoneChoice(next)
     made.reset()
     chosen = next
+    loading = Promise.resolve()
     if (next) {
       void made.greet().catch(() => undefined)
     }

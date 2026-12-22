@@ -17,7 +17,6 @@ import {
   TelegramHttpTransport,
   type TelegramFetchFn
 } from './telegram-http-transport'
-import { redactProviderTokens } from '../../shared/observability/redactor'
 import { buildSetMyProfilePhotoForm } from './telegram-profile-photo-payload'
 
 export {
@@ -152,8 +151,7 @@ export class TelegramBotApiClient {
       'sendMessage',
       stripUndefined({
         chat_id: params.chatId,
-        // Fork: credentials in an agent's words stay on this computer.
-        text: redactProviderTokens(params.text),
+        text: params.text,
         parse_mode: params.parseMode,
         message_thread_id: params.messageThreadId,
         reply_parameters: buildTelegramReplyParameters(params),
@@ -194,8 +192,7 @@ export class TelegramBotApiClient {
       stripUndefined({
         chat_id: params.chatId,
         message_id: params.messageId,
-        // Fork: credentials in an agent's words stay on this computer.
-        text: redactProviderTokens(params.text),
+        text: params.text,
         parse_mode: params.parseMode,
         reply_markup: params.replyMarkup,
         link_preview_options: params.disableWebPagePreview ? { is_disabled: true } : undefined

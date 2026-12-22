@@ -4,10 +4,12 @@ import { translate } from '../../host/aero-translate-port'
 import { decideAeroInboxItem } from '../autonomy/aero-decision-actions'
 import { readAeroDecisionInbox, type AeroDecisionServices } from '../autonomy/aero-decision-inbox'
 import type { AeroPhoneCard } from './aero-phone-buttons'
-import { aeroPhoneLine, aeroPhoneText } from './aero-phone-text'
+import { aeroPhoneLine, aeroPhoneText, aeroPhoneWhole } from './aero-phone-text'
 
 const CONFIRM_MS = 5 * 60_000
 const SOURCE = 'Decided on Telegram'
+/** Leaves room for the line a card may end with. */
+const MAX_CARD = 3200
 
 export type AeroPhoneProject = { root: string; name: string }
 export type AeroPhoneDecisionDeps = {
@@ -64,7 +66,7 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
   }
 
   function describe(project: AeroPhoneProject, item: AeroPendingDecision) {
-    const head = `[${project.name}]`
+    const head = `[${aeroPhoneLine(project.name, 80)}]`
     switch (item.kind) {
       case 'delivery':
       case 'external_delivery': {
@@ -77,7 +79,8 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
           text: [
             `${head} ${translate('aero.phone.delivery', 'Delivery to review')}: ${aeroPhoneLine(item.card.title)}`,
             aeroPhoneText(outcome?.summary ?? '', 1500),
-            proof,
+            // An external delivery's proof is a field any board writer can set.
+            item.kind === 'delivery' ? proof : '',
             aeroPhoneLine(outcome?.pr ?? ''),
             translate('aero.phone.deliveryApp', 'To ask for changes, open the card in Aero Orca.')
           ]
@@ -88,16 +91,20 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
           title: item.card.title,
           text: [
             `${head} ${translate('aero.phone.suggestion', 'Suggested card')}: ${aeroPhoneLine(item.card.title)}`,
-            aeroPhoneText(item.card.suggestion?.reason ?? item.card.desc, 1500)
+            aeroPhoneText(item.card.desc, 1500),
+            item.card.suggestion?.reason
+              ? `${translate('aero.phone.reason', 'Reason')}: ${aeroPhoneText(item.card.suggestion.reason, 1000)}`
+              : ''
           ]
         }
       case 'question': {
-        const { question } = aeroQuestionFor(item.question, deps.language())
+        const { question, asked } = askedIn(item, deps.language())
         return {
           title: item.card.title,
           text: [
             `${head} ${translate('aero.phone.question', 'Question about')}: ${aeroPhoneLine(item.card.title)}`,
-            aeroPhoneText(question, 1500)
+            question,
+            asked
           ]
         }
       }
@@ -176,12 +183,12 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
         ]
       }
       case 'question': {
-        const { options } = aeroQuestionFor(item.question, deps.language())
-        return options.map((option) => {
-          const label = aeroPhoneLine(option.label, 60)
+        return askedIn(item, deps.language()).options.map((option, index) => {
           return {
-            label,
-            done: translate('aero.phone.answered', 'Answered “{{answer}}”', { answer: label }),
+            label: `${index + 1}. ${aeroPhoneLine(option.label, 50)}`,
+            done: translate('aero.phone.answered', 'Answered “{{answer}}”', {
+              answer: aeroPhoneLine(option.label)
+            }),
             input: {
               kind: item.kind,
               board: item.board,
@@ -213,10 +220,18 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
   }
 
   return function card(project: AeroPhoneProject, item: AeroPendingDecision): AeroPhoneCard {
-    const text = aeroPhoneText(describe(project, item).text.filter(Boolean).join('\n\n'))
+    const { title, text: parts } = describe(project, item)
+    const text = aeroPhoneText(parts.filter(Boolean).join('\n\n'), MAX_CARD)
     const subject = `${project.root}\n${item.key}`
+    if (item.kind === 'question' && !isWhole(item, text, deps.language())) {
+      return {
+        title,
+        text: `${text}\n\n${translate('aero.phone.notWhole', 'This question cannot be shown whole here, so answer it in Aero Orca.')}`
+      }
+    }
     const apply = (choice: Choice) => async () => ({ text: await settle(project, item, choice) })
     return {
+      title,
       text,
       subject,
       buttons: choices(item).map((choice) => ({
@@ -241,4 +256,27 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
       }))
     }
   }
+}
+
+type AskedItem = Extract<AeroPendingDecision, { kind: 'question' }>
+
+/** The question and its numbered options as the owner reads them; buttons only repeat the numbers. */
+function askedIn(item: AskedItem, language: string) {
+  const { question, options } = aeroQuestionFor(item.question, language)
+  return {
+    question,
+    options,
+    asked: options.map(({ label }, index) => `${index + 1}. ${label}`).join('\n')
+  }
+}
+
+/** Only an answer the owner read in full may be stored: nothing cut, hidden, redacted or ambiguous. */
+function isWhole(item: AskedItem, text: string, language: string): boolean {
+  const { question, options, asked } = askedIn(item, language)
+  const labels = options.map(({ label }) => aeroPhoneLine(label, Number.MAX_SAFE_INTEGER))
+  return (
+    `${text}\n`.includes(`\n\n${aeroPhoneWhole(`${question}\n\n${asked}`)}\n`) &&
+    labels.every((label) => label !== '') &&
+    new Set(labels).size === labels.length
+  )
 }

@@ -12,31 +12,34 @@ import {
   type AeroPhoneDecisionDeps,
   type AeroPhoneProject
 } from './aero-phone-decisions'
+import type { AeroPhoneChoice } from './aero-phone-choice'
 import type { AeroPhoneGate } from './aero-phone-gate'
+import { aeroPhoneRunCard, type AeroPhoneRunDeps } from './aero-phone-runs'
+import { isRefusedForGood, postPatiently, unsentText } from './aero-phone-sender'
 import { aeroPhoneLine, aeroPhoneText } from './aero-phone-text'
 
 const MAX_CARDS = 10
 const MAX_NEW_CARDS = 5
-const RUN_TTL_MS = 10 * 60_000
 
-export type AeroPhoneChoice = { telegramBotId: string; ownerUserId: string }
-
-export type AeroPhoneDeskDeps = AeroPhoneDecisionDeps & {
-  chosen: () => AeroPhoneChoice | null
-  client: (
-    telegramBotId: string
-  ) => Pick<TelegramBotApiClient, 'sendMessage' | 'editMessageText' | 'answerCallbackQuery'> | null
-  /** False when this update was already handled, even before a restart. */
-  claim: (telegramBotId: string, updateId: number) => Promise<boolean>
-  projects: () => Promise<AeroPhoneProject[]>
-  notes: (root: string) => Promise<AeroInboxNote[]>
-  automations: () => { id: string; name: string }[]
-  runAutomation: (id: string) => Promise<unknown>
-  /** True as well when the controls cannot be read. */
-  stopped: () => Promise<boolean>
-  stop: () => Promise<void>
-  now?: () => number
-}
+export type AeroPhoneDeskDeps = AeroPhoneDecisionDeps &
+  AeroPhoneRunDeps & {
+    /** What the owner saved; the gate goes by it even while the bot is still connecting. */
+    saved: () => AeroPhoneChoice | null
+    /** The saved choice while its bot is connected and still paired with that owner. */
+    chosen: () => AeroPhoneChoice | null
+    client: (
+      telegramBotId: string
+    ) => Pick<
+      TelegramBotApiClient,
+      'sendMessage' | 'editMessageText' | 'answerCallbackQuery'
+    > | null
+    /** False when this update was already handled, even before a restart; throws when that cannot be told. */
+    claim: (telegramBotId: string, updateId: number) => Promise<boolean>
+    projects: () => Promise<AeroPhoneProject[]>
+    notes: (root: string) => Promise<AeroInboxNote[]>
+    stop: () => Promise<void>
+    now?: () => number
+  }
 
 /** Aero's commands and buttons in the owner's private chat with one of upstream's Telegram bots. */
 export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
@@ -50,19 +53,23 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     if (!client) {
       return
     }
-    await client.sendMessage({
-      chatId: chosen.ownerUserId,
-      text: aeroPhoneText(card.text),
-      replyMarkup: buttons.markup(card),
-      messageThreadId: threadId,
-      disableWebPagePreview: true
-    })
+    const text = aeroPhoneText(card.text)
+    const replyMarkup = buttons.markup(card)
+    await postPatiently(() =>
+      client.sendMessage({
+        chatId: chosen.ownerUserId,
+        text,
+        replyMarkup,
+        messageThreadId: threadId,
+        disableWebPagePreview: true
+      })
+    )
   }
 
   const help = (): AeroPhoneCard => ({
     text: translate(
       'aero.phone.help',
-      'Aero Orca\n/inbox: decisions and notes waiting for you\n/run: start one of your automations\n/stop: stop all unattended work\n\nAny other message goes to this bot’s agent. Releasing Stop, grants and budgets stay in the app.'
+      'Aero Orca\n/inbox: decisions and notes waiting for you\n/run: start one of your automations\n/stop: stop Aero-owned work\n\nAny other message goes to this bot’s agent. Releasing Stop, grants and budgets stay in the app.'
     )
   })
 
@@ -79,6 +86,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
         notes.push(...waiting.map((n) => `- [${project.name}] ${aeroPhoneLine(n.summary)}`))
       } catch (error) {
         cards.push({
+          title: project.name,
           text: translate('aero.phone.unreadable', '[{{project}}] could not be read: {{reason}}', {
             project: project.name,
             reason: aeroPhoneLine(error instanceof Error ? error.message : String(error))
@@ -86,76 +94,31 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
         })
       }
     }
+    const unsent: string[] = []
+    const attempt = async (card: AeroPhoneCard): Promise<void> => {
+      await send(card, threadId).catch(() => unsent.push(card.title ?? card.text))
+    }
     for (const card of cards.slice(0, MAX_CARDS)) {
-      await send(card, threadId)
+      await attempt(card)
     }
     if (cards.length > MAX_CARDS) {
-      await send(
-        {
-          text: translate('aero.phone.more', 'Waiting in the app as well: {{total}}', {
-            total: cards.length - MAX_CARDS
-          })
-        },
-        threadId
-      )
+      const total = cards.length - MAX_CARDS
+      await attempt({
+        text: translate('aero.phone.more', 'Waiting in the app as well: {{total}}', { total })
+      })
     }
     if (unread > 0) {
-      const title = translate('aero.phone.notes', 'Unread notes: {{total}}', { total: unread })
-      await send({ text: [title, ...notes.slice(0, MAX_CARDS)].join('\n') }, threadId)
+      const title = translate('aero.phone.notes', 'Unread notes from agents: {{total}}', {
+        total: unread
+      })
+      await attempt({ title, text: [title, ...notes.slice(0, MAX_CARDS)].join('\n') })
     }
     if (cards.length + unread === 0) {
-      await send({ text: translate('aero.phone.nothing', 'Nothing is waiting for you.') }, threadId)
+      await attempt({ text: translate('aero.phone.nothing', 'Nothing is waiting for you.') })
     }
-  }
-
-  async function runAutomation(id: string, name: string): Promise<AeroPhoneCard> {
-    if (await deps.stopped()) {
-      return stoppedCard()
+    if (unsent.length > 0) {
+      await send({ text: unsentText(unsent) }, threadId)
     }
-    try {
-      await deps.runAutomation(id)
-      return { text: translate('aero.phone.started', 'Started: {{name}}', { name }) }
-    } catch (error) {
-      return {
-        text: translate('aero.phone.notStarted', 'Not started: {{name}}. {{reason}}', {
-          name,
-          reason: aeroPhoneLine(error instanceof Error ? error.message : String(error), 600)
-        })
-      }
-    }
-  }
-
-  const stoppedCard = (): AeroPhoneCard => ({
-    text: translate(
-      'aero.phone.isStopped',
-      'Aero is stopped, so nothing was started. Release Stop in the app.'
-    )
-  })
-
-  /** Paid work: the message only lists, and one press starts one automation. */
-  async function runCard(query: string): Promise<AeroPhoneCard> {
-    if (await deps.stopped()) {
-      return stoppedCard()
-    }
-    const found = deps
-      .automations()
-      .filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()))
-    return found.length === 0
-      ? { text: translate('aero.phone.noAutomation', 'No automation matches.') }
-      : {
-          text:
-            found.length > MAX_CARDS
-              ? translate(
-                  'aero.phone.runMany',
-                  'Which automation should start? These are the first ones; send /run with part of a name to narrow it down.'
-                )
-              : translate('aero.phone.run', 'Which automation should start?'),
-          ttlMs: RUN_TTL_MS,
-          buttons: found.slice(0, MAX_CARDS).map(({ id, name }) => {
-            const label = aeroPhoneLine(name, 60)
-            return { label, press: () => runAutomation(id, label) }
-          })
-        }
   }
 
   async function stopCard(): Promise<AeroPhoneCard> {
@@ -164,14 +127,14 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       return {
         text: translate(
           'aero.phone.stopped',
-          'Stopped. No unattended work runs until you release Stop in the app.'
+          'Stopped Aero-owned work. Orca bots and automations are not affected. A PR already being published finishes safely. Only the app can release Stop.'
         )
       }
     } catch {
       return {
         text: translate(
           'aero.phone.stoppedUnsaved',
-          'Stopped, but Stop could not be saved: it lasts only until Aero Orca restarts.'
+          'Stopped Aero-owned work, but Stop could not be saved: it lasts only until Aero Orca restarts. Orca bots and automations are not affected.'
         )
       }
     }
@@ -182,7 +145,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       case 'inbox':
         return sendInbox(threadId)
       case 'run':
-        return send(await runCard(rest), threadId)
+        return send(await aeroPhoneRunCard(deps, rest), threadId)
       case 'stop':
         return send(await stopCard(), threadId)
       default:
@@ -212,16 +175,17 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     }
     const replyMarkup = buttons.markup(card)
     const text = aeroPhoneText(card.text)
+    const message = { chatId, text, replyMarkup, disableWebPagePreview: true }
     await client
-      .editMessageText({ chatId, messageId, text, replyMarkup, disableWebPagePreview: true })
-      .catch(() => client.sendMessage({ chatId, text, replyMarkup, disableWebPagePreview: true }))
+      .editMessageText({ ...message, messageId })
+      .catch(() => postPatiently(() => client.sendMessage(message)))
   }
 
   // Detached: a merge can take minutes, and polling must go on so that /stop is heard.
   const detach = (work: Promise<void>): void => void work.catch(() => undefined)
 
   const gate: AeroPhoneGate = async (cred, update) => {
-    const chosen = deps.chosen()
+    const chosen = deps.saved()
     if (
       !chosen ||
       chosen.telegramBotId !== cred.telegramBotId ||
@@ -265,7 +229,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     return true
   }
 
-  /** Sends what started waiting since the last look; a failed send throws and is tried again. */
+  /** Sends what started waiting since the last look; what could not be sent yet throws and is tried again. */
   async function announce(): Promise<void> {
     if (!deps.chosen()) {
       known = null
@@ -299,9 +263,26 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       fresh.forEach(({ mark }) => mark())
       return
     }
-    for (const { card, mark } of fresh) {
-      await send(card)
-      mark()
+    const refused: typeof fresh = []
+    let failure: unknown
+    for (const entry of fresh) {
+      try {
+        await send(entry.card)
+        entry.mark()
+      } catch (error) {
+        if (isRefusedForGood(error)) {
+          refused.push(entry)
+        } else {
+          failure ??= error
+        }
+      }
+    }
+    if (refused.length > 0) {
+      await send({ text: unsentText(refused.map(({ card }) => card.title ?? card.text)) })
+      refused.forEach(({ mark }) => mark())
+    }
+    if (failure !== undefined) {
+      throw failure
     }
   }
 
@@ -309,7 +290,11 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     gate,
     announce,
     greet: () => send(help()),
-    note: (title: string, body: string) => send({ text: `${title}\n${body}` }),
+    /** Says whose words these are: a title could read like one of Aero's own results. */
+    note: (title: string, body: string) =>
+      send({
+        text: `${translate('aero.phone.fromAgent', 'Note from an agent')}: ${aeroPhoneLine(title)}\n${aeroPhoneLine(body)}`
+      }),
     /** Ends every button and the memory of what was announced. */
     reset: () => {
       buttons.clear()

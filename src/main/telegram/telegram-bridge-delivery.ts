@@ -1,6 +1,7 @@
 // Outbound Telegram delivery (HTML chunking, reply.md, inline buttons) and prompt & callback helpers.
 import { randomBytes } from 'node:crypto'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
+import { redactTelegramMarkdown } from '../aero/phone/aero-telegram-redaction'
 import type { ConnectorPrompt } from '../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
@@ -91,7 +92,7 @@ export async function postTelegramPrompt(
   const isApproval = prompt.kind === 'approval'
   // Outside a private chat an Orca-raised prompt shows neither its text nor its option labels.
   const masked = prompt.raisedBy === 'orca' && !isPrivateTelegramChatId(target.chatId)
-  const text = masked
+  const asked = masked
     ? 'Needs attention in Orca.'
     : isApproval
       ? prompt.summary
@@ -100,7 +101,9 @@ export async function postTelegramPrompt(
       : prompt.header
         ? `${prompt.header}\n\n${prompt.question}`
         : prompt.question
-  const options = prompt.options.map((o) => ({ id: o.id, label: o.label }))
+  // Fork: as for answers.
+  const text = redactTelegramMarkdown(asked)
+  const options = prompt.options.map((o) => ({ id: o.id, label: redactTelegramMarkdown(o.label) }))
   const msg = await client.sendMessage({
     chatId: target.chatId,
     text: sliceAtCodeUnitLimit(text, TELEGRAM_MAX_MESSAGE_CHARS),
@@ -212,7 +215,7 @@ export async function retireTelegramPrompts(
         ? 'This prompt is no longer pending.'
         : `✓ ${
             why.answeredWith
-              ? `${entry.isApproval ? '' : 'Selected: '}${why.answeredWith} in Orca`
+              ? `${entry.isApproval ? '' : 'Selected: '}${redactTelegramMarkdown(why.answeredWith)} in Orca`
               : 'Answered in Orca'
           }`
     await client
@@ -237,7 +240,7 @@ export function isTelegramFileRefusedError(error: unknown): error is TelegramApi
   )
 }
 
-export async function deliverTelegramAnswer(p: {
+export async function deliverTelegramAnswer(given: {
   client: TelegramBotApiClient
   stateStore: TelegramStateStore
   externalId: string
@@ -250,6 +253,8 @@ export async function deliverTelegramAnswer(p: {
   fromChunk?: number
   onChunkSent?: () => void | Promise<void>
 }): Promise<TelegramMessage[]> {
+  // Fork: credentials go before formatting and splitting, which would cut or hide them.
+  const p = { ...given, markdown: redactTelegramMarkdown(given.markdown) }
   const dur = p.durationSec !== undefined ? ` · ${p.durationSec}s` : ''
   const footer = isPrivateTelegramChatId(p.target.chatId)
     ? ''

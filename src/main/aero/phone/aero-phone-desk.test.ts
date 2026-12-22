@@ -31,6 +31,7 @@ let closed: string[]
 let ran: string[]
 let isStopped: boolean
 let stops: number
+let prompt: string
 let nextId: number
 let claimed: Set<number>
 let deps: AeroPhoneDeskDeps
@@ -96,6 +97,7 @@ beforeEach(async () => {
   ran = []
   isStopped = false
   stops = 0
+  prompt = 'write it'
   nextId = 1
   claimed = new Set()
   await createAeroKanbanTools(root).call('kanban_card_add', { board: 'work', title: 'Fix login' })
@@ -119,6 +121,7 @@ beforeEach(async () => {
   const client = new TelegramBotApiClient({ token: TOKEN, apiBaseUrl: fake.baseUrl })
   let state = 'OPEN'
   deps = {
+    saved: () => cred,
     chosen: () => cred,
     client: () => client,
     claim: async (_bot, id) => !claimed.has(id) && Boolean(claimed.add(id)),
@@ -143,7 +146,9 @@ beforeEach(async () => {
     retriage: async () => undefined,
     language: () => 'en',
     notes: async () => [],
-    automations: () => [{ id: 'nightly', name: 'Nightly report' }],
+    automations: () => [
+      { id: 'nightly', name: 'Nightly report', project: 'Project', definition: prompt }
+    ],
     runAutomation: async (id) => ran.push(id),
     stopped: async () => isStopped,
     stop: async () => {
@@ -247,17 +252,21 @@ test('/run starts nothing by itself, one press starts one run, and Stop is check
     const before = calls('sendMessage').length
     await desk.gate(cred, message('/run night'))
     await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 1))
-    return cardOf(calls('sendMessage')[before]).tokens['Nightly report']
+    return cardOf(calls('sendMessage')[before]).tokens['1. Nightly report']
   }
   const token = await list()
   expect(ran).toEqual([])
   await desk.gate(cred, pressed(token))
   await desk.gate(cred, pressed(token))
-  expect((await edited(1)).text).toBe('Started: Nightly report')
+  expect((await edited(1)).text).toBe('Started: Nightly report [Project]')
+  const edited1 = await list()
+  prompt = 'delete it'
+  await desk.gate(cred, pressed(edited1))
+  expect((await edited(2)).text).toContain('changed since this list')
   const late = await list()
   isStopped = true
   await desk.gate(cred, pressed(late))
-  expect((await edited(2)).text).toContain('Aero is stopped')
+  expect((await edited(3)).text).toContain('Aero is stopped')
   expect(ran).toEqual(['nightly'])
 })
 
@@ -296,9 +305,71 @@ test('secrets and the home folder never leave the computer', async () => {
   expect(aeroPhoneText('at C:/Users/Maya/app and c:\\users\\maya\\b', 99, 'C:\\Users\\Maya')).toBe(
     'at ~/app and ~\\b'
   )
-  // Upstream's own replies, which carry an agent's words.
-  const client = deps.client(BOT)!
-  await client.sendMessage({ chatId: OWNER, text: `token ${SECRET}` })
-  await client.editMessageText({ chatId: OWNER, messageId: 1, text: `token ${SECRET}` })
   expect(JSON.stringify(fake.recordedCalls)).not.toContain(SECRET)
+})
+
+const ask = async (question: string, options: string[]) => {
+  await createAeroKanbanStore(root).transact({ required: ['work'] }, (boards) => {
+    const [card] = readTables(boards.get('work')!.tree, 'card')
+    setKnownKey(card, 'clarifications', [{ id: 'q1', question, options, answer: '' }], [])
+    return { changed: ['work'], result: undefined }
+  })
+  const before = calls('sendMessage').length
+  await desk.gate(cred, message('/inbox'))
+  await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 2))
+  return cardOf(calls('sendMessage')[before + 1])
+}
+
+test('an answer can be pressed only when the owner read it whole', async () => {
+  const same = 'Keep the current database and only add the new column for now'
+  const long = [`${same}, then drop it`, `${same}, then migrate`]
+  const whole = await ask('Which way?', long)
+  expect(whole.text).toContain(`1. ${long[0]}\n2. ${long[1]}`)
+  const [first, second] = Object.keys(whole.tokens)
+  expect([first.slice(0, 3), second.slice(0, 3)]).toEqual(['1. ', '2. '])
+  await desk.gate(cred, pressed(whole.tokens[second]))
+  expect((await edited(1)).text).toContain(`then migrate”: Fix login`)
+  expect((await readAeroDecisionLog(data)).map(({ choice }) => choice)).toEqual([long[1]])
+
+  for (const [question, options] of [
+    ['x'.repeat(4000), ['Yes', 'No']],
+    [`Use ${SECRET}?`, ['Yes', 'No']],
+    ['Which?', ['Same', 'Same ']],
+    ['Which?', ['Yes', ' ']]
+  ] as const) {
+    const partial = await ask(question, [...options])
+    expect(partial.tokens).toEqual({})
+    expect(partial.text).toContain('answer it in Aero Orca')
+  }
+  const hidden = await ask('Which?', ['Yes', 'No\u200b, delete all'])
+  expect(hidden.text).toContain('2. No[U+200B], delete all')
+})
+
+test('a send that fails hides nothing: a limit is waited for and a refusal is named', async () => {
+  const limited = { status: 429, errorCode: 429, description: 'slow down', retryAfterSec: 0.01 }
+  fake.injectNextError(TOKEN, 'sendMessage', limited)
+  await desk.gate(cred, message('/inbox'))
+  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(2))
+  expect(cardOf(calls('sendMessage')[1]).tokens).toHaveProperty('Merge')
+
+  const refused = { status: 400, errorCode: 400, description: 'Bad Request: bad text' }
+  fake.injectNextError(TOKEN, 'sendMessage', refused)
+  await desk.gate(cred, message('/inbox'))
+  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(4))
+  expect(calls('sendMessage')[3].text).toContain('Could not be sent here (1): Fix login')
+
+  // Asked to wait longer than it is worth: said at once instead.
+  fake.injectNextError(TOKEN, 'sendMessage', { ...limited, retryAfterSec: 3600 })
+  await desk.gate(cred, message('/inbox'))
+  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(6))
+  expect(calls('sendMessage')[5].text).toContain('Fix login')
+
+  expect(aeroPhoneText('ab\u{1F600}cd', 4)).toBe('ab…')
+})
+
+test('a note says it is an agent speaking', async () => {
+  await desk.note('Merge accepted: Fix login', 'Project')
+  expect(calls('sendMessage')[0].text).toBe(
+    'Note from an agent: Merge accepted: Fix login\nProject'
+  )
 })
