@@ -36218,6 +36218,26 @@
     },
     "draftCount": {
       "tip": "{{chars}} characters, about {{tokens}} tokens"
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "progress_one": "{{done}} of {{count}} phase finished",
+      "progress_other": "{{done}} of {{count}} phases finished",
+      "running": "running",
+      "done": "finished",
+      "blocked": "blocked",
+      "skipped": "skipped",
+      "aborted": "aborted",
+      "pending": "pending",
+      "stale": "updated {{when}}",
+      "human": "you approve",
+      "proven": "proven",
+      "failed": "failed",
+      "unproven": "no proof yet",
+      "phases": "Phases",
+      "criteria": "Done when",
+      "unreadable": "The pipeline file cannot be read: {{reason}}",
+      "dismiss": "Dismiss"
     }
   },
   "activityInbox": {

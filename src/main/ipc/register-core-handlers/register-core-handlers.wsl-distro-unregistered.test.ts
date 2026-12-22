@@ -14,6 +14,7 @@ vi.mock('../aero-quick-capture', () => ({ registerAeroQuickCaptureHandlers: vi.f
 vi.mock('../aero-loops', () => ({ registerAeroLoopsHandlers: vi.fn() }))
 vi.mock('../aero-goal-budget', () => ({ registerAeroGoalBudgetHandlers: vi.fn() }))
 vi.mock('../aero-claude-desktop', () => ({ registerAeroClaudeDesktopHandlers: vi.fn() }))
+vi.mock('../aero-pipeline', () => ({ registerAeroPipelineHandlers: vi.fn() }))
 vi.mock('../app', () => ({ registerAppHandlers: vi.fn() }))
 vi.mock('../bun-aot-runtime', () => ({ registerBunAotRuntimeHandlers: vi.fn() }))
 vi.mock('../wsl/wsl-host-service-availability', () => ({

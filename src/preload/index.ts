@@ -7,6 +7,7 @@ import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
 import { aeroLoopsApi } from './api/aero/aero-loops-bridge'
 import { aeroGoalBudgetApi } from './api/aero/aero-goal-budget-bridge'
 import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
+import { aeroPipelineApi } from './api/aero/aero-pipeline-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -140,6 +141,7 @@ const api = {
   aeroLoops: aeroLoopsApi,
   aeroGoalBudget: aeroGoalBudgetApi,
   aeroClaudeDesktop: aeroClaudeDesktopApi,
+  aeroPipeline: aeroPipelineApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,

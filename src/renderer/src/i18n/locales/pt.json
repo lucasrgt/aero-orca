@@ -36547,6 +36547,27 @@
     },
     "draftCount": {
       "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "progress_one": "{{done}} de {{count}} fase concluída",
+      "progress_many": "{{done}} de {{count}} fases concluídas",
+      "progress_other": "{{done}} de {{count}} fases concluídas",
+      "running": "em andamento",
+      "done": "concluída",
+      "blocked": "bloqueada",
+      "skipped": "pulada",
+      "aborted": "abortada",
+      "pending": "pendente",
+      "stale": "atualizada {{when}}",
+      "human": "você aprova",
+      "proven": "comprovado",
+      "failed": "falhou",
+      "unproven": "sem prova ainda",
+      "phases": "Fases",
+      "criteria": "Concluída quando",
+      "unreadable": "Não foi possível ler o arquivo da pipeline: {{reason}}",
+      "dismiss": "Dispensar"
     }
   },
   "mcpServers": {
