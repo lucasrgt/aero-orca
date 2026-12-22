@@ -8,6 +8,10 @@ import { NativeChatComposerTrayStack } from '../../composer/tray/NativeChatCompo
 import { NativeChatQueuedMessageList } from '../../queue/NativeChatQueuedMessageList'
 // Fork: the chat's `/later` messages sit above its queue.
 import { AeroScheduledMessageStrip } from '../../../aero/scheduled-messages/AeroScheduledMessageStrip'
+// Fork: a token budget for the goal, and the chat's `/repeat` loop.
+import { AeroGoalBudgetControl } from '../../../aero/goals/AeroGoalBudgetControl'
+import { AeroGoalBudgetNotice } from '../../../aero/goals/AeroGoalBudgetNotice'
+import { AeroLoopStrip } from '../../../aero/loops/AeroLoopStrip'
 import { AeroQuotaNearLimitStrip } from '../../../aero/quota-near-limit/AeroQuotaNearLimitStrip'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -44,6 +48,8 @@ export function NativeChatStructuredComposerTrayStack(props: {
       {props.hideTabStrips ? null : (
         <AeroQuotaNearLimitStrip agent={props.queue.editAttachTo?.agent} />
       )}
+      <AeroGoalBudgetNotice sessionId={props.transport.sessionId} />
+      <AeroLoopStrip sessionId={props.transport.sessionId} />
       <AeroScheduledMessageStrip sessionId={props.transport.sessionId} />
       <NativeChatQueuedMessageList {...props.queue} />
     </NativeChatComposerTrayStack>
@@ -103,6 +109,7 @@ function NativeChatStructuredGoalStrip(props: {
     <NativeChatThreadGoalBanner
       key={props.sessionId}
       goal={threadGoal.goal}
+      budget={<AeroGoalBudgetControl sessionId={props.sessionId} goal={threadGoal.goal} />}
       objectiveContent={
         <NativeChatTextAttachments
           content={threadGoal.goal.objective}

@@ -11,6 +11,8 @@ export type AgentSessionThreadGoalChange =
       status: 'active' | 'paused'
       /** Host-only: change only a goal Codex still reports in this status. */
       onlyFrom?: 'usageLimited'
+      /** Fork, host-only: sets the goal's whole token budget and leaves its status alone. */
+      tokenBudget?: number | null
     }
   | { kind: 'clear' }
 

@@ -4,6 +4,9 @@ import { aeroQuotaAlertsApi } from './api/aero/aero-quota-alerts-bridge'
 import { aeroScheduledMessagesApi } from './api/aero/aero-scheduled-messages-bridge'
 import { aeroAgentModesApi } from './api/aero/aero-agent-modes-bridge'
 import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
+import { aeroLoopsApi } from './api/aero/aero-loops-bridge'
+import { aeroGoalBudgetApi } from './api/aero/aero-goal-budget-bridge'
+import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -134,6 +137,9 @@ const api = {
   aeroScheduledMessages: aeroScheduledMessagesApi,
   aeroAgentModes: aeroAgentModesApi,
   aeroQuickCapture: aeroQuickCaptureApi,
+  aeroLoops: aeroLoopsApi,
+  aeroGoalBudget: aeroGoalBudgetApi,
+  aeroClaudeDesktop: aeroClaudeDesktopApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,

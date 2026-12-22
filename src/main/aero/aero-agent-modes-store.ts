@@ -33,14 +33,18 @@ export function readAeroAgentModes(): AeroAgentModes {
   return cached ?? defaultAeroAgentModes()
 }
 
-/** Saves one after another, so the last toggle is the one on disk. */
-export function writeAeroAgentModes(next: unknown): Promise<AeroAgentModes> {
-  const modes = normalizeAeroAgentModes(next)
+/** Saves one change after another, each onto the last, so a stale page never resets another's switch. */
+export function writeAeroAgentModes(change: unknown): Promise<AeroAgentModes> {
   const path = modesPath()
-  if (!path) {
-    return Promise.resolve(readAeroAgentModes())
-  }
   const write = writes.then(async () => {
+    const current = readAeroAgentModes()
+    if (!path) {
+      return current
+    }
+    const modes = normalizeAeroAgentModes({
+      ...current,
+      ...(change && typeof change === 'object' ? change : {})
+    })
     await mkdir(dirname(path), { recursive: true })
     await writePluginFileAtomically(path, `${JSON.stringify(modes, null, 2)}\n`)
     cached = modes

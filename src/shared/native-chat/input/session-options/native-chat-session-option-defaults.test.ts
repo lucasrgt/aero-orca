@@ -149,4 +149,22 @@ describe('other agents ignore remembered chat picks', () => {
       effort: 'medium'
     })
   })
+
+  it('starts Claude chats on the remembered pick until Settings names a model', () => {
+    const settings = { nativeChatSessionOptions: rememberedChatPick }
+
+    expect(structuredLaunchSeedOptions(settings, 'claude', 'chat')).toEqual({
+      model: 'claude-opus-4-6',
+      effort: 'max',
+      permissionMode: 'ask'
+    })
+    const effortOnly = { claude: { options: { effort: 'low' } } }
+    expect(
+      structuredLaunchSeedOptions({ ...settings, agentLaunchChoices: effortOnly }, 'claude', 'chat')
+    ).toEqual({ model: 'claude-opus-4-6', effort: 'low', permissionMode: 'ask' })
+    const pinned = { claude: { model: 'claude-sonnet-4-6' } }
+    expect(
+      structuredLaunchSeedOptions({ ...settings, agentLaunchChoices: pinned }, 'claude', 'chat')
+    ).toEqual({ model: 'claude-sonnet-4-6', permissionMode: 'ask' })
+  })
 })

@@ -36444,6 +36444,126 @@
     },
     "decisions": {
       "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
+    },
+    "loop": {
+      "title": "Loop",
+      "named": "Loop {{name}}",
+      "progress": "turno {{turn}} de {{max}}",
+      "running": "Rodando",
+      "nextFree": "Próximo turno quando a conversa estiver livre",
+      "waitIdle": "O agente está esperando, próximo turno às {{when}}",
+      "waitLimit": "Limite de uso atingido, continua às {{when}}",
+      "waitError": "O turno falhou, tenta de novo às {{when}}",
+      "paused": "Pausado",
+      "pausedStopped": "Pausado: você parou o turno",
+      "pausedRemoved": "Pausado: a mensagem dele saiu da fila",
+      "pausedGlobalStop": "Pausado: a autonomia do Aero está parada",
+      "pausedErrors": "Pausado: {{count}} turnos falharam seguidos",
+      "pausedClosed": "Pausado: a conversa foi fechada",
+      "done": "Concluído: o agente informou que terminou",
+      "cap": "Encerrado no limite de turnos",
+      "now": "Continuar agora",
+      "pause": "Pausar loop",
+      "resume": "Retomar loop",
+      "stop": "Parar loop",
+      "dismiss": "Dispensar",
+      "command": "Repete um prompt depois de cada turno até o agente informar que terminou",
+      "commandHint": "[turnos] <prompt>",
+      "usage": "Use /repeat <prompt>, /repeat 20 <prompt> (até 500 turnos) ou /repeat loop:<nome> para um loop salvo em .aerofortress/loops.",
+      "unavailable": "Loops rodam em conversas abertas neste computador. Envie uma primeira mensagem aqui e depois inicie o loop.",
+      "already": "Esta conversa já tem um loop. Pare-o para iniciar outro.",
+      "globalStop": "A autonomia do Aero está parada. Retome-a no quadro do Aero para iniciar um loop.",
+      "savedMissing": "Nenhum loop com esse nome em .aerofortress/loops.",
+      "notSaved": "Não foi possível salvar o loop, então ele está desligado.",
+      "desktopOnly": "Inicie loops pelo app Aero no computador.",
+      "tooLong": "O prompt de um loop aceita até 20.000 caracteres.",
+      "textOnly": "Loops aceitam só texto. Remova anexos e menções a conversas e envie de novo.",
+      "rotating": "Limpando a conversa cheia para continuar",
+      "settingsTitle": "Loops de conversa",
+      "settingsSearch": "Se um loop do /repeat limpa uma conversa quase cheia e continua a partir de um repasse.",
+      "rotation": "Continuar loops longos em uma conversa limpa",
+      "rotationDescription": "Quando um loop do /repeat ocupa cerca de 75% do contexto, limpa a conversa entre turnos e continua com um repasse que mantém suas mensagens. Desligado, o próprio agente compacta a conversa.",
+      "keywords": {
+        "repeat": "repetir",
+        "context": "contexto",
+        "rotation": "rotação"
+      }
+    },
+    "goalBudget": {
+      "set": "Orçamento de tokens",
+      "spent": "{{used}} de {{budget}} tokens",
+      "label": "Parar o objetivo depois de",
+      "help": "Mais tokens a partir de agora, como 200k ou 1.5m. Conta entrada e saída, sem leituras em cache.",
+      "apply": "Definir orçamento",
+      "remove": "Remover",
+      "noGoal": "Esta conversa não tem um objetivo para limitar agora.",
+      "unsupported": "Este agente não informa quanto um objetivo gasta.",
+      "refused": "O orçamento não foi definido. Tente de novo.",
+      "stopped": "Objetivo parado: o orçamento de {{budget}} tokens acabou",
+      "dismiss": "Dispensar"
+    },
+    "newChat": {
+      "preparing": "Preparando seu espaço de trabalho…",
+      "title": "Novos chats",
+      "searchDescription": "Criar sem a janela de opções, e o modelo e o esforço com que os novos chats começam.",
+      "keywords": {
+        "dialog": "janela",
+        "model": "modelo padrão",
+        "effort": "esforço",
+        "workspace": "criar workspace"
+      },
+      "skipDialog": "Criar sem a janela de opções",
+      "skipDialogDescription": "O novo chat abre na hora com seu agente e modelo padrão e recebe o nome pela primeira mensagem. Segure Shift ao clicar para escolher as opções.",
+      "model": "Modelo padrão do {{agent}}",
+      "modelDescription": "Todo novo chat começa com ele, assim como os terminais do {{agent}} e os bots sem modelo próprio. Você ainda pode trocar dentro do chat.",
+      "lastUsed": "O último que você escolheu",
+      "saveFailed": "Não foi possível salvar o modelo padrão. Tente de novo."
+    },
+    "claudeDesktop": {
+      "title": "Claude Desktop",
+      "searchDescription": "Permite que o app Claude Desktop use o conhecimento e os quadros de um projeto.",
+      "keywords": {
+        "connect": "conectar",
+        "mcp": "mcp",
+        "knowledge": "conhecimento"
+      },
+      "notInstalled": "O Claude Desktop não foi encontrado neste computador.",
+      "noLauncher": "Esta versão não tem o executável de linha de comando que o Claude Desktop precisa iniciar.",
+      "busy": "O Claude Desktop salvou as próprias configurações nesse meio-tempo. Tente de novo.",
+      "malformed": "{{file}} não é um JSON válido, então o Aero não mexeu nele. Corrija o arquivo e tente de novo.",
+      "restart": "Reinicie o Claude Desktop para aplicar.",
+      "failed": "Não foi possível alterar o Claude Desktop",
+      "unreadable": "Não foi possível ler as configurações do Claude Desktop.",
+      "checking": "Procurando o Claude Desktop…",
+      "older": "A conexão foi feita por outra versão. Reconecte para atualizá-la.",
+      "storeCopyRisk": "O conhecimento deste projeto fica dentro do AppData, onde o Windows pode dar ao Claude Desktop uma cópia privada. O que ele salvar ali pode não aparecer no Aero.",
+      "description": "O Claude Desktop pode ler e alterar o conhecimento, os quadros e as lições deste projeto.",
+      "quitBeforeUpdate": "Feche-o antes de atualizar o Aero, pois ele mantém arquivos do Aero abertos.",
+      "project": "Projeto",
+      "connectedTo": "Conectado a {{project}}",
+      "notConnected": "Não conectado",
+      "disconnected": "Desconectado do Claude Desktop",
+      "disconnect": "Desconectar",
+      "connected": "Claude Desktop conectado a {{project}}",
+      "reconnect": "Reconectar",
+      "connect": "Conectar"
+    },
+    "systemTools": {
+      "keywords": {
+        "codegraph": "codegraph",
+        "openSrc": "opensrc",
+        "chromeDevtools": "chrome devtools"
+      },
+      "title": "Ferramentas do sistema",
+      "description": "Vale para novos chats em todos os projetos.",
+      "turnedOn": "{{name}} ligado",
+      "turnedOff": "{{name}} desligado",
+      "codegraph": "Encontra símbolos, quem chama e o impacto sem varrer arquivos. Indexe cada projeto uma vez com “{{command}}”.",
+      "chromeDevtools": "Inspeciona e controla uma janela real do Chrome: console, rede, página e desempenho.",
+      "openSrc": "Orienta os chats do Claude e do Codex a ler o código-fonte real de uma dependência, baixado com npx, em vez de adivinhar a API."
+    },
+    "draftCount": {
+      "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
     }
   },
   "mcpServers": {

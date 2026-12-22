@@ -40,6 +40,8 @@ export type ComposerModalData = {
   telemetrySource?: WorkspaceCreateTelemetrySource
   contextualTourSource?: string
   setupGuideTourRequestId?: string
+  /** The user asked for the dialog where Aero would create at once. */
+  aeroShowDialog?: boolean
 }
 
 export function hasComposerModalUnsavedDraft(
@@ -66,4 +68,25 @@ export function hasComposerModalUnsavedDraft(
     Boolean(cardProps.sparseSelectedPresetId) ||
     Boolean(pickerDraft?.pendingArguments?.trim() || pickerDraft?.arguments?.trim())
   )
+}
+
+export function composerStateSeed(modalData: ComposerModalData) {
+  return {
+    initialName: modalData.prefilledName ?? '',
+    // Quick create ignores legacy prompt-prefill payloads.
+    initialPrompt: '',
+    initialNote: modalData.recovery?.note,
+    initialLinkedWorkItem: modalData.linkedWorkItem ?? null,
+    initialGitHubWorkItem: modalData.initialGitHubWorkItem ?? null,
+    initialTaskSourceContext: modalData.taskSourceContext ?? null,
+    initialWorkspaceTarget: modalData.initialWorkspaceTarget ?? null,
+    initialRepoId: modalData.initialRepoId,
+    initialEphemeralVmRecipeId: modalData.initialEphemeralVmRecipeId,
+    initialProjectGroupId: modalData.initialProjectGroupId,
+    initialWorkspaceStatus: modalData.initialWorkspaceStatus,
+    initialParentWorktreeId: modalData.initialParentWorktreeId,
+    ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
+    ...(modalData.telemetrySource ? { telemetrySource: modalData.telemetrySource } : {}),
+    enableIssueAutomation: modalData.enableIssueAutomation === true
+  }
 }
