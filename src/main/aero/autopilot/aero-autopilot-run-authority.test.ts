@@ -158,5 +158,8 @@ test('what a run changes in any project starts nothing until the owner reviews i
   ])
   const { cards } = await view(other)
   confirmAeroHeldCards(other, [{ card: 'forged', fingerprint: cards[1].fingerprint }])
-  expect((await view(other)).decision.card?.id).toBe('forged')
+  expect(await skips(other)).toEqual([
+    ['own', undefined],
+    ['forged', undefined]
+  ])
 }, 60_000)
