@@ -372,10 +372,11 @@ export function ProviderSegment({
     (!calm || calmClock - p.updatedAt > CALM_STALE_USAGE_MAX_AGE_MS)
   const showBalance = isExtraUsageActive(p)
   // Fork: plan windows read the AeroFortress way, the same two for every provider.
-  const aero = template || showBalance ? null : aeroQuotaWindows(p)
+  const aero = template ? null : aeroQuotaWindows(p)
   if (aero) {
     const props = { p, mode, compact, display, hostLabel, measuring, className: chipClass }
-    return <AeroQuotaChip {...props} windows={aero} failed={isStale} />
+    const extra = showBalance && p.extraUsage ? formatCompactExtraUsage(p.extraUsage, t) : null
+    return <AeroQuotaChip {...props} windows={aero} failed={isStale} extra={extra} />
   }
   const showGroupedPools =
     mode === 'verbose' && groupedBuckets.length > 0 && groupedBuckets.length === sections.length
