@@ -176,9 +176,9 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
         ]
       }
       case 'question': {
-        const shown = aeroQuestionFor(item.question, deps.language())
-        return item.question.options.map((answer, index) => {
-          const label = aeroPhoneLine(shown.options[index] ?? answer, 60)
+        const { options } = aeroQuestionFor(item.question, deps.language())
+        return options.map((option) => {
+          const label = aeroPhoneLine(option.label, 60)
           return {
             label,
             done: translate('aero.phone.answered', 'Answered “{{answer}}”', { answer: label }),
@@ -187,7 +187,7 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
               board: item.board,
               card: item.card.id,
               question: item.question.id,
-              answer,
+              answer: option.value,
               comment: SOURCE
             }
           }

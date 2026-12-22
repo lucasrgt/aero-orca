@@ -9,6 +9,7 @@ import {
   BOT_TELEGRAM_TOKEN_REJECTED
 } from '../../shared/connector-bot-telegram-contract'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
+import { setAeroPhoneGate } from '../aero/phone/aero-phone-gate'
 import { FakeTelegramServer } from './__tests__/fake-telegram-server'
 import { TelegramClaimCodes, TELEGRAM_CLAIM_CODE_TTL_MS } from './telegram-claim-codes'
 import { TelegramCredentialStore } from './telegram-credential-store'
@@ -164,6 +165,7 @@ describe('connect Telegram with a pasted token', () => {
   })
 
   afterEach(async () => {
+    setAeroPhoneGate(null)
     host.stop()
     await host.poller.stopAll()
     await host.stateStore.flush().catch(() => undefined)
@@ -227,6 +229,23 @@ describe('connect Telegram with a pasted token', () => {
 
     const everything = [JSON.stringify(res), JSON.stringify(host.listBotStatuses()), ...logged]
     expect(everything.join('\n')).not.toContain(TOKEN.split(':')[1])
+  })
+
+  it('never shows an agent what the Aero gate took', async () => {
+    fake.registerBot(TOKEN, WREN_INFO)
+    const res = await connect()
+    if (!res.ok || res.value.status !== 'pending') {
+      throw new Error('expected the bot to wait for its pair code')
+    }
+    await handled(dm(7001, 'Ada', res.value.code))
+    setAeroPhoneGate(async (cred, update) => {
+      expect(cred.ownerUserId).toBe('7001')
+      return update.message?.text === '/stop'
+    })
+    await handled(dm(7001, 'Ada', '/stop'))
+    await handled(dm(7001, 'Ada', 'summarize today'))
+    await vi.waitFor(() => expect(turns).toHaveLength(1))
+    expect(turns[0].prompt).toContain('summarize today')
   })
 
   it('leaves the bot unclaimed with a new code when the owner cannot be saved on the bot', async () => {
