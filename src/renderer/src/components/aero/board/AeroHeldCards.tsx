@@ -4,7 +4,7 @@ import type { AeroDispatchStatus } from '../../../../../shared/aero/aero-autopil
 
 type HeldCards = NonNullable<AeroDispatchStatus['held']>
 
-/** Cards an unattended agent could have written wait here for the owner. */
+/** Ready cards the owner did not make ready in this app wait here. */
 export function AeroHeldCards({
   held,
   saving,
@@ -20,7 +20,7 @@ export function AeroHeldCards({
       <p className="text-xs">
         {t(
           'aero.dispatch.heldTitle',
-          'These cards became ready or changed while an agent was running. Open each one, then let it run:'
+          'These cards became ready or changed outside this window. Open each one, then let it run:'
         )}
       </p>
       <ul className="space-y-1">

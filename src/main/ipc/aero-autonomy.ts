@@ -15,6 +15,7 @@ import {
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
+import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 
 /** Every window may engage Stop, also one that may change nothing else. */
@@ -53,6 +54,7 @@ export function registerAeroAutonomyHandlers(store: Store): void {
     if (input.change.action === 'stop' && input.change.engaged) {
       setAeroAutonomyEmergencyStop(true)
       stopAllAeroAutopilotRuns()
+      stopAeroCuratorRuns()
     }
     const quota =
       input.change.action === 'work-block' && input.change.until !== null

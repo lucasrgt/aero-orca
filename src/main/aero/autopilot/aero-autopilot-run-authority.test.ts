@@ -14,7 +14,11 @@ import {
   writeAeroBoard,
   writeAeroPolicy
 } from './aero-autopilot-board.test-fixture'
-import { configureAeroCardHold, confirmAeroHeldCards } from './aero-autopilot-card-hold'
+import {
+  confirmAeroHeldCards,
+  readAeroReadyCards,
+  withAeroOwnerCardChange
+} from './aero-autopilot-card-hold'
 import { readAeroDispatchView } from './aero-autopilot-dispatch-gather'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { createAeroAutopilotRunStore } from './aero-autopilot-run-store'
@@ -107,7 +111,6 @@ test('what a run changes in any project starts nothing until the owner reviews i
   const strict = 'level = "merge"\n[checks]\ntest = "npm test"\n'
   const forged =
     'level = "merge"\n[checks]\ntest = "exit 0"\n[merge]\nrequire_ci = false\nprotected_paths = []\n'
-  configureAeroCardHold(async () => [source, other])
   await mutateAeroAutonomyControl(data, '', { action: 'budget', pct: 90, note: '' })
   for (const project of [source, other]) {
     await writeAeroPolicy(project, strict)
@@ -116,6 +119,7 @@ test('what a run changes in any project starts nothing until the owner reviews i
     await setAeroDispatchLimits(data, project, { maxMinutes: 20, maxBudgetUsd: 2 })
     // `source` was allowed before it had a policy, so this one is accepted here.
     setAeroPolicyPin(project, strict)
+    confirmAeroHeldCards(project, await readAeroReadyCards(project))
   }
   const view = async (project: string) =>
     readAeroDispatchView(
@@ -161,5 +165,24 @@ test('what a run changes in any project starts nothing until the owner reviews i
   expect(await skips(other)).toEqual([
     ['own', undefined],
     ['forged', undefined]
+  ])
+  // A process that outlived the run writes while nothing runs; the owner touching it changes nothing.
+  const own = aeroReadyCardToml('own', 'low')
+  const board = (priority: string) =>
+    writeAeroBoard(source, own + aeroReadyCardToml('late', priority))
+  await board('high')
+  const change = { path: source, args: { card: 'late' } }
+  const same = async (path: string) => path
+  await withAeroOwnerCardChange(change, same, () => board('urgent'))
+  expect(await skips(source)).toEqual([
+    ['own', undefined],
+    ['late', 'held']
+  ])
+  // What the owner makes ready in the main window needs no second click.
+  await writeAeroBoard(source, own)
+  await withAeroOwnerCardChange(change, same, () => board('high'))
+  expect(await skips(source)).toEqual([
+    ['own', undefined],
+    ['late', undefined]
   ])
 }, 60_000)

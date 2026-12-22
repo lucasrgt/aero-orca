@@ -18,7 +18,8 @@ import { createAeroWakeTimer } from '../aero/aero-wake-timer'
 import { armAeroAutonomy, readAeroArming } from '../aero/autopilot/aero-autonomy-arming'
 import {
   configureAeroCardHold,
-  confirmAeroHeldCards
+  confirmAeroHeldCards,
+  readAeroReadyCards
 } from '../aero/autopilot/aero-autopilot-card-hold'
 import { createAeroAutopilotDispatcher } from '../aero/autopilot/aero-autopilot-dispatcher'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
@@ -122,6 +123,10 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     const input = ChangeInput.parse(given)
     const root = await source(input.path)
     const { enabled, ...limits } = input.change
+    if (enabled && !(await dispatcher.status(root)).enabled) {
+      // Switching this on covers the cards that are ready now; later ones need the owner.
+      confirmAeroHeldCards(root, await readAeroReadyCards(root))
+    }
     await setAeroDispatchLimits(dataDirectory, root, enabled ? limits : null)
     return dispatcher.status(root)
   })

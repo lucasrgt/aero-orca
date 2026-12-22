@@ -17,7 +17,7 @@ export function AeroArmingProjectCard({
   project: AeroArmingProject
 }): React.JSX.Element {
   const t = useTranslate()
-  const { path, level, limits, merges, policy, cards } = project
+  const { path, level, limits, merges, policy, curator, cards } = project
   const name = path.split(/[\\/]/).findLast(Boolean) ?? path
   const none = t('aero.unattended.none', 'none')
   return (
@@ -79,6 +79,11 @@ export function AeroArmingProjectCard({
         )}
         {limits && (
           <Fact name={t('aero.unattended.cards', 'Ready cards')}>{cards.join(' · ') || none}</Fact>
+        )}
+        {curator && (
+          <Fact name={t('aero.unattended.curator', 'Curator')}>
+            {t('aero.unattended.curatorOn', 'reads each finished chat and proposes notes')}
+          </Fact>
         )}
       </dl>
     </li>

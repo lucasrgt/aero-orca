@@ -25,6 +25,8 @@ export type NativeChatGlobalSettings = {
   /** A paired client saved agentDefaultSurface here, so a headless host's Terminal is a choice, not its untouched default. */
   agentDefaultSurfaceChosen?: boolean
   nativeChatAppearance?: NativeChatAppearanceSettings
+  /** Wrap long lines in chat code blocks by default; absent means off. */
+  nativeChatCodeWrap?: boolean
   /** Off keeps chats unnamed without running a naming agent. Absent means on. */
   nativeChatAutoName?: boolean
   /** Antigravity chats name themselves with agy, on the chat's own sign-in. Absent means off. */
@@ -33,6 +35,7 @@ export type NativeChatGlobalSettings = {
   nativeChatProviders?: NativeChatProviderChoices
   /** Own sends bring the latest into view; off keeps a reader who scrolled up in place. Absent means on. */
   nativeChatScrollToLatestOnSend?: boolean
+  nativeChatExpandFinishedTurns?: boolean
   /** The changed-files card under each turn that edited files. Absent means on. */
   nativeChatTurnDiffSummary?: boolean
   /** Lines saying how CI went on a pull request the chat opened or pushed to. Absent means on. */

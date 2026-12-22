@@ -74,6 +74,7 @@ export type KeybindingActionId =
   | 'tab.closeAll'
   | 'tab.rename'
   | 'tab.reopenClosed'
+  | 'tabGroup.toggleMaximize'
   | 'tab.moveLeft'
   | 'tab.moveRight'
   | 'tab.nextSameType'
@@ -87,6 +88,7 @@ export type KeybindingActionId =
   | 'tab.openQuickCommandsMenu'
   | 'browser.find'
   | 'chat.find'
+  | 'chat.togglePlanMode'
   | 'browser.back'
   | 'browser.forward'
   | 'browser.reload'
@@ -190,6 +192,8 @@ export type KeybindingDefinition = {
   runsInChatPrompt?: boolean
   allowBareKeybindings?: boolean
   allowShiftOnlyKeybindings?: boolean
+  // For handlers that read raw key events, which never carry a detected double-tap.
+  rejectDoubleTapKeybindings?: boolean
   conflictGroup?: string
   conflictGroups?: readonly KeybindingScope[]
   implicitDefaultYields?: boolean
@@ -228,6 +232,7 @@ export type ParsedKeybinding = {
 export type NormalizeKeybindingOptions = {
   allowBareKeybindings?: boolean
   allowShiftOnlyKeybindings?: boolean
+  rejectDoubleTapKeybindings?: boolean
 }
 
 export type KeybindingValidationResult =

@@ -53,7 +53,7 @@ export type AeroDispatchReason = {
   skipped?: Partial<Record<AeroDispatchSkip, number>>
 }
 
-/** `held`: became ready while a run was active. `ran`: this exact text already had a run, so only the owner starts it again. */
+/** `held`: became ready outside the main window. `ran`: this exact text already had a run, so only the owner starts it again. */
 export const AERO_DISPATCH_SKIPS = [
   'held',
   'triage',
@@ -218,7 +218,7 @@ export type AeroDispatchStatus = {
   next?: string
   /** The policy differs from the one the owner accepted, so the project waits. */
   policyChange?: { before: string; after: string; digest: string }
-  /** Cards that became ready while a run was active and wait for the owner. */
+  /** Cards that became ready outside the main window and wait for the owner. */
   held?: { card: string; title: string; fingerprint: string }[]
   lastStart?: AeroDispatchStart
   lastMerge?: AeroDispatchMerge

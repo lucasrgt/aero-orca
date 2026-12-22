@@ -7,6 +7,7 @@ import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 import { evaluateAeroAutopilotDelivery } from '../aero/autopilot/aero-autopilot-evaluation'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
+import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
 import {
   readAeroDecisionInbox,
   type AeroDecisionServices
@@ -33,6 +34,7 @@ export function registerAeroDecisionHandlers(store: Store): void {
       evaluate: (input) => evaluateAeroAutopilotDelivery(input, authorize, dataDirectory),
       stopRuns: () => {
         stopAllAeroAutopilotRuns()
+        stopAeroCuratorRuns()
       }
     }
   }

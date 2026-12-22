@@ -1,4 +1,7 @@
+import { z } from 'zod'
+import { resolveAeroKanbanRoot } from '../../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
@@ -48,27 +51,20 @@ export async function readAeroReadyCards(root: string): Promise<AeroReadyCard[]>
 }
 
 let projects: () => Promise<string[]> = async () => []
-/** Names the registered local projects, whose boards a run could reach. */
+/** Names the registered local projects. */
 export function configureAeroCardHold(roots: () => Promise<string[]>): void {
   projects = roots
 }
 export const registeredAeroProjects = (): Promise<string[]> => projects()
 
-/** Per project, the cards that became ready while a run was active; only the owner releases them. */
-const held = new Map<string, Set<string>>()
-/** Projects whose board could not be read after a run: only these cards are known from before it. */
-const known = new Map<string, Set<string>>()
+/** Per project, the ready cards the owner accepted here; any other one waits, whoever wrote it. */
+const accepted = new Map<string, Set<string>>()
 
 export function isAeroCardHeld(
   root: string,
   card: Pick<AeroReadyCard, 'card' | 'fingerprint'>
 ): boolean {
-  const project = aeroAutonomyRepoKey(root)
-  const before = known.get(project)
-  return (
-    held.get(project)?.has(keyOf(card)) === true ||
-    (before !== undefined && !before.has(keyOf(card)))
-  )
+  return accepted.get(aeroAutonomyRepoKey(root))?.has(keyOf(card)) !== true
 }
 
 export function confirmAeroHeldCards(
@@ -76,38 +72,41 @@ export function confirmAeroHeldCards(
   cards: readonly Pick<AeroReadyCard, 'card' | 'fingerprint'>[]
 ): void {
   const project = aeroAutonomyRepoKey(root)
-  for (const card of cards) {
-    held.get(project)?.delete(keyOf(card))
-    known.get(project)?.add(keyOf(card))
-  }
+  accepted.set(project, new Set([...(accepted.get(project) ?? []), ...cards.map(keyOf)]))
 }
 
-/** Notes every ready card before a run. The result compares after it, and holds what is new. */
-export async function watchAeroReadyCards(): Promise<() => Promise<void>> {
-  const before = new Map<string, Set<string>>()
-  for (const root of await projects()) {
-    // A board that cannot be read now has no known card, so all of them are held afterwards.
+const OwnerChange = lazyZodSchema(() =>
+  z.object({
+    path: z.string(),
+    card: z.string().optional(),
+    args: z.object({ card: z.string().optional() }).optional()
+  })
+)
+
+/**
+ * Runs a change the owner made to one card in the main window, and accepts that card when the change is
+ * what made it ready. A card that was ready and held stays held.
+ */
+export async function withAeroOwnerCardChange<T>(
+  given: unknown,
+  authorize: (path: string) => Promise<string>,
+  change: () => Promise<T>
+): Promise<T> {
+  const input = OwnerChange.safeParse(given).data
+  const id = input?.card ?? input?.args?.card
+  if (!input || !id) {
+    return change()
+  }
+  const root = await authorize(await resolveAeroKanbanRoot(await authorize(input.path)))
+  const find = async () => {
     const cards = await readAeroReadyCards(root).catch(() => [])
-    before.set(aeroAutonomyRepoKey(root), new Set(cards.map(keyOf)))
+    return cards.find((card) => card.card === id)
   }
-  return async () => {
-    const roots = await projects().catch(() => [])
-    const checked = new Set<string>()
-    for (const root of roots) {
-      const project = aeroAutonomyRepoKey(root),
-        earlier = before.get(project) ?? new Set<string>()
-      const cards = await readAeroReadyCards(root).catch(() => undefined)
-      if (!cards) {
-        continue
-      }
-      checked.add(project)
-      const added = cards.map(keyOf).filter((card) => !earlier.has(card))
-      held.set(project, new Set([...(held.get(project) ?? []), ...added]))
-    }
-    for (const [project, cards] of before) {
-      if (!checked.has(project)) {
-        known.set(project, cards)
-      }
-    }
+  const before = await find()
+  const result = await change()
+  const after = await find()
+  if (after && (!before || !isAeroCardHeld(root, before))) {
+    confirmAeroHeldCards(root, [after])
   }
+  return result
 }

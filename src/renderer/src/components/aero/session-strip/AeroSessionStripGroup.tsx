@@ -4,16 +4,19 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../settings/section-layout/SettingsGroup'
 import { SettingsSwitchRow } from '../../settings/form-controls/SettingsFormControls'
 import { AERO_SESSION_STRIP_ANCHOR } from './aero-session-strip-search'
-import {
-  readAeroSessionStripEnabled,
-  setAeroSessionStripEnabled,
-  subscribeAeroSessionStrip
-} from './aero-session-strip-setting'
+import { aeroSessionStripEnabled, aeroSessionStripShowsIdle } from './aero-session-strip-setting'
 
 /** Settings > General: the AF strip of agent tabs across projects. */
 export function AeroSessionStripGroup(): React.JSX.Element {
   const t = useTranslate()
-  const enabled = useSyncExternalStore(subscribeAeroSessionStrip, readAeroSessionStripEnabled)
+  const enabled = useSyncExternalStore(
+    aeroSessionStripEnabled.subscribe,
+    aeroSessionStripEnabled.read
+  )
+  const idle = useSyncExternalStore(
+    aeroSessionStripShowsIdle.subscribe,
+    aeroSessionStripShowsIdle.read
+  )
   return (
     <SettingsGroup
       id={AERO_SESSION_STRIP_ANCHOR}
@@ -23,11 +26,22 @@ export function AeroSessionStripGroup(): React.JSX.Element {
         label={t('aero.sessionStrip.enable', 'Show the agent tab strip')}
         description={t(
           'aero.sessionStrip.enableDescription',
-          'Every agent of every project as a tab above the workspace, with its state; click one to jump to it.'
+          'Agents running or waiting for you in any project, as tabs above the workspace; click one to jump to it. Right-click a tab to keep it there while it is idle.'
         )}
         checked={enabled}
-        onChange={() => setAeroSessionStripEnabled(!enabled)}
+        onChange={() => aeroSessionStripEnabled.write(!enabled)}
       />
+      {enabled ? (
+        <SettingsSwitchRow
+          label={t('aero.sessionStrip.showIdle', 'Show idle agents too')}
+          description={t(
+            'aero.sessionStrip.showIdleDescription',
+            'Lists every open agent, not only the ones running, waiting or kept.'
+          )}
+          checked={idle}
+          onChange={() => aeroSessionStripShowsIdle.write(!idle)}
+        />
+      ) : null}
     </SettingsGroup>
   )
 }

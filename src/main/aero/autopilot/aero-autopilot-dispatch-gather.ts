@@ -114,9 +114,6 @@ async function skipOf(
   if (card.suggested === true) {
     return 'suggested'
   }
-  if (isAeroCardHeld(key.source, key)) {
-    return 'held'
-  }
   if (isAeroTomlTable(card.autopilot_run)) {
     const state = readString(card.autopilot_run, 'state')
     if (DELIVERED.includes(state)) {
@@ -138,6 +135,9 @@ async function skipOf(
     assertAeroAutopilotRunnable(card, policyText)
   } catch {
     return 'triage'
+  }
+  if (isAeroCardHeld(key.source, key)) {
+    return 'held'
   }
   return (await aeroAutopilotDependenciesDone(store, card)) ? undefined : 'blocked'
 }

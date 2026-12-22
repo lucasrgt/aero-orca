@@ -22,6 +22,8 @@ export type AeroArmingProject = {
   /** The personal authorization and the policy both allow a merge nobody approves. */
   merges: boolean
   policy: AeroArmingPolicy
+  /** The knowledge curator reads finished chats of this project by itself. */
+  curator: boolean
   /** Titles of the cards that could start by themselves. */
   cards: string[]
 }

@@ -6,32 +6,16 @@ import { getStructuredChatTabNames } from '@/runtime/native-chat/naming/structur
 import { buildDashboardSnapshot } from '@/components/dashboard/snapshot/build-dashboard-snapshot'
 import { createDashboardSnapshotReuse } from '@/components/dashboard/snapshot/dashboard-snapshot-reuse'
 import { watchSnapshotInputs } from '@/components/dashboard/popout-bridge/useDashboardPopoutBridge'
-import type { DashboardCard } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
-import { aeroSessionStripOrder, type AeroStripCard } from './AeroSessionStripTabs'
+import {
+  aeroKeptChatCards,
+  aeroSessionStripOrder,
+  aeroStripCard,
+  type AeroStripCard
+} from './aero-session-strip-cards'
+import { aeroSessionStripKept } from './aero-session-strip-setting'
 
 // The dashboard pop-out's rate: status bursts collapse into one rebuild per 250ms.
 const THROTTLE_MS = 250
-
-function stripCard(card: DashboardCard): AeroStripCard {
-  return {
-    paneKey: card.paneKey,
-    agentType: card.agentType,
-    bucket: card.bucket,
-    dotState: card.dotState,
-    workingMode: card.workingMode,
-    verdict: card.verdict,
-    unseen: card.unseen,
-    repoId: card.repoId,
-    repoName: card.repoName,
-    worktreeId: card.worktreeId,
-    worktreeName: card.worktreeName,
-    conversationName: card.conversationName,
-    tabId: card.tabId,
-    leafId: card.leafId,
-    executionHostId: card.executionHostId,
-    startedAt: card.startedAt
-  }
-}
 
 /** The dashboard's cross-project agents, slimmed and throttled for an always-on strip. */
 export function useAeroSessionStripCards(): AeroStripCard[] {
@@ -44,17 +28,29 @@ export function useAeroSessionStripCards(): AeroStripCard[] {
     const build = (): void => {
       last = Date.now()
       const state = useAppStore.getState()
+      const chatNames = getStructuredChatTabNames()
       const snapshot = buildDashboardSnapshot(
         {
           ...state,
           runtimePaneTitlesByTabId: readLiveRuntimePaneTitlesRecord(state.runtimePaneTitlesByTabId),
           runtimeStatusByEnvironmentId: readRuntimeStatuses(),
-          chatNames: getStructuredChatTabNames()
+          chatNames
         },
         last,
         { reuse, includeCardDetails: false, includeFilterOptions: false }
       )
-      const next = aeroSessionStripOrder(snapshot.cards.map(stripCard))
+      const kept = aeroSessionStripKept.read()
+      const cards = snapshot.cards.map(aeroStripCard)
+      cards.push(
+        ...aeroKeptChatCards(
+          state.unifiedTabsByWorktree,
+          reuse.workspacesById,
+          chatNames,
+          kept,
+          cards
+        )
+      )
+      const next = aeroSessionStripOrder(cards, kept)
       const nextKey = JSON.stringify(next)
       // A title spinner rebuilds often; only a visible change re-renders the tabs.
       if (nextKey !== key) {
@@ -79,7 +75,9 @@ export function useAeroSessionStripCards(): AeroStripCard[] {
     build()
     const stopInputs = watchSnapshotInputs(schedule)
     const stopStatuses = useAppStore.getState().subscribeAgentStatusChanges(schedule)
+    const stopKept = aeroSessionStripKept.subscribe(build)
     return () => {
+      stopKept()
       stopInputs()
       stopStatuses()
       if (timer) {

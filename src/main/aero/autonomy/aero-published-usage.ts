@@ -34,6 +34,9 @@ export async function readAeroClaudeUsage(
 ): Promise<AeroAgentCredit['usage']> {
   try {
     const bound = await current()
+    if (bound.limits && bound.limits.updatedAt > now) {
+      throw new Error('The Claude usage reading is dated in the future; check the clock')
+    }
     return {
       configDir: bound.binding.configDir,
       reading: verifiedAeroClaudeReading(bound, bound.limits, now),

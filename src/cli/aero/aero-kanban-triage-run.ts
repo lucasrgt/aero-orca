@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { AeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { readGuardedFile } from '../../main/aero/aero-workspace-files'
 import { AeroAutonomyLevel } from '../../shared/aero/aero-autonomy-control'
+import type { AeroKanbanDocument } from '../../shared/aero/aero-kanban-document'
 import { hasActiveAeroAutopilotRun } from '../../shared/aero/aero-autopilot-run'
 import {
   absentAeroAutopilotReading,
@@ -15,6 +16,7 @@ import { aeroKanbanTimestamp } from '../../shared/aero/aero-kanban-identifiers'
 import { mirrorAeroKanbanBlockers } from '../../shared/aero/aero-kanban-link-ops'
 import {
   applyAeroKanbanTriage,
+  noteAeroKanbanUnlinkedPieces,
   type AeroKanbanSplitPlan
 } from '../../shared/aero/aero-kanban-refinement'
 import { cleanAeroKanbanSplit } from '../../shared/aero/aero-kanban-split'
@@ -47,7 +49,14 @@ const WAIT_MS = TRIAGE_TIMEOUT_SECONDS * 1000 + 5000
 const LINK_RETRY_DELAYS_MS = [0, 250, 1000]
 
 /** What a triage may spend: with `env`, only the built-in Claude judge, run in that environment. */
-export type AeroKanbanTriageAdmission = { env?: NodeJS.ProcessEnv }
+export type AeroKanbanTriageAdmission = {
+  env?: NodeJS.ProcessEnv
+  /** Counts the judge about to run, or refuses it. */
+  charge?: () => Promise<void>
+}
+
+/** What the user allows now: the project's grant, and whether Stop is engaged. */
+export type AeroKanbanTriageGrant = { level: AeroAutonomyLevel; stopped: boolean }
 
 export type AeroKanbanTriageRequest = {
   store: AeroKanbanStore
@@ -57,10 +66,12 @@ export type AeroKanbanTriageRequest = {
   /** The language of the translations (`aeroKanbanLanguage`); absent for English. */
   language?: string
   /**
-   * What the user grants this project now, `off` while Stop is engaged; a card is cut only from
-   * `suggest` up, as in AeroFortress. Read again after the judge, which can take minutes.
+   * What the user grants this project now; a card is cut only from `suggest` up, as in AeroFortress.
+   * Read again after the judge, which can take minutes.
    */
-  grant: () => Promise<AeroAutonomyLevel>
+  grant: () => Promise<AeroKanbanTriageGrant>
+  /** Holds the caller's turn while the card is judged; not asked for when the verdict is current. */
+  turn?: (task: () => Promise<boolean>) => Promise<boolean>
   /** Asked right before the judge; undefined (or an error) spends nothing. */
   admit?: () => Promise<AeroKanbanTriageAdmission | undefined>
   /** Wait for a triage of this card that is running, instead of refusing. */
@@ -144,12 +155,20 @@ function assertNoActiveRun(card: AeroTomlTable | undefined): void {
   }
 }
 
-/** Links the pieces of a cut card on their blockers' boards, for when the cut could not do it itself. */
+/**
+ * Links the pieces of a cut card on their blockers' boards, for when the cut could not do it itself. A
+ * failure that lasts is noted on the card; the next triage of the card links them and drops the note.
+ */
 async function linkPieces(
   store: AeroKanbanStore,
   stem: string,
+  cardId: string,
   pieces: readonly string[]
 ): Promise<void> {
+  if (pieces.length === 0) {
+    return
+  }
+  let failure = ''
   for (const delay of LINK_RETRY_DELAYS_MS) {
     await new Promise((resolve) => setTimeout(resolve, delay))
     try {
@@ -158,10 +177,18 @@ async function linkPieces(
         result: undefined
       }))
       return
-    } catch {
-      // the verdict is stored; the next triage of the card tries the links again
+    } catch (error) {
+      failure = reasonOf(error)
     }
   }
+  await store.transact({ required: [stem] }, (boards) => {
+    const board = boards.get(stem)
+    if (board === undefined) {
+      throw new AeroKanbanError(`the pieces are not linked on their blockers' boards: ${failure}`)
+    }
+    noteAeroKanbanUnlinkedPieces(board, cardId, failure)
+    return { changed: [stem], result: undefined }
+  })
 }
 
 /**
@@ -194,14 +221,11 @@ async function storeAnswer(
       await write('split', true)
       return
     } catch (error) {
-      await linkPieces(store, stem, await write({ failed: reasonOf(error) }, false))
+      await linkPieces(store, stem, cardId, await write({ failed: reasonOf(error) }, false))
       return
     }
   }
-  const pieces = await write('suggest', false)
-  if (pieces.length > 0) {
-    await linkPieces(store, stem, pieces)
-  }
+  await linkPieces(store, stem, cardId, await write('suggest', false))
 }
 
 /** Whether the stored verdict still judges the card's text (`readiness.stale` is false). */
@@ -229,7 +253,7 @@ export async function runAeroKanbanTriage(request: AeroKanbanTriageRequest): Pro
 }
 
 async function triageClaimedCard(request: AeroKanbanTriageRequest): Promise<boolean> {
-  const { store, location, stem, cardId, language } = request
+  const { store, stem, cardId } = request
   const document = await store.read(stem)
   const card = document && findAeroKanbanCard(document, cardId)
   if (document === undefined || card === undefined) {
@@ -244,6 +268,16 @@ async function triageClaimedCard(request: AeroKanbanTriageRequest): Promise<bool
   if (request.skipCurrent && isCurrent(card)) {
     return true
   }
+  const judge = () => judgeCard(request, document, card)
+  return request.turn ? request.turn(judge) : judge()
+}
+
+async function judgeCard(
+  request: AeroKanbanTriageRequest,
+  document: AeroKanbanDocument,
+  card: AeroTomlTable
+): Promise<boolean> {
+  const { location, cardId, language } = request
   const admission = request.admit ? await request.admit() : {}
   if (admission === undefined) {
     return false
@@ -252,7 +286,8 @@ async function triageClaimedCard(request: AeroKanbanTriageRequest): Promise<bool
     const policy = await readPolicy(location)
     // a level this version does not know allows nothing
     const ceiling = AeroAutonomyLevel.catch('off').parse(policy.level)
-    return { policy, levels: [await request.grant(), ceiling] }
+    const { level, stopped } = await request.grant()
+    return { policy, stopped, levels: [level, ceiling] }
   }
   const before = await readLevels()
   const { policy } = before
@@ -263,11 +298,15 @@ async function triageClaimedCard(request: AeroKanbanTriageRequest): Promise<bool
   const textHash = aeroKanbanCardTextHash(card)
   const judge = await (request.judge?.() ??
     resolveUserTriageJudge(aeroKanbanTriageSchema(language), admission.env))
+  await admission.charge?.()
   const answer = await askJudge(judge, prompt, language)
   const after = await readLevels()
   const rank = (level: AeroAutonomyLevel) => AeroAutonomyLevel.options.indexOf(level)
-  const lowered = after.levels.some((level, index) => rank(level) < rank(before.levels[index]))
-  const granted = after.levels.every((level) => level !== 'off')
+  // Stop counts by itself: where nothing was granted, it lowers no level
+  const lowered =
+    (after.stopped && !before.stopped) ||
+    after.levels.some((level, index) => rank(level) < rank(before.levels[index]))
+  const granted = !after.stopped && after.levels.every((level) => level !== 'off')
   await storeAnswer(
     request,
     answer,

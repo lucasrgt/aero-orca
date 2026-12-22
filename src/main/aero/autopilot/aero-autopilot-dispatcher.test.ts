@@ -16,6 +16,7 @@ import {
   writeAeroBoard,
   writeAeroPolicy
 } from './aero-autopilot-board.test-fixture'
+import { confirmAeroHeldCards, readAeroReadyCards } from './aero-autopilot-card-hold'
 import { aeroAutopilotCardFingerprint } from './aero-autopilot-approval'
 import type { AeroAutomaticRun } from './aero-autopilot-run-context'
 import {
@@ -57,7 +58,11 @@ function dispatcher(overrides: Partial<AeroDispatchServices> = {}) {
   })
 }
 
-const writeBoard = (cards: string) => writeAeroBoard(root, cards)
+/** A board whose ready cards the owner accepted. */
+async function writeBoard(cards: string): Promise<void> {
+  await writeAeroBoard(root, cards)
+  confirmAeroHeldCards(root, await readAeroReadyCards(root))
+}
 
 async function fingerprintOf(id: string): Promise<string> {
   const board = await createAeroKanbanStore(root).read('autopilot')

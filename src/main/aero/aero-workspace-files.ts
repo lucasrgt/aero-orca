@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { lstat, open, readdir, realpath, type FileHandle } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import type { AeroParseResult } from '../../shared/aero/aero-parse-result'
@@ -17,7 +18,8 @@ export type AeroParseFile<T> = (
 export type AeroGuardedRead =
   | { status: 'missing' }
   | { status: 'skipped'; reason: string }
-  | { status: 'read'; text: string }
+  /** `invalidUtf8`: `text` has replacement characters where bytes were lost; never write it back. */
+  | { status: 'read'; text: string; invalidUtf8?: true }
 
 export type AeroGuardedBytes =
   | Exclude<AeroGuardedRead, { status: 'read' }>
@@ -124,12 +126,14 @@ export function probeFile(root: string, file: string): Promise<AeroProbe> {
  * Reads a fixed file once `probe` trusts it. The handle is checked after it is open
  * (same device and inode as the `lstat`, regular, within the cap), so a swap between the check and
  * the read cannot redirect it, and the read is bounded by the cap whatever the file grows to.
- * Other read failures propagate.
+ * Other read failures propagate. With `singleLink` a file that has another hard link is skipped: the
+ * same bytes may live outside `root`, and no system says where cheaply.
  */
 export async function readGuardedBytes(
   root: string,
   file: string,
-  maxBytes: number
+  maxBytes: number,
+  { singleLink = false }: { singleLink?: boolean } = {}
 ): Promise<AeroGuardedBytes> {
   const result = await probe(root, file, 'file', maxBytes)
   if (result.status !== 'ok') {
@@ -147,6 +151,9 @@ export async function readGuardedBytes(
       opened.ino !== before.ino
     ) {
       return { status: 'skipped', reason: 'changed while it was being read; skipped' }
+    }
+    if (singleLink && opened.nlink > 1n) {
+      return { status: 'skipped', reason: 'has another hard link, which may be outside; skipped' }
     }
     if (opened.size > BigInt(maxBytes)) {
       return { status: 'skipped', reason: tooLarge(maxBytes) }
@@ -178,7 +185,13 @@ export async function readGuardedBytes(
 /** `readGuardedBytes` for a harness file: at most 4 MB of UTF-8 text. */
 export async function readGuardedFile(root: string, file: string): Promise<AeroGuardedRead> {
   const read = await readGuardedBytes(root, file, AERO_MAX_FILE_BYTES)
-  return read.status === 'read' ? { status: 'read', text: read.bytes.toString('utf8') } : read
+  return read.status === 'read'
+    ? {
+        status: 'read',
+        text: read.bytes.toString('utf8'),
+        ...(isUtf8(read.bytes) ? {} : { invalidUtf8: true as const })
+      }
+    : read
 }
 
 /**

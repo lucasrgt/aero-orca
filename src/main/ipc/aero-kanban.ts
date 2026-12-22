@@ -25,6 +25,7 @@ import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
 import { mutateAeroKanbanAttachment } from '../aero/aero-kanban-attachment'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
 import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
+import { withAeroOwnerCardChange } from '../aero/autopilot/aero-autopilot-card-hold'
 import { recoverAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-recovery'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
@@ -38,6 +39,9 @@ const triageServices = () => ({
 })
 
 export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitService): void {
+  const authorize = (path: string) => resolveAuthorizedPath(path, store)
+  const ownerChange = <T>(args: unknown, change: () => Promise<T>) =>
+    withAeroOwnerCardChange(args, authorize, change)
   configureAeroAutonomyRuntime({ dataDirectory: app.getPath('userData'), rateLimits })
   registerAeroAutonomyHandlers(store)
   // An external store is outside the project watcher: tell the windows watching the project when it changes.
@@ -104,11 +108,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   })
   ipcMain.handle('aeroKanban:triage', (event, args: unknown) => {
     assertAeroTrustedSender(event)
-    return triageAeroKanbanPanel(
-      args,
-      (path) => resolveAuthorizedPath(path, store),
-      triageServices()
-    )
+    return ownerChange(args, () => triageAeroKanbanPanel(args, authorize, triageServices()))
   })
   ipcMain.handle('aeroKanban:retriageAnswered', (event, args: unknown) => {
     assertAeroTrustedSender(event)
@@ -123,7 +123,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
   )
   ipcMain.handle('aeroKanban:saveSpec', (event, args: unknown) => {
     assertAeroTrustedSender(event)
-    return saveAeroKanbanSpecPanel(args, (path) => resolveAuthorizedPath(path, store))
+    return ownerChange(args, () => saveAeroKanbanSpecPanel(args, authorize))
   })
   ipcMain.handle('aeroKanban:attachment', (event, args: unknown) => {
     assertAeroTrustedSender(event)
@@ -140,7 +140,7 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     ) {
       throw new Error('Answer card questions through the decisions inbox')
     }
-    return mutateAeroKanbanPanel(args, (path) => resolveAuthorizedPath(path, store))
+    return ownerChange(args, () => mutateAeroKanbanPanel(args, authorize))
   })
   ipcMain.handle('aeroKanban:list', (_event, args: unknown) =>
     readAeroKanbanPanel(
