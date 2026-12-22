@@ -1,4 +1,5 @@
-import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
+import { AeroAutonomyPause, aeroAutonomyRuntime } from '../autonomy/aero-autonomy-runtime'
+import { withAeroSpend } from '../autonomy/aero-spend-ledger'
 import { watchAeroAutonomyRun } from '../autonomy/aero-autonomy-watch'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -105,46 +106,53 @@ async function execute(context: RunContext, launcher: string, control: AeroRunCo
     await assertAeroAutopilotSnapshot(sourceBefore)
     await phase('running')
     let assertAgentIntegrity = async () => {}
-    const result = await runAeroAutopilotAgent({
-      source,
-      worktree,
-      scratch: slot.directory,
-      launcher,
-      card: context.card,
-      branch,
-      note: input.note,
-      accountEnv: context.autonomy.env,
-      maxMinutes: input.maxMinutes,
-      maxBudgetUsd: input.maxBudgetUsd,
-      signal: control.abort.signal,
-      onUsage: (usage) => {
-        Object.assign(record, usage, {
-          usage_unknown: usage.cost_usd === undefined || usage.tokens === undefined
+    const result = await withAeroSpend(
+      aeroAutonomyRuntime().dataDirectory,
+      { ...context.spendTarget, maxUsd: input.maxBudgetUsd },
+      (spend) =>
+        runAeroAutopilotAgent({
+          source,
+          worktree,
+          scratch: slot.directory,
+          launcher,
+          card: context.card,
+          branch,
+          note: input.note,
+          accountEnv: context.autonomy.env,
+          maxMinutes: input.maxMinutes,
+          maxBudgetUsd: spend.maxUsd,
+          signal: control.abort.signal,
+          onUsage: (usage) => {
+            spend.report({ usd: usage.cost_usd, tokens: usage.tokens })
+            Object.assign(record, usage, {
+              usage_unknown: usage.cost_usd === undefined || usage.tokens === undefined
+            })
+          },
+          beforeStart: async (paths, attachments) => {
+            record.attachments = attachments
+            await slot.write(record)
+            await context.assertPolicy()
+            if (!control.publishing) {
+              await context.autonomy.assertAllowed()
+            }
+            const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
+              await context.store.boardPath(context.stem),
+              ...paths,
+              userConfigPath(),
+              join(homedir(), '.gitconfig'),
+              join(slot.directory, 'run.json')
+            ])
+            const worktreeSnapshot = await takeAeroAutopilotSnapshot(worktree, [], {
+              includeWorktreeState: false
+            })
+            assertAgentIntegrity = async () => {
+              await assertAeroAutopilotSnapshot(sourceSnapshot)
+              await assertAeroAutopilotSnapshot(worktreeSnapshot)
+            }
+            spend.started()
+          }
         })
-      },
-      beforeStart: async (paths, attachments) => {
-        record.attachments = attachments
-        await slot.write(record)
-        await context.assertPolicy()
-        if (!control.publishing) {
-          await context.autonomy.assertAllowed()
-        }
-        const sourceSnapshot = await takeAeroAutopilotSnapshot(source, [
-          await context.store.boardPath(context.stem),
-          ...paths,
-          userConfigPath(),
-          join(homedir(), '.gitconfig'),
-          join(slot.directory, 'run.json')
-        ])
-        const worktreeSnapshot = await takeAeroAutopilotSnapshot(worktree, [], {
-          includeWorktreeState: false
-        })
-        assertAgentIntegrity = async () => {
-          await assertAeroAutopilotSnapshot(sourceSnapshot)
-          await assertAeroAutopilotSnapshot(worktreeSnapshot)
-        }
-      }
-    }).finally(() => assertAgentIntegrity())
+    ).finally(() => assertAgentIntegrity())
     record.summary = result.summary
     await phase('verifying')
     const head = await resolveAeroAutopilotCommit(worktree, 'HEAD')

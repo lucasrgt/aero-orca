@@ -1,4 +1,5 @@
 import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
+import { assertAeroSpendAllowed } from '../autonomy/aero-spend-ledger'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -64,6 +65,8 @@ export async function prepareAeroAutopilotRun(
     throw new Error('This board is not enabled by the repository Autopilot policy')
   }
   const autonomy = await prepareAeroAutonomyAdmission(source, policy.level)
+  const spendTarget = { surface: 'agent' as const, key: `${source}::${stem}/${input.card}` }
+  await assertAeroSpendAllowed(dataDirectory, spendTarget)
   for (const reference of readStrings(card, 'blocked_by')) {
     const dependency = parseAeroKanbanRef(reference)
     const upstream = dependency && (await store.read(dependency.board))
@@ -197,6 +200,7 @@ export async function prepareAeroAutopilotRun(
   }
   return {
     input,
+    spendTarget,
     autonomy,
     initialReceipt,
     source,

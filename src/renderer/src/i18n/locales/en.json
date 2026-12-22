@@ -36098,6 +36098,21 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dismiss"
+    },
+    "spend": {
+      "noCap": "No limit",
+      "daily": "Everything Aero runs, per day (US$)",
+      "agent": "Each card’s Autopilot agent, per day (US$)",
+      "save": "Save dollar budgets",
+      "today": "Today: {{used}}",
+      "todayOf": "Today: {{used}} of {{cap}}",
+      "week": "Last 7 days: {{used}}",
+      "progress": "Share of today’s dollar budget used",
+      "held": "{{amount}} of today is the limit of {{count}} runs still going or stopped without reporting a cost.",
+      "held_one": "{{amount}} of today is the limit of a run still going or stopped without reporting a cost.",
+      "title": "Dollar budgets",
+      "explain": "A run that would pass a limit does not start, and a run that starts may spend only what is left. Counts the cost Claude reports for each Autopilot agent. Your chats, including messages sent with /later, are never blocked.",
+      "reset": "Start today’s count again"
     }
   },
   "activityInbox": {

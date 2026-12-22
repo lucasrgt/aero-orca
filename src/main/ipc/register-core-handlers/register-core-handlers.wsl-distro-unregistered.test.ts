@@ -11,6 +11,7 @@ vi.mock('../aero-quota-alerts', () => ({ registerAeroQuotaAlertHandlers: vi.fn()
 vi.mock('../aero-scheduled-messages', () => ({ registerAeroScheduledMessagesHandlers: vi.fn() }))
 vi.mock('../aero-agent-modes', () => ({ registerAeroAgentModesHandlers: vi.fn() }))
 vi.mock('../aero-quick-capture', () => ({ registerAeroQuickCaptureHandlers: vi.fn() }))
+vi.mock('../aero-spend', () => ({ registerAeroSpendHandlers: vi.fn() }))
 vi.mock('../app', () => ({ registerAppHandlers: vi.fn() }))
 vi.mock('../bun-aot-runtime', () => ({ registerBunAotRuntimeHandlers: vi.fn() }))
 vi.mock('../wsl/wsl-host-service-availability', () => ({

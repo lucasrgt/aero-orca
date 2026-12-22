@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
+import { AeroOwnerMutation, applyAeroOwnerMutation } from './aero-owner-mutation'
 import { AERO_MAX_FILE_BYTES, readGuardedFile } from '../aero-workspace-files'
 import {
   AeroAutonomyControl,
@@ -150,6 +151,14 @@ export async function noteAeroOwnerActivity(
   })
 }
 
+/** For the full-trust settings; the panel's general change call never reaches these. */
+export async function mutateAeroAutonomyAsOwner(
+  dataDirectory: string,
+  given: AeroOwnerMutation
+): Promise<AeroAutonomyControl> {
+  return changeControl(dataDirectory, '', given)
+}
+
 export async function mutateAeroAutonomyControl(
   dataDirectory: string,
   repo: string,
@@ -176,7 +185,9 @@ async function changeControl(
   given: unknown,
   quota?: { accountId: string; resetsAt: number }
 ): Promise<AeroAutonomyControl> {
-  const input = z.union([AeroAutonomyMutation, ownerActivityMutation]).parse(given)
+  const input = z
+    .union([AeroAutonomyMutation, ownerActivityMutation, AeroOwnerMutation])
+    .parse(given)
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   const { parent, root, assertRoot } = directory
   return withFileTransactionLock(join(root, 'control'), async () => {
@@ -250,6 +261,10 @@ async function changeControl(
         before = JSON.stringify(state.budget.temporary)
         after = JSON.stringify(input.cap)
         state.budget.temporary = input.cap
+        break
+      case 'spend-caps':
+      case 'spend-reset':
+        ;({ before, after } = applyAeroOwnerMutation(state, input, Date.now()))
         break
       case 'report-only':
         state.reportOnly ??= {}

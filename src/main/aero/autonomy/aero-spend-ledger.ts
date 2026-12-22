@@ -1,0 +1,215 @@
+import { randomUUID } from 'node:crypto'
+import { rename } from 'node:fs/promises'
+import { join } from 'node:path'
+import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
+import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
+import { readGuardedFile } from '../aero-workspace-files'
+import {
+  AERO_SPEND_MIN_USD,
+  AeroSpendLedger,
+  aeroSpendToday,
+  aeroSpendWeek,
+  decideAeroSpend,
+  noAeroSpendCaps,
+  type AeroSpendCaps,
+  type AeroSpendEntry,
+  type AeroSpendSnapshot,
+  type AeroSpendSurface
+} from '../../../shared/aero/aero-spend'
+import { AeroAutonomyPause } from './aero-autonomy-runtime'
+import {
+  mutateAeroAutonomyAsOwner,
+  openAeroAutonomyDirectory,
+  readAeroAutonomyControl
+} from './aero-autonomy-store'
+
+const KEEP_MS = 30 * 24 * 60 * 60_000
+
+type Directory = Awaited<ReturnType<typeof openAeroAutonomyDirectory>>
+type SpendTarget = { surface: AeroSpendSurface; key: string }
+
+const ledgerPath = (directory: Directory): string => join(directory.root, 'spend.json')
+
+async function readEntries(directory: Directory): Promise<AeroSpendEntry[]> {
+  const reading = await readGuardedFile(directory.parent, ledgerPath(directory))
+  if (reading.status === 'missing') {
+    return []
+  }
+  try {
+    if (reading.status === 'read') {
+      return AeroSpendLedger.parse(JSON.parse(reading.text)).entries
+    }
+  } catch {
+    // Reported below, like a file that could not be read.
+  }
+  // A ledger that cannot be counted must not read as nothing spent.
+  throw new Error("Aero's spend ledger is unreadable. Reset today's count to set it aside")
+}
+
+/** One read-modify-write at a time, across every Aero process of this profile. */
+async function transact<T>(
+  dataDirectory: string,
+  change: (entries: AeroSpendEntry[], directory: Directory) => Promise<T> | T
+): Promise<T> {
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  return withFileTransactionLock(ledgerPath(directory), async () => {
+    await directory.assertRoot()
+    const cutoff = Date.now() - KEEP_MS
+    const entries = (await readEntries(directory)).filter((entry) => entry.at >= cutoff)
+    const result = await change(entries, directory)
+    await writePluginFileAtomically(
+      ledgerPath(directory),
+      JSON.stringify({ version: 1, entries }, null, 2),
+      { mode: 0o600 }
+    )
+    return result
+  })
+}
+
+async function decide(directory: Directory, entries: AeroSpendEntry[], target: SpendTarget) {
+  const { spend } = await readAeroAutonomyControl(directory.parent)
+  const verdict = decideAeroSpend({
+    caps: spend?.caps ?? noAeroSpendCaps(),
+    resetAt: spend?.resetAt,
+    entries,
+    now: Date.now(),
+    ...target
+  })
+  if (!verdict.allowed) {
+    throw new AeroAutonomyPause('credit-paused', verdict.reason)
+  }
+  return verdict.remaining
+}
+
+/** Refuses early, before a run clones anything; the reservation below is what holds. */
+export async function assertAeroSpendAllowed(
+  dataDirectory: string,
+  target: SpendTarget
+): Promise<void> {
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  await decide(directory, await readEntries(directory), target)
+}
+
+/** Sets the run's limit aside, lowered to what the budgets still allow, before any token is spent. */
+export async function reserveAeroSpend(
+  dataDirectory: string,
+  target: SpendTarget & { maxUsd: number }
+): Promise<{ id: string; maxUsd: number }> {
+  const { surface, key } = target
+  return transact(dataDirectory, async (entries, directory) => {
+    const remaining = await decide(directory, entries, { surface, key })
+    const maxUsd = Math.max(
+      AERO_SPEND_MIN_USD,
+      remaining === null ? target.maxUsd : Math.min(target.maxUsd, remaining)
+    )
+    const id = randomUUID()
+    entries.push({ id, at: Date.now(), surface, key, maxUsd, usd: null })
+    return { id, maxUsd }
+  })
+}
+
+/** Replaces a reservation with the reported cost. With none reported, the limit keeps counting. */
+export async function settleAeroSpend(
+  dataDirectory: string,
+  id: string,
+  reported: { usd?: number; tokens?: number }
+): Promise<void> {
+  await transact(dataDirectory, (entries) => {
+    const entry = entries.find((candidate) => candidate.id === id)
+    if (entry) {
+      entry.at = Date.now()
+      entry.usd = reported.usd ?? null
+      if (reported.tokens !== undefined) {
+        entry.tokens = reported.tokens
+      }
+    }
+  })
+}
+
+/** Drops the reservation of a run whose agent never started. */
+export async function releaseAeroSpend(dataDirectory: string, id: string): Promise<void> {
+  await transact(dataDirectory, (entries) => {
+    const index = entries.findIndex((entry) => entry.id === id)
+    if (index !== -1) {
+      entries.splice(index, 1)
+    }
+  })
+}
+
+export type AeroSpendRun = {
+  /** What the agent may spend: its own limit, or less when the budgets leave less. */
+  maxUsd: number
+  /** Call right before the agent launches: from here an unknown cost counts at its limit. */
+  started: () => void
+  report: (cost: { usd?: number; tokens?: number }) => void
+}
+
+/** Runs unattended work inside the dollar budgets and records what it cost. */
+export async function withAeroSpend<T>(
+  dataDirectory: string,
+  target: SpendTarget & { maxUsd: number },
+  run: (spend: AeroSpendRun) => Promise<T>
+): Promise<T> {
+  const { id, maxUsd } = await reserveAeroSpend(dataDirectory, target)
+  let started = false
+  let cost: { usd?: number; tokens?: number } = {}
+  try {
+    return await run({
+      maxUsd,
+      started: () => {
+        started = true
+      },
+      report: (reported) => {
+        cost = reported
+      }
+    })
+  } finally {
+    await (
+      started ? settleAeroSpend(dataDirectory, id, cost) : releaseAeroSpend(dataDirectory, id)
+    ).catch((error: unknown) => {
+      // The reservation still counts at its limit, so a failed write never frees budget.
+      console.error('[aero] Recording autonomous spend failed', error)
+    })
+  }
+}
+
+export async function readAeroSpendSnapshot(dataDirectory: string): Promise<AeroSpendSnapshot> {
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  const { spend } = await readAeroAutonomyControl(directory.parent)
+  const caps = spend?.caps ?? noAeroSpendCaps()
+  const now = Date.now()
+  try {
+    const entries = await readEntries(directory)
+    return {
+      caps,
+      today: aeroSpendToday(entries, now, spend?.resetAt),
+      weekUsd: aeroSpendWeek(entries, now)
+    }
+  } catch (error) {
+    return {
+      caps,
+      today: aeroSpendToday([], now),
+      weekUsd: 0,
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+}
+
+export async function setAeroSpendCaps(dataDirectory: string, caps: AeroSpendCaps): Promise<void> {
+  await mutateAeroAutonomyAsOwner(dataDirectory, { action: 'spend-caps', caps, note: '' })
+}
+
+/** Counts today from now on; an unreadable ledger is set aside, never deleted. */
+export async function resetAeroSpend(dataDirectory: string): Promise<void> {
+  const directory = await openAeroAutonomyDirectory(dataDirectory)
+  await withFileTransactionLock(ledgerPath(directory), async () => {
+    await readEntries(directory).catch(async () => {
+      await directory.assertRoot()
+      await rename(
+        ledgerPath(directory),
+        join(directory.root, `spend-unreadable-${Date.now()}.json`)
+      )
+    })
+  })
+  await mutateAeroAutonomyAsOwner(dataDirectory, { action: 'spend-reset', note: '' })
+}

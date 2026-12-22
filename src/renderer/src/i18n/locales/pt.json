@@ -36427,6 +36427,21 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dispensar"
+    },
+    "spend": {
+      "noCap": "Sem limite",
+      "daily": "Tudo que o Aero executa, por dia (US$)",
+      "agent": "Agente do Autopilot de cada card, por dia (US$)",
+      "save": "Salvar orçamentos em dólar",
+      "today": "Hoje: {{used}}",
+      "todayOf": "Hoje: {{used}} de {{cap}}",
+      "week": "Últimos 7 dias: {{used}}",
+      "progress": "Parte usada do orçamento em dólar de hoje",
+      "held": "{{amount}} de hoje é o limite de {{count}} execuções ainda em andamento ou paradas sem informar o custo.",
+      "held_one": "{{amount}} de hoje é o limite de uma execução ainda em andamento ou parada sem informar o custo.",
+      "title": "Orçamentos em dólar",
+      "explain": "Uma execução que passaria de um limite não começa, e a que começa só pode gastar o que resta. Conta o custo que o Claude informa para cada agente do Autopilot. Seus chats, inclusive mensagens enviadas com /later, nunca são bloqueados.",
+      "reset": "Recomeçar a contagem de hoje"
     }
   },
   "mcpServers": {
