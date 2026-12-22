@@ -149,7 +149,12 @@ export async function currentAeroClaudeBinding(service: AeroUsageService) {
   }
 }
 
-export async function bindAeroClaudeAccount(service: AeroUsageService, baseEnv: NodeJS.ProcessEnv) {
+/** `recent` accepts the last usage reading; the caller must then refuse a stale one itself. */
+export async function bindAeroClaudeAccount(
+  service: AeroUsageService,
+  baseEnv: NodeJS.ProcessEnv,
+  options: { recent?: boolean } = {}
+) {
   await refuseManagedClaudeSettings()
   const router = getClaudeProfileRouter()
   if (!router) {
@@ -157,7 +162,7 @@ export async function bindAeroClaudeAccount(service: AeroUsageService, baseEnv: 
   }
   const preparation = await router.prepareLaunch()
   const binding = describe(router, preparation)
-  const limits = await freshReading(service)
+  const limits = options.recent ? (await service.getState()).claude : await freshReading(service)
   assertSource(binding, limits, service)
   const current = describe(router, router.preparation())
   if (JSON.stringify(current) !== JSON.stringify(binding)) {

@@ -25,7 +25,7 @@ export function getAeroSessionStripSearchEntries(): SettingsSearchEntry[] {
       title: getAeroSessionStripTitle(),
       description: translate(
         'aero.sessionStrip.searchDescription',
-        'A row of tabs above the workspace with every agent of every project.'
+        'A row of tabs above the workspace with the agents running in any project and the chats you keep.'
       ),
       keywords: [
         ...translateSearchKeyword('aero.sessionStrip.keywords.tabs', 'tabs'),

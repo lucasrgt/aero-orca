@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { lstat, open, readdir, realpath, type FileHandle } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import type { AeroParseResult } from '../../shared/aero/aero-parse-result'
@@ -17,7 +18,8 @@ export type AeroParseFile<T> = (
 export type AeroGuardedRead =
   | { status: 'missing' }
   | { status: 'skipped'; reason: string }
-  | { status: 'read'; text: string }
+  /** `invalidUtf8`: `text` has replacement characters where bytes were lost; never write it back. */
+  | { status: 'read'; text: string; invalidUtf8?: true }
 
 export type AeroGuardedBytes =
   | Exclude<AeroGuardedRead, { status: 'read' }>
@@ -183,7 +185,13 @@ export async function readGuardedBytes(
 /** `readGuardedBytes` for a harness file: at most 4 MB of UTF-8 text. */
 export async function readGuardedFile(root: string, file: string): Promise<AeroGuardedRead> {
   const read = await readGuardedBytes(root, file, AERO_MAX_FILE_BYTES)
-  return read.status === 'read' ? { status: 'read', text: read.bytes.toString('utf8') } : read
+  return read.status === 'read'
+    ? {
+        status: 'read',
+        text: read.bytes.toString('utf8'),
+        ...(isUtf8(read.bytes) ? {} : { invalidUtf8: true as const })
+      }
+    : read
 }
 
 /**

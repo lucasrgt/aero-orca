@@ -1833,6 +1833,7 @@
         "modifierRequired": "Include at least one modifier key.",
         "digitKeyRequired": "Pick a number key 1–9 with a modifier, like Cmd+1 or Ctrl+1.",
         "modifierOnly": "Press a key, not only a modifier.",
+        "doubleTapUnsupported": "This shortcut can't be a double-tap. Press a key with a modifier.",
         "invalidBindingValue": "Use a string, string array, null, or false.",
         "stringArrayRequired": "Use a string array.",
         "fileNotObject": "Keybindings file must contain a JSON object.",
@@ -23633,6 +23634,8 @@
         "pasteFailed": "Paste failed.",
         "tooManySkills": "Your message was not sent to {{agent}}. Keep at most {{limit}} selected skill files and try again.",
         "commandAttachmentsUnsupported": "Remove attachments before using a chat-session command.",
+        "shellCommandAttachmentsUnsupported": "Remove attachments before running a ! command.",
+        "shellCommandFailed": "Could not start the ! command in a terminal.",
         "optionValueShort": {
           "minimal": "Min",
           "medium": "Med",
@@ -24991,6 +24994,9 @@
       },
       "explicitChatWindows": "This agent's chat isn't available on Windows yet. Open it in a terminal instead.",
       "splitRight": "Split Right",
+      "longMessage": {
+        "showFull": "Show full message ({{size}})"
+      },
       "splitDown": "Split Down",
       "sideChat": {
         "description": "Ask a side question in a fork beside this chat",
@@ -25610,6 +25616,10 @@
         "chatTab": {
           "newChat": "New Chat"
         }
+      },
+      "group": {
+        "restoreSplit": "Restore split",
+        "maximizePane": "Maximize pane"
       }
     },
     "workspace": {
@@ -25947,6 +25957,9 @@
         "shellEnvSearchPath": "PATH",
         "shellEnvSearchProxy": "proxy",
         "linkPreviewsToggleLabel": "Toggle link previews",
+        "expandFinishedTurnsTitle": "Keep finished turns expanded",
+        "expandFinishedTurnsCopy": "Keep the activity above each final reply visible. You can still collapse individual turns.",
+        "expandFinishedTurnsSearchWorkedFor": "worked for",
         "linkPreviewsTitle": "Link previews",
         "linkPreviewsCopy": "Hover over web links in chat or the terminal to preview them. The site can see Orca’s request.",
         "linkPreviewsSearchUnfurl": "unfurl",
@@ -26013,7 +26026,9 @@
         "backgroundCompactionCopy": "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.",
         "backgroundCompactionSearchCompact": "compact",
         "backgroundCompactionSearchBackground": "background",
-        "backgroundCompactionSearchContext": "context"
+        "backgroundCompactionSearchContext": "context",
+        "codeWrapTitle": "Wrap lines in code blocks",
+        "codeWrapCopy": "Wrap long lines in chat code blocks by default."
       },
       "voice": {
         "dictationLanguage": {
@@ -29938,6 +29953,7 @@
       "terminalEqualizePaneSizes": "Equalize pane sizes",
       "terminalExpandPane": "Expand / collapse pane",
       "chatFind": "Find in chat",
+      "chatTogglePlanMode": "Toggle plan mode",
       "terminalToggleNativeChat": "Switch between Chat UI and terminal",
       "terminalClosePane": "Close active pane",
       "terminalCopySessionId": "Copy Session ID",
@@ -29999,7 +30015,8 @@
       "pageSearch": "Search this page",
       "editorNavigateBack": "Navigate back",
       "editorNavigateForward": "Navigate forward",
-      "editorGoToSymbolInWorkspace": "Go to symbol in workspace"
+      "editorGoToSymbolInWorkspace": "Go to symbol in workspace",
+      "tabGroupToggleMaximize": "Maximize / restore tab group"
     },
     "group": {
       "global": "Global",
@@ -36084,14 +36101,19 @@
     },
     "sessionStrip": {
       "title": "Agent tabs across projects",
-      "searchDescription": "A row of tabs above the workspace with every agent of every project.",
+      "searchDescription": "A row of tabs above the workspace with the agents running in any project and the chats you keep.",
       "keywords": {
         "tabs": "tabs",
         "projects": "projects",
         "running": "running"
       },
       "enable": "Show the agent tab strip",
-      "enableDescription": "Every agent of every project as a tab above the workspace, with its state; click one to jump to it."
+      "enableDescription": "Agents running or waiting for you in any project, as tabs above the workspace; click one to jump to it. Right-click a tab to keep it there while it is idle.",
+      "showIdle": "Show idle agents too",
+      "showIdleDescription": "Lists every open agent, not only the ones running, waiting or kept.",
+      "keep": "Keep in Agent Strip",
+      "unkeep": "Stop Keeping in Agent Strip",
+      "empty": "No agents running"
     },
     "quickCapture": {
       "title": "Quick capture",
@@ -36113,6 +36135,129 @@
     },
     "quotaNearLimit": {
       "dismiss": "Dismiss"
+    },
+    "knowledge": {
+      "noteTitle": "Title",
+      "filterType": "Type",
+      "source": "Source",
+      "curator": {
+        "tags": "Tags",
+        "added": "Added:",
+        "removed": "Removed:",
+        "create": "New note",
+        "update": "Rewrite a note",
+        "validate": "Mark as still true",
+        "link": "Link two notes",
+        "outdated": "The note changed after this was proposed, so it can only be dismissed.",
+        "dismiss": "Dismiss",
+        "accept": "Accept",
+        "proposed": "Found something to propose.",
+        "nothing": "Found nothing worth keeping.",
+        "trivial": "Skipped a short or unfinished turn.",
+        "full": "Paused: decide some of the waiting proposals first.",
+        "stopped": "Did not run: autonomy is stopped.",
+        "noGrant": "Did not run: in the Autonomy tab, set “Personal authorization for this project” to “suggest” or higher.",
+        "usage": "Did not run to protect your credit: {{value0}}",
+        "off": "Did not run: the curator was turned off.",
+        "failed": "The last look failed: {{value0}}",
+        "title": "Curator",
+        "enable": "Propose notes after each chat turn",
+        "help": "Claude Haiku reads your last message and the answer, then proposes changes to the notes. Each look spends a little of your Claude credit. You accept or dismiss every proposal.",
+        "looking": "Reading the last turn…",
+        "runOnce": "Review the last chat turn once"
+      },
+      "evidence": "Evidence",
+      "gone": "This note no longer exists.",
+      "anyType": "Any type",
+      "filterTag": "Tag",
+      "anyTag": "Any tag",
+      "filterCell": "Area",
+      "anyCell": "Any area",
+      "filterState": "Health",
+      "anyState": "Any health",
+      "stale": "Check again",
+      "retired": "Replaced",
+      "sort": "Order",
+      "sortRelevance": "Most relevant first",
+      "sortRecent": "Newest first",
+      "editNote": "Edit note",
+      "newNote": "New note",
+      "cell": "Area",
+      "cellExample": "for example: billing/invoices",
+      "body": "Text (Markdown)",
+      "lifetime": "Lifetime",
+      "tags": "Tags, separated by commas",
+      "evidenceHelp": "Evidence: a file, link or command that shows it",
+      "cancel": "Cancel",
+      "save": "Save",
+      "checked": "Last checked",
+      "updated": "Updated",
+      "linkCount": "Links: {{value0}}",
+      "inferredLink": "found in the text",
+      "deleteTitle": "Delete this note?",
+      "deleteHelp": "The file of “{{value0}}” is removed from the project. Agents stop seeing it.",
+      "delete": "Delete",
+      "back": "Back",
+      "stillTrue": "Still true",
+      "edit": "Edit",
+      "loading": "Loading notes…",
+      "search": "Search notes",
+      "showingFirst": "Showing the first {{value0}} of {{value1}}. Search or filter to narrow it.",
+      "showing": "{{value0}} of {{value1}} notes",
+      "loadError": "Could not read the notes: {{value0}}",
+      "empty": "No notes yet. Agents save what they learn about this project here, and you can write the first one.",
+      "noMatch": "No note matches this search.",
+      "unreadable": "Files that could not be read: {{value0}}",
+      "health": "Notes: {{value0}} · to check: {{value1}} · repeated: {{value2}} · without links: {{value3}}",
+      "splitTitle": "Left in more than one file",
+      "reviewEmpty": "Nothing needs your review.",
+      "staleTitle": "Is this still true?",
+      "staleMore": "These are the {{value0}} checked longest ago; the rest follow as you go.",
+      "duplicatesTitle": "Same title, same area",
+      "duplicatesHelp": "Keep one and the others are marked as replaced. Nothing is deleted.",
+      "keepThis": "Keep this",
+      "notesTab": "Notes",
+      "reviewTab": "Review",
+      "reviewCount": "{{value0}} to review",
+      "scarsTab": "Scars",
+      "scarsHelp": "Mistakes already made and fixed here. Agents read them before touching the same files.",
+      "searchScars": "Search scars",
+      "scarsLoading": "Loading scars…",
+      "scarsNoMatch": "No scar matches this search.",
+      "scarsEmpty": "No scars recorded yet.",
+      "scarsMissing": "This project does not keep scars. Run “nya init” in it to start.",
+      "splitHelp": "An older or different copy of this note could not be removed. Until you delete it by hand, the note cannot be saved or deleted.",
+      "splitShown": "Shown here: {{value0}}",
+      "splitOther": "Other copy: {{value0}}",
+      "type": {
+        "fact": "Fact",
+        "decision": "Decision",
+        "rule": "Rule",
+        "doc": "Document",
+        "prompt": "Prompt",
+        "contract": "Contract"
+      },
+      "provenance": {
+        "stated": "Stated",
+        "observed": "Observed",
+        "inferred": "Inferred",
+        "imported": "Imported"
+      },
+      "decay": {
+        "volatile": "Volatile · check after 30 days",
+        "seasonal": "Seasonal · check after 180 days",
+        "stable": "Stable · check after 2 years"
+      },
+      "link": {
+        "dependsOn": "Depends on",
+        "neededBy": "Needed by",
+        "references": "References",
+        "referencedBy": "Referenced by",
+        "replaces": "Replaces",
+        "replacedBy": "Replaced by",
+        "duplicates": "Duplicate of"
+      },
+      "tab": "Knowledge"
     },
     "loop": {
       "title": "Loop",

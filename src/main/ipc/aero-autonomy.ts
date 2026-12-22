@@ -13,6 +13,7 @@ import {
   setAeroAutonomyEmergencyStop
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
+import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 
 const path = z.string().refine(isAbsolute).optional()
@@ -37,6 +38,7 @@ export function registerAeroAutonomyHandlers(store: Store): void {
     if (input.change.action === 'stop' && input.change.engaged) {
       setAeroAutonomyEmergencyStop(true)
       stopAllAeroAutopilotRuns()
+      stopAeroCuratorRuns()
     }
     const quota =
       input.change.action === 'work-block' && input.change.until !== null
