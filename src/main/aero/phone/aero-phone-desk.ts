@@ -92,8 +92,8 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     if (cards.length > MAX_CARDS) {
       await send(
         {
-          text: translate('aero.phone.more', '{{count}} more are waiting in the app.', {
-            count: cards.length - MAX_CARDS
+          text: translate('aero.phone.more', 'Waiting in the app as well: {{total}}', {
+            total: cards.length - MAX_CARDS
           })
         },
         threadId
@@ -292,8 +292,8 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     }
     if (fresh.length > MAX_NEW_CARDS) {
       await send({
-        text: translate('aero.phone.manyNew', '{{count}} new decisions are waiting. Send /inbox.', {
-          count: fresh.length
+        text: translate('aero.phone.manyNew', '{{total}} new decisions are waiting. Send /inbox.', {
+          total: fresh.length
         })
       })
       fresh.forEach(({ mark }) => mark())
