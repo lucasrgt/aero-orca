@@ -1,4 +1,6 @@
 import type React from 'react'
+import { AeroNewChatGroup } from './new-chat/AeroNewChatGroup'
+import { shouldShowAeroNewChat } from './new-chat/aero-new-chat-search'
 import { AeroChatCleanupGroup } from './chat-cleanup/AeroChatCleanupGroup'
 import { shouldShowAeroChatCleanup } from './chat-cleanup/aero-chat-cleanup-search'
 import { AeroQuotaAlertsGroup } from './quota-alerts/AeroQuotaAlertsGroup'
@@ -16,6 +18,7 @@ import { shouldShowAeroWindowOpener } from './window-opener/aero-window-opener-s
 export function AeroGeneralGroups({ query }: { query: string }): React.JSX.Element {
   return (
     <>
+      {shouldShowAeroNewChat(query) ? <AeroNewChatGroup /> : null}
       {shouldShowAeroChatCleanup(query) ? <AeroChatCleanupGroup /> : null}
       {shouldShowAeroQuotaAlerts(query) ? <AeroQuotaAlertsGroup /> : null}
       {shouldShowAeroAgentModes(query) ? <AeroAgentModesGroup /> : null}
