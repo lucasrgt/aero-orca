@@ -21,8 +21,8 @@ const FIRST_DELAY_MS = 15
 const MAX_DELAY_MS = 250
 /** A triage waits minutes for its judge; its live holder is never given up on, whatever the age. */
 const TRIAGE_LIMIT_MS = 10 * 60_000
-const RELEASE_TRIES = 4
-const RELEASE_DELAY_MS = 25
+const SETTLE_TRIES = 4
+const SETTLE_DELAY_MS = 25
 
 type LockContent = {
   hostname: string
@@ -183,27 +183,28 @@ async function tryCreate(path: string, token: string, startedAt?: number | null)
   return true
 }
 
-async function readForRelease(path: string): Promise<{ content: LockContent | null } | null> {
+/** Windows refuses for a moment to open a file that is being deleted, so that is read again. */
+async function readSettledLock(path: string): ReturnType<typeof readLock> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await readLock(path)
     } catch (error) {
       const code = errorCode(error)
-      if ((code !== 'EPERM' && code !== 'EBUSY') || attempt >= RELEASE_TRIES) {
-        return null
+      if ((code !== 'EPERM' && code !== 'EBUSY') || attempt >= SETTLE_TRIES) {
+        throw error
       }
-      await sleep(RELEASE_DELAY_MS)
+      await sleep(SETTLE_DELAY_MS)
     }
   }
 }
 
 async function release(path: string, token: string): Promise<void> {
-  const held = await readForRelease(path)
+  const held = await readSettledLock(path).catch(() => null)
   // Never remove a lock another process broke and took over in the meantime.
   if (held?.content?.token !== token) {
     return
   }
-  for (let attempt = 1; attempt <= RELEASE_TRIES; attempt += 1) {
+  for (let attempt = 1; attempt <= SETTLE_TRIES; attempt += 1) {
     const removed = await unlink(path).then(
       () => true,
       (error: unknown) => errorCode(error) === 'ENOENT'
@@ -211,7 +212,7 @@ async function release(path: string, token: string): Promise<void> {
     if (removed) {
       return
     }
-    await sleep(RELEASE_DELAY_MS)
+    await sleep(SETTLE_DELAY_MS)
   }
 }
 
@@ -231,9 +232,9 @@ async function breakStale(
 ): Promise<boolean> {
   if (!(await tryCreate(breakPath, token))) {
     // A crashed breaker's lock expires; a live one is simply waited out.
-    const holder = await readLock(breakPath)
+    const holder = await readSettledLock(breakPath)
     if (holder && (await isStale(breakPath, holder, BREAK_LIMIT_MS))) {
-      const again = await readLock(breakPath)
+      const again = await readSettledLock(breakPath)
       if (again?.raw === holder.raw) {
         await unlink(breakPath).catch(() => {})
       }
@@ -241,7 +242,7 @@ async function breakStale(
     return false
   }
   try {
-    const current = await readLock(path)
+    const current = await readSettledLock(path)
     if (current && current.raw === stale.raw && (await isStale(path, current, limitMs, paid))) {
       await unlink(path).catch(() => {})
     }
@@ -274,7 +275,7 @@ async function withAeroLock<T>(
   const deadline = Date.now() + (options.timeoutMs ?? ACQUIRE_TIMEOUT_MS)
   let delay = FIRST_DELAY_MS
   while (!(await tryCreate(path, token, startedAt))) {
-    const held = await readLock(path)
+    const held = await readSettledLock(path)
     if (held && (await isStale(path, held, limitMs, target.paid))) {
       // Retry at once only after actually going through the break; a busy break lock means wait.
       if (
