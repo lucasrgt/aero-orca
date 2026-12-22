@@ -6,14 +6,22 @@ import {
   AERO_INSTALL_MARKER_NAME
 } from '../../../shared/aero/updates/aero-update-identity'
 import { parseStagedRecord } from './aero-update-decision'
-import { isAeroInstallFolder, resolveAeroUpdatePaths } from './aero-update-store'
-import { AERO_SWAP_ATTEMPTED_ENV, launchAeroSwap } from './aero-update-swap-launch'
+import { isAeroInstallFolder, isLockHeld, resolveAeroUpdatePaths } from './aero-update-store'
+import {
+  AERO_APPLIED_FILE_NAME,
+  AERO_SWAP_ATTEMPTED_ENV,
+  launchAeroSwap
+} from './aero-update-swap-launch'
 
 // Short: nothing is on screen meanwhile, and a folder still in use is retried on the next launch.
-const LAUNCH_WAIT_SECONDS = 8
+const LAUNCH_WAIT_SECONDS = 6
 
 function isFile(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isFile() === true
+}
+
+function readIfPresent(path: string): string {
+  return isFile(path) ? readFileSync(path, 'utf8') : ''
 }
 
 /**
@@ -30,13 +38,15 @@ export function exitToApplyStagedAeroUpdate(): boolean {
   }
   try {
     const paths = resolveAeroUpdatePaths(process.env, process.execPath, process.resourcesPath)
-    if (!paths.workDir || !isFile(join(paths.workDir, 'staged.json'))) {
-      return false
-    }
-    const staged = parseStagedRecord(readFileSync(join(paths.workDir, 'staged.json'), 'utf8'))
+    const staged = paths.workDir
+      ? parseStagedRecord(readIfPresent(join(paths.workDir, 'staged.json')))
+      : null
     if (
       !staged ||
       staged.sha === runningCommit ||
+      // Swapped in once already: the user went back to an older build, and the button is the way forward again.
+      staged.sha === readIfPresent(join(paths.workDir, AERO_APPLIED_FILE_NAME)).trim() ||
+      isLockHeld(readIfPresent(join(paths.workDir, 'build.lock')), Date.now()) ||
       !isFile(join(paths.workDir, `staged-${staged.sha}`, AERO_EXECUTABLE_NAME)) ||
       !isAeroInstallFolder({
         installDir: paths.installDir,

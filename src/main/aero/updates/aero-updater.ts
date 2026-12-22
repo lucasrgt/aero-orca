@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess, spawnProcess } from '@orca/process-host'
 import { resolveExecutableCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -185,6 +186,8 @@ class AeroUpdater {
       const child = spawnProcess({
         program: node ?? process.execPath,
         args: [this.paths.scriptPath, '--work-dir', this.paths.workDir],
+        // Not the install folder: a working directory there would block the swap.
+        cwd: tmpdir(),
         env,
         detached: true,
         stdio: 'ignore'
