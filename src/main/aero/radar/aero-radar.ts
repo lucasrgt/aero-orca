@@ -55,6 +55,7 @@ type Current = {
   controller: AbortController
   /** Null while it is only being decided whether a round may start. */
   work: { origin: AeroRadarRunnable['origin']; title: string | null } | null
+  roundId: string
 }
 
 const accountBlock = (error: unknown): AeroRadarBlock => ({
@@ -180,7 +181,7 @@ export class AeroRadar {
     if (this.current) {
       return { code: 'running' }
     }
-    const current: Current = { manual, controller: new AbortController(), work: null }
+    const current: Current = { manual, controller: new AbortController(), work: null, roundId: '' }
     this.current = current
     let running: Promise<string | null> | null = null
     try {
@@ -210,6 +211,7 @@ export class AeroRadar {
         error: 'interrupted',
         manual
       }
+      current.roundId = round.id
       // Written before anything is spent: a file that takes no result must not cost a round.
       await this.change((now) => ({ ...now, rounds: [...now.rounds, round] }))
       // The last look before spending: the Stop, the switch or the quota may have changed meanwhile.
@@ -290,7 +292,7 @@ export class AeroRadar {
       blocked: await blockOf(false),
       manualBlocked: await blockOf(true),
       today: aeroRadarToday(tree.rounds, this.services.now()),
-      last: tree.rounds.at(-1) ?? null,
+      last: tree.rounds.findLast(({ id }) => !id || id !== this.current?.roundId) ?? null,
       treeError,
       problem: this.problem,
       findings: tree.findings.map((finding) => ({
