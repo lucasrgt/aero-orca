@@ -30,6 +30,7 @@ export type AeroRadarBlock =
         | 'session'
         | 'ceiling'
         | 'reserve'
+        | 'dollars'
     }
 
 /** A scheduled round needs this many points of the weekly credit left, or it is cut off at once. */

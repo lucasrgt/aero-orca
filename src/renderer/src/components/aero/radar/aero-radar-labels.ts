@@ -74,6 +74,11 @@ export function aeroRadarBlockText(t: Translate, block: AeroRadarBlock): string 
       return t('aero.radar.block.ceiling', 'The weekly credit for autonomous work is used up.')
     case 'reserve':
       return t('aero.radar.block.reserve', 'Only your weekly reserve is left.')
+    case 'dollars':
+      return t(
+        'aero.radar.block.dollars',
+        'The dollar budgets in the Autonomy tab allow no new round now.'
+      )
   }
 }
 

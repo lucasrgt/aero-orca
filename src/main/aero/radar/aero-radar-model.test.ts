@@ -29,6 +29,7 @@ console.log(JSON.stringify({
 let root: string
 let program: string
 beforeEach(async () => {
+  spent = { started: false }
   root = await mkdtemp(join(tmpdir(), 'aero-radar-cli-'))
   const script = join(root, 'cli.cjs')
   await writeFile(script, FAKE_CLI)
@@ -44,6 +45,16 @@ beforeEach(async () => {
 })
 afterEach(() => rm(root, { recursive: true, force: true }))
 
+let spent: { started: boolean; usd?: number }
+const spend = {
+  maxUsd: 1.5,
+  started: () => {
+    spent.started = true
+  },
+  report: ({ usd }: { usd?: number }) => {
+    spent.usd = usd
+  }
+}
 const input = (signal: AbortSignal) => ({
   prompt: 'find <work>\nnow',
   task: 'research' as const,
@@ -54,12 +65,17 @@ const input = (signal: AbortSignal) => ({
 })
 
 it('runs the CLI caged, in an empty folder that goes away with every process it left', async () => {
-  const { answer, costUsd } = await runAeroRadarClaude(input(new AbortController().signal), program)
+  const { answer, costUsd } = await runAeroRadarClaude(
+    input(new AbortController().signal),
+    spend,
+    program
+  )
   expect(answer).toMatchObject({
     args: aeroRadarClaudeArgs(
       'research',
       'sonnet',
-      join(String(answer.cwd), '..', 'settings.json')
+      join(String(answer.cwd), '..', 'settings.json'),
+      1.5
     ),
     denied: expect.arrayContaining(['WebFetch(domain:*.1)', 'WebFetch(domain:localhost)']),
     mentionsOff: '1',
@@ -67,14 +83,16 @@ it('runs the CLI caged, in an empty folder that goes away with every process it 
     files: []
   })
   expect(costUsd).toBe(0.25)
+  expect(spent).toEqual({ started: true, usd: 0.25 })
   expect(existsSync(join(String(answer.cwd), '..'))).toBe(false)
   expect(() => process.kill(Number(answer.orphan), 0)).toThrow()
 })
 
 it('starts nothing once it was stopped', async () => {
   await expect(
-    runAeroRadarClaude(input(AbortSignal.abort(new Error('stopped'))), program)
+    runAeroRadarClaude(input(AbortSignal.abort(new Error('stopped'))), spend, program)
   ).rejects.toThrow('stopped')
+  expect(spent.started).toBe(false)
 })
 
 it('gives research the web only, the board nothing, and neither a session or MCP server', () => {
@@ -82,8 +100,8 @@ it('gives research the web only, the board nothing, and neither a session or MCP
     const at = args.indexOf(flag) + 1
     return at === 0 ? null : args.slice(at, at + count)
   }
-  const research = aeroRadarClaudeArgs('research', 'sonnet', 'settings.json')
-  const board = aeroRadarClaudeArgs('board', 'sonnet', 'settings.json')
+  const research = aeroRadarClaudeArgs('research', 'sonnet', 'settings.json', 1.5)
+  const board = aeroRadarClaudeArgs('board', 'sonnet', 'settings.json', 1.5)
   expect(after(research, '--tools')).toEqual(['WebSearch,WebFetch'])
   expect(after(research, '--allowedTools', 3)).toEqual([
     'WebSearch',
@@ -102,6 +120,7 @@ it('gives research the web only, the board nothing, and neither a session or MCP
       ])
     )
     expect(after(args, '--setting-sources')).toEqual([''])
+    expect(after(args, '--max-budget-usd')).toEqual(['1.50'])
     expect(args.filter((arg) => /mcp-config$|permission/.test(arg))).toEqual([
       '--strict-mcp-config'
     ])

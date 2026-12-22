@@ -9,6 +9,7 @@ import {
 } from '../../../shared/aero/radar/aero-radar-answer'
 import { radarLine } from '../../../shared/aero/radar/aero-radar-text'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import type { AeroSpendRun } from '../autonomy/aero-spend-ledger'
 import { runAeroAutopilotContainedProcess } from '../autopilot/aero-autopilot-process'
 
 const WEB = ['WebSearch', 'WebFetch']
@@ -56,7 +57,8 @@ export type AeroRadarModelInput = {
 export function aeroRadarClaudeArgs(
   task: AeroRadarModelInput['task'],
   model: string,
-  settingsFile: string
+  settingsFile: string,
+  maxUsd: number
 ): string[] {
   const web = task === 'research'
   return [
@@ -75,6 +77,8 @@ export function aeroRadarClaudeArgs(
     web ? AERO_RADAR_FINDINGS_SCHEMA : AERO_RADAR_BOARD_SCHEMA,
     '--effort',
     'medium',
+    '--max-budget-usd',
+    maxUsd.toFixed(2),
     '--tools',
     web ? WEB.join(',') : '',
     ...(web ? ['--allowedTools', ...WEB] : []),
@@ -87,6 +91,7 @@ export function aeroRadarClaudeArgs(
 /** One round's paid call, in an empty folder of its own; its whole process tree ends with it. */
 export async function runAeroRadarClaude(
   input: AeroRadarModelInput,
+  spend: AeroSpendRun,
   program?: string
 ): Promise<{ answer: Record<string, unknown>; costUsd: number | null }> {
   const claude = program ?? (await resolveCliCommandAsync('claude'))
@@ -97,9 +102,10 @@ export async function runAeroRadarClaude(
     await mkdir(cwd)
     await writeFile(settingsFile, SETTINGS)
     input.signal.throwIfAborted()
+    spend.started()
     const result = await runAeroAutopilotContainedProcess({
       program: claude,
-      args: aeroRadarClaudeArgs(input.task, input.model, settingsFile),
+      args: aeroRadarClaudeArgs(input.task, input.model, settingsFile, spend.maxUsd),
       cwd,
       env: {
         ...input.env,
@@ -113,11 +119,14 @@ export async function runAeroRadarClaude(
       killOnOutputLimit: true,
       terminationBarrier: 'wait-for-posix-group'
     })
+    const reply = result.outputTruncated ? null : readAeroRadarReply(result.stdout)
+    if (reply && reply.costUsd !== null) {
+      spend.report({ usd: reply.costUsd })
+    }
     input.signal.throwIfAborted()
     if (result.timedOut) {
       throw new Error('timeout')
     }
-    const reply = result.outputTruncated ? null : readAeroRadarReply(result.stdout)
     if (!reply?.ok) {
       throw new Error(reply?.error || radarLine(result.stderr.slice(-300), 300) || 'no-answer')
     }

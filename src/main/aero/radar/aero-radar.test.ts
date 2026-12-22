@@ -31,6 +31,7 @@ let calls: AeroRadarModelInput[]
 let timers: Set<{ ms: number; task: () => Promise<void> }>
 let whileBinding: () => Promise<unknown>
 let refresh: () => Promise<AeroUnattendedUsage>
+let assertSpend: () => Promise<void>
 let answer: (input: AeroRadarModelInput) => Promise<Record<string, unknown>>
 
 const fileOf = (name: string) => join(root, 'aero-autonomy', name)
@@ -58,6 +59,7 @@ const open = () =>
       return { env: { FAKE: '1' }, refresh: () => refresh() }
     },
     refreshUsage: () => {},
+    assertSpend: () => assertSpend(),
     model: async (input) => {
       calls.push(input)
       return { answer: await answer(input), costUsd: 0.1 }
@@ -113,9 +115,19 @@ beforeEach(async () => {
   timers = new Set()
   whileBinding = async () => {}
   refresh = async () => usage
+  assertSpend = async () => {}
   answer = async () => ANSWER
 })
 afterEach(() => rm(root, { recursive: true, force: true }))
+
+it('uses up none of the day’s rounds while the dollar budgets allow no run', async () => {
+  assertSpend = () => Promise.reject(new Error('used up'))
+  const radar = await openOn()
+  await radar.tick()
+  expect(await radar.start(true)).toEqual({ code: 'dollars' })
+  const state = await radar.state()
+  expect([calls.length, state.today.rounds, state.last]).toEqual([0, 0, null])
+})
 
 describe('the switch', () => {
   it('is off without a settings file and with a damaged one, which a save moves aside', async () => {

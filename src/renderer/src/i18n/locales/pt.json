@@ -36720,7 +36720,7 @@
       "held_other": "{{amount}} de hoje é o limite de {{count}} execuções ainda em andamento ou paradas sem informar o custo.",
       "held_one": "{{amount}} de hoje é o limite de uma execução ainda em andamento ou parada sem informar o custo.",
       "title": "Orçamentos em dólar",
-      "explain": "Um agente do Autopilot só pode gastar o que resta. O turno de um loop sempre termina, e o próximo espera quando um limite acaba. Conta os custos do Claude: o que ele informa no Autopilot e ao abrir a janela de 5 horas, e uma estimativa pelos tokens nos loops. Loops de outros agentes e o curador de conhecimento não são contados. Suas próprias mensagens, inclusive /later, nunca são bloqueadas.",
+      "explain": "Um agente do Autopilot só pode gastar o que resta. O turno de um loop sempre termina, e o próximo espera quando um limite acaba. Conta os custos do Claude: o que ele informa no Autopilot, no Radar e ao abrir a janela de 5 horas, e uma estimativa pelos tokens nos loops. Loops de outros agentes e o curador de conhecimento não são contados. Suas próprias mensagens, inclusive /later, nunca são bloqueadas.",
       "reset": "Recomeçar a contagem de hoje",
       "loop": "Cada loop de chat, por dia (US$)"
     },
@@ -37422,7 +37422,8 @@
         "ask": "Fora das janelas de crédito, uma rodada agendada precisa de um bloco de trabalho aprovado por você na aba Autonomia.",
         "session": "O que resta da janela de 5 horas fica para você.",
         "ceiling": "O crédito semanal para trabalho autônomo acabou.",
-        "reserve": "Só resta a sua reserva semanal."
+        "reserve": "Só resta a sua reserva semanal.",
+        "dollars": "Os limites em dólar da aba Autonomia não permitem uma nova rodada agora."
       },
       "error": {
         "account": "A conta do Claude mudou durante a rodada.",

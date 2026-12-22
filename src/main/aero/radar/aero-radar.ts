@@ -39,6 +39,8 @@ export type AeroRadarServices = {
   usage: (now: number) => Promise<AeroUnattendedUsage>
   bind: () => Promise<AeroUnattendedClaude>
   refreshUsage: () => void
+  /** Rejects while the dollar budgets allow no new run. */
+  assertSpend: () => Promise<void>
   model: (
     input: AeroRadarModelInput
   ) => Promise<{ answer: Record<string, unknown>; costUsd: number | null }>
@@ -160,8 +162,10 @@ export class AeroRadar {
     try {
       const current = await usage(now)
       const control = await this.services.control()
+      const credit = aeroRadarSpendBlock(control, current, this.permission.settings, manual, now)
+      const dollars = (): AeroRadarBlock => ({ code: 'dollars' })
       return {
-        block: aeroRadarSpendBlock(control, current, this.permission.settings, manual, now),
+        block: credit ?? (await this.services.assertSpend().then(() => null, dollars)),
         resetsAt: current.reading.known ? current.reading.resetsAt : now
       }
     } catch (error) {
