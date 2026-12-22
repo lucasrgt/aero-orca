@@ -63,7 +63,7 @@ export function registerAeroAutopilotIntakeHandlers({
     ...services,
     requestUsage: () => requestAeroUnattendedUsage(60_000),
     bind: () => bindAeroUnattendedClaude(process.env),
-    ask: askAeroSuggestions
+    ask: (question) => askAeroSuggestions(question)
   })
   const report = createAeroDailyReport({
     ...services,

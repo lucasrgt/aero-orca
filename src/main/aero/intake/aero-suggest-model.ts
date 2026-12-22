@@ -67,12 +67,11 @@ export const aeroSuggestClaudeArgs = (): string[] => [
  * The only paid call of the suggestions: one turn without tools, settings, MCP, logins or a project
  * folder. A dollar reservation belongs around this function's process.
  */
-export async function askAeroSuggestions({
-  prompt,
-  env,
-  signal
-}: AeroSuggestQuestion): Promise<unknown> {
-  const program = await resolveCliCommandAsync('claude')
+export async function askAeroSuggestions(
+  { prompt, env, signal }: AeroSuggestQuestion,
+  given?: string
+): Promise<unknown> {
+  const program = given ?? (await resolveCliCommandAsync('claude'))
   const scratch = await mkdtemp(join(tmpdir(), 'aero-suggest-'))
   try {
     const cwd = join(scratch, 'empty')
