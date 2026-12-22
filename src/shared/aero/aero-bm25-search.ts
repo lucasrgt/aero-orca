@@ -1,6 +1,8 @@
 // An in-memory counterpart of the FTS5 table network.rs queries: the same fields, the same field
 // weights and the same bm25 formula (k1 1.2, b 0.75), so rankings stay comparable with Aero's.
 
+import { finishAeroIndexSteps, type AeroIndexSteps } from './aero-index-steps'
+
 type AeroSearchField = 'title' | 'body' | 'tags' | 'slug'
 
 export type AeroSearchDocument = {
@@ -37,8 +39,12 @@ export function tokenizeAeroText(text: string): string[] {
     .filter((token) => token.length > 0)
 }
 
-export function buildAeroBm25Index(documents: readonly AeroSearchDocument[]): AeroBm25Index {
-  const indexed = documents.map((document) => {
+export function* aeroBm25IndexSteps(
+  documents: readonly AeroSearchDocument[]
+): AeroIndexSteps<AeroBm25Index> {
+  const indexed: IndexedDocument[] = []
+  for (const document of documents) {
+    yield
     const fields: Record<AeroSearchField, string[]> = {
       title: tokenizeAeroText(document.title),
       body: tokenizeAeroText(document.body),
@@ -46,13 +52,17 @@ export function buildAeroBm25Index(documents: readonly AeroSearchDocument[]): Ae
       slug: tokenizeAeroText(document.slug.replaceAll('/', ' '))
     }
     const length = FIELDS.reduce((total, field) => total + fields[field].length, 0)
-    return { id: document.id, fields, length }
-  })
+    indexed.push({ id: document.id, fields, length })
+  }
   const totalLength = indexed.reduce((total, document) => total + document.length, 0)
   return {
     documents: indexed,
     averageLength: indexed.length > 0 ? totalLength / indexed.length : 0
   }
+}
+
+export function buildAeroBm25Index(documents: readonly AeroSearchDocument[]): AeroBm25Index {
+  return finishAeroIndexSteps(aeroBm25IndexSteps(documents))
 }
 
 /** network.rs wraps every whitespace-separated term in quotes: each becomes one phrase of tokens. */

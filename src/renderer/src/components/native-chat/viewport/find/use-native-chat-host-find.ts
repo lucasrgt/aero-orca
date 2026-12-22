@@ -32,6 +32,7 @@ import {
   nativeChatFindEntryOf,
   nativeChatFindHostIndexAt,
   nativeChatFindSettledKey,
+  unfoldNativeChatFindEntry,
   type NativeChatHostFind
 } from './native-chat-host-find'
 
@@ -73,7 +74,7 @@ export function useNativeChatHostFind({
   const { query, isVisible, rootRef, restoredQuery } = drawnArgs
   // A hidden window asks the host nothing, as a hidden pane doesn't.
   const windowShown = useSyncExternalStore(subscribeWindowParkVisibility, getWindowParkVisible)
-  const search = host?.search
+  const { search, items, liveItems } = host ?? {}
   const request = useMemo(() => ({ search, query }), [search, query])
   const [unsupportedSearch, setUnsupportedSearch] = useState<{ search: SearchRequest['search'] }>()
   const active =
@@ -91,9 +92,7 @@ export function useNativeChatHostFind({
   const stepRef = useRef<AbortController | null>(null)
   // A bar restored with its chat has searched already: it keeps the reader's place.
   const searchedQueryRef = useRef<string | null>(restoredQuery ?? null)
-  const items = host?.items
   const itemOf = useMemo(() => new Map((items ?? []).map((item) => [item.itemId, item])), [items])
-  const liveItems = host?.liveItems
   const settled = useMemo(() => (liveItems ? nativeChatFindSettledKey(liveItems) : ''), [liveItems])
 
   const dropLanding = (): void => {
@@ -126,6 +125,9 @@ export function useNativeChatHostFind({
         fold.dispatchEvent(new Event('beforematch'))
       }
       return
+    }
+    if (landing.step !== 'unfolding' && unfoldNativeChatFindEntry(rootRef, landing.itemId)) {
+      landing.step = 'unfolding'
     }
     if (landing.step === 'revealing' || landing.step === 'unfolding') {
       return

@@ -1,4 +1,5 @@
-import { createContext } from 'react'
+import { createContext, type RefObject } from 'react'
+import { NATIVE_CHAT_LONG_MESSAGE_FOLD_ATTRIBUTE } from './native-chat-find-query'
 import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { isRootAgentJournalItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-producer'
 import { isSettledBackgroundTaskState } from '../../../../../../shared/native-chat/input/task-lists/native-chat-background-task-row'
@@ -35,6 +36,22 @@ export function nativeChatFindEntryOf(match: Range): string | null {
       ?.closest(`[${ENTRY_ATTRIBUTE}]`)
       ?.getAttribute(ENTRY_ATTRIBUTE) ?? null
   )
+}
+
+/** Draws the rest of a long message holding a match its folded part doesn't show. */
+export function unfoldNativeChatFindEntry(
+  root: RefObject<ParentNode | null>,
+  itemId: string
+): boolean {
+  const folds = Array.from(
+    root.current?.querySelectorAll(`[${NATIVE_CHAT_LONG_MESSAGE_FOLD_ATTRIBUTE}="folded"]`) ?? []
+  ).filter(
+    (fold) => fold.querySelector(`[${ENTRY_ATTRIBUTE}]`)?.getAttribute(ENTRY_ATTRIBUTE) === itemId
+  )
+  for (const fold of folds) {
+    fold.dispatchEvent(new Event('beforematch'))
+  }
+  return folds.length > 0
 }
 
 /** The drawn messages' sequences, first to last, which the host lists its rows between. */

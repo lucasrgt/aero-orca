@@ -19,6 +19,7 @@ import { AeroBoardCards } from './AeroBoardCards'
 import { useAeroBoard } from './use-aero-board'
 import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroDecisionInbox } from './AeroDecisionInbox'
+import { AeroKnowledgeTab } from '../knowledge/AeroKnowledgeTab'
 import { useAeroDecisionInbox } from './aero-decision-inbox-store'
 import { aeroDecisionBadgeLabel } from './use-aero-board-badge'
 import { AeroInboxBell } from '../inbox/AeroInboxBell'
@@ -50,6 +51,10 @@ export default function AeroBoardPanel(): React.JSX.Element {
     }
   }, [snapshot, reloadDecisions])
   const [selection, setSelection] = useState<{ root: string; stem: string } | null>(null)
+  const [tab, setTab] = useState('boards')
+  const [knowledgeRefresh, setKnowledgeRefresh] = useState(0)
+  // Agents read and write the notes of the checkout they run in, not of the primary one.
+  const knowledgePath = activeWorktree?.path ?? projectPath
   const selected =
     snapshot?.boards.find(
       (board) =>
@@ -70,7 +75,7 @@ export default function AeroBoardPanel(): React.JSX.Element {
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground"
       data-aero-board-panel=""
     >
-      <Tabs defaultValue="boards" className="min-h-0 flex-1 overflow-hidden">
+      <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 overflow-hidden">
         <div className="space-y-2 border-b border-border p-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="mr-auto text-sm font-medium">{t('aero.kanban.title', 'Aero boards')}</h2>
@@ -78,8 +83,12 @@ export default function AeroBoardPanel(): React.JSX.Element {
             <Button
               variant="ghost"
               size="sm"
-              disabled={loading}
+              disabled={loading && tab !== 'knowledge'}
               onClick={() => {
+                if (tab === 'knowledge') {
+                  setKnowledgeRefresh((count) => count + 1)
+                  return
+                }
                 void refresh()
               }}
             >
@@ -99,6 +108,7 @@ export default function AeroBoardPanel(): React.JSX.Element {
                 </>
               )}
             </TabsTrigger>
+            <TabsTrigger value="knowledge">{t('aero.knowledge.tab', 'Knowledge')}</TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="boards" className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -174,6 +184,15 @@ export default function AeroBoardPanel(): React.JSX.Element {
             {snapshot && <AeroAutonomyStrip key={snapshot.root} path={snapshot.root} />}
             <AeroDecisionInbox path={projectPath} decisions={decisions} />
           </div>
+        </TabsContent>
+        <TabsContent value="knowledge" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {knowledgePath && (
+            <AeroKnowledgeTab
+              key={knowledgePath}
+              path={knowledgePath}
+              refreshRequest={knowledgeRefresh}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </div>

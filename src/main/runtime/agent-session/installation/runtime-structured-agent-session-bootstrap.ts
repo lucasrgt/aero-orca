@@ -37,6 +37,8 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { hostAntigravityChatCanSwitchAccount } from '../../../antigravity/antigravity-chat-can-switch-account'
 import { acpAutoVersionFallbackAllowed } from '../../../acp/launch/acp-launch-registry'
 import type { StructuredAgentSessionStatusSink } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-status-ownership'
+// Fork: the knowledge curator looks at finished turns of watched projects.
+import { observeAeroCuratorChat } from '../../../aero/knowledge/aero-curator-chats'
 import { workspaceRecordGone } from '../../workspaces/catalog/workspace-record-gone'
 
 type StructuredHostDeps = Exclude<
@@ -204,6 +206,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         context.onStructuredSessionStatusForMail(summary)
         context.observeWorkerAutoReleaseChat(summary)
         nameChat(summary, options)
+        // Fork: off unless the owner turned the curator on for the project.
+        observeAeroCuratorChat(summary, options, (record) =>
+          isStructuredWorkerChat(context.getOrchestrationDbIfAvailable(), record)
+        )
         void maybeAutoRenameWorkspaceOnFirstStructuredTurn(
           summary,
           options,

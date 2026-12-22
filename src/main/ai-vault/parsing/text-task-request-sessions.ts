@@ -1,6 +1,7 @@
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { TEXT_TASK_PROMPT_OPENINGS } from '../../../shared/text-generation/text-task-prompt-openings'
 import { AERO_EFFORT_JUDGE_PROMPT_OPENING } from '../../aero/aero-effort-judge-text'
+import { AERO_CURATOR_PROMPT_OPENING } from '../../../shared/aero/aero-curator-prompt'
 
 export const MAX_TEXT_TASK_REQUEST_MESSAGES = 6
 
@@ -17,6 +18,7 @@ export function isTextTaskRequestSession(session: AiVaultSession): boolean {
     followUps.length === 0 &&
     text !== undefined &&
     (TEXT_TASK_PROMPT_OPENINGS.some((opening) => text.startsWith(opening)) ||
-      text.startsWith(AERO_EFFORT_JUDGE_PROMPT_OPENING))
+      text.startsWith(AERO_EFFORT_JUDGE_PROMPT_OPENING) ||
+      text.startsWith(AERO_CURATOR_PROMPT_OPENING))
   )
 }

@@ -3,6 +3,7 @@ import React, { useContext, useEffect, useRef, useState } from 'react'
 import { WrapText } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getCodeFenceLanguageLabel } from './code-fence-language-label'
 import { NativeChatCopyButton } from '../../messages/actions/NativeChatCopyButton'
 import { NativeChatMarkdownCodeBlockContext } from '../native-chat-markdown-code-block-context'
@@ -32,12 +33,18 @@ export function NativeChatCodeBlock({
   const t = useTranslate()
   const code = extractCodeText(children)
   const { rowKey, growing } = useContext(NativeChatMarkdownCodeBlockContext)
-  // Keep wrap state in the transcript store so windowing and streaming block recuts cannot reset it; never persist it.
+  const defaultWrapped = useAppStoreKey(
+    'settings',
+    (settings) => settings?.nativeChatCodeWrap === true
+  )
+  // Keep per-block choices in transcript memory across windowing and streaming block recuts.
   const blockKey =
     rowKey === undefined || sourceLine === undefined ? undefined : `${rowKey}:${sourceLine}`
   const { open: wrapped, setOpen: setWrapped } = useNativeChatDisclosure(
     blockKey && `code-wrap:${blockKey}`,
-    false
+    defaultWrapped,
+    undefined,
+    { keepLocalOverrideOnDefaultChange: true }
   )
   const htmlDocument = !plain && isHtmlDocumentCodeBlock(language, code)
   const { open: previewOpen, setOpen: setPreviewing } = useNativeChatDisclosure(
@@ -64,12 +71,13 @@ export function NativeChatCodeBlock({
     <div
       dir="ltr"
       data-native-chat-code-block={code ? '' : undefined}
-      className="group/code relative my-3 min-w-0 max-w-full overflow-hidden rounded-lg border border-chat-code-border bg-chat-code-surface"
+      className="group/code relative my-3 min-w-0 max-w-full overflow-clip rounded-lg border border-chat-code-border bg-chat-code-surface"
     >
       {language ? (
         <div
+          data-native-chat-code-header
           className={cn(
-            'flex items-center justify-between px-3',
+            'sticky top-0 z-10 flex items-center justify-between bg-chat-code-surface px-3',
             htmlDocument ? 'h-8.5 gap-2' : 'h-7.5'
           )}
         >
@@ -90,6 +98,13 @@ export function NativeChatCodeBlock({
             </span>
           )}
           {code ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
+        </div>
+      ) : null}
+      {code && !language ? (
+        <div className="sticky top-0 z-10 h-0">
+          <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-chat-code-surface opacity-100 transition-opacity can-hover:pointer-events-none can-hover:opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100 [[class~='group/code']:has(:focus-visible)_&]:pointer-events-auto [[class~='group/code']:has(:focus-visible)_&]:opacity-100">
+            {actions}
+          </div>
         </div>
       ) : null}
       {previewing ? <NativeChatHtmlPreview code={code} /> : null}
@@ -120,11 +135,6 @@ export function NativeChatCodeBlock({
           children
         )}
       </pre>
-      {code && !language ? (
-        <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 opacity-100 transition-opacity can-hover:pointer-events-none can-hover:opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100 [[class~='group/code']:has(:focus-visible)_&]:pointer-events-auto [[class~='group/code']:has(:focus-visible)_&]:opacity-100">
-          {actions}
-        </div>
-      ) : null}
     </div>
   )
 }

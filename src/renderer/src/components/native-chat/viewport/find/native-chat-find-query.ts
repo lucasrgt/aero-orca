@@ -5,6 +5,8 @@ import { foldSearchText } from '../../../../../../shared/locale-lowercase-index'
  *  the DOM while folded read it to open on a match, so find can see and step to that text. */
 export const NativeChatFindQueryContext = createContext('')
 export const NATIVE_CHAT_FIND_FOLD_ATTRIBUTE = 'data-native-chat-user-message-folded'
+/** A long message's pieces, `folded` while only the first is drawn; `beforematch` draws the rest. */
+export const NATIVE_CHAT_LONG_MESSAGE_FOLD_ATTRIBUTE = 'data-native-chat-fold'
 export const NATIVE_CHAT_BOT_FIND_UNFOLDED_ATTRIBUTE = 'data-native-chat-bot-find-unfolded'
 export const NativeChatBotFindUnfoldedContext = createContext<boolean | undefined>(undefined)
 

@@ -2941,7 +2941,8 @@
         "exampleChord": "Use um atalho como Ctrl+Shift+P ou Cmd+K.",
         "modOrPlatform": "Use Mod ou um modificador específico da plataforma, não os dois.",
         "needModifier": "Inclua pelo menos uma tecla modificadora.",
-        "needNonModifier": "Pressione uma tecla, não apenas um modificador."
+        "needNonModifier": "Pressione uma tecla, não apenas um modificador.",
+        "doubleTapUnsupported": "Este atalho não aceita toque duplo. Pressione uma tecla com um modificador."
       },
       "diagnostics": {
         "sectionNotObject": "{{section}} deve ser um objeto.",
@@ -24679,7 +24680,9 @@
         "uploadNotSent": "Não enviada: não é possível acessar {{host}}.",
         "uploadHostUnreachable": "Não é possível acessar {{host}}.",
         "uploadIncomplete": "O upload de {{name}} não foi concluído. {{reason}}",
-        "searchBotChats": "Buscar chats"
+        "searchBotChats": "Buscar chats",
+        "shellCommandAttachmentsUnsupported": "Remova os anexos antes de rodar um comando com !.",
+        "shellCommandFailed": "Não foi possível iniciar o comando com ! em um terminal."
       },
       "tool": {
         "exitCode": "saída {{value0}}",
@@ -26874,6 +26877,9 @@
         "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s",
         "minutesSeconds": "{{minutes}}m {{seconds}}s",
         "seconds": "{{seconds}}s"
+      },
+      "longMessage": {
+        "showFull": "Mostrar a mensagem inteira ({{size}})"
       }
     },
     "tab": {
@@ -26917,6 +26923,10 @@
         "chatTab": {
           "newChat": "Novo chat"
         }
+      },
+      "group": {
+        "restoreSplit": "Restaurar divisão",
+        "maximizePane": "Maximizar painel"
       }
     },
     "workspace": {
@@ -27333,7 +27343,12 @@
         "backgroundCompactionCopy": "Prepara resumos do contexto enquanto o agente trabalha no Codex, Claude, Pi e OpenCode 2.3.1 ou posterior. Os resumos preparados com antecedência contam para o limite de uso mesmo que o chat termine antes da compactação do contexto.",
         "backgroundCompactionSearchCompact": "compactar",
         "backgroundCompactionSearchBackground": "segundo plano",
-        "backgroundCompactionSearchContext": "contexto"
+        "backgroundCompactionSearchContext": "contexto",
+        "expandFinishedTurnsTitle": "Manter turnos concluídos expandidos",
+        "expandFinishedTurnsCopy": "Mantém visível a atividade acima de cada resposta final. Você ainda pode recolher cada turno.",
+        "expandFinishedTurnsSearchWorkedFor": "trabalhou por",
+        "codeWrapTitle": "Quebrar linhas nos blocos de código",
+        "codeWrapCopy": "Quebra linhas longas nos blocos de código do chat por padrão."
       },
       "voice": {
         "dictationLanguage": {
@@ -30139,7 +30154,9 @@
       "botItemBack": "Voltar aos itens",
       "editorNavigateBack": "Navegar para trás",
       "editorNavigateForward": "Navegar para frente",
-      "editorGoToSymbolInWorkspace": "Ir para símbolo no espaço de trabalho"
+      "editorGoToSymbolInWorkspace": "Ir para símbolo no espaço de trabalho",
+      "chatTogglePlanMode": "Ativar ou desativar o modo Plan",
+      "tabGroupToggleMaximize": "Maximizar / restaurar grupo de abas"
     },
     "group": {
       "global": "Global",
@@ -36412,14 +36429,19 @@
     },
     "sessionStrip": {
       "title": "Abas de agentes de todos os projetos",
-      "searchDescription": "Uma linha de abas acima do workspace com todos os agentes de todos os projetos.",
+      "searchDescription": "Uma linha de abas acima do workspace com os agentes rodando em qualquer projeto e os chats que você mantém.",
       "keywords": {
         "tabs": "abas",
         "projects": "projetos",
         "running": "rodando"
       },
       "enable": "Mostrar a faixa de abas de agentes",
-      "enableDescription": "Cada agente de cada projeto vira uma aba acima do workspace, com o estado dele; clique para ir até ele."
+      "enableDescription": "Agentes rodando ou esperando você em qualquer projeto, como abas acima do workspace; clique para ir até ele. Clique com o botão direito em uma aba para mantê-la ali mesmo parada.",
+      "showIdle": "Mostrar também os agentes parados",
+      "showIdleDescription": "Lista todos os agentes abertos, não só os que estão rodando, esperando ou mantidos.",
+      "keep": "Manter na faixa de agentes",
+      "unkeep": "Tirar da faixa de agentes",
+      "empty": "Nenhum agente rodando"
     },
     "quickCapture": {
       "title": "Captura rápida",
@@ -36442,8 +36464,128 @@
     "quotaNearLimit": {
       "dismiss": "Dispensar"
     },
-    "decisions": {
-      "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
+    "knowledge": {
+      "noteTitle": "Título",
+      "filterType": "Tipo",
+      "source": "Origem",
+      "curator": {
+        "tags": "Tags",
+        "added": "Adicionado:",
+        "removed": "Removido:",
+        "create": "Nova nota",
+        "update": "Reescrever uma nota",
+        "validate": "Marcar como ainda válida",
+        "link": "Ligar duas notas",
+        "outdated": "A nota mudou depois desta proposta, então ela só pode ser dispensada.",
+        "dismiss": "Dispensar",
+        "accept": "Aceitar",
+        "proposed": "Encontrou algo para propor.",
+        "nothing": "Não encontrou nada que valha guardar.",
+        "trivial": "Pulou uma troca curta ou não terminada.",
+        "full": "Em pausa: decida antes algumas das propostas à espera.",
+        "stopped": "Não rodou: a autonomia está parada.",
+        "noGrant": "Não rodou: na aba Autonomy, deixe “Personal authorization for this project” em “suggest” ou acima.",
+        "usage": "Não rodou para proteger seu crédito: {{value0}}",
+        "off": "Não rodou: o curador foi desligado.",
+        "failed": "A última leitura falhou: {{value0}}",
+        "title": "Curador",
+        "enable": "Propor notas depois de cada resposta do chat",
+        "help": "O Claude Haiku lê sua última mensagem e a resposta e propõe mudanças nas notas. Cada leitura gasta um pouco do seu crédito do Claude. Você aceita ou dispensa cada proposta.",
+        "looking": "Lendo a última resposta…",
+        "runOnce": "Revisar a última resposta uma vez"
+      },
+      "evidence": "Evidência",
+      "gone": "Esta nota não existe mais.",
+      "anyType": "Qualquer tipo",
+      "filterTag": "Tag",
+      "anyTag": "Qualquer tag",
+      "filterCell": "Área",
+      "anyCell": "Qualquer área",
+      "filterState": "Saúde",
+      "anyState": "Qualquer estado",
+      "stale": "Conferir",
+      "retired": "Substituída",
+      "sort": "Ordem",
+      "sortRelevance": "Mais relevantes primeiro",
+      "sortRecent": "Mais recentes primeiro",
+      "editNote": "Editar nota",
+      "newNote": "Nova nota",
+      "cell": "Área",
+      "cellExample": "por exemplo: cobranca/faturas",
+      "body": "Texto (Markdown)",
+      "lifetime": "Validade",
+      "tags": "Tags, separadas por vírgula",
+      "evidenceHelp": "Evidência: um arquivo, link ou comando que comprove",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "checked": "Conferida",
+      "updated": "Atualizada",
+      "linkCount": "Ligações: {{value0}}",
+      "inferredLink": "achada no texto",
+      "deleteTitle": "Excluir esta nota?",
+      "deleteHelp": "O arquivo de “{{value0}}” é removido do projeto. Os agentes deixam de vê-la.",
+      "delete": "Excluir",
+      "back": "Voltar",
+      "stillTrue": "Ainda vale",
+      "edit": "Editar",
+      "loading": "Carregando notas…",
+      "search": "Buscar notas",
+      "showingFirst": "Mostrando {{value0}} de {{value1}}. Busque ou filtre para reduzir a lista.",
+      "showing": "{{value0}} de {{value1}} notas",
+      "loadError": "Não foi possível ler as notas: {{value0}}",
+      "empty": "Ainda não há notas. Os agentes salvam aqui o que aprendem sobre este projeto, e você pode escrever a primeira.",
+      "noMatch": "Nenhuma nota corresponde a esta busca.",
+      "unreadable": "Arquivos que não puderam ser lidos: {{value0}}",
+      "health": "Notas: {{value0}} · a conferir: {{value1}} · repetidas: {{value2}} · sem ligações: {{value3}}",
+      "splitTitle": "Em mais de um arquivo",
+      "reviewEmpty": "Nada precisa da sua revisão.",
+      "staleTitle": "Isto ainda vale?",
+      "staleMore": "Estas são as {{value0}} conferidas há mais tempo; as outras aparecem conforme você avança.",
+      "duplicatesTitle": "Mesmo título, mesma área",
+      "duplicatesHelp": "Fique com uma e as outras são marcadas como substituídas. Nada é excluído.",
+      "keepThis": "Ficar com esta",
+      "notesTab": "Notas",
+      "reviewTab": "Revisão",
+      "reviewCount": "{{value0}} para revisar",
+      "scarsTab": "Cicatrizes",
+      "scarsHelp": "Erros que já aconteceram e foram corrigidos aqui. Os agentes os leem antes de mexer nos mesmos arquivos.",
+      "searchScars": "Buscar cicatrizes",
+      "scarsLoading": "Carregando cicatrizes…",
+      "scarsNoMatch": "Nenhuma cicatriz corresponde a esta busca.",
+      "scarsEmpty": "Nenhuma cicatriz registrada ainda.",
+      "scarsMissing": "Este projeto não guarda cicatrizes. Rode “nya init” nele para começar.",
+      "splitHelp": "Uma cópia antiga ou diferente desta nota não pôde ser removida. Até você apagá-la à mão, a nota não pode ser salva nem excluída.",
+      "splitShown": "Exibida aqui: {{value0}}",
+      "splitOther": "Outra cópia: {{value0}}",
+      "type": {
+        "fact": "Fato",
+        "decision": "Decisão",
+        "rule": "Regra",
+        "doc": "Documento",
+        "prompt": "Prompt",
+        "contract": "Contrato"
+      },
+      "provenance": {
+        "stated": "Dito",
+        "observed": "Observado",
+        "inferred": "Inferido",
+        "imported": "Importado"
+      },
+      "decay": {
+        "volatile": "Volátil · conferir após 30 dias",
+        "seasonal": "Sazonal · conferir após 180 dias",
+        "stable": "Estável · conferir após 2 anos"
+      },
+      "link": {
+        "dependsOn": "Depende de",
+        "neededBy": "Necessária para",
+        "references": "Cita",
+        "referencedBy": "Citada por",
+        "replaces": "Substitui",
+        "replacedBy": "Substituída por",
+        "duplicates": "Duplicata de"
+      },
+      "tab": "Conhecimento"
     },
     "loop": {
       "title": "Loop",
@@ -36608,6 +36750,9 @@
         "notification": "notificação",
         "bell": "sino"
       }
+    },
+    "decisions": {
+      "triagingAnswered": "Sua resposta foi salva. O juiz está lendo o card de novo; isso pode levar alguns minutos."
     }
   },
   "mcpServers": {

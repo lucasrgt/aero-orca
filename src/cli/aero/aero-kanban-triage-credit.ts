@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
   aeroAutonomyRepoKey,
+  openAeroAutonomyDirectory,
   readAeroAutonomyControl
 } from '../../main/aero/autonomy/aero-autonomy-store'
 import { aeroSubscriptionClaudeEnv } from '../../main/aero/autonomy/aero-claude-child-env'
@@ -12,11 +13,12 @@ import { aeroPathKey } from '../../main/aero/data-store/aero-data-store-file'
 import {
   aeroAutonomyCeiling,
   aeroAutonomyCredit,
-  type AeroAutonomyControl,
-  type AeroAutonomyLevel
+  type AeroAutonomyControl
 } from '../../shared/aero/aero-autonomy-control'
 import { AeroKanbanError } from '../../shared/aero/aero-kanban-tables'
-import type { AeroKanbanTriageAdmission } from './aero-kanban-triage-run'
+import type { AeroKanbanTriageAdmission, AeroKanbanTriageGrant } from './aero-kanban-triage-run'
+import { takeAeroAgentTriage } from './aero-kanban-triage-spend'
+import { withAeroAgentTriageSlot } from './aero-knowledge-lock'
 
 const ASK_THE_USER = 'the user can still press Triage on the card'
 
@@ -29,15 +31,16 @@ async function readControl(directory: string): Promise<AeroAutonomyControl | und
   })
 }
 
-/** The grant of this project now; `off` while Stop is engaged or the controls cannot be read. */
+/** The grant of this project now; unreadable controls count as Stop. */
 export async function currentAeroTriageGrant(
   directory: string | undefined,
   repo: string
-): Promise<AeroAutonomyLevel> {
-  const control = directory && (await readControl(directory).catch(() => undefined))
-  return !control || control.stop.engaged
-    ? 'off'
-    : (control.grants[aeroAutonomyRepoKey(repo)] ?? 'off')
+): Promise<AeroKanbanTriageGrant> {
+  const control = directory ? await readControl(directory).catch(() => undefined) : undefined
+  return {
+    level: control?.grants[aeroAutonomyRepoKey(repo)] ?? 'off',
+    stopped: control?.stop.engaged ?? true
+  }
 }
 
 /** Refuses, with the reason, a triage the user's controls do not pay for. */
@@ -75,5 +78,31 @@ export async function admitAeroAgentTriage(
   if (aeroPathKey(usage.configDir) !== aeroPathKey(join(homedir(), '.claude'))) {
     env.CLAUDE_CONFIG_DIR = usage.configDir
   }
-  return { env }
+  const { reading, updatedAt } = usage
+  return {
+    env,
+    charge: async () => {
+      // `aeroAutonomyCredit` refused an unknown reading; this only tells the types so
+      if (!reading.known || updatedAt === undefined) {
+        throw new AeroKanbanError('Claude usage is unknown, so no card is triaged')
+      }
+      await takeAeroAgentTriage(directory, { accountId: reading.accountId, updatedAt })
+    }
+  }
+}
+
+/** Runs `task` as the only triage agents have in this profile, so none spends on a reading blind to it. */
+export async function withAeroAgentTriageTurn<T>(
+  directory: string | undefined,
+  repo: string,
+  now: number,
+  task: () => Promise<T>
+): Promise<T> {
+  // refused before anything is written to the user's profile; asked again once the turn is held
+  await admitAeroAgentTriage(directory, repo, now)
+  if (directory === undefined) {
+    return task()
+  }
+  const { root } = await openAeroAutonomyDirectory(directory)
+  return withAeroAgentTriageSlot(root, task)
 }
