@@ -124,7 +124,7 @@ export function aeroRadarBoardCandidates(
 ): AeroRadarFinding[] {
   return aeroRadarRanking(tree, goal)
     .map(([finding]) => finding)
-    .filter((finding) => finding.evidence_strength > 0)
+    .filter((finding) => finding.evidence_strength > 0 && finding.decision !== 'park')
     .slice(0, BOARD_TOP)
     .filter(
       (finding) =>
