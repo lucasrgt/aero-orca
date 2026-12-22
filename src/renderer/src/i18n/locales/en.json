@@ -36067,6 +36067,23 @@
         "autonomy": "autonomy"
       }
     },
+    "newChat": {
+      "preparing": "Getting your workspace ready…",
+      "title": "New chats",
+      "searchDescription": "Create without the dialog, and the model and effort new chats start with.",
+      "keywords": {
+        "dialog": "dialog",
+        "model": "default model",
+        "effort": "effort",
+        "workspace": "create workspace"
+      },
+      "skipDialog": "Create without the dialog",
+      "skipDialogDescription": "New chat opens at once with your default agent and model, and is named from its first message. Hold Shift while clicking to choose the options.",
+      "model": "Default model for {{agent}}",
+      "modelDescription": "Every new chat starts with it, and so do {{agent}} terminals and bots without their own model. You can still switch inside a chat.",
+      "lastUsed": "Last one you picked",
+      "saveFailed": "The default model could not be saved. Try again."
+    },
     "sessionStrip": {
       "title": "Agent tabs across projects",
       "searchDescription": "A row of tabs above the workspace with every agent of every project.",

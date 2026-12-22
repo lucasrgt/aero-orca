@@ -36396,6 +36396,23 @@
         "autonomy": "autonomia"
       }
     },
+    "newChat": {
+      "preparing": "Preparando seu espaço de trabalho…",
+      "title": "Novos chats",
+      "searchDescription": "Criar sem a janela de opções, e o modelo e o esforço com que os novos chats começam.",
+      "keywords": {
+        "dialog": "janela",
+        "model": "modelo padrão",
+        "effort": "esforço",
+        "workspace": "criar workspace"
+      },
+      "skipDialog": "Criar sem a janela de opções",
+      "skipDialogDescription": "O novo chat abre na hora com seu agente e modelo padrão e recebe o nome pela primeira mensagem. Segure Shift ao clicar para escolher as opções.",
+      "model": "Modelo padrão do {{agent}}",
+      "modelDescription": "Todo novo chat começa com ele, assim como os terminais do {{agent}} e os bots sem modelo próprio. Você ainda pode trocar dentro do chat.",
+      "lastUsed": "O último que você escolheu",
+      "saveFailed": "Não foi possível salvar o modelo padrão. Tente de novo."
+    },
     "sessionStrip": {
       "title": "Abas de agentes de todos os projetos",
       "searchDescription": "Uma linha de abas acima do workspace com todos os agentes de todos os projetos.",
