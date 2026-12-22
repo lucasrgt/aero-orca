@@ -5,6 +5,8 @@ import type { AeroQuotaAlertsApi } from '../shared/aero/aero-quota-alerts'
 import type { AeroScheduledMessagesApi } from '../shared/aero/aero-later-command'
 import type { AeroAgentModesApi } from '../shared/aero/aero-agent-modes'
 import type { AeroQuickCaptureApi } from '../shared/aero/aero-quick-capture'
+import type { AeroLoopsApi } from '../shared/aero/aero-chat-loop'
+import type { AeroGoalBudgetApi } from '../shared/aero/aero-goal-budget'
 import type { AeroClaudeDesktopApi } from '../shared/aero/aero-claude-desktop'
 import type {
   AntigravityAccountsApi,
@@ -121,6 +123,8 @@ export type PreloadApi = {
   aeroScheduledMessages: AeroScheduledMessagesApi
   aeroAgentModes: AeroAgentModesApi
   aeroQuickCapture: AeroQuickCaptureApi
+  aeroLoops: AeroLoopsApi
+  aeroGoalBudget: AeroGoalBudgetApi
   aeroClaudeDesktop: AeroClaudeDesktopApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
