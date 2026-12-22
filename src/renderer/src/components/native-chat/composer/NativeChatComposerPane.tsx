@@ -25,7 +25,7 @@ import { useNativeChatSendLifecycle } from '../session/terminal/send/use-native-
 import { useNativeChatComposerSessionOptions } from './controls/use-native-chat-composer-session-options'
 import * as Dictation from './editor/use-native-chat-dictation'
 import { useNativeChatPtyComposerSend } from './submit/use-native-chat-pty-composer-send'
-import { useNativeChatStructuredComposerSend } from './submit/use-native-chat-structured-composer-send'
+import { useNativeChatStructuredOrShellSend } from './submit/use-native-chat-structured-or-shell-send'
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
@@ -230,7 +230,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     // What every send does to the box once it takes the draft.
     const draftEdits = { setDraft, setCaret, clearSkillOrigin: picker.clearSkillOrigin }
-    const sendStructured = useNativeChatStructuredComposerSend({
+    const sendStructured = useNativeChatStructuredOrShellSend({
       agent,
       draftScopeKey,
       imageAttachments,
