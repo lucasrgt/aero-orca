@@ -36172,6 +36172,7 @@
       "noMatch": "No note matches this search.",
       "unreadable": "Files that could not be read: {{value0}}",
       "health": "Notes: {{value0}} · to check: {{value1}} · repeated: {{value2}} · without links: {{value3}}",
+      "splitTitle": "Left in more than one file",
       "reviewEmpty": "Nothing needs your review.",
       "staleTitle": "Is this still true?",
       "staleMore": "These are the {{value0}} checked longest ago; the rest follow as you go.",
@@ -36188,6 +36189,9 @@
       "scarsNoMatch": "No scar matches this search.",
       "scarsEmpty": "No scars recorded yet.",
       "scarsMissing": "This project does not keep scars. Run “nya init” in it to start.",
+      "splitHelp": "An older or different copy of this note could not be removed. Until you delete it by hand, the note cannot be saved or deleted.",
+      "splitShown": "Shown here: {{value0}}",
+      "splitOther": "Other copy: {{value0}}",
       "type": {
         "fact": "Fact",
         "decision": "Decision",

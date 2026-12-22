@@ -60,6 +60,8 @@ export type AeroKnowledgeNote = AeroKnowledgeRow & {
   created: string
   validated: string
   neighbors: AeroKnowledgeNeighbor[]
+  /** Files of this note with different text, the one shown first; it cannot be saved until one is left. */
+  splitFiles: string[]
 }
 
 export type AeroKnowledgeDraft = {
@@ -87,6 +89,7 @@ export type AeroKnowledgeReview = {
   }[]
   duplicatesTotal: number
   duplicates: { cell: string; notes: { id: string; title: string; updated: string }[] }[]
+  split: { id: string; title: string; files: string[] }[]
 }
 
 export type AeroScarCard = {

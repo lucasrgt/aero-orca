@@ -11,6 +11,7 @@ import type {
   AeroKnowledgeNote
 } from '../../../../../shared/aero/aero-knowledge-panel'
 import { AeroNoteButton } from './AeroNoteButton'
+import { AeroSplitNoteWarning } from './AeroSplitNoteWarning'
 import { AeroKnowledgeNoteEditor } from './AeroKnowledgeNoteEditor'
 import {
   aeroDecayLabel,
@@ -166,6 +167,7 @@ export function AeroKnowledgeNoteView({
             {t('aero.knowledge.gone', 'This note no longer exists.')}
           </p>
         )}
+        {note && note.splitFiles.length > 0 && <AeroSplitNoteWarning files={note.splitFiles} />}
         {note && (
           <>
             <h2 className="text-sm font-medium break-words">{note.title}</h2>

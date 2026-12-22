@@ -233,17 +233,28 @@ export async function pickAeroItemFileName(
   throw new Error(`every file name like ${fileName} is taken by other notes`)
 }
 
+/** The wait for a busy file is when another program saves it, so its text is checked on every try. */
+function deleteUnchanged(file: string, unchanged?: (file: string) => Promise<boolean>) {
+  return retryWhileBusy(async () => {
+    if (unchanged && !(await unchanged(file))) {
+      throw new AeroWriteConflictError(`${basename(file)} changed while it was being removed`)
+    }
+    await unlink(file)
+  })
+}
+
 /**
  * Removes the item files the reader found at `files`, except `keep` (the file just written) and
  * any path that is the same file as it. Each is checked to still be a regular file under the repo;
  * a removal that keeps failing is reported, never thrown, since the write already succeeded. It
  * fails safe: if `keep` cannot be examined nothing is removed, and a copy it cannot prove distinct
- * is left alone. Every skipped removal comes back as a warning.
+ * is left alone, as is one `unchanged` denies. Every skipped removal comes back as a warning.
  */
 export async function removeOtherAeroItemFiles(
   root: AeroDataRoot,
   files: readonly string[],
-  keep: string
+  keep: string,
+  unchanged?: (file: string) => Promise<boolean>
 ): Promise<string[]> {
   const { guard } = await currentAeroDataLocation(root)
   const keepStat = await lstat(keep, { bigint: true }).catch(() => null)
@@ -270,10 +281,12 @@ export async function removeOtherAeroItemFiles(
     }
     try {
       if ((await probeFile(guard, file)).status === 'ok') {
-        await retryWhileBusy(() => unlink(file))
+        await deleteUnchanged(file, unchanged)
       }
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT') {
+      if (error instanceof AeroWriteConflictError) {
+        warnings.push(`left ${file} in place: another program changed it; compare it by hand`)
+      } else if (errorCode(error) !== 'ENOENT') {
         warnings.push(
           `could not remove the old copy ${file} (${errorCode(error) ?? 'error'}); remove it by hand`
         )
@@ -286,7 +299,8 @@ export async function removeOtherAeroItemFiles(
 /** Deletes the item files the reader found at `files`: each must still be a regular file under the store. */
 export async function removeAeroItemFiles(
   root: AeroDataRoot,
-  files: readonly string[]
+  files: readonly string[],
+  unchanged?: (file: string) => Promise<boolean>
 ): Promise<void> {
   const { guard } = await currentAeroDataLocation(root)
   for (const file of files) {
@@ -295,7 +309,7 @@ export async function removeAeroItemFiles(
       throw new Error(`${basename(file)} cannot be deleted: ${probed.reason}`)
     }
     if (probed.status === 'ok') {
-      await retryWhileBusy(() => unlink(file))
+      await deleteUnchanged(file, unchanged)
     }
   }
 }

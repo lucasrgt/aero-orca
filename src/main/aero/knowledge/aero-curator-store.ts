@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path'
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, readFile, realpath } from 'node:fs/promises'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { AeroCuratorProposal, type AeroCuratorChange } from '../../../shared/aero/aero-curator'
@@ -22,7 +22,9 @@ const Root = lazyZodSchema(() =>
     proposals: z.array(AeroCuratorProposal),
     /** Subjects the owner turned down, oldest first. */
     dismissed: z.array(z.string()),
-    /** The volume the folder was on, to tell a deleted folder from an unmounted drive. */
+    /** The checkout the folder is in: a branch can lack the folder while the checkout is still there. */
+    worktree: z.string().optional(),
+    /** The volume that checkout was on, to tell a deleted one from an unmounted drive. */
     device: z.string().optional()
   })
 )
@@ -64,12 +66,25 @@ const deviceOf = async (folder: string): Promise<string> =>
 const isMissing = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT'
 
+/** The checkout holding `folder`; undefined outside git. A submodule comes and goes with the branch. */
+async function worktreeOf(folder: string): Promise<string | undefined> {
+  const marker = join(folder, '.git')
+  const found = await lstat(marker).catch(() => null)
+  if (
+    found?.isDirectory() ||
+    (found?.isFile() && !/\/modules\/(?!.*\/worktrees\/)/.test(await readFile(marker, 'utf8')))
+  ) {
+    return folder
+  }
+  return dirname(folder) === folder ? undefined : worktreeOf(dirname(folder))
+}
+
 /** Deleted for certain: missing, while the nearest folder left above it is on the same volume. */
-async function isGone(root: string, device: string | undefined): Promise<boolean> {
-  for (let folder = root; ; folder = dirname(folder)) {
+async function isGone(worktree: string, device: string): Promise<boolean> {
+  for (let folder = worktree; ; folder = dirname(folder)) {
     try {
       const found = await deviceOf(folder)
-      return folder !== root && found === device
+      return folder !== worktree && found === device
     } catch (error) {
       if (!isMissing(error) || folder === dirname(folder)) {
         return false
@@ -118,12 +133,12 @@ function changeRoot(
   })
 }
 
-/** Forgets the folders that were deleted: nobody can decide what is waiting there. */
+/** Forgets the folders whose whole checkout was deleted: nobody can decide what waits there. */
 export async function forgetGoneAeroCuratorRoots(dataDirectory: string): Promise<void> {
   const { roots } = await readAeroCurator(dataDirectory)
   const gone = new Set<string>()
-  for (const [root, { device }] of roots) {
-    if (await isGone(root, device)) {
+  for (const [root, { worktree, device }] of roots) {
+    if (worktree && device && (await isGone(worktree, device))) {
       gone.add(root)
     }
   }
@@ -155,12 +170,15 @@ export async function addAeroCuratorProposals(
   proposals: readonly AeroCuratorProposal[]
 ): Promise<number> {
   let added = 0
-  const device = await deviceOf(root).catch(() => undefined)
+  const worktree = await worktreeOf(root).catch(() => undefined)
+  const device = worktree && (await deviceOf(worktree).catch(() => undefined))
   await changeRoot(dataDirectory, root, (state, file) => {
     if (isAeroCuratorFull(file, root)) {
       return
     }
-    state.device = device ?? state.device
+    if (worktree && device) {
+      Object.assign(state, { worktree, device })
+    }
     const taken = new Set([
       // A note may be proposed again after a later chat; a turned-down new note may not.
       ...state.dismissed.filter((subject) => !subject.startsWith('item:')),

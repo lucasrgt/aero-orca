@@ -52,6 +52,16 @@ export function aeroKnowledgeRevision(corpus: AeroStoredNotes, id: string): stri
   )
 }
 
+/** The files of a note that hold different text, the one shown first; none when it has one text. */
+export function splitAeroNoteFiles(read: AeroStoredNotes, id: string): string[] {
+  const paths = read.index.pathsById.get(id) ?? []
+  if (new Set(paths.map((path) => read.hashes.get(path))).size <= 1) {
+    return []
+  }
+  const shown = read.index.byId.get(id)?.path
+  return [...paths.filter((path) => path === shown), ...paths.filter((path) => path !== shown)]
+}
+
 export type AeroKnowledgeCorpusReader = {
   read: () => Promise<AeroKnowledgeCorpus>
   /** The files as they are now, parsed again and never cached: what a locked change starts from. */

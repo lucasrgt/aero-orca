@@ -259,11 +259,19 @@ describe('the knowledge curator', () => {
     const file = await readAeroCurator(data)
     expect(file.roots.map(([, { proposals }]) => proposals.length)).toEqual(Array(25).fill(1))
   })
-  it('forgets what waits in a deleted folder, and keeps it when the volume is what went away', async () => {
-    const deleted = join(root, 'deleted')
-    const unmounted = join(root, 'unmounted')
-    for (const [n, folder] of [deleted, unmounted, root].entries()) {
+  it('forgets what waits in a deleted worktree only', async () => {
+    const roots = {
+      deleted: join(root, 'deleted', 'notes'),
+      unmounted: join(root, 'unmounted', 'notes'),
+      // Its branch has no such folder, but the worktree is still there.
+      otherBranch: join(root, 'kept', 'notes'),
+      withoutGit: join(root, 'plain')
+    }
+    for (const [n, folder] of Object.values(roots).entries()) {
       await mkdir(folder, { recursive: true })
+      if (folder !== roots.withoutGit) {
+        await writeFile(join(folder, '..', '.git'), 'gitdir: /repo/.git/worktrees/w')
+      }
       await addAeroCuratorProposals(data, folder, [
         {
           id: `00000000-0000-4000-8000-00000000000${n}`,
@@ -276,9 +284,15 @@ describe('the knowledge curator', () => {
     const stored = JSON.parse(await readFile(path, 'utf8'))
     stored.roots[1][1].device = 'another volume'
     await writeFile(path, JSON.stringify(stored))
-    await rm(deleted, { recursive: true })
-    await rm(unmounted, { recursive: true })
+    await rm(join(root, 'deleted'), { recursive: true })
+    await rm(join(root, 'unmounted'), { recursive: true })
+    await rm(roots.otherBranch, { recursive: true })
+    await rm(roots.withoutGit, { recursive: true })
     await forgetGoneAeroCuratorRoots(data)
-    expect((await readAeroCurator(data)).roots.map(([folder]) => folder)).toEqual([unmounted, root])
+    expect((await readAeroCurator(data)).roots.map(([folder]) => folder)).toEqual([
+      roots.unmounted,
+      roots.otherBranch,
+      roots.withoutGit
+    ])
   })
 })

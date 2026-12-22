@@ -4,7 +4,10 @@ import { redactProviderTokens } from '../observability/redactor'
 const REDACTED = '[redacted]'
 const NAME = String.raw`(?:senhas?|passwords?|passwd|passphrase|passcode|pwd|segredos?|secret|token|credenciais|credencial|credentials?|(?:api|access|private|secret)[ _-]?key|chave (?:de api|secreta|privada|de acesso))`
 const QUOTED = String.raw`"[^"\r\n]*"?|'[^'\r\n]*'?|\x60[^\x60\r\n]*\x60?`
-// What follows "the password is" when no password does.
+const SUBJECT = String.raw`${NAME}(?:\s+(?:for|of|to|from|on|in|do|da|de|dos|das|no|na|para)(?:\s+[^\s.,;:!?]{1,40}){1,4}?)?`
+// "The token is cached" is prose: a value has a digit or a symbol, and is no small count.
+const SECRET_SHAPED = String.raw`(?!\d{1,3}%?(?![^\s.,;:!?)]))(?=[^\s"'\x60]{0,200}[\d!@#$%^&*=+~|\\_]|[^\s"'\x60-]{1,100}-[^\s"'\x60-]{1,100}-)`
+// What follows "the password was changed to" when no password does.
 const PLAIN_WORD = String.raw`(?!(?:a|an|the|not|now|never|always|only|also|still|required|optional|needed|missing|wrong|invalid|expired|empty|set|unset|sent|stored|saved|kept|read|hashed|encrypted|checked|validated|handled|generated|rotated|managed|used|valid|in|on|at|by|from|for|of|um|uma|o|não|nunca|sempre|agora|obrigatóri[ao]|opcional|necessári[ao]|inválid[ao]|expirad[ao]|vazi[ao]|guardad[ao]|salv[ao]|lid[ao]|enviad[ao]|gerad[ao]|criptografad[ao]|validad[ao]|usad[ao]|em|no|na|do|da|de|por|para|pelo|pela)(?![\p{L}\p{N}]))`
 
 /** Only what the shared redactors miss: Portuguese and prose labels, camelCase, any URL scheme. */
@@ -30,7 +33,14 @@ const CURATOR_PATTERNS: [RegExp, string][] = [
   ],
   [
     new RegExp(
-      String.raw`(${NAME}(?:\s+(?:for|of|to|from|on|in|do|da|de|dos|das|no|na|para)(?:\s+[^\s.,;:!?]{1,40}){1,4}?)?\s+(?:(?:is|was|are|é|eh|era|será|são)(?:\s+(?:now|still|just|agora|ainda))?|(?:(?:is|was|foi|has been)\s+)?(?:changed|set|updated|rotated|reset|mudou|mudada|alterada|trocada|atualizada)\s+(?:to|para|pra))\s*:?\s+)(?:${QUOTED}|${PLAIN_WORD}[^\s"'\x60]+)`,
+      String.raw`(${SUBJECT}\s+(?:is|was|are|é|eh|era|será|são)(?:\s+(?:now|still|just|agora|ainda))?\s*:?\s+)(?:${QUOTED}|${SECRET_SHAPED}[^\s"'\x60]+)`,
+      'giu'
+    ),
+    `$1${REDACTED}`
+  ],
+  [
+    new RegExp(
+      String.raw`(${SUBJECT}\s+(?:(?:is|was|foi|has been)\s+)?(?:changed|set|updated|rotated|reset|mudou|mudada|alterada|trocada|atualizada)\s+(?:to|para|pra)\s*:?\s+)(?:${QUOTED}|${PLAIN_WORD}[^\s"'\x60]+)`,
       'giu'
     ),
     `$1${REDACTED}`

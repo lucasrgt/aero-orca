@@ -3,6 +3,7 @@ import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { useCallback } from 'react'
 import { AeroNoteButton } from './AeroNoteButton'
+import { AeroSplitNoteWarning } from './AeroSplitNoteWarning'
 import { AeroCuratorSection } from './AeroCuratorSection'
 import type { AeroCuratorControls } from './use-aero-curator'
 import { useAeroKnowledgeAction } from './use-aero-knowledge-action'
@@ -63,7 +64,22 @@ export function AeroKnowledgeReview({
               }
             )}
           </p>
-          {review.staleTotal === 0 && review.duplicatesTotal === 0 && (
+          {review.split.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium">
+                {t('aero.knowledge.splitTitle', 'Left in more than one file')}
+              </h3>
+              <ul className="space-y-2">
+                {review.split.map((note) => (
+                  <li key={note.id} className="space-y-1 rounded-md border border-border p-2">
+                    <AeroNoteButton onClick={() => onOpen(note.id)}>{note.title}</AeroNoteButton>
+                    <AeroSplitNoteWarning files={note.files} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {review.staleTotal + review.duplicatesTotal + review.split.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {t('aero.knowledge.reviewEmpty', 'Nothing needs your review.')}
             </p>

@@ -137,7 +137,7 @@ export function readAeroKnowledgeNote(
   index: AeroKnowledgeIndex,
   id: string,
   now: Date
-): Omit<AeroKnowledgeNote, 'revision'> | null {
+): Omit<AeroKnowledgeNote, 'revision' | 'splitFiles'> | null {
   const item = index.byId.get(id)
   return item
     ? {
@@ -161,7 +161,7 @@ export function reviewAeroKnowledge(
   index: AeroKnowledgeIndex,
   now: Date,
   revisionOf: (id: string) => string
-): AeroKnowledgeReview {
+): Omit<AeroKnowledgeReview, 'split'> {
   const live = index.items.filter((item) => !index.replacedIds.has(item.id))
   const stale = live
     .filter((item) => isAeroItemStale(item.decay, item.validated, now))

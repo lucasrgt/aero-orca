@@ -31,6 +31,9 @@ describe('what the curator sends', () => {
   })
 
   it.each([
+    ['The token is cached for 5 minutes.'],
+    ['The token is 5 minutes old and the secret is read-only.'],
+    ['A senha é trocada pelo dono; o token é opaco.'],
     ['The password is required on every login.'],
     ['A senha é obrigatória no cadastro.'],
     ['Listens on http://localhost:5173/app and https://example.com/@user.'],

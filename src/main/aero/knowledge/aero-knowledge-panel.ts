@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { aeroKnowledgeRevision } from '../../../cli/aero/aero-knowledge-corpus'
+import { aeroKnowledgeRevision, splitAeroNoteFiles } from '../../../cli/aero/aero-knowledge-corpus'
 import { readAeroNyaScars } from '../../../cli/aero/aero-nya-scar-store'
 import {
   AERO_DECAYS,
@@ -36,6 +36,7 @@ const id = lazyZodSchema(() => z.string().min(1).max(200))
 const word = lazyZodSchema(() => z.string().max(300))
 const revision = lazyZodSchema(() => z.string().length(64))
 const MAX_UNREADABLE = 20
+const MAX_SPLIT = 20
 
 const ListInput = lazyZodSchema(() =>
   z.strictObject({
@@ -91,7 +92,13 @@ export async function readAeroKnowledge(
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   const corpus = await readAeroKnowledgeCorpus(root)
   const note = readAeroKnowledgeNote(corpus.index, input.id, new Date())
-  return note && { ...note, revision: aeroKnowledgeRevision(corpus, input.id) ?? '' }
+  return (
+    note && {
+      ...note,
+      revision: aeroKnowledgeRevision(corpus, input.id) ?? '',
+      splitFiles: splitAeroNoteFiles(corpus, input.id)
+    }
+  )
 }
 
 export async function reviewAeroKnowledgeStore(
@@ -101,11 +108,18 @@ export async function reviewAeroKnowledgeStore(
   const input = z.strictObject({ path }).parse(given)
   const root = await resolveAeroKnowledgePanelRoot(input.path, authorize)
   const corpus = await readAeroKnowledgeCorpus(root)
-  return reviewAeroKnowledge(
-    corpus.index,
-    new Date(),
-    (note) => aeroKnowledgeRevision(corpus, note) ?? ''
-  )
+  const split = corpus.index.items.flatMap(({ id, title }) => {
+    const files = splitAeroNoteFiles(corpus, id)
+    return files.length > 0 ? [{ id, title, files }] : []
+  })
+  return {
+    ...reviewAeroKnowledge(
+      corpus.index,
+      new Date(),
+      (note) => aeroKnowledgeRevision(corpus, note) ?? ''
+    ),
+    split: split.slice(0, MAX_SPLIT)
+  }
 }
 
 /** Scars live in the checkout's own `.nya`, whichever store its knowledge comes from. */

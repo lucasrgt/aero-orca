@@ -21,6 +21,7 @@ import {
   aeroKnowledgeRevision,
   hashAeroItemText,
   locateAeroStoredItem,
+  splitAeroNoteFiles,
   type AeroStoredNotes
 } from './aero-knowledge-corpus'
 
@@ -38,14 +39,12 @@ export function assertAeroNoteRevision(read: AeroStoredNotes, id: string, revisi
 export function createAeroNoteFiles(locate: AeroDataLocator) {
   const pathsOf = (read: AeroStoredNotes, id: string) => read.index.pathsById.get(id) ?? []
 
-  const hasOneText = (read: AeroStoredNotes, id: string): boolean =>
-    new Set(pathsOf(read, id).map((path) => read.hashes.get(path))).size <= 1
-
   /** One copy is shown, so changing or deleting the note would drop the text of the others unseen. */
   const assertOneText = (read: AeroStoredNotes, id: string): void => {
-    if (!hasOneText(read, id)) {
+    const split = splitAeroNoteFiles(read, id)
+    if (split.length > 0) {
       throw new Error(
-        `These files carry the same note id but hold different text: ${pathsOf(read, id).join(', ')}. Keep one, or give the others their own id, then try again.`
+        `These files carry the same note id but hold different text: ${split.join(', ')}. Keep one, or give the others their own id, then try again.`
       )
     }
   }
@@ -71,9 +70,21 @@ export function createAeroNoteFiles(locate: AeroDataLocator) {
     return true
   }
 
-  const filesOf = async (read: AeroStoredNotes, id: string): Promise<string[]> => {
+  const filesOf = async (read: AeroStoredNotes, id: string) => {
     const location = await currentAeroDataLocation(await locate())
-    return pathsOf(read, id).map((path) => aeroDataFile(location, path))
+    const pathOf = new Map(pathsOf(read, id).map((path) => [aeroDataFile(location, path), path]))
+    return {
+      files: [...pathOf.keys()],
+      /** A file that is already gone has nothing left to lose. */
+      unchanged: async (file: string): Promise<boolean> => {
+        const now = await readGuardedFile(location.guard, file)
+        return (
+          now.status === 'missing' ||
+          (now.status === 'read' &&
+            hashAeroItemText(now.text) === read.hashes.get(pathOf.get(file) ?? ''))
+        )
+      }
+    }
   }
 
   return {
@@ -83,7 +94,7 @@ export function createAeroNoteFiles(locate: AeroDataLocator) {
       const root = await locate()
       const own = await filesOf(read, record.id)
       const { folders, fileName } = aeroItemStoragePath(record)
-      const place = await pickAeroItemFileName(root, folders, fileName, own)
+      const place = await pickAeroItemFileName(root, folders, fileName, own.files)
       const written = await writeAeroItemFile(
         root,
         folders,
@@ -92,7 +103,7 @@ export function createAeroNoteFiles(locate: AeroDataLocator) {
         place.mode,
         () => stillAsRead(read, record.id, true)
       )
-      const warnings = await removeOtherAeroItemFiles(root, own, written)
+      const warnings = await removeOtherAeroItemFiles(root, own.files, written, own.unchanged)
       const location = await currentAeroDataLocation(root)
       return warnings.map((warning) => redactAeroStoreText(location, warning))
     },
@@ -113,8 +124,9 @@ export function createAeroNoteFiles(locate: AeroDataLocator) {
         () => stillAsRead(read, item.id, true)
       )
       // Copies that were equal would now differ, and the next save would have to refuse them.
-      if (hasOneText(read, item.id)) {
-        await removeOtherAeroItemFiles(root, await filesOf(read, item.id), written)
+      if (splitAeroNoteFiles(read, item.id).length === 0) {
+        const own = await filesOf(read, item.id)
+        await removeOtherAeroItemFiles(root, own.files, written, own.unchanged)
       }
     },
     /** Every copy goes, or a duplicate left by a crash would bring the note back. */
@@ -123,7 +135,8 @@ export function createAeroNoteFiles(locate: AeroDataLocator) {
       if (!(await stillAsRead(read, id, false))) {
         throw changedAeroNote()
       }
-      await removeAeroItemFiles(await locate(), await filesOf(read, id))
+      const own = await filesOf(read, id)
+      await removeAeroItemFiles(await locate(), own.files, own.unchanged)
     }
   }
 }

@@ -36501,6 +36501,7 @@
       "noMatch": "Nenhuma nota corresponde a esta busca.",
       "unreadable": "Arquivos que não puderam ser lidos: {{value0}}",
       "health": "Notas: {{value0}} · a conferir: {{value1}} · repetidas: {{value2}} · sem ligações: {{value3}}",
+      "splitTitle": "Em mais de um arquivo",
       "reviewEmpty": "Nada precisa da sua revisão.",
       "staleTitle": "Isto ainda vale?",
       "staleMore": "Estas são as {{value0}} conferidas há mais tempo; as outras aparecem conforme você avança.",
@@ -36517,6 +36518,9 @@
       "scarsNoMatch": "Nenhuma cicatriz corresponde a esta busca.",
       "scarsEmpty": "Nenhuma cicatriz registrada ainda.",
       "scarsMissing": "Este projeto não guarda cicatrizes. Rode “nya init” nele para começar.",
+      "splitHelp": "Uma cópia antiga ou diferente desta nota não pôde ser removida. Até você apagá-la à mão, a nota não pode ser salva nem excluída.",
+      "splitShown": "Exibida aqui: {{value0}}",
+      "splitOther": "Outra cópia: {{value0}}",
       "type": {
         "fact": "Fato",
         "decision": "Decisão",
