@@ -5,6 +5,7 @@ import { registerAeroScheduledMessagesHandlers } from '../aero-scheduled-message
 import { registerAeroAgentModesHandlers } from '../aero-agent-modes'
 import { registerAeroQuickCaptureHandlers } from '../aero-quick-capture'
 import { registerAeroSpendHandlers } from '../aero-spend'
+import { registerAeroCrashHandlers } from '../aero-crash'
 import { registerAeroClaudeDesktopHandlers } from '../aero-claude-desktop'
 import { registerDesktopReceipts } from '../settings/desktop-cli-receipts'
 import { registerAgentCliAutoUpdate } from '../settings/agent-cli-auto-update'
@@ -141,6 +142,7 @@ export async function registerCoreHandlers(
     registerLazyJiraHandlers(store, commitMessageAgentEnv)
     if (crashReports) {
       registerLazyCrashReportingHandlers(crashReports)
+      registerAeroCrashHandlers(crashReports)
     }
     registerStatsHandlers(stats)
     registerAeroKanbanHandlers(store, rateLimits)

@@ -36518,6 +36518,32 @@
     },
     "draftCount": {
       "tip": "{{chars}} caracteres, cerca de {{tokens}} tokens"
+    },
+    "crash": {
+      "title": "Relatórios de falha",
+      "searchDescription": "Mostra a última falha e abre uma issue no GitHub sobre ela.",
+      "keywords": {
+        "crash": "falha",
+        "freeze": "travamento",
+        "issue": "issue"
+      },
+      "groupDescription": "Ficam só neste computador. Nada é enviado até você abrir uma issue a partir do relatório.",
+      "latest": "Última falha",
+      "view": "Ver relatório",
+      "none": "Nenhuma falha foi registrada neste computador.",
+      "checking": "Procurando relatórios de falha…",
+      "unreadable": "Não foi possível ler os relatórios de falha salvos.",
+      "explain": "Nada sai deste computador sozinho. O botão abre uma issue no GitHub em lucasrgt/aero-orca com o texto abaixo; ela só é publicada se você a enviar por lá.",
+      "preview": "O que a issue vai conter",
+      "redacted": "Caminhos, nomes de usuário e do computador, emails e tokens já foram removidos. Confira se há algo mais que você não publicaria.",
+      "shortened": "Ele é longo demais para um link, então o botão também copia tudo para você colar.",
+      "pasteIt": "Relatório completo copiado. Cole-o na issue.",
+      "previewFailed": "Não foi possível preparar o relatório.",
+      "openFailed": "Não foi possível abrir a página da issue.",
+      "copyFailed": "Não foi possível copiar o relatório.",
+      "copy": "Copiar relatório",
+      "close": "Fechar",
+      "openIssue": "Abrir issue no GitHub"
     }
   },
   "mcpServers": {

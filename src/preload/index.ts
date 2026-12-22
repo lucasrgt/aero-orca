@@ -5,6 +5,7 @@ import { aeroScheduledMessagesApi } from './api/aero/aero-scheduled-messages-bri
 import { aeroAgentModesApi } from './api/aero/aero-agent-modes-bridge'
 import { aeroQuickCaptureApi } from './api/aero/aero-quick-capture-bridge'
 import { aeroSpendApi } from './api/aero/aero-spend-bridge'
+import { aeroCrashApi } from './api/aero/aero-crash-bridge'
 import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
@@ -137,6 +138,7 @@ const api = {
   aeroAgentModes: aeroAgentModesApi,
   aeroQuickCapture: aeroQuickCaptureApi,
   aeroSpend: aeroSpendApi,
+  aeroCrash: aeroCrashApi,
   aeroClaudeDesktop: aeroClaudeDesktopApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,

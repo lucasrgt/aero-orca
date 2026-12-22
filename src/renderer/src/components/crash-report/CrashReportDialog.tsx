@@ -7,9 +7,10 @@ import {
 } from '@/diagnostics/crash-reporting/react-error-boundary-reporting'
 import type { CrashReportRecord } from '../../../../shared/crash-reporting/crash-reporting'
 
+// Fork: upstream's surface posts to Orca's own server.
 const CrashReportDialogSurface = lazy(() =>
-  import('./CrashReportDialogSurface').then((module) => ({
-    default: module.CrashReportDialogSurface
+  import('../aero/crash-report/AeroCrashIssueDialog').then((module) => ({
+    default: module.AeroCrashIssueDialog
   }))
 )
 

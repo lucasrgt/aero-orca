@@ -36189,6 +36189,32 @@
     },
     "draftCount": {
       "tip": "{{chars}} characters, about {{tokens}} tokens"
+    },
+    "crash": {
+      "title": "Crash reports",
+      "searchDescription": "Shows the last crash and opens a GitHub issue about it.",
+      "keywords": {
+        "crash": "crash",
+        "freeze": "freeze",
+        "issue": "issue"
+      },
+      "groupDescription": "Saved only on this computer. Nothing is sent until you open an issue from the report.",
+      "latest": "Latest crash",
+      "view": "View report",
+      "none": "No crash has been recorded on this computer.",
+      "checking": "Checking for crash reports…",
+      "unreadable": "The saved crash reports could not be read.",
+      "explain": "Nothing leaves this computer by itself. The button opens a GitHub issue on lucasrgt/aero-orca with the text below; it is posted only if you submit it there.",
+      "preview": "What the issue will contain",
+      "redacted": "Paths, account and computer names, emails and tokens are already removed. Check for anything else you would not publish.",
+      "shortened": "It is too long for a link, so the button also copies all of it for you to paste.",
+      "pasteIt": "Full report copied. Paste it into the issue.",
+      "previewFailed": "The report could not be prepared.",
+      "openFailed": "The issue page could not be opened.",
+      "copyFailed": "The report could not be copied.",
+      "copy": "Copy report",
+      "close": "Close",
+      "openIssue": "Open GitHub issue"
     }
   },
   "activityInbox": {
