@@ -1,64 +1,84 @@
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { AeroAutonomyPause } from '../autonomy/aero-autonomy-runtime'
-import { assertAeroSpendAllowed, recordAeroSpend } from '../autonomy/aero-spend-ledger'
+import {
+  assertAeroSpendAllowed,
+  beforeAeroSpendDecision,
+  recordAeroSpend
+} from '../autonomy/aero-spend-ledger'
 import { AeroClaudeCostMeter } from './aero-claude-cost-meter'
 
-type Open = { loopId: string; meter: AeroClaudeCostMeter; usd: number }
+/** A turn runs for hours; a restart loses at most this much of what it spent. */
+const RECORD_MS = 5_000
 
 let turnOf: (sessionId: string) => string | null = () => null
-const open = new Map<string, Open>()
+const meters = new Map<string, { loopId: string; meter: AeroClaudeCostMeter }>()
+/** Dollars per loop that are not on disk yet. */
+const unwritten = new Map<string, number>()
 let writing: Promise<void> = Promise.resolve()
+let timer: ReturnType<typeof setTimeout> | null = null
 
 const dataDirectory = (): string => getAppEnvironment().getPath('userData')
+
+/** Writes every loop's spend, after any write still going; what fails stays for the next call. */
+function writeSpend(): Promise<void> {
+  const run = writing.then(async () => {
+    for (const [key, usd] of unwritten) {
+      await recordAeroSpend(dataDirectory(), { surface: 'loop', key, usd })
+      const since = (unwritten.get(key) ?? 0) - usd
+      if (since > 0) {
+        unwritten.set(key, since)
+      } else {
+        unwritten.delete(key)
+      }
+    }
+  })
+  writing = run.catch((error: unknown) =>
+    console.error('[aero] Recording what a loop spent failed', error)
+  )
+  return run
+}
+
+function writeSoon(): void {
+  if (timer || unwritten.size === 0) {
+    return
+  }
+  timer = setTimeout(() => {
+    void writeSpend()
+      .catch(() => {})
+      .then(() => {
+        timer = null
+        writeSoon()
+      })
+  }, RECORD_MS)
+  timer.unref?.()
+}
 
 /** Names the loop whose own turn a chat is running, so the user's turns are never counted. */
 export function trackAeroLoopTurns(read: (sessionId: string) => string | null): void {
   turnOf = read
-}
-
-/** Writes what a chat's loop spent so far; a write that fails is tried again with the next one. */
-function settle(sessionId: string): Promise<void> {
-  const spent = open.get(sessionId)
-  if (!spent || spent.usd === 0) {
-    return writing
-  }
-  const { usd, loopId } = spent
-  spent.usd = 0
-  const write = writing.then(() =>
-    recordAeroSpend(dataDirectory(), { surface: 'loop', key: loopId, usd })
-  )
-  writing = write.catch((error: unknown) => {
-    console.error('[aero] Recording what a loop spent failed', error)
-    const now = open.get(sessionId)
-    if (now?.loopId === loopId) {
-      now.usd += usd
-    } else {
-      open.set(sessionId, { loopId, meter: new AeroClaudeCostMeter(), usd })
-    }
-  })
-  return write
+  beforeAeroSpendDecision(writeSpend)
 }
 
 /** Every Claude frame passes here; a chat without a loop costs one lookup. */
 export function observeAeroLoopSpend(sessionId: string, frame: Record<string, unknown>): void {
   const loopId = turnOf(sessionId)
-  let spent = open.get(sessionId)
-  if (loopId && spent?.loopId !== loopId) {
-    void settle(sessionId).catch(() => {})
-    spent = { loopId, meter: new AeroClaudeCostMeter(), usd: 0 }
-    open.set(sessionId, spent)
+  if (!loopId) {
+    return
   }
-  if (loopId && spent) {
-    spent.usd += spent.meter.observe(frame)
+  let tracked = meters.get(sessionId)
+  if (tracked?.loopId !== loopId) {
+    tracked = { loopId, meter: new AeroClaudeCostMeter() }
+    meters.set(sessionId, tracked)
   }
-  if (spent && frame.type === 'result') {
-    void settle(sessionId).catch(() => {})
+  const usd = tracked.meter.observe(frame)
+  if (usd > 0) {
+    unwritten.set(loopId, (unwritten.get(loopId) ?? 0) + usd)
+    writeSoon()
   }
 }
 
 /** Whether the dollar budgets hold back the loop's next message. Rejects when they cannot be read. */
-export async function isAeroLoopOverBudget(sessionId: string, loopId: string): Promise<boolean> {
-  await settle(sessionId)
+export async function isAeroLoopOverBudget(loopId: string): Promise<boolean> {
   try {
     await assertAeroSpendAllowed(dataDirectory(), { surface: 'loop', key: loopId })
     return false

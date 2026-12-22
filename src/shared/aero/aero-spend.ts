@@ -24,7 +24,9 @@ export const AeroSpendEntry = z.strictObject({
   maxUsd: usd,
   /** The cost the provider reported; null while running, or when a stopped run reported none. */
   usd: usd.nullable(),
-  tokens: z.number().int().nonnegative().optional()
+  tokens: z.number().int().nonnegative().optional(),
+  /** The run is over; `at` is then when it ended. */
+  settled: z.boolean().optional()
 })
 export type AeroSpendEntry = z.infer<typeof AeroSpendEntry>
 export const AeroSpendLedger = z.strictObject({
@@ -60,13 +62,21 @@ function sumSpend(entries: readonly AeroSpendEntry[]): AeroSpendSum {
   return sum
 }
 
+/** Today's entries and every run still going: one started before midnight or a reset still spends.
+ *  No run lasts a day, so an older open one belongs to an app that died. */
+function countedEntries(entries: readonly AeroSpendEntry[], now: number, resetAt?: number) {
+  const from = aeroSpendCountedFrom(now, resetAt)
+  return entries.filter(
+    (entry) => entry.at >= from || (entry.usd === null && !entry.settled && entry.at > now - DAY_MS)
+  )
+}
+
 export function aeroSpendToday(
   entries: readonly AeroSpendEntry[],
   now: number,
   resetAt?: number
 ): AeroSpendSum {
-  const from = aeroSpendCountedFrom(now, resetAt)
-  return sumSpend(entries.filter((entry) => entry.at >= from))
+  return sumSpend(countedEntries(entries, now, resetAt))
 }
 
 /** Reported costs of the last seven local days; a reset does not hide them. */
@@ -90,8 +100,7 @@ export function decideAeroSpend(input: {
   now: number
   resetAt?: number
 }): AeroSpendVerdict {
-  const from = aeroSpendCountedFrom(input.now, input.resetAt)
-  const today = input.entries.filter((entry) => entry.at >= from)
+  const today = countedEntries(input.entries, input.now, input.resetAt)
   const own = today.filter((entry) => entry.surface === input.surface && entry.key === input.key)
   const limits = [
     { cap: input.caps.daily, entries: today, name: "today's dollar budget" },

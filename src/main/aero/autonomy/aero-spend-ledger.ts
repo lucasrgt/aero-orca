@@ -7,6 +7,7 @@ import { readGuardedFile } from '../aero-workspace-files'
 import {
   AERO_SPEND_MIN_USD,
   AeroSpendLedger,
+  aeroSpendCountedFrom,
   aeroSpendToday,
   aeroSpendWeek,
   decideAeroSpend,
@@ -66,6 +67,13 @@ async function transact<T>(
   })
 }
 
+let settleOpenSpend: () => Promise<void> = async () => {}
+
+/** Runs before every budget decision; it writes what is spent but not on disk yet, or rejects. */
+export function beforeAeroSpendDecision(settle: () => Promise<void>): void {
+  settleOpenSpend = settle
+}
+
 async function decide(directory: Directory, entries: AeroSpendEntry[], target: SpendTarget) {
   const { spend } = await readAeroAutonomyControl(directory.parent)
   const verdict = decideAeroSpend({
@@ -86,6 +94,7 @@ export async function assertAeroSpendAllowed(
   dataDirectory: string,
   target: SpendTarget
 ): Promise<void> {
+  await settleOpenSpend()
   const directory = await openAeroAutonomyDirectory(dataDirectory)
   await decide(directory, await readEntries(directory), target)
 }
@@ -96,6 +105,7 @@ export async function reserveAeroSpend(
   target: SpendTarget & { maxUsd: number }
 ): Promise<{ id: string; maxUsd: number }> {
   const { surface, key } = target
+  await settleOpenSpend()
   return transact(dataDirectory, async (entries, directory) => {
     const remaining = await decide(directory, entries, { surface, key })
     const maxUsd = Math.max(
@@ -119,6 +129,7 @@ export async function settleAeroSpend(
     if (entry) {
       entry.at = Date.now()
       entry.usd = reported.usd ?? null
+      entry.settled = true
       if (reported.tokens !== undefined) {
         entry.tokens = reported.tokens
       }
@@ -126,13 +137,26 @@ export async function settleAeroSpend(
   })
 }
 
-/** Adds spend that is only known afterwards, as a chat turn's: it holds back the next one. */
+/** Adds spend that is only known afterwards, as a chat turn's: it holds back the next one.
+ *  It comes every few seconds, so one entry holds a key's day. */
 export async function recordAeroSpend(
   dataDirectory: string,
   { surface, key, usd }: SpendTarget & { usd: number }
 ): Promise<void> {
-  await transact(dataDirectory, (entries) => {
-    entries.push({ id: randomUUID(), at: Date.now(), surface, key, maxUsd: usd, usd })
+  await transact(dataDirectory, async (entries, directory) => {
+    const { spend } = await readAeroAutonomyControl(directory.parent)
+    const now = Date.now()
+    const from = aeroSpendCountedFrom(now, spend?.resetAt)
+    const today = entries.find(
+      (entry) =>
+        entry.surface === surface && entry.key === key && entry.usd !== null && entry.at >= from
+    )
+    if (today) {
+      today.usd = (today.usd ?? 0) + usd
+      today.maxUsd = today.usd
+    } else {
+      entries.push({ id: randomUUID(), at: now, surface, key, maxUsd: usd, usd, settled: true })
+    }
   })
 }
 

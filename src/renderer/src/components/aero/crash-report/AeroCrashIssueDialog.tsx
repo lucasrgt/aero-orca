@@ -61,11 +61,7 @@ export function AeroCrashIssueDialog({
       if (current.shortened) {
         await window.api.ui.writeClipboardText(current.text)
       }
-      await window.api.aeroCrash.openIssue({
-        ...(current.reportId ? { reportId: current.reportId } : {}),
-        title: current.title,
-        text: current.text
-      })
+      await window.api.aeroCrash.openIssue(current.id)
       if (current.shortened) {
         toast.info(t('aero.crash.pasteIt', 'Full report copied. Paste it into the issue.'))
       }

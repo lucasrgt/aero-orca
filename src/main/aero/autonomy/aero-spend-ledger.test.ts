@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   readAeroSpendSnapshot,
   reserveAeroSpend,
@@ -71,6 +71,28 @@ it('counts an unreported cost at its limit and a reported one as it was', async 
     held: 5,
     heldRuns: 2
   })
+})
+
+it('keeps counting a run still going after a reset and midnight, until it settles', async () => {
+  await setAeroSpendCaps(profile, { daily: 5, loop: null, agent: null })
+  const running = await reserveAeroSpend(profile, card('a', 5))
+  await resetAeroSpend(profile)
+  await expect(reserveAeroSpend(profile, card('b', 1))).rejects.toThrow('$5.00 of $5.00')
+  const started = Date.now()
+  const midnight = new Date(started)
+  midnight.setHours(24, 0, 1, 0)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(midnight.getTime())
+  try {
+    await expect(reserveAeroSpend(profile, card('b', 1))).rejects.toThrow('$5.00 of $5.00')
+    // An app that died never settles its run; it must not hold the budget for ever.
+    clock.mockReturnValue(started + 25 * 60 * 60_000)
+    expect((await readAeroSpendSnapshot(profile)).today.held).toBe(0)
+    clock.mockReturnValue(midnight.getTime())
+    await settleAeroSpend(profile, running.id, { usd: 1 })
+    expect((await reserveAeroSpend(profile, card('b', 5))).maxUsd).toBe(4)
+  } finally {
+    clock.mockRestore()
+  }
 })
 
 it('gives the reservation back only when the agent never launched', async () => {

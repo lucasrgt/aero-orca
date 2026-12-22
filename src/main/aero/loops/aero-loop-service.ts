@@ -55,7 +55,7 @@ async function openLoops(): Promise<Service> {
     chat,
     globalStop,
     rotation: readAeroLoopRotation,
-    overBudget: (loop) => isAeroLoopOverBudget(loop.sessionId, loop.id),
+    overBudget: (loop) => isAeroLoopOverBudget(loop.id),
     now: Date.now,
     mintOperationId: newAeroLoopOperationId
   })

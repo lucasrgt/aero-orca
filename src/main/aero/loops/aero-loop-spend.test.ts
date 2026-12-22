@@ -2,7 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { readAeroSpendSnapshot, setAeroSpendCaps } from '../autonomy/aero-spend-ledger'
+import {
+  readAeroSpendSnapshot,
+  reserveAeroSpend,
+  setAeroSpendCaps
+} from '../autonomy/aero-spend-ledger'
 
 let root = ''
 vi.mock('../../../shared/app-lifecycle/app-environment', async (original) => ({
@@ -36,13 +40,33 @@ it("holds a loop to its own turns' dollars, restated frames once, unknown models
   observeAeroLoopSpend('chat', reply('m1', 'claude-opus-5', 400_000))
   observeAeroLoopSpend('chat', reply('m1', 'claude-opus-5', 1_000_000))
   observeAeroLoopSpend('chat', reply('m1', 'claude-opus-5', 1_000_000))
-  observeAeroLoopSpend('chat', { type: 'result' })
-  expect(await isAeroLoopOverBudget('chat', 'loop-1')).toBe(false)
+  expect(await isAeroLoopOverBudget('loop-1')).toBe(false)
   expect(await spent()).toBeCloseTo(25)
 
   // A turn cut before its result still counts before the next message goes.
   observeAeroLoopSpend('chat', reply('s1', 'claude-next-99', 1_000_000, 'tool'))
-  expect(await isAeroLoopOverBudget('chat', 'loop-1')).toBe(true)
+  expect(await isAeroLoopOverBudget('loop-1')).toBe(true)
   expect(await spent()).toBeCloseTo(100)
-  expect(await isAeroLoopOverBudget('chat', 'loop-2')).toBe(false)
+  expect(await isAeroLoopOverBudget('loop-2')).toBe(false)
 })
+
+it('counts a turn still running, for other loops, for Autopilot and across a restart', async () => {
+  trackAeroLoopTurns(() => 'running')
+  const before = (await readAeroSpendSnapshot(root)).today.recorded
+  await setAeroSpendCaps(root, { daily: before + 10, loop: null, agent: null })
+  // No result frame: the turn goes on.
+  observeAeroLoopSpend('busy', reply('b1', 'claude-opus-5', 200_000))
+  expect(await isAeroLoopOverBudget('waiting')).toBe(false)
+  observeAeroLoopSpend('busy', reply('b2', 'claude-opus-5', 2_000_000))
+  await expect(
+    reserveAeroSpend(root, { surface: 'agent', key: 'card', maxUsd: 1 })
+  ).rejects.toThrow('dollar budget')
+  expect(await isAeroLoopOverBudget('waiting')).toBe(true)
+
+  // Nothing asks for a decision, and the cost still reaches the disk.
+  observeAeroLoopSpend('busy', reply('b3', 'claude-opus-5', 1_000_000))
+  await vi.waitFor(
+    async () => expect((await readAeroSpendSnapshot(root)).today.recorded).toBeCloseTo(before + 80),
+    { timeout: 15_000, interval: 250 }
+  )
+}, 20_000)
