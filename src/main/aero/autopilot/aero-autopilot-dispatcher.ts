@@ -198,7 +198,7 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
         reason: current.decision.reason,
         ...(current.decision.card ? { next: current.decision.card.title } : {}),
         // Shown only once the owner allowed something here; before that there is nothing to review.
-        ...(current.policyChange && (current.enabled || current.granted)
+        ...(current.policyChange && (current.enabled || current.authorized)
           ? { policyChange: current.policyChange }
           : {}),
         held: current.cards

@@ -26,8 +26,9 @@ export type AeroDailyReport = {
   /** The owner has not resumed unattended work since the app started. */
   paused: boolean
   /** Parts that could not be read, so a missing line is never taken for “nothing”. */
-  unread: string[]
+  unread: AeroReportPart[]
 }
+export type AeroReportPart = 'runs' | 'merges' | 'suggestions' | 'decisions' | 'cards'
 
 export function aeroLocalDay(at: number): string {
   const day = new Date(at),
@@ -67,7 +68,7 @@ export function untilAeroReport(schedule: AeroReportSchedule, now: number): numb
   return (today > now ? today : timeOn(new Date(now).setHours(36, 0, 0, 0), schedule.time)) - now
 }
 
-/** Since the last report; the first one, or one after a long pause of it, looks back a day. */
+/** Since the last report; the first one looks back a day. */
 export function aeroReportSince(lastAt: number | null, now: number): number {
   return lastAt !== null && lastAt <= now ? lastAt : now - DAY_MS
 }
@@ -145,4 +146,38 @@ export function aeroReportLines(
       }
     ]
   })
+}
+
+function partName(t: CopyTranslate, part: AeroReportPart): string {
+  switch (part) {
+    case 'runs':
+      return t('aero.report.partRuns', 'runs')
+    case 'merges':
+      return t('aero.report.partMerges', 'merges')
+    case 'suggestions':
+      return t('aero.report.partSuggestions', 'suggestions')
+    case 'decisions':
+      return t('aero.report.partDecisions', 'decisions')
+    case 'cards':
+      return t('aero.report.partCards', 'ready cards')
+  }
+}
+
+/** What the lines alone would not say: parts that are missing, and that nothing runs until Resume. */
+export function aeroReportNotes(
+  t: CopyTranslate,
+  { unread, paused }: Pick<AeroDailyReport, 'unread' | 'paused'>
+): string[] {
+  return [
+    ...(unread.length > 0
+      ? [
+          t('aero.report.unread', 'Could not be read: {{parts}}.', {
+            parts: unread.map((part) => partName(t, part)).join(', ')
+          })
+        ]
+      : []),
+    ...(paused
+      ? [t('aero.report.paused', 'Unattended work is paused until you resume it in Orca.')]
+      : [])
+  ]
 }

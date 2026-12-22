@@ -208,6 +208,6 @@ export function aeroOverviewSignal(input: {
       ]
 }
 
-/** Untrusted text inside a fenced prompt: it can neither close the fence nor hide characters. */
+/** Untrusted text inside a fenced prompt: it cannot close the fence, hide characters, or name a file with `@` for the CLI to attach. */
 export const fenceAeroText = (text: string) =>
-  visibleAeroText(text).replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  visibleAeroText(text).replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;')

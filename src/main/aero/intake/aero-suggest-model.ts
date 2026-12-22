@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { CLAUDE_FILE_MENTIONS_OFF } from '../../../shared/aero/aero-claude-file-mentions'
 import { AERO_SUGGEST_TIMEOUT_MS } from '../../../shared/aero/intake/aero-suggest-gate'
 import { AERO_SUGGEST_SCHEMA } from '../../../shared/aero/intake/aero-suggest-plan'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -19,6 +20,8 @@ const DENIED = [
   'Write',
   'NotebookEdit',
   'Read',
+  // Covers the files a prompt mentions, which the bare name does not.
+  'Read(//**)',
   'Glob',
   'Grep',
   'Task',
@@ -80,7 +83,7 @@ export async function askAeroSuggestions({
       program,
       args: aeroSuggestClaudeArgs(),
       cwd,
-      env: { ...childEnv, ORCA_BACKGROUND_LAUNCH: '1' },
+      env: { ...childEnv, ORCA_BACKGROUND_LAUNCH: '1', [CLAUDE_FILE_MENTIONS_OFF]: '1' },
       input: prompt,
       signal,
       timeoutMs: AERO_SUGGEST_TIMEOUT_MS,
