@@ -10,6 +10,7 @@ import { SettingsSwitchRow } from '../../settings/form-controls/SettingsFormCont
 import { useMcpServers } from '../../settings/mcp-servers/use-mcp-servers'
 import { showMcpServerChangeToast } from '../../settings/mcp-servers/mcp-server-change-toast'
 import {
+  CODEGRAPH_INIT_COMMAND,
   aeroSystemServer,
   isAeroSystemServerOn,
   setAeroSystemServer,
@@ -62,7 +63,8 @@ export function AeroSystemToolsGroup({
         'Codegraph',
         t(
           'aero.systemTools.codegraph',
-          'Finds symbols, callers and impact without scanning files. Index a project once with “npx @colbymchenry/codegraph init”.'
+          'Finds symbols, callers and impact without scanning files. Index a project once with “{{command}}”.',
+          { command: CODEGRAPH_INIT_COMMAND }
         )
       )}
       {target.kind === 'local' && !isWebClientLocation() ? <AeroOpenSrcRow /> : null}

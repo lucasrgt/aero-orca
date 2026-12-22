@@ -129,7 +129,7 @@ anyway; never block waiting for delegation that is forbidden.`
 const OPEN_SRC = `## OpenSrc (enabled by the user)
 When you need to know what a dependency really does (its types, a signature, an
 option, a behavior), read its published source instead of guessing or reading
-transpiled node_modules. \`npx -y opensrc path <pkg>\` fetches and caches it and
+transpiled node_modules. \`npx -y opensrc@0.7.3 path <pkg>\` fetches and caches it and
 prints the local path; search that folder with your usual tools. Refs: \`zod\` (npm),
 \`pypi:requests\`, \`crates:serde\`, \`github:owner/repo\`. The first fetch uses the
 network; nothing is installed into the project or run.`

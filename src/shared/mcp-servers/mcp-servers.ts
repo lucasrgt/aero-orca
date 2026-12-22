@@ -126,6 +126,8 @@ export type McpServer = {
   /** Agents it's off for; on for every other agent. */
   agentsOff: string[]
   workspaces: McpServerWorkspaces
+  /** Fork: where it was on before it was last switched off everywhere. */
+  aeroScopeBeforeOff?: McpServerWorkspaces
   /** A command server Orca runs once for every agent instead of once per session. */
   sharedProcess: boolean
   /** Present on a server a plugin adds: its settings are the plugin's, and it goes with the plugin. */
