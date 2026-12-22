@@ -70,6 +70,12 @@ async function linkedWorktreePrimary(root: string): Promise<string | null> {
   }
 }
 
+/** The primary checkout of a linked worktree, else the folder itself. */
+export async function aeroPrimaryCheckout(root: string): Promise<string> {
+  const real = await realOrSame(root)
+  return (await linkedWorktreePrimary(real)) ?? real
+}
+
 /** The external store mapped to this project, or to the primary checkout it is a worktree of. */
 export async function findAeroDataStore(root: string): Promise<AeroDataStoreEntry | null> {
   const entries = await readAeroDataStoreEntries()

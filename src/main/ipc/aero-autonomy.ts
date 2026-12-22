@@ -13,6 +13,7 @@ import {
   setAeroAutonomyEmergencyStop
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
+import { readAeroReturns } from '../aero/aero-knowledge-returns-log'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 
 const path = z.string().refine(isAbsolute).optional()
@@ -27,6 +28,10 @@ export function registerAeroAutonomyHandlers(store: Store): void {
   ipcMain.handle('aeroAutonomy:get', async (_event, given: unknown) => {
     const input = z.strictObject({ path, refresh: z.boolean().optional() }).parse(given)
     return readAeroAutonomySnapshot(await source(input.path), input.refresh)
+  })
+  ipcMain.handle('aeroAutonomy:knowledgeReturns', async (_event, given: unknown) => {
+    const input = z.strictObject({ path: z.string().refine(isAbsolute) }).parse(given)
+    return readAeroReturns(await source(input.path))
   })
   ipcMain.handle('aeroAutonomy:change', async (_event, given: unknown) => {
     const input = z.strictObject({ path, change: AeroAutonomyMutation }).parse(given)

@@ -36113,6 +36113,19 @@
       "title": "Dollar budgets",
       "explain": "A run that would pass a limit does not start, and a run that starts may spend only what is left. Counts the cost Claude reports for each Autopilot agent. Your chats, including messages sent with /later, are never blocked.",
       "reset": "Start today’s count again"
+    },
+    "returns": {
+      "title": "Knowledge pack use",
+      "empty": "No chat has received or looked up this project’s notes yet.",
+      "used": "{{used}} of the {{notes}} notes every chat starts with were opened again in the last 7 days.",
+      "share": "Share of the pack’s notes opened again",
+      "cost": "About {{tokens}} tokens per chat, {{total}} over the {{chats}} chats of the last 7 days.",
+      "pulls": "Looked up {{pulls}} times in the last 7 days, {{previous}} in the 7 before.",
+      "query": "searches",
+      "explore": "topic explorations",
+      "read": "notes opened",
+      "packs": "packs requested",
+      "scars": "scar recalls"
     }
   },
   "activityInbox": {

@@ -36442,6 +36442,19 @@
       "title": "Orçamentos em dólar",
       "explain": "Uma execução que passaria de um limite não começa, e a que começa só pode gastar o que resta. Conta o custo que o Claude informa para cada agente do Autopilot. Seus chats, inclusive mensagens enviadas com /later, nunca são bloqueados.",
       "reset": "Recomeçar a contagem de hoje"
+    },
+    "returns": {
+      "title": "Uso do pacote de conhecimento",
+      "empty": "Nenhum chat recebeu nem consultou as notas deste projeto ainda.",
+      "used": "{{used}} das {{notes}} notas com que todo chat começa foram abertas de novo nos últimos 7 dias.",
+      "share": "Parte das notas do pacote abertas de novo",
+      "cost": "Cerca de {{tokens}} tokens por chat, {{total}} nos {{chats}} chats dos últimos 7 dias.",
+      "pulls": "Consultadas {{pulls}} vezes nos últimos 7 dias, {{previous}} nos 7 anteriores.",
+      "query": "buscas",
+      "explore": "explorações de tema",
+      "read": "notas abertas",
+      "packs": "pacotes pedidos",
+      "scars": "consultas a cicatrizes"
     }
   },
   "mcpServers": {

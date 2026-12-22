@@ -9,6 +9,7 @@ import {
 import { aeroTomlToJson } from '../../../shared/aero/aero-kanban-view'
 import type { AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { aeroKnowledgeServer } from '../aero-injection-plugin'
+import { recordAeroReturn } from '../aero-knowledge-returns-log'
 import { aeroUserDataPath } from '../data-store/aero-data-store-file'
 import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
 import { runAeroAutopilotContainedProcess } from './aero-autopilot-process'
@@ -113,7 +114,9 @@ export async function runAeroAutopilotAgent(input: {
     }),
     { mode: 0o600 }
   )
-  const context = await aeroSessionStartContext(input.source, new Date())
+  const context = await aeroSessionStartContext(input.source, new Date(), ({ root, tokens, ids }) =>
+    recordAeroReturn(root, { kind: 'pack', tokens, ids })
+  )
   const recall = await aeroPromptRecallContext(
     input.source,
     JSON.stringify(aeroTomlToJson(input.card))

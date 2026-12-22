@@ -12,7 +12,8 @@ import {
 } from '../../main/aero/data-store/aero-data-location'
 import { createAeroKanbanTools } from './aero-kanban-tools'
 import { AERO_KNOWLEDGE_TOOLS } from './aero-knowledge-tool-schemas'
-import { createAeroKnowledgeTools } from './aero-knowledge-tools'
+import { createAeroKnowledgeTools, type AeroPullListener } from './aero-knowledge-tools'
+import { recordAeroReturn } from '../../main/aero/aero-knowledge-returns-log'
 import { AERO_NYA_TOOLS } from './aero-nya-tool-schemas'
 import { createAeroNyaTools } from './aero-nya-tools'
 
@@ -31,10 +32,10 @@ export function createAeroKnowledgeMcpServer(
 function buildServer(
   root: AeroDataRoot,
   version: string,
-  options: { readOnly?: boolean }
+  options: { readOnly?: boolean; onPull?: AeroPullListener }
 ): { server: Server; ready: () => Promise<void> } {
   // A pinned location (see `serveAeroKnowledge`) is shared by every tool of this server, which refuses if the mapping moves.
-  const knowledge = createAeroKnowledgeTools(root)
+  const knowledge = createAeroKnowledgeTools(root, {}, options.onPull)
   const nya = createAeroNyaTools(typeof root === 'string' ? root : root.repo)
   const kanban = createAeroKanbanTools(root)
   const server = new Server({ name: 'knowledge', version }, { capabilities: { tools: {} } })
@@ -59,6 +60,9 @@ function buildServer(
           ? kanban
           : knowledge
       const text = await provider.call(params.name, args)
+      if (params.name === 'nya_recall') {
+        options.onPull?.('nya_recall', [])
+      }
       return { content: [{ type: 'text', text }], isError: false }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
@@ -74,7 +78,11 @@ export async function serveAeroKnowledge(
   options: { readOnly?: boolean } = {}
 ): Promise<void> {
   // The data location is resolved once, at start: a mapping or checkout that cannot be trusted stops the server here.
-  const { server, ready } = buildServer(await pinAeroDataLocation(root), version, options)
+  const pinned = await pinAeroDataLocation(root)
+  const { server, ready } = buildServer(pinned, version, {
+    ...options,
+    onPull: (op, ids) => void recordAeroReturn(pinned.repo, { kind: 'pull', op, ids })
+  })
   await ready()
   const closed = new Promise<void>((resolve) => {
     server.onclose = resolve

@@ -37,7 +37,8 @@ export function packAeroKnowledge(
   index: AeroKnowledgeIndex,
   slugs: readonly string[] | undefined,
   budgetTokens: number,
-  now: Date
+  now: Date,
+  onPacked?: (id: string) => void
 ): string {
   const budgetChars = Math.max(budgetTokens, MIN_BUDGET_TOKENS) * CHARS_PER_TOKEN
   const seen = new Set<string>()
@@ -69,6 +70,7 @@ export function packAeroKnowledge(
     }
     used += size
     shown += 1
+    onPacked?.(item.id)
     out += entry
   }
   if (shown < ordered.length) {
