@@ -13,6 +13,7 @@ import {
   setAeroAutonomyEmergencyStop
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { stopAllAeroAutopilotRuns } from '../aero/autopilot/aero-autopilot-run'
+import { readAeroReturns } from '../aero/aero-knowledge-returns-log'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { stopAeroCuratorRuns } from '../aero/knowledge/aero-curator'
@@ -41,6 +42,10 @@ export function registerAeroAutonomyHandlers(store: Store): void {
   ipcMain.handle('aeroAutonomy:get', async (_event, given: unknown) => {
     const input = z.strictObject({ path, refresh: z.boolean().optional() }).parse(given)
     return readAeroAutonomySnapshot(await source(input.path), input.refresh)
+  })
+  ipcMain.handle('aeroAutonomy:knowledgeReturns', async (_event, given: unknown) => {
+    const input = z.strictObject({ path: z.string().refine(isAbsolute) }).parse(given)
+    return readAeroReturns(await source(input.path))
   })
   ipcMain.handle('aeroAutonomy:change', async (event, given: unknown) => {
     if (!EngageStop.safeParse(given).success) {

@@ -1,6 +1,7 @@
 import type { AeroAutonomyLevel } from './aero-autonomy-control'
 import type { AeroDispatchLimits } from './aero-autopilot-dispatch'
 import type { AeroFact } from './aero-facts'
+import type { AeroSpendCaps } from './aero-spend'
 import type { AeroOpenerSchedule } from './aero-window-opener'
 
 export type AeroArmingPolicy =
@@ -39,6 +40,9 @@ export type AeroArming = {
   temporary: { pct: number; until: number } | null
   freePct: number
   approvedUntil: number | null
+  spendCaps: AeroSpendCaps
+  /** When today's dollar count was started again; null when it counts from midnight. */
+  spendResetAt: number | null
   opener: { schedule: AeroOpenerSchedule; account: string } | null
   projects: AeroArmingProject[]
   /** What differs from the last review outside the projects, by its name here; null when there was none. */

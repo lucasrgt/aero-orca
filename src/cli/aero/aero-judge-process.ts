@@ -16,6 +16,16 @@ import type { AeroNyaJudgeConfig } from '../../shared/aero/aero-nya'
 export type AeroJudge = (prompt: string) => Promise<string>
 export type AeroJudgeExecutionOptions = { signal?: AbortSignal; env?: NodeJS.ProcessEnv }
 
+/** A judge that ended with an error, with what it printed: Claude reports its cost there. */
+export class AeroJudgeExitError extends Error {
+  constructor(
+    message: string,
+    readonly stdout: string
+  ) {
+    super(message)
+  }
+}
+
 const JUDGE_MAX_OUTPUT_BYTES = 16 * 1024 * 1024
 
 async function copyCodexCredentials(destination: string): Promise<void> {
@@ -68,7 +78,10 @@ async function runAeroJudgeProcess(
     }
     if (result.code !== 0) {
       const exit = result.code === null ? `signal ${result.signal}` : `code ${result.code}`
-      throw new Error(`judge exited with ${exit}: ${result.stderr.trim()}`)
+      throw new AeroJudgeExitError(
+        `judge exited with ${exit}: ${result.stderr.trim()}`,
+        result.stdout
+      )
     }
     if (result.outputTruncated) {
       throw new Error('judge output exceeded the size limit')

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { AeroArming, AeroArmingPolicy } from '../../../shared/aero/aero-autonomy-arming'
 import { AeroAutonomyLevel } from '../../../shared/aero/aero-autonomy-control'
 import { parseAeroAutopilotPolicy } from '../../../shared/aero/aero-autopilot-policy'
+import { aeroSpendCountedFrom, noAeroSpendCaps } from '../../../shared/aero/aero-spend'
 import { aeroFactsOf } from '../../../shared/aero/aero-facts'
 import { armAeroAuthorityMemory } from '../autonomy/aero-authority-memory'
 import { announceAeroAutonomyControlChange } from '../autonomy/aero-autonomy-control-signal'
@@ -50,6 +51,7 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
     ...Object.keys(control.dispatch ?? {}),
     ...curators
   ])
+  const resetAt = control.spend?.resetAt ?? 0
   const arming: AeroArming = {
     waiting,
     digest: '',
@@ -64,6 +66,9 @@ async function readProposal(dataDirectory: string, now: number): Promise<Proposa
       control.credit?.approvedUntil && control.credit.approvedUntil > now
         ? control.credit.approvedUntil
         : null,
+    spendCaps: control.spend?.caps ?? noAeroSpendCaps(),
+    // One still ahead counts too: it would free the budget once its time comes.
+    spendResetAt: resetAt > aeroSpendCountedFrom(now, undefined) ? resetAt : null,
     opener: opener.enabled
       ? { schedule: opener.schedule, account: opener.account?.email ?? '' }
       : null,

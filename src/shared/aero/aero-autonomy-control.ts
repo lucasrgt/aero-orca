@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AeroSpendCaps } from './aero-spend'
 import { AERO_WEEK_MS, aeroCreditWindow } from './aero-credit-window'
 import { AeroDispatchLimits } from './aero-autopilot-dispatch'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
@@ -26,6 +27,10 @@ export const AeroAutonomyControl = z.strictObject({
     .optional(),
   /** Projects whose decisions wait for the morning report instead of raising the inbox badge. */
   reportOnly: z.record(z.string(), z.boolean()).optional(),
+  /** Dollar budgets; `resetAt` is when the owner last started today's count again. */
+  spend: z
+    .strictObject({ caps: AeroSpendCaps, resetAt: z.number().finite().positive().optional() })
+    .optional(),
   /** Projects whose ready cards start by themselves, with the limits of each run; absent is off. */
   dispatch: z.record(z.string(), AeroDispatchLimits).optional(),
   history: z.array(
@@ -41,6 +46,9 @@ export const AeroAutonomyControl = z.strictObject({
         'work-block',
         'owner-activity',
         'report-only',
+        'spend-caps',
+        'spend-reset',
+        'import',
         'dispatch'
       ]),
       repo: z.string(),

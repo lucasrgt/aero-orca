@@ -7,6 +7,8 @@ import { aeroQuickCaptureAnchorEntry } from './quick-capture/aero-quick-capture-
 import { aeroWindowOpenerAnchorEntry } from './window-opener/aero-window-opener-search'
 import { aeroLoopsAnchorEntry } from './loops/aero-loops-search'
 import { aeroClaudeDesktopAnchorEntry } from './claude-desktop/aero-claude-desktop-search'
+import { aeroCrashReportsAnchorEntry } from './crash-report/aero-crash-reports-search'
+import { aeroStateAnchorEntry } from './state-transfer/aero-state-search'
 import { aeroInboxAnchorEntry } from './inbox/aero-inbox-search'
 import { aeroPhoneAnchorEntry } from './phone/aero-phone-search'
 
@@ -23,6 +25,8 @@ export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
     aeroQuickCaptureAnchorEntry(),
     aeroWindowOpenerAnchorEntry(),
     aeroLoopsAnchorEntry(),
-    aeroClaudeDesktopAnchorEntry()
+    aeroClaudeDesktopAnchorEntry(),
+    aeroCrashReportsAnchorEntry(),
+    aeroStateAnchorEntry()
   ]
 }

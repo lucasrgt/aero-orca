@@ -1,4 +1,5 @@
 import { AeroAutonomyStrip } from './AeroAutonomyStrip'
+import { AeroKnowledgeReturnsView } from '../knowledge-returns/AeroKnowledgeReturnsView'
 import { useEffect, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
@@ -183,6 +184,9 @@ export default function AeroBoardPanel(): React.JSX.Element {
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 scrollbar-sleek">
             {snapshot && <AeroAutonomyStrip key={snapshot.root} path={snapshot.root} />}
             <AeroDecisionInbox path={projectPath} decisions={decisions} />
+            {snapshot && (
+              <AeroKnowledgeReturnsView key={`returns:${snapshot.root}`} path={snapshot.root} />
+            )}
           </div>
         </TabsContent>
         <TabsContent value="knowledge" className="flex min-h-0 flex-1 flex-col overflow-hidden">

@@ -8,6 +8,7 @@ import {
   aeroAutonomyRuntime,
   currentAeroAutonomyControl
 } from '../aero/autonomy/aero-autonomy-runtime'
+import { recordAeroSpend } from '../aero/autonomy/aero-spend-ledger'
 import { isAeroAutonomyArmed } from '../aero/autonomy/aero-autonomy-store'
 import {
   bindAeroClaudeAccount,
@@ -49,7 +50,12 @@ export function registerAeroWindowOpenerHandlers(): void {
       }
     },
     send: async (env) => {
-      await sendAeroOpenerRequest(env)
+      await sendAeroOpenerRequest(env, (usd) =>
+        recordAeroSpend(app.getPath('userData'), { surface: 'opener', key: '', usd }).catch(
+          (error: unknown) =>
+            console.error('[aero] Recording the window opener spend failed', error)
+        )
+      )
       usage().requestUsageReading('claude', { notWithinMs: 0 })
     }
   })

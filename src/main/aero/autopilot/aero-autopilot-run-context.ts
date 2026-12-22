@@ -1,4 +1,5 @@
 import { prepareAeroAutonomyAdmission } from '../autonomy/aero-autonomy-runtime'
+import { assertAeroSpendAllowed } from '../autonomy/aero-spend-ledger'
 import { aeroPolicyChange } from '../autonomy/aero-policy-pins'
 import { runProcess } from '@orca/process-host'
 import { hostname } from 'node:os'
@@ -16,6 +17,7 @@ import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
 import { hasActiveAeroAutopilotRun } from '../../../shared/aero/aero-autopilot-run'
 import { readAeroAutopilotPolicyFile } from '../data-store/aero-data-location'
+import { aeroAutopilotJudgeMoney, aeroAutopilotSpendTarget } from './aero-autopilot-judge-spend'
 import {
   assertAeroAutopilotRunnable,
   aeroAutopilotCardFingerprint,
@@ -112,6 +114,8 @@ export async function prepareAeroAutopilotRun(
         }
       }
     : admission
+  const spendTarget = aeroAutopilotSpendTarget(source, stem, input.card)
+  await assertAeroSpendAllowed(dataDirectory, spendTarget)
   if (!(await aeroAutopilotDependenciesDone(store, card))) {
     throw new Error('Resolve the card dependencies before running Autopilot')
   }
@@ -242,6 +246,9 @@ export async function prepareAeroAutopilotRun(
   }
   return {
     input,
+    dataDirectory,
+    spendTarget,
+    judgeMoney: aeroAutopilotJudgeMoney(dataDirectory, spendTarget),
     automatic,
     autonomy,
     initialReceipt,

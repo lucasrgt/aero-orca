@@ -33,4 +33,28 @@ describe('postFeedback', () => {
     expect(calls[0]?.url).toBe(FEEDBACK_API_URL)
     expect(calls[0]?.init?.method).toBe('POST')
   })
+
+  it('never lets a crash report out', async () => {
+    let requests = 0
+    setMainHttpClient({
+      proxySession: () => null,
+      fetch: async () => {
+        requests += 1
+        return new Response('{"ok":true}', { status: 200 })
+      }
+    })
+    const crash = {
+      feedback: '[Crash Report]',
+      submissionType: 'crash' as const,
+      githubLogin: null,
+      githubEmail: null,
+      appVersion: '0.0.0-test',
+      platform: 'win32' as const,
+      osRelease: '10',
+      arch: 'x64'
+    }
+
+    await expect(postFeedback(FEEDBACK_API_URL, crash)).rejects.toThrow('not sent')
+    expect(requests).toBe(0)
+  })
 })

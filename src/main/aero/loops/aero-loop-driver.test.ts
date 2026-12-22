@@ -32,6 +32,7 @@ let stores: AeroLoopsStore[] = []
 let now: number
 let stopEngaged: boolean
 let full: boolean
+let overBudget: boolean
 /** A chat that, like the host, takes each operation id once. */
 let chat: AeroLoopChat & {
   view: AeroLoopChatView
@@ -48,6 +49,7 @@ beforeEach(async () => {
   now = START
   stopEngaged = false
   full = false
+  overBudget = false
   let minted: string | null = null
   chat = {
     view: {
@@ -120,6 +122,7 @@ async function boot(): Promise<{ store: AeroLoopsStore; driver: AeroLoopDriver }
     chat,
     globalStop: async () => stopEngaged,
     rotation: async () => true,
+    overBudget: async () => overBudget,
     now: () => now,
     mintOperationId: (at) => `${at}-${String((minted += 1)).padStart(32, '0')}`
   })
@@ -200,12 +203,46 @@ describe('AeroLoopDriver', () => {
       chat,
       globalStop: async () => false,
       rotation: async () => false,
+      overBudget: async () => false,
       now: () => now,
       mintOperationId: (at) => `${at}-${'a'.repeat(32)}`
     })
     store.add(LOOP)
     await driver.tick()
     expect(chat.delivered).toEqual([])
+  })
+
+  it('sends nothing over a dollar budget, then goes on where it was', async () => {
+    const { store, driver } = await boot()
+    store.add(LOOP)
+    await driver.tick()
+    overBudget = true
+    endTurn('t1', '⟦LOOP-CONTINUE⟧')
+    await driver.tick()
+    await driver.tick()
+    driver.act('loop', 'now')
+    await driver.wake('loop')
+    expect(chat.delivered).toHaveLength(1)
+    expect(store.get('loop')).toMatchObject({ turn: 1, phase: { why: 'budget' } })
+
+    overBudget = false
+    now += 5 * MINUTE
+    await driver.tick()
+    expect(store.get('loop')?.turn).toBe(2)
+    expect(chat.texts[1]).not.toContain('was cut off')
+
+    // A turn that was cut is still repeated under its number after the wait.
+    overBudget = true
+    endTurn('t2', '', { end: 'failure' })
+    await driver.tick()
+    now += 10 * MINUTE
+    await driver.tick()
+    expect(chat.delivered).toHaveLength(2)
+    overBudget = false
+    now += 5 * MINUTE
+    await driver.tick()
+    expect(store.get('loop')?.turn).toBe(2)
+    expect(chat.texts[2]).toContain('was cut off')
   })
 
   it('waits as asked, keeps the wait through a user turn, then sends again', async () => {

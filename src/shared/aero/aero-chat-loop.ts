@@ -30,8 +30,10 @@ const phaseSchema = lazyZodSchema(() =>
     }),
     z.object({
       kind: z.literal('waiting'),
-      why: z.enum(['idle', 'limit', 'error', 'held']),
-      until: z.number().finite()
+      why: z.enum(['idle', 'limit', 'error', 'held', 'budget']),
+      until: z.number().finite(),
+      /** Held back by a dollar budget while about to repeat a turn that was cut. */
+      retry: z.boolean().optional()
     }),
     z.object({ kind: z.literal('ended'), why: z.enum(['done', 'cap']) })
   ])
