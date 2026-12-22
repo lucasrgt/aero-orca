@@ -15,6 +15,7 @@ import { findInNativeChatTurn } from '../../../shared/native-chat/transcript/con
 import { nativeChatUsageLimitOfRow } from '../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { stopIsAPersons } from '../../native-chat/agent-session-journal/context-epochs/journal-stop-turn-end'
 import { isUnsettledQueuedMessage } from '../../native-chat/agent-session-journal/queued-messages/queued-message-table'
 import type { AeroLoopChatView, AeroLoopTurn } from './aero-loop-step'
 import { aeroLoopMessage } from './aero-loop-signal'
@@ -22,6 +23,8 @@ import { aeroLoopMessage } from './aero-loop-signal'
 type Reads = Awaited<ReturnType<StructuredAgentSessionHost['journalReads']>>
 
 export type AeroLoopJournalView = Pick<AeroLoopChatView, 'message' | 'answeredBy' | 'turns'> & {
+  /** The loop's message still waits in the queue, so no turn is its own yet. */
+  queued: boolean
   /** The loop's own turn while it runs. */
   runningTurnId: string | null
 }
@@ -32,35 +35,43 @@ export const aeroLoopBody = (loop: AeroChatLoop) =>
 /** The root turns that ended after the one the loop judged last, oldest first. */
 export function aeroLoopTurnsSince(
   { items }: Pick<AgentJournalSnapshot, 'items'>,
-  loop: Pick<AeroChatLoop, 'seenTurn' | 'createdAt'>
+  loop: Pick<AeroChatLoop, 'seenTurn' | 'createdAt'>,
+  /** When the user last pressed Stop. */
+  stoppedAt: number | null
 ): AeroLoopTurn[] {
-  const ended = items.flatMap((item) => {
+  const all = items.flatMap((item) => {
     const turn = isRootAgentJournalItem(item) ? readAgentJournalTurn(item.body) : null
-    return turn && turn.state !== 'running' ? [{ id: item.itemId, turn }] : []
+    return turn ? [{ id: item.itemId, turn, openedAt: item.observedAt }] : []
   })
+  const ended = all.filter(({ turn }) => turn.state !== 'running')
   const seen = ended.findIndex(({ id }) => id === loop.seenTurn)
   const since =
     loop.seenTurn === null || seen !== -1
       ? ended.slice(seen + 1)
       : // A rewind took the judged turn away: only the newest can say anything about this loop.
         ended.slice(-1).filter(({ turn }) => (turn.startedAt ?? 0) >= loop.createdAt)
-  return since.flatMap(({ id, turn }) => {
+  return since.flatMap(({ id, turn, openedAt }) => {
     const outcome = readAgentJournalTurnOutcome(turn)
     // A compaction the user ran says nothing about the work, unless they stopped it.
     if (outcome !== 'cancellation' && isStructuredAgentSessionCommandTurnId(turn.turnId)) {
       return []
     }
+    // Cut only to take a newer message (Claude: superseded), whose own turn speaks for it.
+    const steered = turn.steered === true || outcome === 'superseded'
+    if (steered && id !== all.at(-1)?.id) {
+      return []
+    }
+    // That message has no turn: the user stopped it before one opened, or it was lost.
+    const stopped = steered
+      ? stoppedAt !== null && stoppedAt >= openedAt
+      : outcome === 'cancellation'
     const limit =
       outcome === 'failure' ? findInNativeChatTurn(items, id, nativeChatUsageLimitOfRow) : null
     return [
       {
         id,
         end:
-          outcome === 'success' || outcome === 'failure'
-            ? outcome
-            : outcome === 'cancellation'
-              ? 'cancelled'
-              : 'cut',
+          outcome === 'success' || outcome === 'failure' ? outcome : stopped ? 'cancelled' : 'cut',
         reply: structuredAgentSessionTurnReply(items, id).prose,
         limit: limit && { resetsAt: limit.resetsAt ?? null }
       }
@@ -85,9 +96,11 @@ export async function readAeroLoopJournal(
     latestTurns: 2,
     withoutToolOutput: true
   })
+  const stop = (await reads.latestStop())?.event
   const view = {
-    turns: aeroLoopTurnsSince(snapshot, loop),
+    turns: aeroLoopTurnsSince(snapshot, loop, stop && stopIsAPersons(stop.reason) ? stop.at : null),
     answeredBy: null,
+    queued: false,
     runningTurnId: null
   }
   if (!operationId) {
@@ -98,7 +111,7 @@ export async function readAeroLoopJournal(
     snapshot.submissions.find((entry) => entry.clientMessageId === operationId)
   const restarted = submission?.rejection?.kind === 'hostRestarted'
   if (card && isUnsettledQueuedMessage(card)) {
-    return { ...view, message: restarted ? 'kept' : 'held' }
+    return { ...view, queued: true, message: restarted ? 'kept' : 'held' }
   }
   const placed = structuredAgentSessionSendTurn(snapshot, {
     clientMessageId: operationId,

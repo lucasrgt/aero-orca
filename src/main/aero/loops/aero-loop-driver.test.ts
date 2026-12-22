@@ -27,6 +27,7 @@ const LOOP: AeroChatLoop = {
 }
 
 let root: string
+let stores: AeroLoopsStore[] = []
 let now: number
 let stopEngaged: boolean
 let full: boolean
@@ -92,7 +93,12 @@ beforeEach(async () => {
     }
   }
 })
-afterEach(() => rm(root, { recursive: true, force: true }))
+afterEach(async () => {
+  // A save still on its way would put a file back into the folder being removed.
+  await Promise.all(stores.map((store) => store.saved().catch(() => {})))
+  stores = []
+  await rm(root, { recursive: true, force: true })
+})
 
 const file = () => join(root, 'loops.json')
 
@@ -100,6 +106,7 @@ const file = () => join(root, 'loops.json')
 async function boot(): Promise<{ store: AeroLoopsStore; driver: AeroLoopDriver }> {
   let minted = 0
   const store = await AeroLoopsStore.open(file(), () => {})
+  stores.push(store)
   const driver = new AeroLoopDriver({
     store,
     chat,
@@ -177,6 +184,7 @@ describe('AeroLoopDriver', () => {
 
   it('sends nothing whose state could not be saved', async () => {
     const store = await AeroLoopsStore.open(join(root, 'loops.json', 'under-a-file'), () => {})
+    stores.push(store)
     await import('node:fs/promises').then((fs) => fs.writeFile(file(), 'not a folder'))
     const driver = new AeroLoopDriver({
       store,
@@ -251,8 +259,18 @@ describe('AeroLoopDriver', () => {
     // Even while the user has the loop paused, its own running turn is ended.
     driver.act('loop', 'pause')
     stopEngaged = true
+    const { cancel } = chat
+    chat.cancel = async () => {
+      throw new Error('refused')
+    }
     await driver.stopTurns()
+    expect(chat.canceled).toEqual([])
+    // A refused cancel is tried again, paused or not, until it lands.
+    chat.cancel = cancel
+    await driver.tick()
+    await driver.tick()
     expect(chat.canceled).toEqual([chat.delivered[1]])
+    expect(driver.due()).toEqual([])
     driver.act('loop', 'resume')
     await driver.wake('loop')
     expect(store.get('loop')?.paused).toBe('global-stop')

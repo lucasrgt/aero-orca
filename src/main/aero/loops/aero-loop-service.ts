@@ -43,13 +43,11 @@ const chat = aeroLoopChat(() =>
 
 const globalStop = async (): Promise<boolean> => (await currentAeroAutonomyControl()).stop.engaged
 
-const isLive = (loop: AeroChatLoop): boolean => loop.paused === null && loop.phase.kind !== 'ended'
-
 async function openLoops(): Promise<Service> {
   const path = join(getAppEnvironment().getPath('userData'), FILE)
   const store = await AeroLoopsStore.open(path, (list) => {
     changed(list)
-    scheduleTick(list)
+    scheduleTick(driver)
   })
   const driver = new AeroLoopDriver({
     store,
@@ -66,7 +64,7 @@ async function openLoops(): Promise<Service> {
 function loops(): Promise<Service> {
   service ??= openLoops().then(
     (opened) => {
-      scheduleTick(opened.store.read())
+      scheduleTick(opened.driver)
       return opened
     },
     (error: unknown) => {
@@ -79,17 +77,17 @@ function loops(): Promise<Service> {
 
 const unavailable = (error: unknown): void => console.warn('[aero] Chat loops could not run', error)
 
-function scheduleTick(list: AeroChatLoop[]): void {
-  if (timer || !tick || !list.some(isLive)) {
+function scheduleTick(driver: AeroLoopDriver): void {
+  if (timer || !tick || driver.due().length === 0) {
     return
   }
   const run = tick
   timer = setTimeout(() => {
     void run()
       .catch(unavailable)
-      .then(async () => {
+      .then(() => {
         timer = null
-        scheduleTick((await loops()).store.read())
+        scheduleTick(driver)
       })
   }, TICK_MS)
   timer.unref?.()
@@ -129,8 +127,8 @@ export function startAeroLoops(
   onStructuredAgentSessionHostChanged(watch)
   watch()
   tick = async () => {
-    const { store, driver } = await loops()
-    if (!store.read().some(isLive)) {
+    const { driver } = await loops()
+    if (driver.due().length === 0) {
       return
     }
     if (!getStructuredAgentSessionHost()) {
@@ -141,11 +139,11 @@ export function startAeroLoops(
   onAeroAutonomyEmergencyStop(
     () =>
       void loops()
-        .then(({ driver }) => driver.stopTurns())
+        .then(({ driver }) => driver.stopTurns().then(() => scheduleTick(driver)))
         .catch(unavailable)
   )
   void loops()
-    .then(({ store }) => scheduleTick(store.read()))
+    .then(({ driver }) => scheduleTick(driver))
     .catch(unavailable)
 }
 

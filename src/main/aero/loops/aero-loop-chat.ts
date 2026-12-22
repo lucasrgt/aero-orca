@@ -184,6 +184,10 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
         return
       }
       const own = await readAeroLoopJournal(await current.journalReads(sessionId), loop)
+      // The turn that runs is another message's: cancelling it would stop the user's work.
+      if (own.queued) {
+        throw new Error("A loop's queued message was not removed")
+      }
       // Handed over and not running yet: it went to a free chat, so what is starting is its turn.
       if (!own.runningTurnId && own.message !== 'held') {
         return

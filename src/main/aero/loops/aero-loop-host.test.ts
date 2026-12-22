@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AeroChatLoop } from '../../../shared/aero/aero-chat-loop'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import {
@@ -59,7 +59,10 @@ beforeEach(async () => {
   await boot()
   store.add(LOOP)
 })
-afterEach(() => rig.dispose())
+afterEach(async () => {
+  await store.saved()
+  await rig.dispose()
+})
 
 /** The nth message the scripted agent was handed. */
 async function handed(count: number): Promise<string> {
@@ -180,6 +183,7 @@ it('moves a full chat to a cleared context twice and keeps what the user asked f
 })
 
 it('repeats a message a quit took back while the agent was starting', async () => {
+  await store.saved()
   await rig.dispose()
   rig = await createQueuedMessageTestRig({ restartable: true, starting: true, now: () => now })
   await boot()
@@ -214,4 +218,55 @@ it('ends its own running turn on the global Stop, by its name', async () => {
   await driver.stopTurns()
   expect(rig.cancelTurn).toHaveBeenCalledTimes(1)
   expect(store.get('loop')).toMatchObject({ paused: 'global-stop', phase: { kind: 'waiting' } })
+})
+
+it('goes on when the user steers its turn, and pauses only when a Stop took the steer back', async () => {
+  const steered = { state: 'interrupted', outcome: 'cancellation', steered: true } as const
+  await driver.tick()
+  const first = await handed(1)
+  await turn(first, null)
+  await rig.send('never touch the lexer').result
+  await turn(first, '', steered)
+  const steer = await handed(2)
+  await turn(steer, null)
+  await driver.tick()
+  expect(store.get('loop')).toMatchObject({ paused: null, phase: { kind: 'turn' } })
+  await turn(steer, 'Understood.')
+  await driver.tick()
+  const second = await handed(3)
+  expect(store.get('loop')).toMatchObject({ paused: null, turn: 2 })
+
+  await turn(second, null)
+  await rig.send('and the docs').result
+  await turn(second, '', steered)
+  await handed(4)
+  await rig.stop()
+  await driver.tick()
+  expect(store.get('loop')?.paused).toBe('stopped')
+})
+
+it('never cancels the user turn its queued message waits behind', async () => {
+  const user = rig.send('mine')
+  await user.result
+  await turn(await handed(1), null)
+  const operationId = newAeroLoopOperationId(now)
+  store.update('loop', (loop) => ({
+    ...loop,
+    turn: 1,
+    phase: { kind: 'turn', operationId, sent: true, retry: false }
+  }))
+  await aeroLoopChat(() => rig.host).send(store.get('loop')!, operationId)
+  expect(await rig.drafts()).toHaveLength(1)
+  stopEngaged = true
+  const refused = vi.spyOn(rig.host, 'queuedMessageDelete').mockResolvedValueOnce({
+    ok: false,
+    refusal: { code: 'agent_session_operation_invalid', message: 'busy' }
+  })
+  await driver.stopTurns()
+  expect(refused).toHaveBeenCalledTimes(1)
+  expect(store.get('loop')?.paused).toBeNull()
+  await driver.tick()
+  expect(await rig.drafts()).toEqual([])
+  expect(store.get('loop')?.paused).toBe('global-stop')
+  expect(rig.cancelTurn).not.toHaveBeenCalled()
 })

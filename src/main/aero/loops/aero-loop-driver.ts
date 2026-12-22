@@ -30,19 +30,25 @@ export class AeroLoopDriver {
   private readonly again = new Set<string>()
   /** Just resumed: the stopped turn that paused them is not a new reason to pause. */
   private readonly resuming = new Set<string>()
+  /** The global Stop could not end their turn yet, so a tick tries again even while paused. */
+  private readonly unstopped = new Set<string>()
 
   constructor(private readonly deps: AeroLoopDriverDeps) {}
 
+  /** The loops a tick has work for. */
+  due(): AeroChatLoop[] {
+    return this.deps.store.read().filter((loop) => runs(loop) || this.unstopped.has(loop.id))
+  }
+
   tick(sessionId?: string): Promise<void> {
-    const due = this.deps.store
-      .read()
-      .filter((loop) => runs(loop) && (!sessionId || loop.sessionId === sessionId))
-    return this.wakeAll(due)
+    return this.wakeAll(this.due().filter((loop) => !sessionId || loop.sessionId === sessionId))
   }
 
   /** The global Stop was engaged: a loop the user paused may still have its turn running. */
   stopTurns(): Promise<void> {
-    return this.wakeAll(this.deps.store.read())
+    const loops = this.deps.store.read()
+    loops.forEach((loop) => this.unstopped.add(loop.id))
+    return this.wakeAll(loops)
   }
 
   private wakeAll(loops: readonly AeroChatLoop[]): Promise<void> {
@@ -90,12 +96,15 @@ export class AeroLoopDriver {
     const { store, chat } = this.deps
     const loop = store.get(id)
     if (!loop || (!runs(loop) && loop.phase.kind !== 'turn')) {
+      this.unstopped.delete(id)
       return false
     }
     if (await this.deps.globalStop()) {
       if (loop.phase.kind === 'turn') {
+        this.unstopped.add(id)
         await chat.cancel(loop, loop.phase.operationId)
       }
+      this.unstopped.delete(id)
       this.resuming.delete(id)
       store.update(id, (now) =>
         now.phase.kind === 'ended' || (now.paused && now.phase.kind !== 'turn')
@@ -104,6 +113,7 @@ export class AeroLoopDriver {
       )
       return false
     }
+    this.unstopped.delete(id)
     if (!runs(loop)) {
       return false
     }
