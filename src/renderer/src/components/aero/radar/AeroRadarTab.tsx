@@ -8,7 +8,8 @@ import { AeroRadarSettingsForm } from './AeroRadarSettingsForm'
 import { AeroRadarStatus } from './AeroRadarStatus'
 import { useAeroRadar } from './use-aero-radar'
 
-const PANE = 'min-h-0 flex-1 space-y-4 overflow-y-auto p-3 scrollbar-sleek'
+const PANE = 'flex min-h-0 flex-1 flex-col overflow-hidden'
+const SCROLL = 'min-h-0 flex-1 space-y-4 overflow-y-auto p-3 scrollbar-sleek'
 
 /** The Radar is the owner's, not a project's: it shows the same in every project. */
 export function AeroRadarTab({ refreshRequest }: { refreshRequest: number }): React.JSX.Element {
@@ -81,21 +82,27 @@ export function AeroRadarTab({ refreshRequest }: { refreshRequest: number }): Re
       {state && (
         <>
           <TabsContent value="findings" className={PANE}>
-            <AeroRadarStatus state={state} controls={controls} />
-            {!state.treeError && (
-              <div className="border-t border-border pt-3">
-                <AeroRadarFindings
-                  findings={state.findings}
-                  onOpen={(id) => setTrail((current) => [...current, id])}
-                />
-              </div>
-            )}
+            <div className={SCROLL}>
+              <AeroRadarStatus state={state} controls={controls} />
+              {!state.treeError && (
+                <div className="border-t border-border pt-3">
+                  <AeroRadarFindings
+                    findings={state.findings}
+                    onOpen={(id) => setTrail((current) => [...current, id])}
+                  />
+                </div>
+              )}
+            </div>
           </TabsContent>
           <TabsContent value="settings" className={PANE}>
-            <AeroRadarSettingsForm settings={state.settings} controls={controls} />
+            <div className={SCROLL}>
+              <AeroRadarSettingsForm settings={state.settings} controls={controls} />
+            </div>
           </TabsContent>
           <TabsContent value="reports" className={PANE}>
-            <AeroRadarReports days={state.reports} version={version} />
+            <div className={SCROLL}>
+              <AeroRadarReports days={state.reports} version={version} />
+            </div>
           </TabsContent>
         </>
       )}
