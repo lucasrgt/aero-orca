@@ -124,7 +124,11 @@ export function AeroCardIssue({ path, board, card, onChanged }: Props): React.JS
                 <dt className="text-muted-foreground">
                   {t('aero.issue.repository', 'Repository')}
                 </dt>
-                <dd className="font-mono text-xs break-all">{`github.com/${draft.repository}`}</dd>
+                <dd className="font-mono text-xs break-all">
+                  {t('aero.issue.target', 'github.com/{{repository}}', {
+                    repository: draft.repository
+                  })}
+                </dd>
               </div>
               <div className="grid gap-1">
                 <dt className="text-muted-foreground">{t('aero.issue.issueTitle', 'Title')}</dt>

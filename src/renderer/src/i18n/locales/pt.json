@@ -37641,7 +37641,8 @@
       "create": "Criar issue",
       "created": "Issue #{{number}} criada.",
       "existed": "A issue #{{number}} já existia. O card agora aponta para ela.",
-      "view": "Abrir"
+      "view": "Abrir",
+      "target": "github.com/{{repository}}"
     }
   },
   "mcpServers": {

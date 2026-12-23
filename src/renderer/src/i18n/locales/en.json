@@ -37077,7 +37077,8 @@
       "create": "Create issue",
       "created": "Issue #{{number}} created.",
       "existed": "Issue #{{number}} already existed. The card now links to it.",
-      "view": "Open"
+      "view": "Open",
+      "target": "github.com/{{repository}}"
     }
   },
   "activityInbox": {
