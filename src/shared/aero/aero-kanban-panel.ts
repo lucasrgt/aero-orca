@@ -1,3 +1,4 @@
+import type { AeroFact } from './aero-facts'
 import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopilot-run'
 
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
@@ -34,7 +35,8 @@ export type AeroKanbanPanelCard = {
   autopilotRun?: AeroAutopilotRunState
   /** AeroFortress's suggested card: it waits for Accept or Dismiss before any triage or run. */
   suggested?: boolean
-  suggestion?: { reason: string; source: string }
+  /** `facts`: everything an agent would read of the card once it is accepted. */
+  suggestion?: { reason: string; source: string; facts: AeroFact[] }
   outcome?: {
     summary: string
     pr: string

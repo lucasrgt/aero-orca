@@ -23,9 +23,11 @@ export type AeroArmingProject = {
   policy: AeroArmingPolicy
   /** The knowledge curator reads finished chats of this project by itself. */
   curator: boolean
+  /** Autopilot looks for work here once a day and suggests cards. */
+  suggests: boolean
   /** Titles of the ready cards. Resuming starts none: each waits for the owner to confirm its text. */
   cards: string[]
-  /** What differs from the last review: `level`, `limits`, `curator`, `policy` or a policy setting. */
+  /** What differs from the last review: `level`, `limits`, `curator`, `suggests`, `policy` or a policy setting. */
   changed: string[]
 }
 

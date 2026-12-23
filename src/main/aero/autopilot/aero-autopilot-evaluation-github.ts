@@ -39,7 +39,9 @@ export type AeroEvaluationPullRequest = z.infer<typeof PullRequest>
 export async function aeroEvaluationGitHub(
   root: string,
   repository: string,
-  args: string[]
+  args: string[],
+  /** For an answer that may be long; one that is cut then says so. */
+  maxOutputBytes?: number
 ): Promise<string> {
   const result = await runProcess({
     program: await resolveCliCommandAsync('gh'),
@@ -47,9 +49,14 @@ export async function aeroEvaluationGitHub(
     cwd: root,
     env: { ...process.env, GH_PROMPT_DISABLED: '1' },
     timeoutMs: 120_000,
-    maxOutputBytes: 1024 * 1024,
+    maxOutputBytes: maxOutputBytes ?? 1024 * 1024,
     killOnOutputLimit: true
   })
+  if (maxOutputBytes !== undefined && result.outputTruncated && !result.timedOut) {
+    throw new AeroGitHubUnavailableError(
+      `GitHub answered more than ${maxOutputBytes / 1024 / 1024} MB, so its answer was cut and not used`
+    )
+  }
   if (result.code !== 0 || result.timedOut || result.outputTruncated) {
     throw new AeroGitHubUnavailableError(
       `GitHub evaluation failed: ${result.timedOut ? 'timeout' : result.stderr.slice(-2000)}`

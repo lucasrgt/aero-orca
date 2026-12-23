@@ -91,10 +91,7 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
           title: item.card.title,
           text: [
             `${head} ${translate('aero.phone.suggestion', 'Suggested card')}: ${aeroPhoneLine(item.card.title)}`,
-            aeroPhoneText(item.card.desc, 1500),
-            item.card.suggestion?.reason
-              ? `${translate('aero.phone.reason', 'Reason')}: ${aeroPhoneText(item.card.suggestion.reason, 1000)}`
-              : ''
+            suggestedIn(item)
           ]
         }
       case 'question': {
@@ -118,7 +115,7 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
     }
   }
 
-  function choices(item: AeroPendingDecision): Choice[] {
+  function choices(item: AeroPendingDecision, whole: boolean): Choice[] {
     const merge = {
       label: translate('aero.phone.merge', 'Merge'),
       done: translate('aero.phone.merged', 'Merge accepted'),
@@ -169,12 +166,17 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
       case 'suggestion': {
         const { kind, board } = item
         const target = { kind, board, card: item.card.id, comment: SOURCE }
+        const { fingerprint } = item.card
         return [
-          {
-            label: translate('aero.phone.accept', 'Accept'),
-            done: translate('aero.phone.accepted', 'Accepted'),
-            input: { ...target, action: 'accept' }
-          },
+          ...(whole && fingerprint
+            ? [
+                {
+                  label: translate('aero.phone.accept', 'Accept'),
+                  done: translate('aero.phone.accepted', 'Accepted'),
+                  input: { ...target, action: 'accept' as const, fingerprint }
+                }
+              ]
+            : []),
           {
             label: translate('aero.phone.dismiss', 'Dismiss'),
             done: translate('aero.phone.dismissed', 'Dismissed'),
@@ -223,7 +225,8 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
     const { title, text: parts } = describe(project, item)
     const text = aeroPhoneText(parts.filter(Boolean).join('\n\n'), MAX_CARD)
     const subject = `${project.root}\n${item.key}`
-    if (item.kind === 'question' && !isWhole(item, text, deps.language())) {
+    const whole = isWhole(item, text, deps.language())
+    if (item.kind === 'question' && !whole) {
       return {
         title,
         text: `${text}\n\n${translate('aero.phone.notWhole', 'This question cannot be shown whole here, so answer it in Aero Orca.')}`
@@ -232,9 +235,12 @@ export function createAeroPhoneDecisions(deps: AeroPhoneDecisionDeps) {
     const apply = (choice: Choice) => async () => ({ text: await settle(project, item, choice) })
     return {
       title,
-      text,
+      text:
+        item.kind === 'suggestion' && !whole
+          ? `${text}\n\n${translate('aero.phone.suggestionNotWhole', 'This card cannot be shown whole here, so it can only be accepted in Aero Orca.')}`
+          : text,
       subject,
-      buttons: choices(item).map((choice) => ({
+      buttons: choices(item, whole).map((choice) => ({
         label: choice.label,
         press: choice.confirm
           ? async () => ({
@@ -276,12 +282,34 @@ function askedIn(item: AskedItem, language: string) {
   }
 }
 
-/** Only an answer the owner read in full may be stored: nothing cut, hidden, redacted or ambiguous. */
-function isWhole(item: AskedItem, text: string, language: string): boolean {
+type SuggestedItem = Extract<AeroPendingDecision, { kind: 'suggestion' }>
+
+/** Every fact the fingerprint covers, as the app lists them. A value's own lines are set in, or one could pose as a fact. */
+function suggestedIn({ card }: SuggestedItem): string {
+  const { reason = '', facts = [] } = card.suggestion ?? {}
+  const rows = facts.map(({ key, value }) => `${key}: ${value}`)
+  if (reason) {
+    rows.push(`${translate('aero.phone.reason', 'Reason')}: ${reason}`)
+  }
+  return rows.map((row) => row.replace(/\r\n?|[\n\v\f\u0085\u2028\u2029]/g, '\n  ')).join('\n')
+}
+
+/** Nothing of `body` was cut, hidden or redacted on its way to the phone. */
+const showsWhole = (text: string, body: string): boolean =>
+  `${text}\n`.includes(`\n\n${aeroPhoneWhole(body)}\n`)
+
+/** Only what the owner read in full may be accepted or answered: nothing cut, hidden, redacted or ambiguous. */
+function isWhole(item: AeroPendingDecision, text: string, language: string): boolean {
+  if (item.kind === 'suggestion') {
+    return item.card.suggestion?.facts !== undefined && showsWhole(text, suggestedIn(item))
+  }
+  if (item.kind !== 'question') {
+    return true
+  }
   const { question, options, asked } = askedIn(item, language)
   const labels = options.map(({ label }) => aeroPhoneLine(label, Number.MAX_SAFE_INTEGER))
   return (
-    `${text}\n`.includes(`\n\n${aeroPhoneWhole(`${question}\n\n${asked}`)}\n`) &&
+    showsWhole(text, `${question}\n\n${asked}`) &&
     labels.every((label) => label !== '') &&
     new Set(labels).size === labels.length
   )
