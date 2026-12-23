@@ -5,6 +5,7 @@ import {
   AERO_EXECUTABLE_NAME,
   AERO_INSTALL_MARKER_NAME
 } from '../../../shared/aero/updates/aero-update-identity'
+import { leaveAeroInstallFolder } from './aero-leave-install-folder'
 import { parseStagedRecord } from './aero-update-decision'
 import { isAeroInstallFolder, isLockHeld, resolveAeroUpdatePaths } from './aero-update-store'
 import {
@@ -26,9 +27,11 @@ function readIfPresent(path: string): string {
 
 /**
  * Swaps a finished build in as the app opens, so a plain restart (or a reboot) is enough to update. Call it
- * holding the single-instance lock and before any profile is opened. True means this process is exiting.
+ * holding the single-instance lock and before any profile is opened or child started. True means this process
+ * is exiting.
  */
 export function exitToApplyStagedAeroUpdate(): boolean {
+  leaveAeroInstallFolder()
   const runningCommit = typeof ORCA_BUILD_COMMIT === 'string' ? ORCA_BUILD_COMMIT : ''
   const attempted = process.env[AERO_SWAP_ATTEMPTED_ENV] === '1'
   delete process.env[AERO_SWAP_ATTEMPTED_ENV]

@@ -45,6 +45,7 @@ it('moves the old tree aside only after the app exited, and restores it when the
   const order = [
     'started',
     'tasklist.exe',
+    'crashpad-handler',
     'move "%AERO_INSTALL%" "%AERO_OUT%"',
     'move "%AERO_STAGED%" "%AERO_INSTALL%"',
     'move "%AERO_OUT%" "%AERO_INSTALL%"',
