@@ -28,12 +28,12 @@ const PREFIXED = [
   { kind: 'google-key', re: /(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{35}/g },
   { kind: 'gitlab-token', re: /(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}/g },
   { kind: 'npm-token', re: /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36,}/g },
-  { kind: 'telegram-token', re: /(?<![A-Za-z0-9])\d{8,10}:AA[A-Za-z0-9_-]{33}/g }
+  { kind: 'telegram-token', re: /(?<!\d)\d{8,10}:AA[A-Za-z0-9_-]{33}/g }
 ]
 const AWS_SECRET = /(aws_secret_access_key["'`]?\s*[:=]\s*["'`]?)[A-Za-z0-9/+=]{40}/gi
 const BEARER = /\b(Bearer\s+["'`]?)([A-Za-z0-9._~+/=-]{20,})/gi
 /** `user:password@` or `token@` in a web address; an email beside a link is neither. */
-const USERINFO = /((?<![a-z])[a-z][a-z0-9+.]{1,20}:\/\/)([^\s/?#@()<>[\]"'`]+)@/gi
+const USERINFO = /((?<![a-z])[a-z][a-z0-9+.]{1,20}:\/\/)([^\s/?#@()<>[\]"'`]+)@(?!sha256:)/gi
 
 const KEY_BEGIN = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g
 const KEY_END = /-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g

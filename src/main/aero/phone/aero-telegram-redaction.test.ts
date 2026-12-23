@@ -29,6 +29,7 @@ test('ordinary replies stay exactly as written', () => {
     '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\nThat is the shape.',
     '[me@example.com](https://example.com)',
     'Mail [the team](https://example.com),me@example.com or <a href="https://example.com">me@example.com</a>',
+    'Pull docker://alpine:3.18@sha256:0f1e0f1e0f1e',
     'Read sk-2024-roadmap-for-the-new-mobile-onboarding-flow and postgres://localhost:5432/app',
     'Run it on http://localhost:3000/ and write to me@example.com'
   ]) {
@@ -57,6 +58,10 @@ test('credentials go, and the words around them stay', () => {
     [['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'), 'REDACTED-stripe-key'],
     [`npm_${'a1B2'.repeat(9)}`, 'REDACTED-npm-token'],
     [`12345678:AA${'x1Y'.repeat(11)}`, 'REDACTED-telegram-token'],
+    [
+      `https://api.telegram.org/bot12345678:AA${'x1Y'.repeat(11)}/getMe`,
+      'https://api.telegram.org/botREDACTED-telegram-token/getMe'
+    ],
     ['postgres://app:hunter2@db:5432/x', 'postgres://REDACTED-login@db:5432/x'],
     [`https://${GITHUB}@github.com/o/r`, 'https://REDACTED-login@github.com/o/r']
   ]

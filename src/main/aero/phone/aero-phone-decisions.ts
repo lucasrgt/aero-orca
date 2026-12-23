@@ -270,7 +270,8 @@ function askedIn(item: AskedItem, language: string) {
     question: both(question, item.question.question),
     options,
     asked: options
-      .map(({ label, value }, index) => `${index + 1}. ${both(label, value)}`)
+      // On one line each, or an option could draw numbered lines of its own.
+      .map(({ label, value }, index) => `${index + 1}. ${both(label, value).replace(/\s+/g, ' ')}`)
       .join('\n')
   }
 }
