@@ -37,9 +37,11 @@ function Today({ state }: { state: AeroRadarState }): React.JSX.Element {
         ? `${formatUiRelativeTimeFromDate(last.at)} · ${
             last.error
               ? aeroRadarErrorText(t, last.error)
-              : t('aero.radar.newFindings', 'New findings: {{value0}}', {
-                  value0: last.finding_count
-                })
+              : last.origin === 'pilot'
+                ? t('aero.radar.pilotWritten', 'Pilot written')
+                : t('aero.radar.newFindings', 'New findings: {{value0}}', {
+                    value0: last.finding_count
+                  })
           }`
         : t('aero.radar.noRound', 'No round has run yet.')
     ]

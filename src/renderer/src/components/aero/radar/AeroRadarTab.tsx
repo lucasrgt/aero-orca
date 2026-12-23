@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroRadarFindings } from './AeroRadarFindings'
 import { AeroRadarFindingView } from './AeroRadarFindingView'
+import { AeroRadarImport } from './AeroRadarImport'
 import { AeroRadarReports } from './AeroRadarReports'
 import { AeroRadarSettingsForm } from './AeroRadarSettingsForm'
 import { AeroRadarStatus } from './AeroRadarStatus'
@@ -26,6 +27,7 @@ export function AeroRadarTab({ refreshRequest }: { refreshRequest: number }): Re
         card={card}
         parent={state.findings.find(({ id }) => id === card.parent)}
         deeper={state.findings.filter(({ parent }) => parent === card.id)}
+        state={state}
         controls={controls}
         onBack={() => setTrail((current) => current.slice(0, -1))}
         onOpen={(id) => setTrail((current) => [...current, id])}
@@ -85,12 +87,15 @@ export function AeroRadarTab({ refreshRequest }: { refreshRequest: number }): Re
             <div className={SCROLL}>
               <AeroRadarStatus state={state} controls={controls} />
               {!state.treeError && (
-                <div className="border-t border-border pt-3">
-                  <AeroRadarFindings
-                    findings={state.findings}
-                    onOpen={(id) => setTrail((current) => [...current, id])}
-                  />
-                </div>
+                <>
+                  <div className="border-t border-border pt-3">
+                    <AeroRadarFindings
+                      findings={state.findings}
+                      onOpen={(id) => setTrail((current) => [...current, id])}
+                    />
+                  </div>
+                  <AeroRadarImport controls={controls} />
+                </>
               )}
             </div>
           </TabsContent>

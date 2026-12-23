@@ -7,6 +7,7 @@ import type {
   AeroRadarBoard,
   AeroRadarDecision,
   AeroRadarFinding,
+  AeroRadarPilot,
   AeroRadarScores
 } from '../../../../../shared/aero/radar/aero-radar-tree'
 
@@ -79,6 +80,12 @@ export function aeroRadarBlockText(t: Translate, block: AeroRadarBlock): string 
         'aero.radar.block.dollars',
         'The dollar budgets in the Autonomy tab allow no new round now.'
       )
+    case 'pilots-off':
+      return t('aero.radar.block.pilotsOff', 'Pilots are off. Allow them in the Radar settings.')
+    case 'pilots':
+      return t('aero.radar.block.pilots', 'The pilots of today are done.')
+    case 'pilot-unfit':
+      return t('aero.radar.block.pilotUnfit', 'This finding can no longer get a pilot.')
   }
 }
 
@@ -91,7 +98,8 @@ const CODES = [
   'ask',
   'session',
   'ceiling',
-  'reserve'
+  'reserve',
+  'pilots-off'
 ] as const
 
 /** Why the last round failed: a code of ours, or what the CLI said. */
@@ -111,6 +119,8 @@ export function aeroRadarErrorText(t: Translate, error: string): string {
       return t('aero.radar.error.timeout', 'It took longer than the longest round allowed.')
     case 'no-answer':
       return t('aero.radar.error.noAnswer', 'Claude did not answer in the expected form.')
+    case 'no-readme':
+      return t('aero.radar.error.noReadme', 'Claude ended without writing the README.')
     default:
       return error
   }
@@ -125,6 +135,8 @@ export function aeroRadarWorkText(t: Translate, { origin, title }: AeroRadarStat
       return t('aero.radar.work.autoDig', 'Dig deeper on its own into “{{value0}}”', { value0 })
     case 'board':
       return t('aero.radar.work.board', 'The board reviews “{{value0}}”', { value0 })
+    case 'pilot':
+      return t('aero.radar.work.pilot', 'Write a pilot of “{{value0}}”', { value0 })
     case 'news':
       return t('aero.radar.work.news', 'Scan the news of Brazil, the US and Europe')
     case 'adjacent':
@@ -167,6 +179,24 @@ export function aeroRadarDecisionLabel(t: Translate, decision: AeroRadarDecision
       return t('aero.radar.decision.project', 'Project')
     case 'discard':
       return t('aero.radar.decision.discard', 'Discarded')
+  }
+}
+
+export function aeroRadarPilotLabel(
+  t: Translate,
+  status: AeroRadarPilot['status'] | 'building'
+): string {
+  switch (status) {
+    case 'building':
+      return t('aero.radar.pilot.building', 'being written')
+    case 'ready':
+      return t('aero.radar.pilot.ready', 'waits for your decision')
+    case 'approved':
+      return t('aero.radar.pilot.approved', 'approved')
+    case 'discarded':
+      return t('aero.radar.pilot.discarded', 'discarded')
+    case 'failed':
+      return t('aero.radar.pilot.failed', 'failed')
   }
 }
 

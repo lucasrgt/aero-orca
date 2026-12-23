@@ -7,6 +7,7 @@ import { AeroNoteButton } from '../knowledge/AeroNoteButton'
 import {
   aeroRadarDecisionLabel,
   aeroRadarLensLabel,
+  aeroRadarPilotLabel,
   aeroRadarVerdictLabel,
   formatRadarReais
 } from './aero-radar-labels'
@@ -59,7 +60,7 @@ function FindingRow({
             value1: formatRadarReais(card.monthly_brl_high)
           })}`}
       </span>
-      {(card.decision !== 'pending' || card.board) && (
+      {(card.decision !== 'pending' || card.board || card.pilot || card.held) && (
         <span className="flex flex-wrap gap-1">
           {card.decision !== 'pending' && (
             <Badge variant="compactOutline">{aeroRadarDecisionLabel(t, card.decision)}</Badge>
@@ -70,6 +71,16 @@ function FindingRow({
                 value0: aeroRadarVerdictLabel(t, card.board.verdict)
               })}
             </Badge>
+          )}
+          {card.pilot && (
+            <Badge variant="compactMuted">
+              {t('aero.radar.pilot.badge', 'Pilot: {{value0}}', {
+                value0: aeroRadarPilotLabel(t, card.pilot.status)
+              })}
+            </Badge>
+          )}
+          {card.held && (
+            <Badge variant="compactMuted">{t('aero.radar.import.badge', 'Imported')}</Badge>
           )}
         </span>
       )}
@@ -100,9 +111,24 @@ export function AeroRadarFindings({
   const ranking = findings
     .flatMap((card) => (card.rank === null ? [] : [{ card, rank: card.rank }]))
     .toSorted((a, b) => a.rank - b.rank)
+  const pilots = ranking.filter(({ card }) => card.pilot?.status === 'ready')
   const shown = all ? ranking : ranking.slice(0, HOTTEST)
   return (
     <section className="space-y-2" aria-label={t('aero.radar.findings', 'Findings')}>
+      {pilots.length > 0 && (
+        <div className="border-b border-border pb-2">
+          <h3 className="text-xs font-medium text-muted-foreground">
+            {t('aero.radar.pilot.waiting', 'Pilots that wait for your decision')}
+          </h3>
+          <ul>
+            {pilots.map(({ card }) => (
+              <li key={card.id}>
+                <FindingRow card={card} onOpen={() => onOpen(card.id)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex gap-1">
         <Button
           size="xs"

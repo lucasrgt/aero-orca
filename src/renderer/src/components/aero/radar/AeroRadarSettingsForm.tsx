@@ -27,6 +27,7 @@ import {
   LANGUAGES,
   limitFields,
   modelName,
+  pilotFields,
   type NumberField
 } from './aero-radar-fields'
 import { aeroRadarLensLabel } from './aero-radar-labels'
@@ -67,13 +68,14 @@ export function AeroRadarSettingsForm({
   }
   const goal = goalFields(t)
   const limits = limitFields(t)
+  const pilots = pilotFields(t)
   const wrongWindows = listOf(windows).filter((window) => !parseAeroRadarWindow(window))
   const wrongGoal = Number(textOf('stretch_brl_month')) < Number(textOf('target_brl_month'))
   const ready =
     draft.lenses.length > 0 &&
     wrongWindows.length === 0 &&
     !wrongGoal &&
-    ![...goal, ...limits].some(({ name }) => isWrong(name))
+    ![...goal, ...limits, ...pilots].some(({ name }) => isWrong(name))
   const save = async () => {
     const complete = {
       ...draft,
@@ -259,6 +261,31 @@ export function AeroRadarSettingsForm({
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">{t('aero.radar.set.limits', 'Limits')}</legend>
         <div className="grid gap-3 sm:grid-cols-2">{limits.map(numberInput)}</div>
+      </fieldset>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">{t('aero.radar.set.pilotsTitle', 'Pilots')}</legend>
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={`${id}-pilots`}
+            className="mt-0.5"
+            checked={draft.pilots_enabled}
+            disabled={busy}
+            aria-describedby={`${id}-pilots-help`}
+            onCheckedChange={(checked) => change({ pilots_enabled: checked === true })}
+          />
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-pilots`} variant="control">
+              {t('aero.radar.set.pilotsOn', 'Let me ask for pilots, one at a time')}
+            </Label>
+            <p id={`${id}-pilots-help`} className="text-xs text-muted-foreground">
+              {t(
+                'aero.radar.set.pilotsOnHelp',
+                'Adds a button to the findings that the board calls ready. Claude then writes an example project as files and runs nothing. Radar never starts a pilot by itself.'
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">{pilots.map(numberInput)}</div>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">

@@ -63,6 +63,20 @@
       "progress_one": "{{done}} of {{count}} phase finished",
       "progress_other": "{{done}} of {{count}} phases finished"
     },
+    "radar": {
+      "import": {
+        "confirm_one": "Import {{count}} finding",
+        "confirm_other": "Import {{count}} findings",
+        "done_one": "{{count}} finding imported",
+        "done_other": "{{count}} findings imported",
+        "invalid_one": "{{count}} entry is not valid and is left out.",
+        "invalid_other": "{{count}} entries are not valid and are left out.",
+        "known_one": "{{count}} finding is already here and stays as it is.",
+        "known_other": "{{count}} findings are already here and stay as they are.",
+        "noRoom_one": "{{count}} finding is left out: the list holds {{max}} at most.",
+        "noRoom_other": "{{count}} findings are left out: the list holds {{max}} at most."
+      }
+    },
     "report": {
       "delivered": "Delivered as a draft PR",
       "mergeStopped": "Not merged, yours to evaluate",

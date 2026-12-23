@@ -114,6 +114,7 @@ export function aeroRadarScanPrompt(
     .slice(0, AERO_RADAR_KNOWN_DISCARDED)
     .map(rejectedLine)
   const hot = aeroRadarRanking(tree, settings)
+    .filter(([finding]) => !finding.held)
     .slice(0, ADJACENT_SEEDS)
     .map(
       ([finding, heat]) =>
