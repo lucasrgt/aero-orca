@@ -37161,7 +37161,16 @@
         "replacedBy": "Substituída por",
         "duplicates": "Duplicata de"
       },
-      "tab": "Conhecimento"
+      "tab": "Conhecimento",
+      "lens": "Mostrar notas como",
+      "lensList": "Lista",
+      "lensMap": "Mapa",
+      "map": {
+        "zoomIn": "Aproximar",
+        "zoomOut": "Afastar",
+        "fit": "Mostrar o mapa inteiro",
+        "hint": "Aponte para uma estrela para ver a nota e clique para abrir."
+      }
     },
     "autopilot": {
       "title": "Autopilot",
