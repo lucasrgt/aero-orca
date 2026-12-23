@@ -100,11 +100,16 @@ export function browseAeroKnowledge(
       ? newestFirst(a, b)
       : b.inTitle - a.inTitle || b.score - a.score || newestFirst(a, b)
   )
+  const rows = ranked.slice(0, MAX_ROWS).map(({ item }) => rowOf(index, item, now))
+  const listed = new Set(rows.map(({ id }) => id))
   return {
     total: index.items.length,
     stale: index.items.filter((item) => stale(item) && !index.replacedIds.has(item.id)).length,
     matched: ranked.length,
-    rows: ranked.slice(0, MAX_ROWS).map(({ item }) => rowOf(index, item, now)),
+    rows,
+    edges: index.relations
+      .filter(({ from, to }) => from !== to && listed.has(from) && listed.has(to))
+      .map(({ from, to, kind, origin }) => ({ from, to, kind, inferred: origin === 'inferida' })),
     types: facets(index.items.map((item) => item.type)),
     tags: facets(index.items.flatMap((item) => item.tags)),
     cells: facets(index.items.map((item) => item.slug))
