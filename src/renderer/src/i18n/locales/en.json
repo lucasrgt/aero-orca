@@ -35865,7 +35865,8 @@
       "previewMissing": "The stored file is no longer there.",
       "previewUnsupported": "This file has no preview.",
       "showPreview": "Preview",
-      "hidePreview": "Hide preview"
+      "hidePreview": "Hide preview",
+      "suggested": "Suggested"
     },
     "autopilot": {
       "title": "Autopilot",
@@ -35935,13 +35936,13 @@
       "badge_other": "{{count}} decisions wait for you",
       "title": "Decisions",
       "reportOnly": "Report only",
-      "reportOnlyHelp": "This project’s decisions wait for the morning report. They stay listed here and do not count toward the badge.",
+      "reportOnlyHelp": "This project’s decisions wait for the daily report. They stay listed here and do not count toward the badge.",
       "loading": "Loading decisions…",
       "pending": "Pending",
       "decided": "Decided",
       "nonePending": "Nothing waits for your decision.",
       "noneDecided": "No decisions recorded for this project yet.",
-      "waitsForReport": "Waits for the morning report",
+      "waitsForReport": "Waits for the daily report",
       "creditTitle": "Credit for all authorized projects",
       "creditAsk": "Autonomy is outside its credit windows. A work block applies to every authorized project until the time below.",
       "creditReset": "The block ends at the quota reset at the latest: {{time}}",
@@ -35953,7 +35954,7 @@
       "approvedUntil": "Work block approved until {{time}}",
       "denied": "Work block denied for the day",
       "answered": "Answered: {{answer}}",
-      "suggestionHelp": "Suggested by AeroFortress. It is not triaged or run until you accept it; dismissing moves it to Done.",
+      "suggestionHelp": "Others may have written this text. After you accept it, agents work from what is shown above. It is not triaged or run before that. If you dismiss it, the card moves to Done and its source is not suggested again.",
       "suggestionAccept": "Accept suggestion",
       "suggestionDismiss": "Dismiss suggestion",
       "suggestionAccepted": "Accepted the suggestion",
@@ -36547,7 +36548,9 @@
       "dollarsDaily": "Everything Aero runs: {{cap}}.",
       "dollarsAgent": "Each card’s Autopilot agent: {{cap}}.",
       "dollarsLoop": "Each chat loop: {{cap}}.",
-      "dollarsReset": "Counted again from {{when}}."
+      "dollarsReset": "Counted again from {{when}}.",
+      "suggests": "Suggestions",
+      "suggestsOn": "looks for work once a day and suggests cards for you to accept"
     },
     "knowledge": {
       "noteTitle": "Title",
@@ -36979,7 +36982,61 @@
       "notWhole": "This question cannot be shown whole here, so answer it in Aero Orca.",
       "fromAgent": "Note from an agent",
       "runChanged": "Not started: {{name}} changed since this list. Send /run again.",
-      "unsent": "Could not be sent here ({{total}}): {{titles}}. Open Aero Orca to see them."
+      "unsent": "Could not be sent here ({{total}}): {{titles}}. Open Aero Orca to see them.",
+      "suggestionNotWhole": "This card cannot be shown whole here, so it can only be accepted in Aero Orca."
+    },
+    "intake": {
+      "title": "Suggest cards once a day",
+      "reading": "Reading the suggestions…",
+      "explain": "Uses a little of your Claude quota. It reads trusted GitHub issues, what past runs left for later, TODO comments and the README, and writes nothing but suggested cards. None is triaged or run before you accept it.",
+      "import": "Import issues labelled “{{label}}”",
+      "imported": "{{repository}}: {{created}} new to accept or dismiss, {{known}} already known.",
+      "untrusted": "Left out, because the policy does not trust who opened them: {{issues}}",
+      "truncated": "GitHub may have more. Remove the label from the issues you already have and import again.",
+      "state": {
+        "off": "Off. Nothing is suggested by itself.",
+        "paused": "Paused until you resume unattended work.",
+        "grant": "Waiting: your personal authorization for this project is below “suggest”.",
+        "today": "Today’s look is done. The next one is tomorrow.",
+        "room": "Waiting: answer the open suggestions first; the policy limits how many may wait.",
+        "window": "Waiting: the credit window is about to close.",
+        "dollars": "Waiting: {{detail}}.",
+        "busy": "Waiting: a run holds the board.",
+        "ready": "Looks at the project within minutes.",
+        "record": "The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start it over for all projects: dismissed suggestions are forgotten, suggestions are off everywhere and the daily report is off."
+      },
+      "last": {
+        "nothing": "{{when}}: nothing worth suggesting. {{detail}}",
+        "claimed": "{{when}}: a look started and has no answer yet.",
+        "failed": "{{when}}: the look failed. {{detail}}",
+        "made_one": "{{when}}: {{count}} suggestion is waiting for you.",
+        "made_other": "{{when}}: {{count}} suggestions are waiting for you."
+      }
+    },
+    "report": {
+      "title": "Daily report",
+      "time": "Every day at",
+      "explain": "One time for all your authorized projects. It goes to the agents’ inbox of each project that has news or something waiting for you, and uses no Claude quota.",
+      "since": "Since {{when}}",
+      "nothing": "Nothing new, and nothing waits for you.",
+      "summary": "Autopilot in {{project}}: {{news}} new, {{waiting}} waiting for you",
+      "unread": "Could not be read: {{parts}}.",
+      "paused": "Unattended work is paused until you resume it in Orca.",
+      "delivered": "Delivered as a draft PR",
+      "merged": "Merged by itself",
+      "mergeStopped": "Not merged, yours to evaluate",
+      "unfinished": "Runs that ended without a delivery",
+      "suggested": "Suggested",
+      "waitDelivery": "Deliveries waiting for your evaluation",
+      "waitQuestion": "Questions waiting for your answer",
+      "waitSuggestion": "Suggestions to accept or dismiss",
+      "waitCard": "Ready cards waiting for you to let them run",
+      "waitCredit": "Credit request",
+      "partRuns": "runs",
+      "partMerges": "merges",
+      "partSuggestions": "suggestions",
+      "partDecisions": "decisions",
+      "partCards": "ready cards"
     }
   },
   "activityInbox": {

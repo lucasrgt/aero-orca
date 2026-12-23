@@ -2,6 +2,7 @@ import { readAeroKanbanPanel } from '../aero-kanban-panel'
 import { mutateAeroKanbanPanel } from '../aero-kanban-mutation'
 import { readAeroEvaluationRecord } from '../autopilot/aero-autopilot-evaluation-record'
 import { evaluateAeroExternalDelivery } from '../autopilot/aero-autopilot-external-delivery'
+import { rememberAeroDismissedSource } from '../intake/aero-intake-store'
 import { answerAeroSuggestion } from './aero-decision-suggestion'
 import { aeroAutonomyRepoKey } from './aero-autonomy-store'
 import { appendAeroDecision, settleAeroDecision } from './aero-decision-log'
@@ -77,8 +78,16 @@ export async function decideAeroInboxItem(
       label: label(card.title),
       choice: input.action
     }
+    const source = card.suggestion?.source
     effect = async () => {
-      await answerAeroSuggestion(root, input.board, input.card, input.action)
+      if (input.action === 'dismiss' && source) {
+        // First, so a dismissed source stays dismissed also when moving its card fails. The no itself
+        // never waits for a damaged record: the card stays on the board and still names its source.
+        await rememberAeroDismissedSource(services.dataDirectory, root, source).catch(
+          (error: unknown) => console.warn('[aero] A dismissed source was not remembered', error)
+        )
+      }
+      await answerAeroSuggestion(root, input.board, input.card, input.action, input.fingerprint)
       return { choice: input.action, comment: input.comment }
     }
   } else if (input.kind === 'external_delivery') {

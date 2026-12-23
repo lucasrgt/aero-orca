@@ -10,7 +10,7 @@ export function AeroArmingProjectCard({
   project: AeroArmingProject
 }): React.JSX.Element {
   const t = useTranslate()
-  const { path, level, limits, merges, policy, curator, cards } = project
+  const { path, level, limits, merges, policy, curator, suggests, cards } = project
   const changed = new Set(project.changed)
   const name = path.split(/[\\/]/).findLast(Boolean) ?? path
   return (
@@ -74,6 +74,17 @@ export function AeroArmingProjectCard({
             {curator
               ? t('aero.unattended.curatorOn', 'reads each finished chat and proposes notes')
               : t('aero.unattended.curatorOff', 'off')}
+          </AeroFactRow>
+        )}
+        {suggests && (
+          <AeroFactRow
+            name={t('aero.unattended.suggests', 'Suggestions')}
+            changed={changed.has('suggests')}
+          >
+            {t(
+              'aero.unattended.suggestsOn',
+              'looks for work once a day and suggests cards for you to accept'
+            )}
           </AeroFactRow>
         )}
         {cards.length > 0 && (

@@ -31,6 +31,8 @@ import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launc
 import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { registerAeroAutopilotIntakeHandlers } from './aero-autopilot-intake'
+import { aeroDecisionServices } from './aero-decisions'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
 
 const TICK_MS = 60_000
@@ -79,11 +81,12 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     }
     return [...found]
   }
+  const closing = () => quitTeardownStartGate.hasStarted() || isNativeUpdateInstallUnderWay()
   configureAeroCardHold(roots)
   const dispatcher = createAeroAutopilotDispatcher({
     dataDirectory,
     now: Date.now,
-    closing: () => quitTeardownStartGate.hasStarted() || isNativeUpdateInstallUnderWay(),
+    closing,
     wanted: async () => {
       const control = await currentAeroAutonomyControl()
       return !control.stop.engaged && Object.keys(control.dispatch ?? {}).length > 0
@@ -104,6 +107,13 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
       evaluateAeroAutopilotDelivery(input, authorize, dataDirectory, automatic),
     readPullRequest: readAeroEvaluationPullRequest,
     markReady: markAeroPullRequestReady
+  })
+  registerAeroAutopilotIntakeHandlers({
+    source,
+    roots,
+    closing,
+    dispatchStatus: dispatcher.status,
+    decisions: () => aeroDecisionServices(authorize)
   })
   let delay = TICK_MS
   const timer = createAeroWakeTimer('The Autopilot dispatcher', async () => {

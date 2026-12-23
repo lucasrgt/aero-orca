@@ -32,10 +32,17 @@ function valuesOf(arming: AeroArming): LastReview {
       opener
     }),
     projects: Object.fromEntries(
-      arming.projects.map(({ path, level, limits, curator, policy }) => [
+      arming.projects.map(({ path, level, limits, curator, suggests, policy }) => [
         aeroAutonomyRepoKey(path),
         {
-          ...texts({ level, limits, curator, policy: policy.state }),
+          ...texts({
+            level,
+            limits,
+            curator,
+            // Left out while off, so a review from before this switch existed shows no change.
+            ...(suggests ? { suggests } : {}),
+            policy: policy.state
+          }),
           ...(policy.state === 'valid'
             ? Object.fromEntries(policy.facts.map(({ key, value }) => [`policy.${key}`, value]))
             : {})

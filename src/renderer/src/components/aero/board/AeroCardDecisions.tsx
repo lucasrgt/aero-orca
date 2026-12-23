@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { visibleAeroText } from '../../../../../shared/aero/aero-facts'
+import { AeroCardFacts } from './AeroCardFacts'
 import {
   AERO_DECISION_NOTE_MAX,
   type AeroDecisionInput,
@@ -45,7 +47,7 @@ function CommentField({
   )
 }
 
-/** A card AeroFortress suggested: Accept makes it a normal card, Dismiss moves it to Done. */
+/** A suggested card, with everything it says: Accept makes it a normal card, Dismiss moves it to Done. */
 export function AeroSuggestionDecision({
   item,
   busy,
@@ -55,17 +57,29 @@ export function AeroSuggestionDecision({
   const [comment, setComment] = useState('')
   const { card } = item
   const decide = (action: 'accept' | 'dismiss') => {
-    void onDecide({ kind: 'suggestion', board: item.board, card: card.id, action, comment })
+    void onDecide({
+      kind: 'suggestion',
+      board: item.board,
+      card: card.id,
+      action,
+      fingerprint: card.fingerprint,
+      comment
+    })
   }
   return (
     <div className="space-y-2">
       {card.suggestion?.reason && (
-        <p className="whitespace-pre-wrap break-words text-xs">{card.suggestion.reason}</p>
+        <p className="whitespace-pre-wrap break-words text-xs">
+          {visibleAeroText(card.suggestion.reason)}
+        </p>
       )}
+      <div className="max-h-96 overflow-y-auto scrollbar-sleek rounded-md border border-border p-2">
+        <AeroCardFacts facts={card.suggestion?.facts ?? []} />
+      </div>
       <p className="text-xs text-muted-foreground">
         {t(
           'aero.decisions.suggestionHelp',
-          'Suggested by AeroFortress. It is not triaged or run until you accept it; dismissing moves it to Done.'
+          'Others may have written this text. After you accept it, agents work from what is shown above. It is not triaged or run before that. If you dismiss it, the card moves to Done and its source is not suggested again.'
         )}
       </p>
       <CommentField
@@ -77,7 +91,7 @@ export function AeroSuggestionDecision({
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
-          disabled={busy}
+          disabled={busy || !card.suggestion?.facts}
           onClick={() => {
             decide('accept')
           }}

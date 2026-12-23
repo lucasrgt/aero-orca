@@ -12,7 +12,9 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroAutonomyForm } from './AeroAutonomyForm'
 import { AeroSpendBudget } from '../spend/AeroSpendBudget'
+import { AeroDailyReport } from './AeroDailyReport'
 import { AeroDispatchControl } from './AeroDispatchControl'
+import { AeroIntakeControl } from './AeroIntakeControl'
 import { AeroUnattendedPaused } from '../unattended/AeroUnattendedPaused'
 import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
 import type {
@@ -193,9 +195,11 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
             />
           )}
           <AeroDispatchControl path={path} />
+          <AeroIntakeControl path={path} />
         </>
       )}
       <AeroSpendBudget />
+      <AeroDailyReport path={path} />
       <Button
         size="sm"
         variant="ghost"

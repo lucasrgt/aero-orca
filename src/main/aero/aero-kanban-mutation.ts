@@ -3,6 +3,7 @@ import { createAeroKanbanTools } from '../../cli/aero/aero-kanban-tools'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { aeroKanbanTimestamp, slugifyAeroKanban } from '../../shared/aero/aero-kanban-identifiers'
+import { readString, readTables } from '../../shared/aero/aero-kanban-tables'
 import { saveAeroKanbanSpec } from '../../shared/aero/aero-kanban-refinement'
 import { readAeroKanbanPanel } from './aero-kanban-panel'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
@@ -22,9 +23,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Where an open suggestion comes from, or undefined. */
+async function suggestionSource(root: string, args: Record<string, unknown>) {
+  if (typeof args.board !== 'string' || typeof args.card !== 'string') {
+    return undefined
+  }
+  const document = await createAeroKanbanStore(root).read(slugifyAeroKanban(args.board))
+  const card = readTables(document?.tree ?? {}, 'card').find(
+    (entry) => readString(entry, 'id') === args.card
+  )
+  return card?.suggested === true ? readString(card, 'suggestion_source') : undefined
+}
+
 export async function mutateAeroKanbanPanel(
   given: unknown,
-  authorize: (path: string) => Promise<string>
+  authorize: (path: string) => Promise<string>,
+  /** The user removed a suggestion instead of dismissing it. */
+  onSuggestionRemoved?: (root: string, source: string) => Promise<void>
 ): Promise<AeroKanbanPanelSnapshot> {
   if (!isRecord(given)) {
     throw new Error('Invalid Kanban mutation.')
@@ -41,10 +56,19 @@ export async function mutateAeroKanbanPanel(
   }
   const requested = await authorize(input.path)
   const root = await authorize(await resolveAeroKanbanRoot(requested))
+  const source =
+    onSuggestionRemoved && input.tool === 'kanban_card_remove'
+      ? await suggestionSource(root, input.args)
+      : undefined
   await createAeroKanbanTools(root, { authorizeRoot: authorize, answerVia: 'app' }).call(
     input.tool,
     input.args
   )
+  if (source) {
+    await onSuggestionRemoved?.(root, source).catch((error: unknown) =>
+      console.warn('[aero] The source of a removed suggestion was not remembered', error)
+    )
+  }
   return readAeroKanbanPanel(root, authorize)
 }
 

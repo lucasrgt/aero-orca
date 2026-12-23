@@ -38,11 +38,16 @@ const ChooseInput = lazyZodSchema(() => z.string().min(1).max(64).nullable())
 
 let chosen: AeroPhoneChoice | null = null
 let desk: ReturnType<typeof createAeroPhoneDesk> | null = null
+/** Reads the saved choice and starts its bot, for a note that comes right after the app starts. */
+let ready = async (): Promise<void> => {}
 
 /** New notes from agents, also sent to the phone while it is on. */
 export const aeroPhoneNotices = createAeroInboxNotices(
   ({ title, body }) => void desk?.note(title, body).catch(() => undefined),
-  () => chosen !== null
+  async () => {
+    await ready().catch(() => undefined)
+    return chosen !== null
+  }
 )
 
 /** Aero's decisions, automations and Stop, in the owner's private chat with a connected Telegram bot. */
@@ -160,6 +165,12 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
         throw error
       }
     ))
+  ready = async () => {
+    await load()
+    if (chosen) {
+      await runtime.telegramHostLifecycle?.startIfConfigured()
+    }
+  }
   setAeroPhoneGate(async (cred, update) => {
     try {
       await load()

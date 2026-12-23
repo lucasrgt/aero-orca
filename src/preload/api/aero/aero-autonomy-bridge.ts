@@ -15,5 +15,10 @@ export const aeroAutonomyApi = {
   arm: (args) => ipcRenderer.invoke('aeroAutonomy:arm', args),
   acceptPolicy: (args) => ipcRenderer.invoke('aeroAutonomy:acceptPolicy', args),
   confirmCards: (args) => ipcRenderer.invoke('aeroAutonomy:confirmCards', args),
+  intake: (args) => ipcRenderer.invoke('aeroAutonomy:intake', args),
+  setSuggestions: (args) => ipcRenderer.invoke('aeroAutonomy:setSuggestions', args),
+  importIssues: (args) => ipcRenderer.invoke('aeroAutonomy:importIssues', args),
+  report: (args) => ipcRenderer.invoke('aeroAutonomy:report', args),
+  setReport: (args) => ipcRenderer.invoke('aeroAutonomy:setReport', args),
   reopenDecision: (args) => ipcRenderer.invoke('aeroAutonomy:reopenDecision', args)
 } satisfies AeroAutonomyPanelApi

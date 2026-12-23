@@ -49,6 +49,8 @@ export type AeroDispatchView = {
   limits: AeroDispatchLimits
   enabled: boolean
   granted: boolean
+  /** The owner allowed anything at all here, also only suggestions. */
+  authorized: boolean
   stopped: boolean
   board: string
   /** Both the owner's grant and the repository policy allow merging. */
@@ -279,6 +281,7 @@ export async function readAeroDispatchView(
     limits: limits ?? AERO_DISPATCH_DEFAULT_LIMITS,
     enabled,
     granted,
+    authorized: snapshot.grant !== 'off',
     stopped: snapshot.control.stop.engaged,
     board,
     merges,
