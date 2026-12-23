@@ -15,6 +15,7 @@ import type { AeroGoalBudgetApi } from '../shared/aero/aero-goal-budget'
 import type { AeroClaudeDesktopApi } from '../shared/aero/aero-claude-desktop'
 import type { AeroPipelineApi } from '../shared/aero/aero-pipeline-progress'
 import type { AeroInboxApi } from '../shared/aero/aero-inbox'
+import type { AeroPhoneApi } from '../shared/aero/aero-phone'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -140,6 +141,7 @@ export type PreloadApi = {
   aeroClaudeDesktop: AeroClaudeDesktopApi
   aeroPipeline: AeroPipelineApi
   aeroInbox: AeroInboxApi
+  aeroPhone: AeroPhoneApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

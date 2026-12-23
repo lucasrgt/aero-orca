@@ -12,6 +12,7 @@ import { aeroGoalBudgetApi } from './api/aero/aero-goal-budget-bridge'
 import { aeroClaudeDesktopApi } from './api/aero/aero-claude-desktop-bridge'
 import { aeroPipelineApi } from './api/aero/aero-pipeline-bridge'
 import { aeroInboxApi } from './api/aero/aero-inbox-bridge'
+import { aeroPhoneApi } from './api/aero/aero-phone-bridge'
 import { contextBridge, ipcRenderer } from 'electron'
 import { aeroKanbanApi } from './api/aero/aero-kanban-bridge'
 import { aeroKnowledgeApi } from './api/aero/aero-knowledge-bridge'
@@ -154,6 +155,7 @@ const api = {
   aeroClaudeDesktop: aeroClaudeDesktopApi,
   aeroPipeline: aeroPipelineApi,
   aeroInbox: aeroInboxApi,
+  aeroPhone: aeroPhoneApi,
   app: appApi,
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,

@@ -24,6 +24,7 @@ import {
   connectMainProcessConnectorCloud,
   installMainProcessConnectorCloud
 } from '../cloud-startup/main-process-connector-startup'
+import { expectAeroPhoneGate } from '../../aero/phone/aero-phone-gate'
 import { mainProcessState as state } from '../main-process-state'
 import { abortMainProcessQuit } from '../quit/main-process-quit'
 import { mainWindowWebContents } from '../../window/app-window-registry'
@@ -245,6 +246,10 @@ export async function initializeMainProcessRuntimeLaunch(
   state.serveOptions = serveOptions
   installCloudSessionShutdownFlush()
   const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
+  if (!serveOptions) {
+    // Fork: its Telegram bot waits for the window's handlers instead of answering as an ordinary one.
+    expectAeroPhoneGate()
+  }
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()
   // Publish the same shell-PATH generation to renderer Git and terminal startup barriers.

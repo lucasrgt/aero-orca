@@ -1,5 +1,6 @@
 // Lazy host coordinator for Telegram: owns bots.enc, state.json, pollers, router, and bridge.
 import type { Bot } from '../../shared/bot-types'
+import { passAeroPhoneGate } from '../aero/phone/aero-phone-gate'
 import {
   BOT_TELEGRAM_OFF,
   type ConnectorTelegramBotStatus
@@ -97,7 +98,8 @@ export class TelegramHostService {
       onStateChange: () => deps.onStateChanged?.(),
       onUpdate: async (target, update, signal) => {
         const cred = this.botsCache.get(target.telegramBotId)
-        if (!cred) {
+        // Fork: the owner's Aero commands and buttons never reach an agent.
+        if (!cred || (await passAeroPhoneGate(cred, update))) {
           return
         }
         let d: TelegramRouteDecision | undefined

@@ -17,8 +17,11 @@ function plain(text: string): string {
   return process.platform === 'linux' ? line.replaceAll('<', '‹') : line
 }
 
-/** Batches new notes into OS notices; `show` returns nothing and decides whether anyone needs one. */
-export function createAeroInboxNotices(show: (notice: Notice) => void): {
+/** Batches new notes into notices, while `isWanted`; `show` returns nothing and decides whether anyone needs one. */
+export function createAeroInboxNotices(
+  show: (notice: Notice) => void,
+  isWanted: () => boolean | Promise<boolean> = readAeroInboxSystemNotices
+): {
   noteChanged: (files: readonly string[]) => Promise<void>
 } {
   const seen = new Map<string, number>()
@@ -50,7 +53,7 @@ export function createAeroInboxNotices(show: (notice: Notice) => void): {
 
   return {
     noteChanged: async (files) => {
-      const wanted = await readAeroInboxSystemNotices()
+      const wanted = await isWanted()
       for (const path of files) {
         const file = await readAeroInboxFile(path).catch(() => null)
         if (file === null || file === 'unreadable') {

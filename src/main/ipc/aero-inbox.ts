@@ -16,6 +16,7 @@ import type { Store } from '../persistence/loading-store/store'
 import { mainWindow } from '../window/app-window-registry'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { aeroPhoneNotices } from './aero-phone'
 import { isFullTrustUIRenderer } from './ui'
 
 const path = lazyZodSchema(() => z.string().max(4096).refine(isAbsolute))
@@ -43,6 +44,7 @@ export function registerAeroInboxHandlers(store: Store): void {
     ensureAeroInboxWatch((files) => {
       sendToAllFullWindows('aeroInbox:changed')
       void notices.noteChanged(files)
+      void aeroPhoneNotices.noteChanged(files)
     })
   void watchInbox()
   app.once('will-quit', stopAeroInboxWatch)

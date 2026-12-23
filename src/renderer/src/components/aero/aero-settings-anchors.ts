@@ -10,6 +10,7 @@ import { aeroClaudeDesktopAnchorEntry } from './claude-desktop/aero-claude-deskt
 import { aeroCrashReportsAnchorEntry } from './crash-report/aero-crash-reports-search'
 import { aeroStateAnchorEntry } from './state-transfer/aero-state-search'
 import { aeroInboxAnchorEntry } from './inbox/aero-inbox-search'
+import { aeroPhoneAnchorEntry } from './phone/aero-phone-search'
 
 /** The fork's Settings > General groups, as search title-to-anchor pairs. */
 export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
@@ -18,6 +19,7 @@ export function aeroGeneralAnchorEntries(): (readonly [string, string])[] {
     aeroChatCleanupAnchorEntry(),
     aeroQuotaAlertsAnchorEntry(),
     aeroInboxAnchorEntry(),
+    aeroPhoneAnchorEntry(),
     aeroAgentModesAnchorEntry(),
     aeroSessionStripAnchorEntry(),
     aeroQuickCaptureAnchorEntry(),
