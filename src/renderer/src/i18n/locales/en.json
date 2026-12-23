@@ -36681,7 +36681,16 @@
         "replacedBy": "Replaced by",
         "duplicates": "Duplicate of"
       },
-      "tab": "Knowledge"
+      "tab": "Knowledge",
+      "lens": "Show notes as",
+      "lensList": "List",
+      "lensMap": "Map",
+      "map": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Show the whole map",
+        "hint": "Point at a star to see its note, click to open it."
+      }
     },
     "pipeline": {
       "title": "Pipeline",
