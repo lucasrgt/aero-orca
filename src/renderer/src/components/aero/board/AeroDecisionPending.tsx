@@ -5,6 +5,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { visibleAeroText } from '../../../../../shared/aero/aero-facts'
 import { AeroAutopilotEvaluation } from './AeroAutopilotEvaluation'
 import { AeroExternalDeliveryDecision, AeroSuggestionDecision } from './AeroCardDecisions'
+import { AeroCardIssue } from './AeroCardIssue'
 import { AeroCreditDecision } from './AeroCreditDecision'
 import { AeroQuestionAnswer } from './AeroQuestionAnswer'
 import {
@@ -68,7 +69,10 @@ export function AeroDecisionPending({
         </>
       )}
       {item.kind === 'suggestion' && (
-        <AeroSuggestionDecision item={item} busy={busy} onDecide={onDecide} />
+        <>
+          <AeroSuggestionDecision item={item} busy={busy} onDecide={onDecide} />
+          <AeroCardIssue path={path} board={item.board} card={item.card} onChanged={onChanged} />
+        </>
       )}
       {item.kind === 'question' && (
         <AeroQuestionDecision item={item} busy={busy} onDecide={onDecide} />

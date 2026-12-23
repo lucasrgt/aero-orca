@@ -8,6 +8,8 @@ import {
   readAeroSuggestions,
   type AeroSuggestion
 } from '../../../shared/aero/intake/aero-suggest-plan'
+import { orderAeroProjects } from '../../../shared/aero/aero-project-order'
+import { readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
 import { onAeroAutonomyControlChange } from '../autonomy/aero-autonomy-control-signal'
 import { aeroAutonomyRepoKey } from '../autonomy/aero-policy-pins'
 import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
@@ -161,7 +163,9 @@ export function createAeroIntake(services: AeroIntakeServices) {
         if (now() < retryAt) {
           return 'idle'
         }
-        for (const root of await services.roots()) {
+        const { priority } = await readAeroAutonomyControl(dataDirectory)
+        const roots = orderAeroProjects(await services.roots(), priority, aeroAutonomyRepoKey)
+        for (const root of roots) {
           // One broken project must not hold back the others.
           try {
             const { reason } = await view(root)

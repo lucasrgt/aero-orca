@@ -55,10 +55,13 @@ export async function addAeroIntakeCards<T extends { cards: AeroSuggestion[] }>(
   const { result } = await createAeroKanbanStore(root).transact({ required: [board] }, (boards) => {
     const document = boards.get(board) ?? newAeroKanbanDocument(board)
     const planned = plan(cardsOf(document))
-    for (const { title, desc, reason, source } of planned.cards) {
+    for (const { title, desc, reason, source, effort } of planned.cards) {
       const id = addAeroKanbanCard(document, { title, desc, pipeline: '' }, stamp)
       const card = requireAeroKanbanCard(document, id)
       setKnownKey(card, 'category', category, order)
+      if (effort) {
+        setKnownKey(card, 'effort', effort, order)
+      }
       setKnownKey(card, 'suggested', true, order)
       setKnownKey(card, 'suggestion_reason', reason, order)
       setKnownKey(card, 'suggestion_source', source, order)

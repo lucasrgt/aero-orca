@@ -4,6 +4,8 @@ import { ensureAeroStoreWatch } from './data-store/aero-data-store-watch'
 import { createAeroKanbanStore } from '../../cli/aero/aero-kanban-store'
 import { readString, readStrings, readTables } from '../../shared/aero/aero-kanban-tables'
 import { isAeroTomlTable } from '../../shared/aero/aero-toml-document-writer'
+import { aeroCardEffortChoice } from '../../shared/aero/aero-autopilot-effort'
+import { isAeroDismissedSuggestion } from '../../shared/aero/aero-kanban-suggestion'
 import { suggestsAeroKanbanSplit } from '../../shared/aero/aero-kanban-refinement'
 import { aeroKanbanCardTextHash } from '../../shared/aero/aero-kanban-text-hash'
 import type { AeroKanbanPanelSnapshot } from '../../shared/aero/aero-kanban-panel'
@@ -54,6 +56,16 @@ export async function readAeroKanbanPanel(
               }
             }
           : {}),
+        ...(isAeroDismissedSuggestion(card) && isAeroTomlTable(card.outcome)
+          ? {
+              dismissed: {
+                reason: readString(card, 'suggestion_reason'),
+                source: readString(card, 'suggestion_source'),
+                at: readString(card.outcome, 'at')
+              }
+            }
+          : {}),
+        effort: aeroCardEffortChoice(readString(card, 'effort')),
         ...(isAeroTomlTable(card.readiness)
           ? {
               readiness: {

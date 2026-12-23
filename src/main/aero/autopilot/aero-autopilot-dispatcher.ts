@@ -4,6 +4,7 @@ import type {
   AeroDispatchStatus
 } from '../../../shared/aero/aero-autopilot-dispatch'
 import type { AeroAutopilotRunInput } from '../../../shared/aero/aero-autopilot-run'
+import { orderAeroProjects } from '../../../shared/aero/aero-project-order'
 import { aeroAttachmentsDigest } from './aero-autopilot-attachments'
 import { advanceAeroAutoMerges, type AeroAutoMergeServices } from './aero-autopilot-auto-merge'
 import { aeroAutonomyRepoKey, readAeroAutonomyControl } from '../autonomy/aero-autonomy-store'
@@ -148,7 +149,9 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
         if (!(await services.wanted())) {
           return 'off'
         }
-        for (const root of await services.roots()) {
+        const { priority } = await readAeroAutonomyControl(services.dataDirectory)
+        const roots = orderAeroProjects(await services.roots(), priority, aeroAutonomyRepoKey)
+        for (const root of roots) {
           // One broken project must not hold back the others.
           try {
             let current = await view(root)

@@ -1,10 +1,12 @@
 import { app, ipcMain, powerMonitor } from 'electron'
-import { isAbsolute } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { Store } from '../persistence/loading-store/store'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { AeroDispatchLimits } from '../../shared/aero/aero-autopilot-dispatch'
+import type { AeroOrderedProject } from '../../shared/aero/aero-autonomy-panel'
+import { AERO_PROJECT_ORDER_MAX, orderAeroProjects } from '../../shared/aero/aero-project-order'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import {
   aeroAutonomyRuntime,
@@ -12,8 +14,12 @@ import {
 } from '../aero/autonomy/aero-autonomy-runtime'
 import { readAeroAutonomySnapshot } from '../aero/autonomy/aero-autonomy-snapshot'
 import { onAeroAutonomyControlChange } from '../aero/autonomy/aero-autonomy-control-signal'
-import { setAeroDispatchLimits } from '../aero/autonomy/aero-autonomy-store'
-import { acceptAeroPolicy } from '../aero/autonomy/aero-policy-pins'
+import {
+  readAeroAutonomyControl,
+  setAeroDispatchLimits,
+  setAeroProjectOrder
+} from '../aero/autonomy/aero-autonomy-store'
+import { acceptAeroPolicy, aeroAutonomyRepoKey } from '../aero/autonomy/aero-policy-pins'
 import { createAeroWakeTimer } from '../aero/aero-wake-timer'
 import { armAeroAutonomy, readAeroArming } from '../aero/autopilot/aero-autonomy-arming'
 import {
@@ -31,6 +37,7 @@ import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launc
 import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { registerAeroCardActionHandlers } from './aero-card-actions'
 import { registerAeroAutopilotIntakeHandlers } from './aero-autopilot-intake'
 import { aeroDecisionServices } from './aero-decisions'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
@@ -62,24 +69,38 @@ const CardsInput = lazyZodSchema(() =>
   })
 )
 
+const OrderInput = lazyZodSchema(() =>
+  z.strictObject({
+    paths: z.array(z.string().max(4096).refine(isAbsolute)).max(AERO_PROJECT_ORDER_MAX)
+  })
+)
+
 /** The automatic dispatcher and what the owner decides about it, all from the main window. */
 export function registerAeroAutopilotDispatchHandlers(store: Store): void {
   const dataDirectory = app.getPath('userData')
   const authorize = (requested: string) => resolveAuthorizedPath(requested, store)
   const source = async (requested: string) =>
     authorize(await resolveAeroKanbanRoot(await authorize(requested)))
-  const roots = async () => {
-    const found = new Set<string>()
+  const projects = async () => {
+    const found = new Map<string, string>()
     for (const repo of store.getRepos()) {
       if (getRepoExecutionHostId(repo) === 'local') {
         // A project folder that is gone or offline is simply not served.
         const root = await source(repo.path).catch(() => null)
-        if (root) {
-          found.add(root)
+        if (root && !found.has(root)) {
+          found.set(root, repo.displayName || basename(root))
         }
       }
     }
-    return [...found]
+    return found
+  }
+  const roots = async () => [...(await projects()).keys()]
+  const orderedProjects = async (): Promise<AeroOrderedProject[]> => {
+    const found = await projects()
+    const { grants, priority } = await readAeroAutonomyControl(dataDirectory)
+    return orderAeroProjects([...found.keys()], priority, aeroAutonomyRepoKey)
+      .filter((path) => (grants[aeroAutonomyRepoKey(path)] ?? 'off') !== 'off')
+      .map((path) => ({ path, name: found.get(path) ?? basename(path) }))
   }
   const closing = () => quitTeardownStartGate.hasStarted() || isNativeUpdateInstallUnderWay()
   configureAeroCardHold(roots)
@@ -108,6 +129,7 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     readPullRequest: readAeroEvaluationPullRequest,
     markReady: markAeroPullRequestReady
   })
+  registerAeroCardActionHandlers(source)
   registerAeroAutopilotIntakeHandlers({
     source,
     roots,
@@ -140,6 +162,20 @@ export function registerAeroAutopilotDispatchHandlers(store: Store): void {
     const { enabled, ...limits } = input.change
     await setAeroDispatchLimits(dataDirectory, root, enabled ? limits : null)
     return dispatcher.status(root)
+  })
+  ipcMain.handle('aeroAutonomy:projectOrder', (event) => {
+    assertAeroTrustedSender(event)
+    return orderedProjects()
+  })
+  ipcMain.handle('aeroAutonomy:setProjectOrder', async (event, given: unknown) => {
+    assertAeroTrustedSender(event)
+    const known = await projects()
+    const { paths } = OrderInput.parse(given)
+    if (paths.some((path) => !known.has(path))) {
+      throw new Error('A project is gone; read the list again before changing its order')
+    }
+    await setAeroProjectOrder(dataDirectory, paths)
+    return orderedProjects()
   })
   ipcMain.handle('aeroAutonomy:arming', (event) => {
     assertAeroTrustedSender(event)

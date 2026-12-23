@@ -6,7 +6,8 @@ import {
 import { findAeroKanbanCard } from '../../../shared/aero/aero-kanban-card-ops'
 import {
   acceptAeroKanbanSuggestion,
-  dismissAeroKanbanSuggestion
+  dismissAeroKanbanSuggestion,
+  restoreAeroKanbanSuggestion
 } from '../../../shared/aero/aero-kanban-suggestion'
 import { aeroAutopilotCardFingerprint } from '../autopilot/aero-autopilot-approval'
 
@@ -19,7 +20,7 @@ export async function answerAeroSuggestion(
   root: string,
   board: string,
   card: string,
-  action: 'accept' | 'dismiss',
+  action: 'accept' | 'dismiss' | 'restore',
   fingerprint: string | undefined,
   now = new Date()
 ): Promise<void> {
@@ -37,8 +38,12 @@ export async function answerAeroSuggestion(
     ) {
       throw new Error('That suggestion says something else by now; read it again')
     }
-    const answer = action === 'accept' ? acceptAeroKanbanSuggestion : dismissAeroKanbanSuggestion
-    answer(document, card, 'app', stamp)
+    if (action === 'restore') {
+      restoreAeroKanbanSuggestion(document, card, stamp)
+    } else {
+      const answer = action === 'accept' ? acceptAeroKanbanSuggestion : dismissAeroKanbanSuggestion
+      answer(document, card, 'app', stamp)
+    }
     return { changed: [stem], result: undefined }
   })
 }

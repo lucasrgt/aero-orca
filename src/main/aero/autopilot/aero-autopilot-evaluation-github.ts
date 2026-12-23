@@ -40,13 +40,20 @@ export async function aeroEvaluationGitHub(
   root: string,
   repository: string,
   args: string[],
-  /** For an answer that may be long; one that is cut then says so. */
-  maxOutputBytes?: number
+  {
+    maxOutputBytes,
+    input
+  }: {
+    /** For an answer that may be long; one that is cut then says so. */
+    maxOutputBytes?: number
+    input?: string
+  } = {}
 ): Promise<string> {
   const result = await runProcess({
     program: await resolveCliCommandAsync('gh'),
     args: [...args, '--repo', `github.com/${repository}`],
     cwd: root,
+    ...(input === undefined ? {} : { input }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1' },
     timeoutMs: 120_000,
     maxOutputBytes: maxOutputBytes ?? 1024 * 1024,

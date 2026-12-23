@@ -44,6 +44,7 @@ export type AeroAutonomySnapshot = {
     reasons: string[]
   }
 }
+export type AeroOrderedProject = { path: string; name: string }
 export type AeroAutonomyPanelApi = AeroIntakePanelApi & {
   get: (args: { path?: string; refresh?: boolean }) => Promise<AeroAutonomySnapshot>
   /** Whether the notes put into each chat of the project get used. */
@@ -59,5 +60,8 @@ export type AeroAutonomyPanelApi = AeroIntakePanelApi & {
   arm: (args: { digest: string }) => Promise<AeroArming>
   acceptPolicy: (args: { path: string; digest: string }) => Promise<AeroDispatchStatus>
   confirmCards: (args: { path: string; cards: AeroCardApproval[] }) => Promise<AeroDispatchStatus>
+  /** The local projects Autopilot may work on, the one that goes first at the top. */
+  projectOrder: () => Promise<AeroOrderedProject[]>
+  setProjectOrder: (args: { paths: string[] }) => Promise<AeroOrderedProject[]>
   reopenDecision: (args: { path: string; id: string }) => Promise<AeroDecisionInbox>
 }

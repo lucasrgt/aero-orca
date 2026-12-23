@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import type { AeroRunEffort } from '../aero-autopilot-effort'
 import { AeroAutonomyLevel } from '../aero-autonomy-control'
 import {
   AERO_REPO_SIGNAL,
@@ -24,6 +25,8 @@ export type AeroSuggestion = {
   reason: string
   source: string
   marker?: string
+  /** What an `effort:` label of its issue asks a run to use. */
+  effort?: AeroRunEffort
 }
 
 export const AERO_SUGGEST_SCHEMA = JSON.stringify({

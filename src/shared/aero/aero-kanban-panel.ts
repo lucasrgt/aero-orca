@@ -1,5 +1,7 @@
 import type { AeroFact } from './aero-facts'
+import type { AeroCardEffort, AeroRunEffort } from './aero-autopilot-effort'
 import type { AeroAutopilotRunInput, AeroAutopilotRunState } from './aero-autopilot-run'
+import type { AeroCardIssueArgs, AeroCreatedIssue, AeroIssueDraft } from './intake/aero-card-issue'
 
 export const AERO_KANBAN_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
@@ -37,6 +39,10 @@ export type AeroKanbanPanelCard = {
   suggested?: boolean
   /** `facts`: everything an agent would read of the card once it is accepted. */
   suggestion?: { reason: string; source: string; facts: AeroFact[] }
+  /** The owner said no to this suggestion and may restore it. */
+  dismissed?: { reason: string; source: string; at: string }
+  /** Autopilot's effort for this card; absent is Auto. */
+  effort?: AeroRunEffort
   outcome?: {
     summary: string
     pr: string
@@ -134,6 +140,16 @@ export type AeroKanbanPanelApi = {
     story: string
     acceptance: { given: string; when: string; then: string }[]
   }) => Promise<AeroKanbanPanelSnapshot>
+  setEffort: (args: {
+    path: string
+    board: string
+    card: string
+    effort: AeroCardEffort
+  }) => Promise<void>
+  /** What `createIssue` would publish, for the owner to read first. */
+  issueDraft: (args: AeroCardIssueArgs) => Promise<AeroIssueDraft>
+  /** Publishes the draft `digest` names as a GitHub issue. */
+  createIssue: (args: AeroCardIssueArgs & { digest: string }) => Promise<AeroCreatedIssue>
   attachment: (
     args: { path: string; board: string; card: string } & (
       | { action: 'attach'; name: string; bytes: Uint8Array; note?: string }

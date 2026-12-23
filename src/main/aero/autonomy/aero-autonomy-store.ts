@@ -6,6 +6,7 @@ import {
   AeroAutonomyControl,
   defaultAeroAutonomyControl
 } from '../../../shared/aero/aero-autonomy-control'
+import { AERO_PROJECT_ORDER_MAX } from '../../../shared/aero/aero-project-order'
 import type { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
 import { writeAeroArchivedJson } from './aero-authority-guard'
 import {
@@ -122,6 +123,14 @@ export async function setAeroDispatchLimits(
     throw new Error('Choose a project before switching its automatic runs')
   }
   await changeControl(dataDirectory, repo, { action: 'dispatch', limits, note: '' })
+}
+
+/** Which project's released work goes first; its own path, so only a full-trust caller reaches it. */
+export async function setAeroProjectOrder(
+  dataDirectory: string,
+  roots: readonly string[]
+): Promise<void> {
+  await changeControl(dataDirectory, '', { action: 'priority', order: roots, note: '' })
 }
 
 export async function mutateAeroAutonomyControl(
@@ -246,6 +255,18 @@ async function changeControl(
           delete state.dispatch[key]
         }
         break
+      case 'priority': {
+        const shown = new Set(input.order.map(aeroAutonomyRepoKey))
+        const previous = state.priority ?? []
+        // A project that is offline or not authorized now keeps the place it was given.
+        state.priority = [...shown, ...previous.filter((entry) => !shown.has(entry))].slice(
+          0,
+          AERO_PROJECT_ORDER_MAX
+        )
+        before = JSON.stringify(previous)
+        after = JSON.stringify(state.priority)
+        break
+      }
       case 'report-only':
         state.reportOnly ??= {}
         before = String(state.reportOnly[key] === true)

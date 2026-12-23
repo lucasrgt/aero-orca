@@ -194,7 +194,8 @@ export function aeroDecisionReopen(
     return { allowed: false, reason: 'answered' }
   }
   if (entry.kind === 'suggestion') {
-    return { allowed: false, reason: 'suggestion-settled' }
+    const reason = entry.choice === 'dismiss' ? 'suggestion-dismissed' : 'suggestion-settled'
+    return { allowed: false, reason }
   }
   const blockActive =
     entry.choice === 'approve' &&
@@ -236,6 +237,13 @@ export function buildAeroDecisionInbox(input: {
     root: input.panel.root,
     reportOnly,
     pending,
+    dismissed: input.panel.boards.flatMap((board) =>
+      board.cards.flatMap(({ id, title, dismissed }) =>
+        dismissed
+          ? [{ board: board.stem, boardName: board.name, card: { id, title }, ...dismissed }]
+          : []
+      )
+    ),
     // Report-only projects wait for the morning report, so their items never raise the badge.
     badge: reportOnly ? 0 : pending.length,
     decided: log

@@ -33,6 +33,8 @@ export const AeroAutonomyControl = z.strictObject({
     .optional(),
   /** Projects whose ready cards start by themselves, with the limits of each run; absent is off. */
   dispatch: z.record(z.string(), AeroDispatchLimits).optional(),
+  /** Project keys, first to last: whose released work is looked at first. It allows nothing. */
+  priority: z.array(z.string()).optional(),
   history: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -49,7 +51,8 @@ export const AeroAutonomyControl = z.strictObject({
         'spend-caps',
         'spend-reset',
         'import',
-        'dispatch'
+        'dispatch',
+        'priority'
       ]),
       repo: z.string(),
       note: z.string().max(4000),

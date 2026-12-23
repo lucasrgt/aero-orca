@@ -36585,7 +36585,15 @@
       "cannotReopenUnapplied": "Não foi aplicada, então não há o que reabrir.",
       "interrupted": "Começou, mas não foi confirmada. Confira o cartão: o app pode ter parado durante a aplicação.",
       "failed": "Não aplicada: {{error}}",
-      "attempted": "Escolha: {{choice}}"
+      "attempted": "Escolha: {{choice}}",
+      "dismissedTab": "Dispensadas",
+      "noneDismissed": "Nenhuma sugestão dispensada nos quadros.",
+      "dismissedHelp": "Restaurar devolve a sugestão para Pendentes. Ela não é triada nem executada até você ler e aceitar lá.",
+      "dismissedAt": "Dispensada em {{time}}",
+      "restore": "Restaurar sugestão",
+      "restoreNamed": "Restaurar “{{title}}”",
+      "suggestionRestored": "Sugestão restaurada",
+      "restoreUnderDismissed": "Você pode restaurá-la em Dispensadas enquanto o card estiver no quadro."
     },
     "loop": {
       "title": "Loop",
@@ -37601,6 +37609,39 @@
       "partSuggestions": "sugestões",
       "partDecisions": "decisões",
       "partCards": "cards prontos"
+    },
+    "projectOrder": {
+      "title": "Ordem dos projetos",
+      "explain": "O Autopilot olha primeiro o projeto do topo. Isto só ordena o que já pode rodar: cada projeto mantém suas permissões, seus limites e os cards a confirmar.",
+      "up": "Subir {{name}}",
+      "down": "Descer {{name}}"
+    },
+    "effort": {
+      "title": "Esforço do Autopilot",
+      "auto": "Automático",
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "xhigh": "Extra alto",
+      "help": "Automático usa Médio nos cards de risco baixo e Alto nos demais. Os limites de tempo e de custo não mudam. Depois de uma alteração, a execução automática pede que você confirme o card de novo."
+    },
+    "issue": {
+      "open": "Abrir a issue #{{number}} no GitHub",
+      "start": "Criar issue no GitHub…",
+      "title": "Criar uma issue no GitHub",
+      "explain": "É exatamente isto que será publicado pela sua conta do GitHub. Quem vê o repositório pode ler, e em um repositório público isso é qualquer pessoa.",
+      "repository": "Repositório",
+      "issueTitle": "Título",
+      "body": "Texto",
+      "secret": "O card parece conter uma senha, chave ou token, então nenhuma issue pode ser criada a partir dele. Edite o card antes.",
+      "reading": "Preparando a issue…",
+      "marks": "O card passa a começar com um link para a issue, então a triagem dele precisa rodar de novo.",
+      "cancel": "Cancelar",
+      "creating": "Criando…",
+      "create": "Criar issue",
+      "created": "Issue #{{number}} criada.",
+      "existed": "A issue #{{number}} já existia. O card agora aponta para ela.",
+      "view": "Abrir"
     }
   },
   "mcpServers": {

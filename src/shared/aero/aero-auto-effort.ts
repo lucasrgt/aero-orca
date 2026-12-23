@@ -10,7 +10,7 @@ export const AERO_AUTO_EFFORT = 'auto'
 /** No previous pick and no judge answer: the effort Claude chats ran before Auto existed. */
 export const AERO_AUTO_EFFORT_FALLBACK = 'high'
 /** The judge's range. `max` is deliberately out of it. */
-const JUDGED_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const
+export const AERO_AUTO_JUDGED_LEVELS = ['low', 'medium', 'high', 'xhigh'] as const
 
 export const AERO_AUTO_EFFORT_CHOICE: SessionOptionSelectChoice = {
   value: AERO_AUTO_EFFORT,
@@ -23,8 +23,10 @@ export function isClaudeChatOnlyEffort(value: unknown): boolean {
   return effort === 'ultracode' || effort === AERO_AUTO_EFFORT
 }
 
-export function aeroAutoJudgedLevel(value: unknown): (typeof JUDGED_LEVELS)[number] | undefined {
-  return JUDGED_LEVELS.find((level) => level === value)
+export function aeroAutoJudgedLevel(
+  value: unknown
+): (typeof AERO_AUTO_JUDGED_LEVELS)[number] | undefined {
+  return AERO_AUTO_JUDGED_LEVELS.find((level) => level === value)
 }
 
 /** The effort row names what Auto runs on ("Auto (Medium)"); the selection itself stays Auto. */

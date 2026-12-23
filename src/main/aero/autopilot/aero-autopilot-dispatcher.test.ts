@@ -8,7 +8,8 @@ import {
   mutateAeroAutonomyControl,
   noteAeroOwnerActivity,
   readAeroAutonomyControl,
-  setAeroDispatchLimits
+  setAeroDispatchLimits,
+  setAeroProjectOrder
 } from '../autonomy/aero-autonomy-store'
 import { reserveAeroSpend, setAeroSpendCaps } from '../autonomy/aero-spend-ledger'
 import {
@@ -106,6 +107,32 @@ test('cards start one per tick by priority and the same text never starts twice,
   await dispatcher().tick()
   expect(started).toEqual(['high', 'low'])
   expect((await dispatcher().status(root)).reason).toEqual({ code: 'cards', skipped: { ran: 2 } })
+})
+
+test('the project order decides who is looked at first and lets no card skip a gate', async () => {
+  const other = join(data, 'Other')
+  await writeAeroPolicy(other, 'level = "merge"\n[checks]\ntest = "npm test"\n')
+  await writeAeroBoard(other, aeroReadyCardToml('other', 'low'))
+  await mutateAeroAutonomyControl(data, other, { action: 'grant', level: 'merge', note: '' })
+  const roots = async () => [root, other]
+  await setAeroProjectOrder(data, [join(data, 'Unregistered'), other, root])
+
+  // Switched off, then on with a card nobody confirmed: the next project goes on.
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high'])
+  await setAeroDispatchLimits(data, other, LIMITS)
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low'])
+
+  await writeBoard(aeroReadyCardToml('next', 'urgent'))
+  confirmAeroHeldCards(other, await readAeroReadyCards(other))
+  await control({ action: 'stop', engaged: true })
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low'])
+  await control({ action: 'stop', engaged: false })
+  await dispatcher({ roots }).tick()
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low', 'other', 'next'])
 })
 
 test('a used up dollar budget starts nothing and costs no card its try', async () => {

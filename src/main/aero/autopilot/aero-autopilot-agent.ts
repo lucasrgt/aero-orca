@@ -16,6 +16,7 @@ import { aeroAutopilotGitEnvironment } from './aero-autopilot-git'
 import { runAeroAutopilotContainedProcess } from './aero-autopilot-process'
 import { aeroAutopilotApprovedCard } from './aero-autopilot-approval'
 import { copyAeroAutopilotAttachments } from './aero-autopilot-attachments'
+import { aeroRunEffortArgs, type AeroRunEffort } from '../../../shared/aero/aero-autopilot-effort'
 import { isAeroAutopilotBug } from '../../../shared/aero/aero-autopilot-regression'
 import { readString } from '../../../shared/aero/aero-kanban-tables'
 
@@ -92,6 +93,7 @@ export async function runAeroAutopilotAgent(input: {
   accountEnv?: NodeJS.ProcessEnv
   maxMinutes: number
   maxBudgetUsd: number
+  effort: AeroRunEffort
   signal: AbortSignal
   beforeStart: (
     controlFiles: string[],
@@ -169,6 +171,7 @@ export async function runAeroAutopilotAgent(input: {
       system,
       '--max-budget-usd',
       String(input.maxBudgetUsd),
+      ...aeroRunEffortArgs(input.effort),
       '--tools',
       'Read,Edit,Write,Glob,Grep,Bash,TodoWrite',
       '--disallowedTools',

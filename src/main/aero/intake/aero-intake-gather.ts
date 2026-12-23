@@ -69,7 +69,7 @@ export async function readAeroIssues(
           ...filters,
           ...(label ? [`--label=${label}`] : [])
         ],
-        MAX_ISSUE_BYTES
+        { maxOutputBytes: MAX_ISSUE_BYTES }
       )
     )
   const authors = aeroTrustedAuthors(repository, trusted)

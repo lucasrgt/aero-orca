@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -10,6 +10,12 @@ import {
   noteAeroOwnerActivity,
   readAeroAutonomyControl
 } from './aero-autonomy-store'
+import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
+import { readTables } from '../../../shared/aero/aero-kanban-tables'
+import { aeroAutopilotCardFingerprint } from '../autopilot/aero-autopilot-approval'
+import { writeAeroBoard } from '../autopilot/aero-autopilot-board.test-fixture'
+import { readAeroIntake } from '../intake/aero-intake-record'
+import { rememberAeroDismissedSource } from '../intake/aero-intake-store'
 import { appendAeroDecision, readAeroDecisionLog } from './aero-decision-log'
 import type { AeroDecisionServices } from './aero-decision-inbox'
 import { aeroCreditRequest } from '../../../shared/aero/aero-decision-rules'
@@ -166,6 +172,66 @@ test('a project decision reopens only from its own project and never touches the
   )
   await expect(reopenAeroInboxDecision(services(), root, answer.id)).rejects.toThrow('on the card')
   expect(await approvedUntil()).toBe(block.until)
+})
+
+test('a dismissal is taken back only by the owner, as a suggestion that still needs its exact text accepted', async () => {
+  await writeAeroBoard(
+    root,
+    `[[card]]
+id = "csv"
+title = "Export"
+desc = "As CSV"
+column = "backlog"
+suggested = true
+suggestion_source = "todo:one"
+kept_by_others = "yes"
+`
+  )
+  await rememberAeroDismissedSource(data, root, 'todo:two')
+  const card = async () => {
+    const board = await createAeroKanbanStore(root).read('autopilot')
+    return readTables(board!.tree, 'card')[0]
+  }
+  const decide = async (action: string, fingerprint?: string) =>
+    decideAeroInboxItem(services(), root, {
+      kind: 'suggestion',
+      board: 'autopilot',
+      card: 'csv',
+      action,
+      comment: '',
+      ...(fingerprint ? { fingerprint } : {})
+    })
+  const dismissed = async () => (await readAeroIntake(data)).dismissed[aeroAutonomyRepoKey(root)]
+  await expect(decide('restore')).rejects.toThrow('no longer open')
+  await decide('dismiss')
+  expect(await dismissed()).toEqual(['todo:two', 'todo:one'])
+
+  const file = join(data, 'aero-autonomy', 'intake.json')
+  await writeFile(
+    file,
+    JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), dismissed: {} })
+  )
+  expect(await dismissed()).toEqual(['todo:two', 'todo:one'])
+
+  await decide('restore')
+  expect(await dismissed()).toEqual(['todo:two'])
+  const restored = await card()
+  expect(restored).toMatchObject({
+    suggested: true,
+    column: 'backlog',
+    suggestion_source: 'todo:one',
+    kept_by_others: 'yes'
+  })
+  expect(restored).not.toHaveProperty('outcome')
+  await expect(decide('accept', 'a'.repeat(64))).rejects.toThrow('read it again')
+  await decide('accept', aeroAutopilotCardFingerprint(restored))
+  expect(await card()).not.toHaveProperty('suggested')
+  expect((await readAeroDecisionLog(data)).map(({ choice }) => choice)).toEqual([
+    'dismiss',
+    'restore',
+    'accept',
+    'accept'
+  ])
 })
 
 test('a delivery is logged as pending before its effect and settled or failed after it', async () => {

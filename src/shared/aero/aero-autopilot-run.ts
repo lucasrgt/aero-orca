@@ -12,6 +12,15 @@ export function hasActiveAeroAutopilotRun(card: AeroTomlTable): boolean {
   )
 }
 
+const isUnsettled = (state: string) => state === 'review' || ACTIVE_RUN_STATES.includes(state)
+
+/** The run goes on, or its delivery waits: a merge is refused when the card changed since the run. */
+export const hasUnsettledAeroAutopilotRun = (card: AeroTomlTable): boolean =>
+  isAeroTomlTable(card.autopilot_run) && isUnsettled(readString(card.autopilot_run, 'state'))
+
+export const isAeroAutopilotRunUnsettled = (run: AeroAutopilotRunState | undefined): boolean =>
+  run !== undefined && isUnsettled(run.state)
+
 export type AeroAutopilotRunState = {
   id: string
   state: string
