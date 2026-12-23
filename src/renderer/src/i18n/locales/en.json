@@ -36982,7 +36982,8 @@
       "notWhole": "This question cannot be shown whole here, so answer it in Aero Orca.",
       "fromAgent": "Note from an agent",
       "runChanged": "Not started: {{name}} changed since this list. Send /run again.",
-      "unsent": "Could not be sent here ({{total}}): {{titles}}. Open Aero Orca to see them."
+      "unsent": "Could not be sent here ({{total}}): {{titles}}. Open Aero Orca to see them.",
+      "suggestionNotWhole": "This card cannot be shown whole here, so it can only be accepted in Aero Orca."
     },
     "intake": {
       "title": "Suggest cards once a day",
@@ -37002,7 +37003,7 @@
         "dollars": "Waiting: {{detail}}.",
         "busy": "Waiting: a run holds the board.",
         "ready": "Looks at the project within minutes.",
-        "record": "The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start a new record."
+        "record": "The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start it over for all projects: dismissed suggestions are forgotten, suggestions are off everywhere and the daily report is off."
       },
       "last": {
         "nothing": "{{when}}: nothing worth suggesting. {{detail}}",

@@ -2,32 +2,35 @@ import { ackAeroInbox, depositAeroInbox, listAeroInbox } from '../inbox/aero-inb
 
 export type AeroDailyReportMessage = {
   root: string
-  day: string
   summary: string
   body: string
 }
 
-const KEY = 'autopilot-report'
+const FROM = { source: 'autopilot', kind: 'daily-report' }
 
-/** The one place a daily report leaves from. The phone and the desktop announce it as a new inbox note. */
+/**
+ * The one place a daily report leaves from. The phone and the desktop announce it as a new inbox note.
+ * It carries no dedupe key: an agent could leave an unread note with that key, and this one would be
+ * dropped for it.
+ */
 export async function deliverAeroDailyReport(message: AeroDailyReportMessage): Promise<void> {
-  const dedupeKey = `${KEY}:${message.day}`
-  const older = (await listAeroInbox(message.root)).notes.filter(
-    (note) => !note.read && note.coalesceKey === KEY && note.dedupeKey !== dedupeKey
-  )
-  // Not left to be replaced: a note that replaces an unread one is announced to nobody.
-  if (older.length > 0) {
-    await ackAeroInbox(
-      message.root,
-      older.map(({ id }) => id)
-    )
+  const { root, summary, body } = message
+  const id = await depositAeroInbox(root, { ...FROM, summary, body })
+  if (id === null) {
+    throw new Error('The inbox is full of unread notes that matter more')
   }
-  await depositAeroInbox(message.root, {
-    source: 'autopilot',
-    kind: 'daily-report',
-    summary: message.summary,
-    body: message.body,
-    dedupeKey,
-    coalesceKey: KEY
-  })
+  try {
+    const older = (await listAeroInbox(root)).notes.filter(
+      (note) =>
+        note.id !== id && !note.read && note.source === FROM.source && note.kind === FROM.kind
+    )
+    if (older.length > 0) {
+      await ackAeroInbox(
+        root,
+        older.map((note) => note.id)
+      )
+    }
+  } catch (error) {
+    console.warn('[aero] Older daily reports were not marked read', error)
+  }
 }

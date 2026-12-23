@@ -37545,7 +37545,8 @@
       "notWhole": "Esta pergunta não cabe inteira aqui, então responda no Aero Orca.",
       "fromAgent": "Aviso de um agente",
       "runChanged": "Não iniciada: {{name}} mudou depois desta lista. Envie /run de novo.",
-      "unsent": "Não foi possível enviar por aqui ({{total}}): {{titles}}. Abra o Aero Orca para ver."
+      "unsent": "Não foi possível enviar por aqui ({{total}}): {{titles}}. Abra o Aero Orca para ver.",
+      "suggestionNotWhole": "Este cartão não cabe inteiro aqui, então só pode ser aceito no Aero Orca."
     },
     "intake": {
       "title": "Sugerir cards uma vez por dia",
@@ -37565,7 +37566,7 @@
         "dollars": "Aguardando: {{detail}}.",
         "busy": "Aguardando: uma execução está usando o quadro.",
         "ready": "Vai olhar o projeto em alguns minutos.",
-        "record": "O registro de sugestões não pode ser usado, então nada é sugerido. Conserte o intake.json ou desligue esta opção para começar um registro novo."
+        "record": "O registro de sugestões não pode ser usado, então nada é sugerido. Conserte o intake.json ou desligue esta opção para recomeçar o registro de todos os projetos: as sugestões dispensadas são esquecidas, as sugestões ficam desligadas em todos e o relatório diário fica desligado."
       },
       "last": {
         "nothing": "{{when}}: nada que valesse sugerir. {{detail}}",

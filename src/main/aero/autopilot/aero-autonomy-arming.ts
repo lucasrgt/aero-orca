@@ -16,7 +16,7 @@ import {
   readAeroPolicyText,
   setAeroPolicyPin
 } from '../autonomy/aero-policy-pins'
-import { readAeroIntake } from '../intake/aero-intake-store'
+import { readAeroIntake } from '../intake/aero-intake-record'
 import { readAeroCuratorProjects } from '../knowledge/aero-curator-switch'
 import { readAeroOpenerState } from '../window-opener/aero-window-opener-store'
 import { markAeroArmingChanges, rememberAeroReview } from './aero-autonomy-last-review'

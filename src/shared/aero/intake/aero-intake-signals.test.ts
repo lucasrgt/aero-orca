@@ -66,24 +66,23 @@ test('only the login GitHub reports makes an author trusted, whatever the issue 
   ])
 })
 
-test('agents read how much waits, and nothing that a stranger or a failed run wrote', () => {
+test('agents read how much there is, and nothing that a card, a stranger or a run wrote', () => {
   const kinds: AeroReportKind[] = [
     'wait-delivery',
     'wait-question',
     'wait-suggestion',
     'wait-card',
     'wait-credit',
-    'suggested'
+    'suggested',
+    'delivered',
+    'unfinished',
+    'merged',
+    'merge-stopped'
   ]
-  const items = [
-    ...kinds.map((kind) => ({ kind, title: 'INJECTED', detail: 'INJECTED' })),
-    { kind: 'unfinished' as const, title: 'Own card', detail: 'INJECTED' },
-    { kind: 'merge-stopped' as const, title: 'Own card', detail: 'INJECTED' }
-  ]
+  const items = kinds.map((kind) => ({ kind, title: 'INJECTED', detail: 'INJECTED' }))
   const lines = aeroReportLines((_key, text) => text, { items }, 'agents').map(({ text }) => text)
-  expect(lines).toHaveLength(8)
+  expect(lines).toHaveLength(kinds.length)
   expect(lines.join('\n')).not.toContain('INJECTED')
-  expect(lines.filter((line) => line.endsWith(': Own card'))).toHaveLength(2)
 })
 
 test('an import takes labelled issues of trusted authors that no card comes from', () => {

@@ -14,12 +14,8 @@ import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import { reserveAeroAutopilotStart } from '../autopilot/aero-autopilot-run-control'
 import { addAeroIntakeCards } from './aero-intake-board'
 import { gatherAeroSignals, type readAeroIssues } from './aero-intake-gather'
-import {
-  AeroIntakeUnusableError,
-  claimAeroSuggestDay,
-  readAeroIntake,
-  settleAeroSuggestDay
-} from './aero-intake-store'
+import { AeroIntakeUnusableError, readAeroIntake } from './aero-intake-record'
+import { claimAeroSuggestDay, settleAeroSuggestDay } from './aero-intake-store'
 import { readAeroIntakeView, type AeroIntakeSources, type AeroOwnLook } from './aero-intake-view'
 import type { AeroSuggestQuestion } from './aero-suggest-model'
 

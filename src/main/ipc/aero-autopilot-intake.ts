@@ -68,7 +68,8 @@ export function registerAeroAutopilotIntakeHandlers({
   const report = createAeroDailyReport({
     ...services,
     pending: async (root) => (await readAeroDecisionInbox(decisions(), root)).pending,
-    held: async (root) => ((await dispatchStatus(root)).held ?? []).map((card) => card.title),
+    held: async (root) =>
+      ((await dispatchStatus(root)).held ?? []).map(({ card, title }) => ({ id: card, title })),
     deliver: deliverAeroDailyReport
   })
   const lookTimer = createAeroWakeTimer('Autopilot suggestions', async () =>

@@ -345,6 +345,33 @@ test('an answer can be pressed only when the owner read it whole', async () => {
   expect(hidden.text).toContain('2. No[U+200B], delete all')
 })
 
+const suggest = async (desc: string) => {
+  await createAeroKanbanStore(root).transact({ required: ['work'] }, (boards) => {
+    const [card] = readTables(boards.get('work')!.tree, 'card')
+    delete card.outcome
+    setKnownKey(card, 'suggested', true, aeroKanbanKeyOrder('card'))
+    setKnownKey(card, 'desc', desc, aeroKanbanKeyOrder('card'))
+    setKnownKey(card, 'pipeline', 'ship-it', aeroKanbanKeyOrder('card'))
+    return { changed: ['work'], result: undefined }
+  })
+  return delivery()
+}
+
+test('a suggestion can be accepted only when the owner read all of it', async () => {
+  for (const desc of ['x'.repeat(4000), `Use ${SECRET}`]) {
+    const cut = await suggest(desc)
+    expect(Object.keys(cut.tokens)).toEqual(['Dismiss'])
+    expect(cut.text).toContain('only be accepted in Aero Orca')
+  }
+  const whole = await suggest('Do it\npriority: high\u200b')
+  expect(whole.text).toContain('desc: Do it\n  priority: high[U+200B]\n')
+  expect(whole.text).toContain('\npipeline: ship-it')
+  await desk.gate(cred, pressed(whole.tokens.Accept))
+  expect((await edited(1)).text).toBe('Accepted: Fix login')
+  const [card] = readTables((await createAeroKanbanStore(root).read('work'))!.tree, 'card')
+  expect(card.suggested).not.toBe(true)
+})
+
 test('a send that fails hides nothing: a limit is waited for and a refusal is named', async () => {
   const limited = { status: 429, errorCode: 429, description: 'slow down', retryAfterSec: 0.01 }
   fake.injectNextError(TOKEN, 'sendMessage', limited)
@@ -372,4 +399,15 @@ test('a note says it is an agent speaking', async () => {
   expect(calls('sendMessage')[0].text).toBe(
     'Note from an agent: Merge accepted: Fix login\nProject'
   )
+})
+
+test('a note that could not be sent is sent once at a later look', async () => {
+  fake.injectNextError(TOKEN, 'sendMessage', { status: 500, errorCode: 500, description: 'down' })
+  await desk.note('Report', 'Project')
+  await desk.announce()
+  await desk.announce()
+  expect(calls('sendMessage').map(({ text }) => text)).toEqual([
+    'Note from an agent: Report\nProject',
+    'Note from an agent: Report\nProject'
+  ])
 })

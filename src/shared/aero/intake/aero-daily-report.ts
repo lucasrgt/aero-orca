@@ -17,7 +17,13 @@ export type AeroReportKind =
   | 'wait-delivery'
   | 'wait-card'
   | 'wait-credit'
-export type AeroReportItem = { kind: AeroReportKind; title: string; detail?: string }
+export type AeroReportItem = {
+  kind: AeroReportKind
+  title: string
+  detail?: string
+  /** What waits, by the ids of its board and card: a new title does not make it new. */
+  id?: string
+}
 
 /** What Autopilot did in one project since `since`, and what waits for its owner. */
 export type AeroDailyReport = {
@@ -36,7 +42,10 @@ export function aeroLocalDay(at: number): string {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
-/** The day is used up. A clock set back frees nothing; a day recorded far ahead blocks for no longer than two. */
+/**
+ * The day is used up. A clock set back by up to two days frees nothing. Set back further, the recorded
+ * day no longer counts, so that one recorded far ahead by a wrong clock does not block for long.
+ */
 export function isAeroDayTaken(recorded: string | null | undefined, now: number): boolean {
   return (
     typeof recorded === 'string' &&
@@ -136,31 +145,33 @@ export const aeroReportStanding = ({
     [
       ...items
         .filter(({ kind }) => isWaiting(kind) && kind !== 'wait-credit')
-        .map(({ kind, title, detail = '' }) => `${kind}\n${title}\n${detail}`),
+        .map(({ kind, title, id = title }) => `${kind}\n${id}`),
       ...unread.map((part) => `unread\n${part}`)
     ].map(aeroSignalHash)
   )
 ]
 
-/** Something happened since the last report, or something waits that it did not name. */
+/** Something happened since the last report, or something waits that did not at the last check. */
 export function isAeroReportNews(
   report: Pick<AeroDailyReport, 'items' | 'unread'>,
-  seen: readonly string[]
+  before: readonly string[]
 ): boolean {
-  const known = new Set(seen)
+  const known = new Set(before)
   return (
     report.items.some(({ kind }) => !isWaiting(kind)) ||
     aeroReportStanding(report).some((entry) => !known.has(entry))
   )
 }
 
-/** One line per kind. Titles come from cards, so they are shown with their invisible characters. */
+/**
+ * One line per kind. Titles come from cards, so they are shown with their invisible characters. Any
+ * agent can rename a card at any time, so agents are told how many there are and never a title.
+ */
 export function aeroReportLines(
   t: CopyTranslate,
   report: Pick<AeroDailyReport, 'items'>,
   reader: 'owner' | 'agents' = 'owner'
 ): AeroReportLine[] {
-  const agents = reader === 'agents'
   return ORDER.flatMap((kind) => {
     const items = report.items.filter((item) => item.kind === kind)
     if (items.length === 0) {
@@ -170,14 +181,12 @@ export function aeroReportLines(
       .slice(0, SHOWN)
       .map(({ title, detail }) =>
         clipAeroText(
-          visibleAeroText(detail && !agents ? `${title} (${detail})` : title).replace(/\s+/g, ' '),
+          visibleAeroText(detail ? `${title} (${detail})` : title).replace(/\s+/g, ' '),
           200
         )
       )
     const more = items.length > SHOWN ? ` · +${items.length - SHOWN}` : ''
-    // Nobody has read these yet, so agents are told how many there are and not what they say.
-    const counted = agents && (isWaiting(kind) || kind === 'suggested')
-    const said = counted ? '' : `: ${titles.join(' · ')}${more}`
+    const said = reader === 'agents' ? '' : `: ${titles.join(' · ')}${more}`
     return [
       {
         kind,

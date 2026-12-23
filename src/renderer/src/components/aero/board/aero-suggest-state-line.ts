@@ -13,7 +13,7 @@ export function aeroSuggestStateLine(
     case 'record':
       return t(
         'aero.intake.state.record',
-        'The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start a new record.'
+        'The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start it over for all projects: dismissed suggestions are forgotten, suggestions are off everywhere and the daily report is off.'
       )
     case 'off':
       return t('aero.intake.state.off', 'Off. Nothing is suggested by itself.')

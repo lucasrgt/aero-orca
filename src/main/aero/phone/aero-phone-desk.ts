@@ -15,6 +15,7 @@ import {
 import type { AeroPhoneChoice } from './aero-phone-choice'
 import { AERO_PHONE_COMMAND, type AeroPhoneGate } from './aero-phone-gate'
 import { aeroPhoneRunCard, type AeroPhoneRunDeps } from './aero-phone-runs'
+import { createAeroPhoneNotes } from './aero-phone-notes'
 import { isRefusedForGood, postPatiently, unsentText } from './aero-phone-sender'
 import { aeroPhoneLine, aeroPhoneText } from './aero-phone-text'
 
@@ -65,6 +66,13 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       })
     )
   }
+
+  const notes = createAeroPhoneNotes(async (text) => {
+    if (!deps.chosen()) {
+      throw new Error('The Telegram bot is not connected')
+    }
+    await send({ text })
+  })
 
   const help = (): AeroPhoneCard => ({
     text: translate(
@@ -233,6 +241,16 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       known = null
       return
     }
+    const failures: unknown[] = []
+    for (const work of [notes.retry, announceDecisions]) {
+      await work().catch((error: unknown) => failures.push(error))
+    }
+    if (failures.length > 0) {
+      throw failures[0]
+    }
+  }
+
+  async function announceDecisions(): Promise<void> {
     const first = known === null
     const before = (known ??= new Map())
     const fresh: { card: AeroPhoneCard; mark: () => void }[] = []
@@ -288,15 +306,12 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     gate,
     announce,
     greet: () => send(help()),
-    /** Says whose words these are: a title could read like one of Aero's own results. */
-    note: (title: string, body: string) =>
-      send({
-        text: `${translate('aero.phone.fromAgent', 'Note from an agent')}: ${aeroPhoneLine(title)}\n${aeroPhoneLine(body)}`
-      }),
+    note: notes.note,
     /** Ends every button and the memory of what was announced. */
     reset: () => {
       buttons.clear()
       known = null
+      notes.clear()
     }
   }
 }

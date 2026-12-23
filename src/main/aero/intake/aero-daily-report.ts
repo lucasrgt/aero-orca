@@ -20,7 +20,8 @@ import { aeroAutonomyRepoKey } from '../autonomy/aero-policy-pins'
 import { readAeroDispatchLedger } from '../autopilot/aero-autopilot-dispatch-store'
 import type { AeroDailyReportMessage } from './aero-daily-report-delivery'
 import { readAeroRunNews } from './aero-daily-report-runs'
-import { claimAeroReport, readAeroIntake, rememberAeroReportSeen } from './aero-intake-store'
+import { readAeroIntake } from './aero-intake-record'
+import { claimAeroReport, rememberAeroReport } from './aero-intake-store'
 
 export type AeroDailyReportServices = {
   dataDirectory: string
@@ -29,8 +30,8 @@ export type AeroDailyReportServices = {
   roots: () => Promise<string[]>
   /** What waits for the owner's decision in a project. */
   pending: (root: string) => Promise<AeroPendingDecision[]>
-  /** Titles of the ready cards the owner has not let run yet. */
-  held: (root: string) => Promise<string[]>
+  /** The ready cards the owner has not let run yet. */
+  held: (root: string) => Promise<{ id: string; title: string }[]>
   deliver: (message: AeroDailyReportMessage) => Promise<void>
 }
 
@@ -83,28 +84,23 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
       part('decisions', async () =>
         (await services.pending(root)).map((item) => ({
           kind: WAITS[item.kind],
+          id: item.key,
           title: item.kind === 'credit' ? item.day : item.card.title,
           ...(item.kind === 'question' ? { detail: item.question.question } : {})
         }))
       ),
       part('cards', async () =>
-        (await services.held(root)).map((title) => ({ kind: 'wait-card' as const, title }))
+        (await services.held(root)).map((card) => ({ kind: 'wait-card' as const, ...card }))
       )
     ])
     const paused = !(await isAeroAutonomyArmed(dataDirectory))
     return { since, items: items.flat(), paused, unread }
   }
 
-  const send = async (root: string, day: string, since: number): Promise<void> => {
-    const report = await gather(root, since)
-    const { seen } = await readAeroIntake(dataDirectory)
-    if (!isAeroReportNews(report, seen[aeroAutonomyRepoKey(root)] ?? [])) {
-      return
-    }
+  const send = async (root: string, report: AeroDailyReport): Promise<void> => {
     const waiting = report.items.filter(({ kind }) => kind.startsWith('wait-')).length
     await services.deliver({
       root,
-      day,
       summary: translate(
         'aero.report.summary',
         'Autopilot in {{project}}: {{news}} new, {{waiting}} waiting for you',
@@ -115,7 +111,29 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
         ...aeroReportNotes(translate, report)
       ].join('\n')
     })
-    await rememberAeroReportSeen(dataDirectory, root, aeroReportStanding(report))
+  }
+
+  /** Sends what is new in a project. What could not be delivered is still new at the next check. */
+  const check = async (root: string, lastAt: number | null): Promise<void> => {
+    const at = now()
+    const last = (await readAeroIntake(dataDirectory)).reported[aeroAutonomyRepoKey(root)]
+    const since = aeroReportSince(last?.at ?? lastAt, at),
+      before = last?.waiting ?? []
+    const report = await gather(root, since)
+    const standing = aeroReportStanding(report)
+    if (isAeroReportNews(report, before)) {
+      try {
+        await send(root, report)
+      } catch (error) {
+        await rememberAeroReport(dataDirectory, root, { at: since, waiting: before })
+        throw error
+      }
+    }
+    await rememberAeroReport(dataDirectory, root, {
+      at,
+      // A part that could not be read says nothing about what waited there.
+      waiting: report.unread.length > 0 ? [...new Set([...standing, ...before])] : standing
+    })
   }
 
   return {
@@ -129,10 +147,9 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
         const claim = await claimAeroReport(dataDirectory, now())
         if (claim) {
           const { grants } = await readSavedAeroAutonomyControl(dataDirectory)
-          const since = aeroReportSince(claim.lastAt, now())
           for (const root of await services.roots()) {
             if (allowsAeroSuggestions(grants[aeroAutonomyRepoKey(root)] ?? 'off')) {
-              await send(root, claim.day, since).catch((error: unknown) => {
+              await check(root, claim.lastAt).catch((error: unknown) => {
                 console.error('[aero] A daily report was not delivered', error)
               })
             }
@@ -144,12 +161,14 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
       }
     },
     status: async (root: string): Promise<AeroReportStatus> => {
-      const { enabled, time, lastAt } = (await readAeroIntake(dataDirectory)).report
+      const { report, reported } = await readAeroIntake(dataDirectory)
+      const { enabled, time, lastAt } = report
+      const last = reported[aeroAutonomyRepoKey(root)]
       return {
         enabled,
         time,
         lastAt,
-        report: await gather(root, aeroReportSince(lastAt, now()))
+        report: await gather(root, aeroReportSince(last?.at ?? lastAt, now()))
       }
     }
   }

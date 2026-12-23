@@ -24,9 +24,11 @@ import { createAeroDailyReport } from './aero-daily-report'
 import type { AeroDailyReportMessage } from './aero-daily-report-delivery'
 import { createAeroIntake, type AeroIntakeServices } from './aero-intake'
 import { readAeroIntakeBoard } from './aero-intake-board'
+import { readAeroIntake } from './aero-intake-record'
+import type * as IntakeRecord from './aero-intake-record'
 import {
+  claimAeroReport,
   claimAeroSuggestDay,
-  readAeroIntake,
   rememberAeroDismissedSource,
   setAeroSuggestions,
   settleAeroSuggestDay
@@ -83,7 +85,7 @@ beforeEach(async () => {
   data = await mkdtemp(join(tmpdir(), 'aero-intake-'))
   root = join(data, 'Project')
   prompts = []
-  held = ['Task own']
+  held = [{ id: 'own', title: 'Task own' }]
   issues = [issue(1, 'owner'), issue(2, 'stranger', [], 'secret plan')]
   ask = async () => ({ suggestions: [suggestion('Fix one', 'gh:owner/app#1')] })
   await writeAeroPolicy(root, POLICY)
@@ -138,11 +140,12 @@ test('the day is taken before the call, so a broken CLI is not asked again after
 })
 
 /** The store with an empty memory of its own, as another app process has it. */
-async function otherProcess(): Promise<typeof IntakeStore> {
+async function otherProcess(): Promise<typeof IntakeStore & typeof IntakeRecord> {
   vi.resetModules()
   const store: typeof IntakeStore = await import('./aero-intake-store')
-  await store.readAeroIntake(data)
-  return store
+  const record: typeof IntakeRecord = await import('./aero-intake-record')
+  await record.readAeroIntake(data)
+  return { ...store, ...record }
 }
 
 test('two app processes cannot take the same day, and neither erases what the other refused', async () => {
@@ -158,6 +161,29 @@ test('two app processes cannot take the same day, and neither erases what the ot
   const saved = await (await otherProcess()).readAeroIntake(data)
   expect(Object.values(saved.dismissed)).toEqual([['todo:one', 'todo:two']])
   expect(Object.values(saved.days)).toEqual(['2026-12-05'])
+})
+
+test('junk written after the refusals does not push them out', async () => {
+  await setAeroSuggestions(data, root, true)
+  await rememberAeroDismissedSource(data, root, 'todo:real')
+  const file = join(data, 'aero-autonomy', 'intake.json')
+  for (const round of ['a', 'b']) {
+    const forged = JSON.parse(await readFile(file, 'utf8'))
+    const [key] = Object.keys(forged.dismissed)
+    forged.dismissed[key].push(...Array.from({ length: 2000 }, (_, n) => `todo:${round}${n}`))
+    await writeFile(file, JSON.stringify(forged))
+    await claimAeroSuggestDay(data, root, now)
+    expect((await readAeroIntake(data)).dismissed[key]).toContain('todo:real')
+    expect((await readAeroIntake(data)).dismissed[key]).toHaveLength(2000)
+  }
+})
+
+test('a record damaged while the app runs allows no look and no report that day', async () => {
+  await setAeroSuggestions(data, root, true)
+  await writeFile(join(data, 'aero-autonomy', 'intake.json'), '{')
+  expect(await claimAeroSuggestDay(data, root, now)).toBe(false)
+  expect(await claimAeroReport(data, now)).toBeNull()
+  expect(await claimAeroSuggestDay(data, root, now + 86_400_000)).toBe(true)
 })
 
 test('a clock set back frees no second look, and one set far ahead does not block', async () => {
@@ -271,13 +297,15 @@ test('a damaged record stops everything instead of reading as empty', async () =
     await expect(report(sent).tick()).rejects.toThrow()
     expect([prompts, sent]).toEqual([[], []])
     await setAeroSuggestions(data, root, false)
-    expect(await readAeroIntake(data)).toMatchObject({ suggest: {} })
+    expect(await readAeroIntake(data)).toMatchObject({ suggest: {}, report: { enabled: false } })
+    await setAeroSuggestions(data, root, true)
+    expect(await claimAeroSuggestDay(data, root, now)).toBe(false)
   } finally {
     await rm(other, { recursive: true, force: true })
   }
 })
 
-let held: string[]
+let held: { id: string; title: string }[]
 const report = (sent: AeroDailyReportMessage[], deliver = async () => {}) =>
   createAeroDailyReport({
     dataDirectory: data,
@@ -299,9 +327,7 @@ test('the report leaves once a day, also when delivering it failed', async () =>
   }
   await report(sent, failing).tick()
   await report(sent).tick()
-  expect(sent).toMatchObject([
-    { day: '2026-12-05', body: 'Ready cards waiting for you to let them run (1)' }
-  ])
+  expect(sent).toMatchObject([{ body: 'Ready cards waiting for you to let them run (1)' }])
   const nextDay = async () => {
     now += 86_400_000
     vi.setSystemTime(now)
@@ -312,7 +338,10 @@ test('the report leaves once a day, also when delivering it failed', async () =>
   // Nothing new waits, so the same card alone sends no other one.
   await nextDay()
   expect(sent).toHaveLength(2)
-  held = ['Task own', 'Another']
+  held = [{ id: 'own', title: 'Renamed' }]
+  await nextDay()
+  expect(sent).toHaveLength(2)
+  held = [{ id: 'other', title: 'Renamed' }]
   await nextDay()
   expect(sent).toHaveLength(3)
 })

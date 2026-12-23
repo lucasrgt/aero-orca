@@ -1,7 +1,7 @@
 import { aeroAutonomyCeiling, aeroAutonomyWindow } from '../../../shared/aero/aero-autonomy-control'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
-import { aeroLocalDay, isAeroDayTaken } from '../../../shared/aero/intake/aero-daily-report'
+import { aeroLocalDay } from '../../../shared/aero/intake/aero-daily-report'
 import {
   decideAeroSuggest,
   type AeroSuggestReason
@@ -14,7 +14,7 @@ import { isAnyAeroAutopilotRunActive } from '../autopilot/aero-autopilot-run-con
 import { isAeroAutopilotSlotHeld } from '../autopilot/aero-autopilot-run-store'
 import { readAeroIntakeBoard, type AeroIntakeBoardCard } from './aero-intake-board'
 import { readAeroIntakePolicy, type AeroIntakePolicy } from './aero-intake-policy'
-import { readAeroIntake } from './aero-intake-store'
+import { isAeroLookTaken, readAeroIntake } from './aero-intake-record'
 
 export type AeroIntakeSources = {
   dataDirectory: string
@@ -72,7 +72,7 @@ export async function readAeroIntakeView(
     stopped: control.stop.engaged,
     grant: snapshot.grant,
     ...(intake.problem ? { policyProblem: intake.problem } : {}),
-    lookedToday: !own?.claimed && isAeroDayTaken(state.days[key], at),
+    lookedToday: !own?.claimed && isAeroLookTaken(state, key, at),
     room,
     budgetSet: aeroAutonomyCeiling(control.budget, at) !== null,
     ...usage,

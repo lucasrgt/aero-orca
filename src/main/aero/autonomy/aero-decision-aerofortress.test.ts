@@ -20,7 +20,7 @@ import {
 } from '../autopilot/aero-autopilot-approval'
 import type { AeroExternalDeliveryGitHub } from '../autopilot/aero-autopilot-external-delivery'
 import { triageAeroKanbanPanel } from '../aero-kanban-triage'
-import { readAeroIntake } from '../intake/aero-intake-store'
+import { readAeroIntake } from '../intake/aero-intake-record'
 import { decideAeroInboxItem } from './aero-decision-actions'
 import { readAeroDecisionLog } from './aero-decision-log'
 import type { AeroDecisionServices } from './aero-decision-inbox'
