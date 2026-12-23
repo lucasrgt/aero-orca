@@ -25,11 +25,9 @@ import {
 import {
   aeroQuotaReadingStale,
   aeroQuotaWindowEnded,
-  aeroSessionForecast,
-  aeroWeeklyPace,
-  type AeroQuotaKind,
-  type AeroQuotaWindow
-} from './aero-quota-windows'
+  type AeroQuotaKind
+} from '../../../../../shared/aero/aero-quota-readings'
+import { aeroSessionForecast, aeroWeeklyPace, type AeroQuotaWindow } from './aero-quota-windows'
 
 const TONE_TEXT: Record<UsageHealthTone, string> = {
   healthy: 'text-foreground',

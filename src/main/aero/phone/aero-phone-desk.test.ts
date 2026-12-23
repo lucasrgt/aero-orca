@@ -152,6 +152,12 @@ beforeEach(async () => {
     ],
     runAutomation: async (id) => ran.push(id),
     stopped: async () => isStopped,
+    onControlChange: () => () => {},
+    answer: async () => '',
+    quota: async () => null,
+    places: () => [],
+    routines: () => [],
+    workspaces: async () => [],
     stop: async () => {
       stops += 1
     }

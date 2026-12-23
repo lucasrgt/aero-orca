@@ -9,7 +9,8 @@ import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usag
 import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { formatCompactResetDuration } from '../../status-bar/usage/rate-limit-window-localized-label'
 import { aeroQuotaWindowName } from '../usage/AeroQuotaChip'
-import { aeroQuotaCrossings, type AeroQuotaCrossing } from './aero-quota-alert-crossings'
+import type { AeroQuotaCrossing } from '../../../../../shared/aero/aero-quota-readings'
+import { aeroQuotaCrossings } from './aero-quota-alert-crossings'
 import {
   readAeroQuotaAlertFired,
   useAeroQuotaAlertSettings,
@@ -40,6 +41,13 @@ export function AeroQuotaAlertsGate(): null {
   const t = useTranslate()
   const settings = useAeroQuotaAlertSettings()
   const rateLimits = useAppStoreKey('rateLimits')
+
+  useEffect(() => {
+    // Main judges the phone's alerts itself: this window gets no readings while it is hidden.
+    if (isMainWindow() && !isWebClientLocation()) {
+      void window.api.aeroQuotaAlerts?.setThresholds(settings).catch(() => undefined)
+    }
+  }, [settings])
 
   useEffect(() => {
     // Every full window gets each reading: only the main one warns, and a web client never does.

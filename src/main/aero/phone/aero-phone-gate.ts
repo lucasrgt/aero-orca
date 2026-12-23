@@ -11,7 +11,8 @@ export type AeroPhoneGate = (
 
 const MAX_HOLD_MS = 20_000
 
-export const AERO_PHONE_COMMAND = /^\/(inbox|run|stop|help)(?:@\w+)?(?:\s+([\s\S]*))?$/i
+export const AERO_PHONE_COMMAND =
+  /^\/(inbox|run|stop|help|ask|routines|agents|ws)(?:@\w+)?(?:\s+([\s\S]*))?$/i
 
 /** With the setting unreadable: throws for what only Aero may answer, and lets every other message go on. */
 export function passWithoutAeroPhoneChoice(update: TelegramUpdate, error: unknown): false {

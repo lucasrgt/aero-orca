@@ -31,3 +31,19 @@ export function aeroPhoneText(text: string, max = MAX_TEXT, home = homedir()): s
 
 export const aeroPhoneLine = (text: string, max = 300): string =>
   clip(outgoing(text, homedir()).replace(/\s+/g, ' ').trim(), max)
+
+/** An agent's words with a mark on every line, so none of them can pose as one of Aero's messages. */
+export const aeroPhoneQuote = (text: string, max = 2800): string =>
+  aeroPhoneText(text.trim(), max)
+    .split(/[\n\u2028\u2029]/)
+    .map((line) => `> ${line}`)
+    .join('\n')
+
+export const aeroPhoneWhen = (at: number, language: string): string =>
+  new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(at)
