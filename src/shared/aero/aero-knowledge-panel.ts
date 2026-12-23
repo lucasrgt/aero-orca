@@ -26,6 +26,8 @@ export type AeroKnowledgeRow = {
   retired: boolean
 }
 
+export type AeroKnowledgeEdge = { from: string; to: string; kind: string; inferred: boolean }
+
 export type AeroKnowledgeFacet = { value: string; count: number }
 
 export type AeroKnowledgeList = {
@@ -35,6 +37,8 @@ export type AeroKnowledgeList = {
   matched: number
   /** The best matches only; `matched` says how many there are. */
   rows: AeroKnowledgeRow[]
+  /** The links between those rows. */
+  edges: AeroKnowledgeEdge[]
   types: AeroKnowledgeFacet[]
   tags: AeroKnowledgeFacet[]
   cells: AeroKnowledgeFacet[]
