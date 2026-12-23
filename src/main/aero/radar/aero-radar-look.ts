@@ -26,6 +26,8 @@ export function lookAtAeroRadar(
     pilotOf === undefined
       ? nextAeroRadarWork(tree, settings, now)
       : { origin: 'pilot', target: pilotOf }
+  const target =
+    'target' in work ? tree.findings.find((finding) => finding.id === work.target) : undefined
   const paceBlock = (manual: boolean): AeroRadarBlock | null => {
     if (permission.waitsForResume === 'settings') {
       return { code: 'resume' }
@@ -43,5 +45,5 @@ export function lookAtAeroRadar(
     const pace = aeroRadarPaceBlock(settings, tree.rounds, work.origin !== 'board', manual, now)
     return pace ?? (work.origin === 'wait' ? { code: 'waiting' } : null)
   }
-  return { tree, work, paceBlock }
+  return { tree, work, target, paceBlock }
 }

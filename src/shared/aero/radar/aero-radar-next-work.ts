@@ -35,13 +35,16 @@ export function isSameAeroRadarDay(iso: string, now: Date): boolean {
 
 export function aeroRadarToday(rounds: readonly AeroRadarRound[], now: Date) {
   const today = rounds.filter((round) => isSameAeroRadarDay(round.at, now))
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   return {
     /** Scans and digs; the board has a limit of its own. */
     rounds: today.filter(({ kind }) => kind === 'scan' || kind === 'dig').length,
     scans: today.filter(({ kind }) => kind === 'scan').length,
     autoDigs: today.filter(({ origin }) => origin === 'auto-dig').length,
     boards: today.filter(({ kind }) => kind === 'board').length,
-    pilots: today.filter(({ kind }) => kind === 'pilot').length
+    /** Later days count too, so a clock set back gives no other pilot. */
+    pilots: rounds.filter(({ kind, at }) => kind === 'pilot' && aeroRadarTime(at) >= dayStart)
+      .length
   }
 }
 

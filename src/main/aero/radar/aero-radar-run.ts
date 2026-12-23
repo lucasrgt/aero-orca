@@ -10,6 +10,7 @@ import type {
 import { AeroClaudeAccountMismatch } from '../autonomy/aero-claude-binding'
 import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import type { AeroRadarServices } from './aero-radar'
+import type { AeroRadarPermission } from './aero-radar-permission'
 import type { AeroRadarChange, AeroRadarRunnable, AeroRadarTask } from './aero-radar-round'
 import { appendAeroRadarReport } from './aero-radar-store'
 
@@ -31,7 +32,8 @@ export type AeroRadarRun = {
   round: AeroRadarRound
   /** The weekly reset the round started under. */
   resetsAt: number
-  isOn: () => boolean
+  /** Read live: the owner may change the switches while the round runs. */
+  permission: Pick<AeroRadarPermission, 'isOn' | 'settings'>
   /** Keeps how the round ended, also when the file does not take it. */
   remember: (round: AeroRadarRound) => void
   change: AeroRadarChange
@@ -51,8 +53,11 @@ function watch(run: AeroRadarRun): () => void {
   let looks = 0
   let unreadable = 0
   const judge = async (): Promise<AeroRadarBlock | null> => {
-    if (services.quitting() || (!manual && !run.isOn())) {
+    if (services.quitting() || (!manual && !run.permission.isOn())) {
       return { code: 'inactive' }
+    }
+    if (run.origin === 'pilot' && !run.permission.settings.pilots_enabled) {
+      return { code: 'pilots-off' }
     }
     const control = await services.control()
     if (control.stop.engaged) {

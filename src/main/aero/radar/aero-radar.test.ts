@@ -487,6 +487,52 @@ describe('a pilot', () => {
       findings: [{ pilot: { status: 'failed', folder: 'idea-idea', error: 'interrupted' } }]
     })
   })
+
+  it('leaves an imported finding held until the owner decides on it', async () => {
+    await save('radar-tree.json', { version: 2, findings: [{ ...ready, held: true }] })
+    const radar = open()
+    await radar.save(settings({ pilots_enabled: true, pilots_per_day: 2 }))
+    answer = async () => PILOT
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect((await idle(radar)).findings[0]).toMatchObject({
+      held: true,
+      pilot: { status: 'failed' }
+    })
+    answer = build
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect((await idle(radar)).findings[0]).toMatchObject({
+      held: true,
+      pilot: { status: 'ready' }
+    })
+    await radar.decidePilot('idea', 'approved', '')
+    expect((await radar.state()).findings[0].held).toBe(false)
+  })
+
+  it('gives no other pilot to a clock set back or to a second start', async () => {
+    const pilotRound = { id: 'p', at: new Date(START + 24 * HOUR).toISOString(), kind: 'pilot' }
+    await save('radar-tree.json', { findings: [ready], rounds: [pilotRound] })
+    const radar = open()
+    await radar.save(settings({ pilots_enabled: true }))
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'pilots' })
+    await save('radar-tree.json', { findings: [ready] })
+    const taken = { ...pilotRound, at: new Date(START).toISOString() }
+    whileBinding = () => save('radar-tree.json', { findings: [ready], rounds: [taken] })
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'pilots' })
+    expect(calls).toHaveLength(0)
+    expect(JSON.parse(await readFile(fileOf('radar-tree.json'), 'utf8')).rounds).toHaveLength(1)
+  })
+
+  it('stops when the owner turns pilots off', async () => {
+    const radar = open()
+    await radar.save(settings({ pilots_enabled: true }))
+    answer = async (input) => {
+      await radar.save(settings())
+      void watchTick()
+      return untilAborted(input)
+    }
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect(await pilotOf(radar)).toMatchObject({ status: 'failed', error: 'blocked:pilots-off' })
+  })
 })
 
 describe('an import from AeroFortress', () => {

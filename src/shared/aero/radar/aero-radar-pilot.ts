@@ -51,7 +51,8 @@ const changeFinding = (
   findings: tree.findings.map((finding) => (finding.id === id ? change(finding) : finding))
 })
 
-/** Records a pilot. One whose finding was discarded while it was written is closed at once. */
+/** Records a pilot, which releases no held finding. One whose finding was discarded while it was
+ *  written is closed at once. */
 export const recordAeroRadarPilot = (
   tree: AeroRadarTree,
   id: string,
@@ -59,7 +60,6 @@ export const recordAeroRadarPilot = (
 ): AeroRadarTree =>
   changeFinding(tree, id, (finding) => ({
     ...finding,
-    held: false,
     pilot:
       pilot.status === 'ready' && finding.decision === 'discard'
         ? { ...pilot, status: 'discarded', decided_at: finding.decided_at }
@@ -83,7 +83,7 @@ export function decideAeroRadarPilot(
   const decidedAt = reopened ? '' : now
   return changeFinding(tree, id, (finding) => ({
     ...finding,
-    held: false,
+    held: reopened && finding.held,
     decision: reopened ? 'pending' : 'project',
     decided_at: decidedAt,
     note: reopened ? '' : radarText(note, AERO_RADAR_MAX_NOTE),

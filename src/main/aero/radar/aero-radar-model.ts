@@ -33,13 +33,40 @@ const DENIED = [
 ]
 /** What a pilot may use in its folder. Nothing it writes is ever run. */
 const PILOT_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', ...WEB]
-/** Hosts of this machine and its network. No public name ends in a number, so that is an IPv4 address;
- *  the CLI itself refuses names without a dot, IPv6 addresses included. */
+/** Public names that resolve to this machine or to the address written in them. */
+const LOCAL_DNS = [
+  'localtest.me',
+  'lvh.me',
+  'vcap.me',
+  'fuf.me',
+  'lacolhost.com',
+  'localho.st',
+  'local.gd',
+  'localhost.direct',
+  'lndo.site',
+  'ddev.site',
+  'traefik.me',
+  'nip.io',
+  'sslip.io',
+  'xip.io',
+  'backname.io',
+  'rbndr.us',
+  '1u.ms'
+]
+/** Hosts of this machine and its network. Rules see names, not addresses, so they cannot cover every
+ *  public name that points here, only the well-known ones. No public name ends in a number, so that
+ *  is an IPv4 address; the CLI itself refuses names without a dot, IPv6 addresses included. */
 const PRIVATE_HOSTS = [
   ...Array.from({ length: 256 }, (_, last) => `*.${last}`),
-  ...['localhost', '*.localhost', '*.local', '*.internal', '*.lan', '*.home.arpa'].flatMap(
-    (name) => [name, `${name}.`]
-  )
+  ...[
+    'localhost',
+    '*.localhost',
+    '*.local',
+    '*.internal',
+    '*.lan',
+    '*.home.arpa',
+    ...LOCAL_DNS.flatMap((name) => [name, `*.${name}`])
+  ].flatMap((name) => [name, `${name}.`])
 ]
 /** In a file, because this many rules do not fit the command line of a Windows `.cmd`. */
 const SETTINGS = JSON.stringify({

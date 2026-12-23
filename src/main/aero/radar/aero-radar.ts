@@ -4,11 +4,7 @@ import {
   type AeroRadarBlock
 } from '../../../shared/aero/radar/aero-radar-gate'
 import { aeroRadarHeat, aeroRadarRanking } from '../../../shared/aero/radar/aero-radar-heat'
-import {
-  aeroRadarRoundKind,
-  aeroRadarToday,
-  type AeroRadarWork
-} from '../../../shared/aero/radar/aero-radar-next-work'
+import { aeroRadarRoundKind, aeroRadarToday } from '../../../shared/aero/radar/aero-radar-next-work'
 import type {
   AeroRadarImportPlan,
   AeroRadarState
@@ -23,7 +19,6 @@ import {
   decideAeroRadarFinding,
   emptyAeroRadarTree,
   type AeroRadarDecision,
-  type AeroRadarFinding,
   type AeroRadarRound,
   type AeroRadarTree
 } from '../../../shared/aero/radar/aero-radar-tree'
@@ -75,8 +70,6 @@ const accountBlock = (error: unknown): AeroRadarBlock => ({
   code: 'account',
   detail: radarLine(aeroRadarMessage(error), 300)
 })
-const targetOf = (tree: AeroRadarTree, work: AeroRadarWork): AeroRadarFinding | undefined =>
-  'target' in work ? tree.findings.find((finding) => finding.id === work.target) : undefined
 
 /** One round at a time, scheduled while the Radar is on or started by the owner. */
 export class AeroRadar {
@@ -181,12 +174,11 @@ export class AeroRadar {
     let running: Promise<string | null> | null = null
     try {
       const saved = await readAeroRadarTree(this.services.dataDirectory)
-      const { tree, work, paceBlock } = this.look(saved, pilotOf)
+      const { tree, work, target, paceBlock } = this.look(saved, pilotOf)
       const early = paceBlock(manual) ?? (await this.spendBlock(manual, this.services.usage)).block
       if (early || work.origin === 'wait') {
         return early
       }
-      const target = targetOf(tree, work)
       if (work.origin === 'pilot' && (!target || aeroRadarPilotRefusal(target))) {
         return { code: 'pilot-unfit' }
       }
@@ -215,7 +207,15 @@ export class AeroRadar {
       }
       current.roundId = round.id
       // Written before anything is spent: a file that takes no result must not cost a round.
-      await this.change((now) => ({ ...now, rounds: [...now.rounds, round] }))
+      let taken: AeroRadarBlock | null = null
+      await this.change((latest) => {
+        // Another start may have taken the day's pilot since the tree was read.
+        taken = pilotOf === undefined ? null : this.look(latest, pilotOf).paceBlock(manual)
+        return taken ? latest : { ...latest, rounds: [...latest.rounds, round] }
+      })
+      if (taken) {
+        return taken
+      }
       // The last look before spending: the Stop, the switch or the quota may have changed meanwhile.
       const last = await this.spendBlock(manual, account.refresh)
       const off =
@@ -242,7 +242,7 @@ export class AeroRadar {
         task,
         round,
         resetsAt: last.resetsAt,
-        isOn: () => this.permission.isOn(),
+        permission: this.permission,
         remember: (ended) => this.rounds.set(ended.id, ended),
         change: (apply) => this.change(apply)
       })
@@ -299,7 +299,7 @@ export class AeroRadar {
     const saved = await readAeroRadarTree(dataDirectory).catch(aeroRadarMessage)
     const treeError = typeof saved === 'string' ? saved : null
     const readable = typeof saved === 'string' ? emptyAeroRadarTree() : saved
-    const { tree, work, paceBlock } = this.look(readable)
+    const { tree, work, target, paceBlock } = this.look(readable)
     const blockOf = async (manual: boolean, pace = paceBlock) =>
       treeError
         ? null
@@ -313,7 +313,7 @@ export class AeroRadar {
       active: this.permission.isOn(),
       waitsForResume,
       running: this.current?.work ? { ...this.current.work, manual: this.current.manual } : null,
-      next: { origin: work.origin, title: targetOf(tree, work)?.title ?? null },
+      next: { origin: work.origin, title: target?.title ?? null },
       blocked: await blockOf(false),
       manualBlocked: await blockOf(true),
       pilotBlocked: await blockOf(true, this.look(readable, '').paceBlock),

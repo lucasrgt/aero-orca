@@ -77,7 +77,12 @@ it('runs the CLI caged, in an empty folder that goes away with every process it 
       join(String(answer.cwd), '..', 'settings.json'),
       1.5
     ),
-    denied: expect.arrayContaining(['WebFetch(domain:*.1)', 'WebFetch(domain:localhost)']),
+    denied: expect.arrayContaining([
+      'WebFetch(domain:*.1)',
+      'WebFetch(domain:localhost)',
+      'WebFetch(domain:localtest.me)',
+      'WebFetch(domain:*.nip.io)'
+    ]),
     mentionsOff: '1',
     prompt: 'find <work>\nnow',
     files: []

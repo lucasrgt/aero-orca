@@ -98,7 +98,8 @@ const CODES = [
   'ask',
   'session',
   'ceiling',
-  'reserve'
+  'reserve',
+  'pilots-off'
 ] as const
 
 /** Why the last round failed: a code of ours, or what the CLI said. */
