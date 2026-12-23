@@ -23,17 +23,23 @@ const PREFIXED = [
   { kind: 'github-token', re: /(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{36,}/g },
   { kind: 'github-token', re: /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{22,}/g },
   { kind: 'aws-access-key-id', re: /(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])/g },
-  { kind: 'slack-token', re: /(?<![A-Za-z0-9])xox[baprsoe]-[A-Za-z0-9-]{10,}/g }
+  { kind: 'slack-token', re: /(?<![A-Za-z0-9])xox[baprsoe]-[A-Za-z0-9-]{10,}/g },
+  { kind: 'stripe-key', re: /(?<![A-Za-z0-9])[rs]k_(?:live|test)_[A-Za-z0-9]{16,}/g },
+  { kind: 'google-key', re: /(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{35}/g },
+  { kind: 'gitlab-token', re: /(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}/g },
+  { kind: 'npm-token', re: /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36,}/g },
+  { kind: 'telegram-token', re: /(?<![A-Za-z0-9])\d{8,10}:AA[A-Za-z0-9_-]{33}/g }
 ]
 const AWS_SECRET = /(aws_secret_access_key["'`]?\s*[:=]\s*["'`]?)[A-Za-z0-9/+=]{40}/gi
 const BEARER = /\b(Bearer\s+["'`]?)([A-Za-z0-9._~+/=-]{20,})/gi
 /** `user:password@` or `token@` in a web address; an email beside a link is neither. */
-const USERINFO = /(https?:\/\/)([^\s/?#@()<>[\]"'`]+)@/gi
+const USERINFO = /((?<![a-z])[a-z][a-z0-9+.]{1,20}:\/\/)([^\s/?#@()<>[\]"'`]+)@/gi
 
 const KEY_BEGIN = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g
 const KEY_END = /-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g
-/** Line breaks, also escaped ones, with the quote, diff and line number marks agents put around a file. */
-const KEY_GAP = String.raw`(?:\\+[rn]|[\s>|"'${'`'},+-]|\d{1,4}[:|]\s)*`
+/** Line breaks, also escaped ones, with the quote, diff, bold, file name and line number marks agents put
+ *  around a file. Each alternative starts and ends in only one way, so a mismatch stays linear. */
+const KEY_GAP = String.raw`(?:\\+[rn]|[\s>|"'${'`'},+*-]|\d{1,6} {0,8}[:|→\t]|[A-Za-z_./][\w./-]{0,79}:\d{1,6}:)*`
 const KEY_HEADERS = new RegExp(
   `${KEY_GAP}(?:Proc-Type|DEK-Info|Version|Comment|Hash):[^\\n\\\\]*`,
   'y'
@@ -43,7 +49,8 @@ const KEY_RUN = new RegExp(`(${KEY_GAP})([A-Za-z0-9+/=]+)`, 'y')
 /** Where the key's own characters end, or null when none follow the marker. */
 function keyMaterialEnd(text: string, from: number): number | null {
   let at = from
-  for (KEY_HEADERS.lastIndex = at; KEY_HEADERS.test(text); KEY_HEADERS.lastIndex = at) {
+  KEY_HEADERS.lastIndex = at
+  for (let headers = 0; headers < 20 && KEY_HEADERS.test(text); headers += 1) {
     at = KEY_HEADERS.lastIndex
   }
   let end: number | null = null
@@ -66,21 +73,33 @@ function keyMaterialEnd(text: string, from: number): number | null {
   }
 }
 
+const holdsKeyRun = (text: string): boolean =>
+  (text.match(/[A-Za-z0-9+/=]{40,}/g) ?? []).some(mixed)
+
 /** Private keys, closed or not; a marker with no key after it is only words about one. */
 function redactPrivateKeys(text: string): string {
   let out = ''
   let copied = 0
+  let closing: { index: number; end: number } | null = { index: -1, end: 0 }
   KEY_BEGIN.lastIndex = 0
   for (let begin = KEY_BEGIN.exec(text); begin; begin = KEY_BEGIN.exec(text)) {
-    const material = keyMaterialEnd(text, KEY_BEGIN.lastIndex)
-    if (material === null) {
+    const start = KEY_BEGIN.lastIndex
+    const material = keyMaterialEnd(text, start)
+    const from = material ?? start
+    // Looked for again only once passed, or a text of opening markers alone takes quadratic time.
+    if (closing && closing.index < from) {
+      KEY_END.lastIndex = from
+      const found = KEY_END.exec(text)
+      closing = found && { index: found.index, end: KEY_END.lastIndex }
+    }
+    const next = text.slice(from).search(new RegExp(KEY_BEGIN.source))
+    const closed = closing && (next === -1 || closing.index < from + next) ? closing : null
+    // Marks nobody foresaw may hide the key's start, but not what lies between its two markers.
+    if (material === null && !(closed && holdsKeyRun(text.slice(start, closed.index)))) {
+      KEY_BEGIN.lastIndex = start
       continue
     }
-    KEY_END.lastIndex = material
-    const closing = KEY_END.exec(text)
-    const next = text.slice(material).search(new RegExp(KEY_BEGIN.source))
-    const closed = closing !== null && (next === -1 || closing.index < material + next)
-    const end = closed ? KEY_END.lastIndex : material
+    const end = closed?.end ?? from
     out += `${text.slice(copied, begin.index)}${marker('private-key')}`
     copied = KEY_BEGIN.lastIndex = end
   }
@@ -95,7 +114,7 @@ export function redactTelegramMarkdown(markdown: string): string {
   let out = redactPrivateKeys(markdown)
   for (const { kind, re } of PREFIXED) {
     out = out.replace(re, (found) =>
-      kind === 'openai-key' && !mixed(found) ? found : marker(kind)
+      kind === 'openai-key' && !looksRandom(found) ? found : marker(kind)
     )
   }
   return replaceJwts(out, marker('jwt'))

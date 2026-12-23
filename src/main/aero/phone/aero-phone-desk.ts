@@ -13,7 +13,7 @@ import {
   type AeroPhoneProject
 } from './aero-phone-decisions'
 import type { AeroPhoneChoice } from './aero-phone-choice'
-import type { AeroPhoneGate } from './aero-phone-gate'
+import { AERO_PHONE_COMMAND, type AeroPhoneGate } from './aero-phone-gate'
 import { aeroPhoneRunCard, type AeroPhoneRunDeps } from './aero-phone-runs'
 import { isRefusedForGood, postPatiently, unsentText } from './aero-phone-sender'
 import { aeroPhoneLine, aeroPhoneText } from './aero-phone-text'
@@ -212,9 +212,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       }
       return true
     }
-    const asked = /^\/(inbox|run|stop|help)(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(
-      message?.text?.trim() ?? ''
-    )
+    const asked = AERO_PHONE_COMMAND.exec(message?.text?.trim() ?? '')
     // A forwarded message is someone else's text, never the owner's command.
     if (!message || !asked || 'forward_origin' in message) {
       return false

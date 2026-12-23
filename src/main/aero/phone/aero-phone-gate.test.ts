@@ -28,8 +28,17 @@ test('until the window is ready the chosen bot waits and every other bot answers
   expect(await held).toBe(true)
 })
 
-test('a choice that cannot be read lets nothing through', async () => {
+test('with the choice unreadable only what is for Aero is held back', async () => {
   expectAeroPhoneGate()
   await writeFile(join(aeroUserDataPath(), 'aero-phone.json'), 'not json')
-  await expect(passAeroPhoneGate(cred, update)).rejects.toThrow('could not read its setting')
+  const from = { id: 7, is_bot: false, first_name: 'Ada' }
+  const says = (text: string) =>
+    passAeroPhoneGate(cred, {
+      update_id: 2,
+      message: { message_id: 1, date: 1, chat: { id: 7, type: 'private' }, from, text }
+    })
+  expect(await says('summarize today')).toBe(false)
+  await expect(says('/stop')).rejects.toThrow('could not read its setting')
+  const press = { update_id: 3, callback_query: { id: 'c', from, data: 'aero:x' } }
+  await expect(passAeroPhoneGate(cred, press)).rejects.toThrow('could not read its setting')
 })

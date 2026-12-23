@@ -21,7 +21,7 @@ import {
 } from '../aero/phone/aero-phone-choice'
 import type { AeroPhoneProject } from '../aero/phone/aero-phone-decisions'
 import { createAeroPhoneDesk } from '../aero/phone/aero-phone-desk'
-import { setAeroPhoneGate } from '../aero/phone/aero-phone-gate'
+import { passWithoutAeroPhoneChoice, setAeroPhoneGate } from '../aero/phone/aero-phone-gate'
 import { mainI18n } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -161,7 +161,11 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       }
     ))
   setAeroPhoneGate(async (cred, update) => {
-    await load()
+    try {
+      await load()
+    } catch (error) {
+      return passWithoutAeroPhoneChoice(update, error)
+    }
     return made.gate(cred, update)
   })
   look(LOOK_MS)

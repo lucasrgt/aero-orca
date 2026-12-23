@@ -263,10 +263,15 @@ type AskedItem = Extract<AeroPendingDecision, { kind: 'question' }>
 /** The question and its numbered options as the owner reads them; buttons only repeat the numbers. */
 function askedIn(item: AskedItem, language: string) {
   const { question, options } = aeroQuestionFor(item.question, language)
+  // The answer is stored in the original words, and anyone who writes boards can set the translation.
+  const both = (shown: string, original: string) =>
+    shown === original ? shown : `${shown} (${original})`
   return {
-    question,
+    question: both(question, item.question.question),
     options,
-    asked: options.map(({ label }, index) => `${index + 1}. ${label}`).join('\n')
+    asked: options
+      .map(({ label, value }, index) => `${index + 1}. ${both(label, value)}`)
+      .join('\n')
   }
 }
 

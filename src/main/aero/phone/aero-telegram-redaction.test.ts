@@ -29,6 +29,7 @@ test('ordinary replies stay exactly as written', () => {
     '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\nThat is the shape.',
     '[me@example.com](https://example.com)',
     'Mail [the team](https://example.com),me@example.com or <a href="https://example.com">me@example.com</a>',
+    'Read sk-2024-roadmap-for-the-new-mobile-onboarding-flow and postgres://localhost:5432/app',
     'Run it on http://localhost:3000/ and write to me@example.com'
   ]) {
     expect(redactTelegramMarkdown(text)).toBe(text)
@@ -52,6 +53,11 @@ test('credentials go, and the words around them stay', () => {
       'git clone https://ada:hunter2@example.com/r.git',
       'git clone https://REDACTED-login@example.com/r.git'
     ],
+    [`key sk-${'a1b2'.repeat(10)}.`, 'key REDACTED-openai-key.'],
+    [['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'), 'REDACTED-stripe-key'],
+    [`npm_${'a1B2'.repeat(9)}`, 'REDACTED-npm-token'],
+    [`12345678:AA${'x1Y'.repeat(11)}`, 'REDACTED-telegram-token'],
+    ['postgres://app:hunter2@db:5432/x', 'postgres://REDACTED-login@db:5432/x'],
     [`https://${GITHUB}@github.com/o/r`, 'https://REDACTED-login@github.com/o/r']
   ]
   for (const [text, expected] of cases) {
@@ -73,7 +79,14 @@ test('a private key goes whole, whatever is around it and however the reply is s
     JSON.stringify({ key: unclosed }),
     LINES.map((line) => `> ${line}`).join('\n'),
     LINES.map((line) => `+${line}`).join('\n'),
-    LINES.map((line, index) => `${index + 1}: ${line}`).join('\n'),
+    ...[': ', ' | ', '\t', '→'].map((mark) =>
+      LINES.map((line, index) => `    ${index + 1}${mark}${line}`).join('\n')
+    ),
+    LINES.slice(0, -1)
+      .map((line, index) => `keys/dev.pem:${index + 1}:${line}`)
+      .join('\n'),
+    LINES.map((line) => `**${line}**`).join('\n'),
+    LINES.map((line) => `§ ${line}`).join('\n'),
     PEM.replaceAll('\n', '\r\n')
   ]
   for (const shape of shapes) {
