@@ -55,12 +55,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     now: deps.now ?? Date.now
   })
 
-  async function send(card: AeroPhoneCard, threadId?: number): Promise<void> {
-    const chosen = deps.chosen()
-    if (chosen) {
-      await sendTo(chosen, card, threadId)
-    }
-  }
+  const isCurrent = (owner: AeroPhoneChoice) => isSameAeroPhoneChoice(deps.chosen(), owner)
 
   /** Throws unless `owner` got it, also when another bot or owner was chosen meanwhile. */
   async function sendTo(
@@ -69,13 +64,17 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     threadId?: number
   ): Promise<void> {
     const client = deps.client(owner.telegramBotId)
-    if (!client || !isSameAeroPhoneChoice(deps.chosen(), owner)) {
-      throw new Error('The Telegram bot is not connected')
+    const assertCurrent = () => {
+      if (!client || !isCurrent(owner)) {
+        throw new Error('The Telegram bot is not connected')
+      }
+      return client
     }
+    assertCurrent()
     const text = aeroPhoneText(card.text)
     const replyMarkup = buttons.markup(card)
-    await postPatiently(() =>
-      client.sendMessage({
+    await postPatiently(async () =>
+      assertCurrent().sendMessage({
         chatId: owner.ownerUserId,
         text,
         replyMarkup,
@@ -93,7 +92,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     await sendTo(chosen, { text }, threadId)
   })
 
-  const inbox = createAeroPhoneInbox(deps, send)
+  const inbox = createAeroPhoneInbox(deps)
 
   const help = (): AeroPhoneCard => ({
     text: translate(
@@ -137,20 +136,25 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
   }
 
   async function ask(owner: AeroPhoneChoice, question: string, threadId?: number): Promise<void> {
+    const say = (card: AeroPhoneCard) => sendTo(owner, card, threadId)
     if (!question) {
       const text = translate('aero.phone.askUsage', 'Send /ask and your question in one message.')
-      return send({ text }, threadId)
+      return say({ text })
     }
     const place = await currentPlace(owner)
     if (!place) {
       const card = await workspacesCard(owner, '')
       const first = translate('aero.phone.askWhere', 'Choose the project, then send /ask again.')
-      return send({ ...card, text: `${first}\n\n${card.text}` }, threadId)
+      return say({ ...card, text: `${first}\n\n${card.text}` })
+    }
+    // Another bot chosen since then has already ended the questions of this one.
+    if (!isCurrent(owner)) {
+      return
     }
     await asks.ask(
       place,
       question,
-      (text) => sendTo(owner, { text }, threadId),
+      (text) => say({ text }),
       // Paid for, so a failed send waits for the next look like a note.
       (text) => notes.post({ title: question, text, threadId })
     )
@@ -162,38 +166,42 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
     })
   })
 
-  const readOut = async (card: () => Promise<AeroPhoneCard>, threadId?: number): Promise<void> =>
-    send(await card().catch(failed), threadId)
-
-  async function command(name: string, rest: string, threadId?: number): Promise<void> {
+  /** Answers `owner`, who sent it, whichever bot is chosen by the time the answer is ready. */
+  async function command(
+    owner: AeroPhoneChoice,
+    name: string,
+    rest: string,
+    threadId?: number
+  ): Promise<void> {
+    const say = (card: AeroPhoneCard) => sendTo(owner, card, threadId)
+    const readOut = async (card: () => Promise<AeroPhoneCard>) => say(await card().catch(failed))
     if (name === 'stop') {
-      return send(await stopCard(), threadId)
+      return say(await stopCard())
     }
-    const owner = deps.chosen()
-    if (!owner) {
+    if (!isCurrent(owner)) {
       return
     }
     switch (name) {
       case 'inbox':
-        return inbox.send(threadId)
+        return inbox.send(say)
       case 'run':
-        return send(await aeroPhoneRunCard(deps, rest), threadId)
+        return say(await aeroPhoneRunCard(deps, rest))
       case 'routines':
-        return readOut(async () => lists.routines(await currentPlace(owner)), threadId)
+        return readOut(async () => lists.routines(await currentPlace(owner)))
       case 'agents':
-        return readOut(async () => lists.agents(await currentPlace(owner)), threadId)
+        return readOut(async () => lists.agents(await currentPlace(owner)))
       case 'ws':
-        return readOut(() => workspacesCard(owner, rest), threadId)
+        return readOut(() => workspacesCard(owner, rest))
       case 'ask':
-        return ask(owner, rest, threadId).catch((error: unknown) => send(failed(error), threadId))
+        return ask(owner, rest, threadId).catch((error: unknown) => say(failed(error)))
       default:
-        return send(help(), threadId)
+        return say(help())
     }
   }
 
-  async function press(telegramBotId: string, id: string, token: string, messageId: number) {
+  async function press(owner: AeroPhoneChoice, id: string, token: string, messageId: number) {
     const run = buttons.take(token)
-    const client = deps.client(telegramBotId)
+    const client = deps.client(owner.telegramBotId)
     // Telegram drops the spinner on its own when this fails.
     void client
       ?.answerCallbackQuery({
@@ -207,13 +215,12 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
       return
     }
     const card = await run()
-    const chatId = deps.chosen()?.ownerUserId
-    if (!client || !chatId) {
+    if (!client || !isCurrent(owner)) {
       return
     }
     const replyMarkup = buttons.markup(card)
     const text = aeroPhoneText(card.text)
-    const message = { chatId, text, replyMarkup, disableWebPagePreview: true }
+    const message = { chatId: owner.ownerUserId, text, replyMarkup, disableWebPagePreview: true }
     await client
       .editMessageText({ ...message, messageId })
       .catch(() => postPatiently(() => client.sendMessage(message)))
@@ -246,7 +253,7 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
         return false
       }
       if (await deps.claim(cred.telegramBotId, update.update_id)) {
-        detach(press(cred.telegramBotId, callback.id, callback.data, callback.message.message_id))
+        detach(press(chosen, callback.id, callback.data, callback.message.message_id))
       }
       return true
     }
@@ -260,27 +267,23 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
         message.is_topic_message && message.message_thread_id !== 1
           ? message.message_thread_id
           : undefined
-      detach(command(asked[1].toLowerCase(), asked[2]?.trim() ?? '', threadId))
+      detach(command(chosen, asked[1].toLowerCase(), asked[2]?.trim() ?? '', threadId))
     }
     return true
   }
 
   /** Sends what started waiting since the last look; what could not be sent yet throws and is tried again. */
   async function announce(): Promise<void> {
-    if (!deps.chosen()) {
+    const owner = deps.chosen()
+    if (!owner) {
       inbox.forget()
       return
     }
     const failures: unknown[] = []
     for (const work of [
       notes.retry,
-      inbox.announce,
-      async () => {
-        const owner = deps.chosen()
-        if (owner) {
-          await announceQuota(owner, (text) => sendTo(owner, { text }))
-        }
-      }
+      () => inbox.announce((card) => sendTo(owner, card)),
+      () => announceQuota(owner, (text) => sendTo(owner, { text }))
     ]) {
       await work().catch((error: unknown) => failures.push(error))
     }
@@ -292,7 +295,12 @@ export function createAeroPhoneDesk(deps: AeroPhoneDeskDeps) {
   return {
     gate,
     announce,
-    greet: () => send(help()),
+    greet: async () => {
+      const owner = deps.chosen()
+      if (owner) {
+        await sendTo(owner, help())
+      }
+    },
     note: notes.note,
     /** Ends every button, the question being answered and the memory of what was announced. */
     reset: () => {

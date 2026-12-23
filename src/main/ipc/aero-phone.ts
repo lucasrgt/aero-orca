@@ -95,7 +95,8 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     const state = await rateLimits.getState()
     const wanted = Math.min(thresholds.session, thresholds.weekly) < AERO_QUOTA_ALERT_OFF
     for (const provider of ['claude', 'codex'] as const) {
-      if (wanted && (state[provider]?.session || state[provider]?.weekly)) {
+      // Not by its windows: a failed read drops them, and nothing is read yet after a hidden start.
+      if (wanted && state[provider]?.status !== 'unavailable') {
         rateLimits.requestUsageReading(provider, { notWithinMs: USAGE_MS })
       }
     }
@@ -257,8 +258,11 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       throw new Error('That Telegram bot is not paired with its owner')
     }
     const next = id !== null && ownerUserId ? { telegramBotId: id, ownerUserId } : null
-    // Off takes effect even when it cannot be saved.
-    chosen = next === null ? null : chosen
+    if (next === null) {
+      // Off takes effect even when it cannot be saved.
+      chosen = null
+      made.reset()
+    }
     await saveAeroPhoneChoice(next)
     made.reset()
     chosen = next

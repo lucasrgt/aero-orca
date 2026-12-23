@@ -18,15 +18,15 @@ export type AeroPhoneInboxDeps = AeroPhoneDecisionDeps & {
   notes: (root: string) => Promise<AeroInboxNote[]>
 }
 
+/** Throws unless the owner who asked, or who was the chosen one when a look began, got it. */
+type Send = (card: AeroPhoneCard) => Promise<void>
+
 /** What waits for the owner: all of it for `/inbox`, and what is new since the last look. */
-export function createAeroPhoneInbox(
-  deps: AeroPhoneInboxDeps,
-  send: (card: AeroPhoneCard, threadId?: number) => Promise<void>
-) {
+export function createAeroPhoneInbox(deps: AeroPhoneInboxDeps) {
   const decisionCard = createAeroPhoneDecisions(deps)
   let known: Map<string, Set<string>> | null = null
 
-  async function sendAll(threadId?: number): Promise<void> {
+  async function sendAll(send: Send): Promise<void> {
     const cards: AeroPhoneCard[] = []
     const notes: string[] = []
     let unread = 0
@@ -49,7 +49,7 @@ export function createAeroPhoneInbox(
     }
     const unsent: string[] = []
     const attempt = async (card: AeroPhoneCard): Promise<void> => {
-      await send(card, threadId).catch(() => unsent.push(card.title ?? card.text))
+      await send(card).catch(() => unsent.push(card.title ?? card.text))
     }
     for (const card of cards.slice(0, MAX_CARDS)) {
       await attempt(card)
@@ -70,11 +70,11 @@ export function createAeroPhoneInbox(
       await attempt({ text: translate('aero.phone.nothing', 'Nothing is waiting for you.') })
     }
     if (unsent.length > 0) {
-      await send({ text: unsentText(unsent) }, threadId)
+      await send({ text: unsentText(unsent) })
     }
   }
 
-  async function announceDecisions(): Promise<void> {
+  async function announceDecisions(send: Send): Promise<void> {
     const first = known === null
     const before = (known ??= new Map())
     const fresh: { card: AeroPhoneCard; mark: () => void }[] = []

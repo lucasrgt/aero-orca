@@ -1,13 +1,13 @@
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
 import type { AeroKnowledgeIndex } from '../../../shared/aero/aero-knowledge-index'
+import type { AeroKnowledgeItem } from '../../../shared/aero/aero-knowledge-item'
 import { packAeroKnowledge } from '../../../shared/aero/aero-knowledge-pack'
 import { queryAeroKnowledge } from '../../../shared/aero/aero-knowledge-query'
 import { readString, readTables } from '../../../shared/aero/aero-kanban-tables'
 import { clipAeroText, fenceAeroText } from '../../../shared/aero/intake/aero-intake-signals'
-import { redactString } from '../../../shared/observability/redactor'
 import { withAeroSpend } from '../autonomy/aero-spend-ledger'
 import { askAeroToollessClaude } from '../autonomy/aero-toolless-claude'
-import { redactTelegramMarkdown } from './aero-telegram-redaction'
+import { withoutAeroSecrets } from './aero-phone-text'
 
 const MAX_USD = 0.5
 const TIMEOUT_MS = 3 * 60_000
@@ -16,13 +16,26 @@ const NOTE_CHARS = 1500
 const PACK_TOKENS = 3000
 const CARDS = 80
 
+// Before anything is cut: the start of a secret no longer looks like one.
+const withoutSecrets = (item: AeroKnowledgeItem): AeroKnowledgeItem => ({
+  ...item,
+  title: withoutAeroSecrets(item.title),
+  body: withoutAeroSecrets(item.body)
+})
+
 /** The notes that match the question, or the ones every chat starts with. */
 export function aeroPhoneNotesFor(index: AeroKnowledgeIndex, question: string, now: Date): string {
   const hits = queryAeroKnowledge(index, { q: question, limit: NOTES }, now)
   return hits.length === 0
-    ? packAeroKnowledge(index, undefined, PACK_TOKENS, now)
+    ? packAeroKnowledge(
+        { ...index, items: index.items.map(withoutSecrets) },
+        undefined,
+        PACK_TOKENS,
+        now
+      )
     : hits
-        .map(({ item }) => `### ${item.title}\n${clipAeroText(item.body.trim(), NOTE_CHARS)}`)
+        .map(({ item }) => withoutSecrets(item))
+        .map(({ title, body }) => `### ${title}\n${clipAeroText(body.trim(), NOTE_CHARS)}`)
         .join('\n\n')
 }
 
@@ -39,7 +52,7 @@ export async function aeroPhoneCardsOf(root: string): Promise<string> {
       )
       return readTables(tree, 'card').map(
         (card) =>
-          `- [${titles.get(readString(card, 'column')) ?? ''}] ${clipAeroText(readString(card, 'title'), 150)}`
+          `- [${titles.get(readString(card, 'column')) ?? ''}] ${clipAeroText(withoutAeroSecrets(readString(card, 'title')), 150)}`
       )
     })
     .slice(0, CARDS)
@@ -47,7 +60,7 @@ export async function aeroPhoneCardsOf(root: string): Promise<string> {
 }
 
 /** The model never sees a credential, so no wording of its answer can carry one to the phone. */
-const safe = (text: string): string => fenceAeroText(redactTelegramMarkdown(redactString(text)))
+const safe = (text: string): string => fenceAeroText(withoutAeroSecrets(text))
 
 export function aeroPhoneAskPrompt(input: {
   project: string

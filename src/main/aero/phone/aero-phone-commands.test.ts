@@ -177,6 +177,40 @@ test('an answer never reaches a bot chosen after the question', async () => {
   expect(sent.filter(({ bot }) => bot === '2')).toHaveLength(1)
 })
 
+test('a bot chosen while a command loads gets none of it, and no question starts', async () => {
+  // Its own answer comes after whatever the first bot's command still had to say.
+  const switchBots = async (release = () => {}) => {
+    const before = sent.length
+    desk.reset()
+    chosen = robin
+    release()
+    await desk.gate(robin, says('/routines', 8))
+    await vi.waitFor(() => expect(sent.length).toBeGreaterThan(before))
+    chosen = wren
+    desk = createAeroPhoneDesk(deps)
+  }
+  // `/ask` lists the workspaces too when no project is chosen.
+  deps.places = () => ['p', 'q'].map((id) => ({ id, name: id }))
+  for (const command of ['/ws', '/agents', '/ask why?']) {
+    const loading = Promise.withResolvers<[]>()
+    const load = vi.fn(() => loading.promise)
+    deps.workspaces = load
+    desk = createAeroPhoneDesk(deps)
+    await desk.gate(wren, says(command))
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+    await switchBots(() => loading.resolve([]))
+  }
+  // The memory that holds the chosen project is still being read here.
+  deps.places = () => [{ id: 'p', name: 'Project' }]
+  desk = createAeroPhoneDesk(deps)
+  await desk.gate(wren, says('/ask why?'))
+  await switchBots()
+
+  expect(asked).toEqual([])
+  expect(sent.map(({ bot, chatId }) => [bot, chatId])).toEqual([1, 2, 3, 4].map(() => ['2', '8']))
+  expect(texts().every((text) => text.startsWith('No automations'))).toBe(true)
+})
+
 test('a quota alert is sent once per window, also after a restart', async () => {
   const reset = now + 3 * HOUR
   readings = [session(10, reset)]

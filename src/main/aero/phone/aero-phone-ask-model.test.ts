@@ -3,8 +3,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { createAeroKanbanTools } from '../../../cli/aero/aero-kanban-tools'
+import { buildAeroKnowledgeIndex } from '../../../shared/aero/aero-knowledge-index'
+import { makeAeroItem } from '../../../shared/aero/aero-knowledge-test-items'
 import { readAeroSpendSnapshot, setAeroSpendCaps } from '../autonomy/aero-spend-ledger'
-import { aeroPhoneAskPrompt, answerAeroPhoneQuestion } from './aero-phone-ask-model'
+import {
+  aeroPhoneAskPrompt,
+  aeroPhoneCardsOf,
+  aeroPhoneNotesFor,
+  answerAeroPhoneQuestion
+} from './aero-phone-ask-model'
 
 const SECRET = ['ghp', 'A'.repeat(36)].join('_')
 
@@ -20,6 +28,26 @@ test('what the model reads carries no secret and cannot leave its fence or menti
   for (const tag of ['question', 'notes', 'cards']) {
     expect(prompt.split(`\n</${tag}>`)).toHaveLength(2)
     expect(prompt.split(`</${tag}>`).length).toBeLessThanOrEqual(3)
+  }
+})
+
+test('a secret on the edge of a cut is taken out before the cut', async () => {
+  const now = new Date('2026-12-07T12:00:00Z')
+  // One character of it would be cut off, and the rest is no longer a token to the redactor.
+  const edge = (max: number) => `${'x '.repeat(max).slice(0, max - 40)} ${SECRET}`
+  const note = (body: string) =>
+    buildAeroKnowledgeIndex([makeAeroItem({ id: 'a', title: 'Deploy', body })])
+  const matched = aeroPhoneNotesFor(note(edge(1500)), 'Deploy', now)
+  const packed = aeroPhoneNotesFor(note(edge(1200)), 'nothing', now)
+  const root = await mkdtemp(join(tmpdir(), 'aero-phone-cards-'))
+  try {
+    await createAeroKanbanTools(root).call('kanban_card_add', { board: 'work', title: edge(150) })
+    for (const text of [matched, packed, await aeroPhoneCardsOf(root)]) {
+      expect(text).toContain('x x x')
+      expect(text).not.toContain('ghp_')
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })
 

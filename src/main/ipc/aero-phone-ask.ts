@@ -1,9 +1,15 @@
 import { app } from 'electron'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
-import { currentAeroAutonomyControl } from '../aero/autonomy/aero-autonomy-runtime'
+import {
+  aeroAutonomyRuntime,
+  currentAeroAutonomyControl
+} from '../aero/autonomy/aero-autonomy-runtime'
 import { aeroAutonomyRepoKey } from '../aero/autonomy/aero-autonomy-store'
-import { bindAeroUnattendedClaude } from '../aero/autonomy/aero-unattended-claude'
+import {
+  awaitAeroClaudeSource,
+  bindAeroUnattendedClaude
+} from '../aero/autonomy/aero-unattended-claude'
 import {
   readAeroKnowledgeCorpus,
   resolveAeroKnowledgePanelRoot
@@ -43,7 +49,9 @@ export async function answerFromAeroProject(
       .then(({ index }) => aeroPhoneNotesFor(index, question, new Date()))
       .catch(() => ''),
     aeroPhoneCardsOf(root).catch(() => ''),
-    bindAeroUnattendedClaude(process.env)
+    awaitAeroClaudeSource(aeroAutonomyRuntime().rateLimits, signal).then(() =>
+      bindAeroUnattendedClaude(process.env)
+    )
   ])
   const { reading } = account.usage(Date.now())
   if (reading.known && reading.sessionExhausted) {

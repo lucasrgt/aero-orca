@@ -23,6 +23,13 @@ const BOT = '800303'
 const TOKEN = [BOT, `TEST_ONLY_wren_${'y'.repeat(24)}`].join(':')
 const PR = 'https://github.com/o/r/pull/7'
 const SECRET = ['ghp', 'A'.repeat(36)].join('_')
+const ONLY_TELEGRAM = [
+  `12345678:AA${'x1Y'.repeat(11)}`,
+  `AIza${'aB3x_'.repeat(7)}`,
+  ['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'),
+  ['glpat', 'aB3x'.repeat(5)].join('-'),
+  `npm_${'a1B2'.repeat(9)}`
+]
 const cred = { telegramBotId: BOT, ownerUserId: String(OWNER) }
 
 let data: string, root: string
@@ -312,6 +319,16 @@ test('secrets and the home folder never leave the computer', async () => {
   expect(aeroPhoneText('at C:/Users/Maya/app and c:\\users\\maya\\b', 99, 'C:\\Users\\Maya')).toBe(
     'at ~/app and ~\\b'
   )
+  expect(
+    aeroPhoneText('/c/Users/Maya/a /mnt/c/users/maya/b /d/Users/Maya', 99, 'C:\\Users\\Maya')
+  ).toBe('~/a ~/b /d/Users/Maya')
+  expect(aeroPhoneText('/home/maya/a /c/home/x', 99, '/home/maya')).toBe('~/a /c/home/x')
+  // Kinds only the redactor of the bots' replies knows.
+  for (const token of ONLY_TELEGRAM) {
+    expect(aeroPhoneText(`use ${token} now`)).toMatch(/^use REDACTED-[a-z-]+ now$/)
+  }
+  const plain = 'Run npm test on http://localhost:3000/ and write to me@example.com, 12:30'
+  expect(aeroPhoneText(plain)).toBe(plain)
   expect(JSON.stringify(fake.recordedCalls)).not.toContain(SECRET)
 })
 
@@ -365,7 +382,7 @@ const suggest = async (desc: string) => {
 }
 
 test('a suggestion can be accepted only when the owner read all of it', async () => {
-  for (const desc of ['x'.repeat(4000), `Use ${SECRET}`]) {
+  for (const desc of ['x'.repeat(4000), `Use ${SECRET}`, `Use ${ONLY_TELEGRAM[0]}`]) {
     const cut = await suggest(desc)
     expect(Object.keys(cut.tokens)).toEqual(['Dismiss'])
     expect(cut.text).toContain('only be accepted in Aero Orca')

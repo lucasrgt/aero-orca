@@ -7,7 +7,8 @@ import { aeroAutonomyRuntime } from './aero-autonomy-runtime'
 import {
   bindAeroClaudeAccount,
   currentAeroClaudeBinding,
-  type AeroClaudeBinding
+  type AeroClaudeBinding,
+  type AeroUsageService
 } from './aero-claude-binding'
 
 export type AeroUnattendedUsage = {
@@ -46,6 +47,41 @@ export async function readAeroUnattendedUsage(now: number): Promise<AeroUnattend
   const limits = (await services.getState()).claude
   assertReading(limits)
   return usageOf(binding, limits, now)
+}
+
+/** After a hidden start nothing has read the account yet, and without a reading it cannot be verified. */
+export async function awaitAeroClaudeSource(
+  service: AeroUsageService,
+  signal: AbortSignal,
+  waitMs = 30_000
+): Promise<void> {
+  const known = () => service.usageReadingAccount('claude') !== null
+  if (known()) {
+    return
+  }
+  const { promise, resolve, reject } = Promise.withResolvers<void>()
+  const abort = () => reject(signal.reason)
+  const unsubscribe = service.onStateChange(({ rateLimits }) => {
+    // Signed out or turned off: the account check says so.
+    if (known() || rateLimits.claude?.status === 'unavailable') {
+      resolve()
+    }
+  })
+  const timer = setTimeout(
+    () => reject(new Error('The Claude usage of this account could not be read yet')),
+    waitMs
+  )
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    signal.throwIfAborted()
+    // Refused while another read runs, whose result does as well.
+    service.requestUsageReading('claude', { notWithinMs: 0 })
+    await promise
+  } finally {
+    unsubscribe()
+    clearTimeout(timer)
+    signal.removeEventListener('abort', abort)
+  }
 }
 
 /** The account a tool-less or caged unattended run spends, and a way to read its quota while it runs. */
