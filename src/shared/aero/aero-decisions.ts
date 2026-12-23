@@ -78,6 +78,8 @@ export const AeroDecisionInput = z.discriminatedUnion('kind', [
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .optional(),
+    /** The source the owner saw; a restore of another one is refused. */
+    source: z.string().max(4096).optional(),
     comment
   }),
   z.strictObject({

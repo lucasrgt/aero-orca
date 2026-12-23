@@ -31,11 +31,11 @@ export function AeroDismissedSuggestions({
       <p className="text-xs text-muted-foreground">
         {t(
           'aero.decisions.dismissedHelp',
-          'Restore puts a suggestion back under Pending. It is not triaged or run until you read and accept it there.'
+          'Restore puts a suggestion back under Pending and lets its source be suggested again. It is not triaged or run until you read and accept it there.'
         )}
       </p>
       <ul>
-        {dismissed.map(({ board, boardName, card, reason, at }) => {
+        {dismissed.map(({ board, boardName, card, reason, source, at }) => {
           const title = visibleAeroText(card.title)
           const when = Date.parse(at)
           return (
@@ -47,6 +47,13 @@ export function AeroDismissedSuggestions({
               {reason && (
                 <p className="whitespace-pre-wrap break-words">{visibleAeroText(reason)}</p>
               )}
+              <p className="break-all text-muted-foreground">
+                {source
+                  ? t('aero.decisions.dismissedSource', 'Source: {{source}}', {
+                      source: visibleAeroText(source)
+                    })
+                  : t('aero.decisions.dismissedNoSource', 'Names no source')}
+              </p>
               {!Number.isNaN(when) && (
                 <p className="text-muted-foreground">
                   {t('aero.decisions.dismissedAt', 'Dismissed {{time}}', {
@@ -65,6 +72,7 @@ export function AeroDismissedSuggestions({
                     board,
                     card: card.id,
                     action: 'restore',
+                    source,
                     comment: ''
                   })
                 }}

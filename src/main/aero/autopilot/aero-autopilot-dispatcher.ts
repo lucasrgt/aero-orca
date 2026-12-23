@@ -97,10 +97,11 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
     }
   }
 
-  const start = async (current: AeroDispatchView): Promise<void> => {
+  /** Whether a run began; a refused start leaves the turn to the next project. */
+  const start = async (current: AeroDispatchView): Promise<boolean> => {
     const card = current.decision.card
     if (!card) {
-      return
+      return false
     }
     const claim = await claimAeroDispatchStart(
       services.dataDirectory,
@@ -115,7 +116,7 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
       services.now()
     )
     if (!claim) {
-      return
+      return false
     }
     let result: { run: string } | { refused: string }
     try {
@@ -134,11 +135,20 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
     } catch (error) {
       result = { refused: message(error) }
     }
-    await settleAeroDispatchStart(services.dataDirectory, claim, result)
+    const settled = settleAeroDispatchStart(services.dataDirectory, claim, result)
+    if ('refused' in result) {
+      await settled
+      return false
+    }
+    // An unsettled claim already keeps the card from a second run; the run itself goes on.
+    await settled.catch((error: unknown) =>
+      console.error('[aero] A started Autopilot run could not be recorded', error)
+    )
+    return true
   }
 
   return {
-    /** One pass: merges what is proven, then starts at most one card. */
+    /** One pass: merges what is proven, then tries one card per project until a run begins. */
     tick: async (): Promise<AeroDispatchTick> => {
       if (ticking || services.closing()) {
         return 'idle'
@@ -152,6 +162,9 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
         const { priority } = await readAeroAutonomyControl(services.dataDirectory)
         const roots = orderAeroProjects(await services.roots(), priority, aeroAutonomyRepoKey)
         for (const root of roots) {
+          if (services.closing()) {
+            break
+          }
           // One broken project must not hold back the others.
           try {
             let current = await view(root)
@@ -173,8 +186,10 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
               result = 'active'
             }
             if (current.decision.card) {
-              await start(current)
-              return 'active'
+              result = 'active'
+              if (await start(current)) {
+                return result
+              }
             }
             const { merges } = await readAeroDispatchLedger(services.dataDirectory)
             if (merges.some((merge) => merge.source === root && merge.state === 'waiting')) {

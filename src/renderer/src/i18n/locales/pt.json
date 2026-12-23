@@ -36588,12 +36588,14 @@
       "attempted": "Escolha: {{choice}}",
       "dismissedTab": "Dispensadas",
       "noneDismissed": "Nenhuma sugestão dispensada nos quadros.",
-      "dismissedHelp": "Restaurar devolve a sugestão para Pendentes. Ela não é triada nem executada até você ler e aceitar lá.",
+      "dismissedHelp": "Restaurar devolve a sugestão para Pendentes e permite sugerir a origem dela de novo. Ela não é triada nem executada até você ler e aceitar lá.",
       "dismissedAt": "Dispensada em {{time}}",
       "restore": "Restaurar sugestão",
       "restoreNamed": "Restaurar “{{title}}”",
       "suggestionRestored": "Sugestão restaurada",
-      "restoreUnderDismissed": "Você pode restaurá-la em Dispensadas enquanto o card estiver no quadro."
+      "restoreUnderDismissed": "Você pode restaurá-la em Dispensadas enquanto o card estiver no quadro.",
+      "dismissedSource": "Origem: {{source}}",
+      "dismissedNoSource": "Não informa a origem"
     },
     "loop": {
       "title": "Loop",

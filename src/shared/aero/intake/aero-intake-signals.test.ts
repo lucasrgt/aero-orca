@@ -126,6 +126,15 @@ test('an issue made from a card is not suggested back, also when the card is gon
     cards: []
   })
   expect(aeroIssueSignals('Owner/app', parsed(issue(1, 'owner', [], body)), POLICY)).toEqual([])
+  // The words alone, or a footer with something after it, do not hide an issue.
+  const quoting = [`${body}\nStill open?`, 'See aero-card-0123456789abcdef0123.']
+  for (const text of quoting) {
+    const quoted = parsed(issue(1, 'owner', ['agent-ready'], text))
+    expect(planAeroIssueImport('Owner/app', quoted, POLICY, [], [])).toMatchObject({
+      known: 0,
+      cards: [{ source: 'gh:owner/app#1' }]
+    })
+  }
 })
 
 test('a signal cannot leave its fence, name a file for the CLI or hide characters', () => {

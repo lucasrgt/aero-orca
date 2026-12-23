@@ -9,6 +9,10 @@ export function visibleAeroText(text: string): string {
   )
 }
 
+/** The text as someone who copies its visible part may read it. */
+export const withoutHiddenAeroText = (text: string): string =>
+  text.replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
+
 const isGroup = (value: unknown): value is object => typeof value === 'object' && value !== null
 
 /** Every value of a document in its own order; the items of a list of groups are numbered from 1. */

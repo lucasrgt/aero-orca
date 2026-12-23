@@ -1,5 +1,5 @@
 import { aeroEffortFromLabels } from '../aero-autopilot-effort'
-import { isAeroFiledIssue } from './aero-card-issue'
+import { aeroIssueReference } from './aero-card-issue'
 import {
   aeroIssueMarker,
   aeroIssueSource,
@@ -33,7 +33,7 @@ export function planAeroIssueImport(
     if (!isAeroTrustedAuthor(issue.author, repository, policy.trusted_authors)) {
       plan.untrusted.push({ number: issue.number, author: issue.author })
     } else if (
-      isAeroFiledIssue(issue.body) ||
+      aeroIssueReference(issue.body) !== undefined ||
       isAeroSourceKnown({ source, marker }, [...cards, ...plan.cards.map(asCard)], dismissed)
     ) {
       plan.known++

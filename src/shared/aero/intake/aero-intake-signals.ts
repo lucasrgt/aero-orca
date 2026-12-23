@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { visibleAeroText } from '../aero-facts'
-import { isAeroFiledIssue } from './aero-card-issue'
+import { aeroIssueReference } from './aero-card-issue'
 import { trimLikeRust } from '../aero-kanban-text-hash'
 
 const MAX_ISSUE_SIGNALS = 15
@@ -118,7 +118,7 @@ export function aeroIssueSignals(
       (issue) =>
         isAeroTrustedAuthor(issue.author, repository, policy.trusted_authors) &&
         !hasAeroIssueLabel(issue, policy.github_label) &&
-        !isAeroFiledIssue(issue.body)
+        !aeroIssueReference(issue.body)
     )
     .slice(0, MAX_ISSUE_SIGNALS)
     .map((issue) => ({

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { createAeroKanbanStore } from '../../../cli/aero/aero-kanban-store'
+import { withAeroIssueClaim } from '../../../cli/aero/aero-knowledge-lock'
 import { holdsAeroSecret } from '../../../shared/aero/aero-crash-redaction'
+import { withoutHiddenAeroText } from '../../../shared/aero/aero-facts'
 import {
   hasUnsettledAeroAutopilotRun,
   hasActiveAeroAutopilotRun
@@ -15,6 +17,7 @@ import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { readString, setKnownKey } from '../../../shared/aero/aero-kanban-tables'
 import {
   aeroCreatedIssueNumber,
+  aeroIssueReference,
   aeroIssueText,
   hasAeroCardIssue,
   type AeroCreatedIssue,
@@ -22,15 +25,13 @@ import {
 } from '../../../shared/aero/intake/aero-card-issue'
 import { aeroIssueMarker } from '../../../shared/aero/intake/aero-intake-signals'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { aeroAutonomyRepoKey } from '../autonomy/aero-policy-pins'
 import { readAeroAutopilotRemote } from '../autopilot/aero-autopilot-delivery'
 import { aeroEvaluationGitHub } from '../autopilot/aero-autopilot-evaluation-github'
 import { reserveAeroAutopilotStart } from '../autopilot/aero-autopilot-run-control'
 import { redactTelegramMarkdown } from '../phone/aero-telegram-redaction'
 import { isAeroRunInTheWay } from './aero-intake-view'
+import { aeroUnconfirmedIssue } from './aero-issue-unconfirmed'
 
-/** A request GitHub never confirmed may still land; until then a search proves nothing. */
-const UNCONFIRMED_MS = 60_000
 const OWN_ISSUES_PER_READ = 100
 const MAX_ISSUES_BYTES = 40 * 1024 * 1024
 
@@ -53,11 +54,10 @@ export const aeroCardIssueServices = (dataDirectory: string): AeroCardIssueServi
 
 type Target = { board: string; card: string }
 
-const creating = new Set<string>()
-/** When a card's request last ended without an answer from GitHub. */
-const unconfirmed = new Map<string, number>()
-
 const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+
+const holdsCredential = (text: string) =>
+  holdsAeroSecret(text) || redactTelegramMarkdown(text) !== text
 
 async function prepare(services: AeroCardIssueServices, root: string, target: Target) {
   const board = slugifyAeroKanban(target.board)
@@ -84,16 +84,15 @@ async function prepare(services: AeroCardIssueServices, root: string, target: Ta
   const repository = await services.readRepository(root)
   // The same for every try, so an issue that was created is found again whatever happened after it.
   const reference = `aero-card-${sha256([repository.toLowerCase(), board, target.card]).slice(0, 20)}`
-  const text = aeroIssueText(
-    { title: readString(card, 'title'), desc: readString(card, 'desc') },
-    reference
-  )
-  const whole = `${text.title}\n${text.body}`
+  const written = { title: readString(card, 'title'), desc: readString(card, 'desc') }
+  const text = aeroIssueText(written, reference)
+  const raw = `${written.title}\n${written.desc}`
   const draft: AeroIssueDraft = {
     repository,
     ...text,
     digest: sha256([repository, text.title, text.body]),
-    secret: holdsAeroSecret(whole) || redactTelegramMarkdown(whole) !== whole
+    // A hidden character inside a key, or the space put after an `@`, would keep it from being recognized.
+    secret: [raw, withoutHiddenAeroText(raw), `${text.title}\n${text.body}`].some(holdsCredential)
   }
   return { board, reference, draft }
 }
@@ -132,7 +131,7 @@ async function findCreated(
       )
     )
   const lists = await Promise.all([read(), read(`--search=${reference} in:body`)])
-  return lists.flat().find(({ body }) => body?.includes(reference))?.number
+  return lists.flat().find(({ body }) => aeroIssueReference(body ?? '') === reference)?.number
 }
 
 /** The same mark as AeroFortress, so neither app makes the issue a second card. */
@@ -165,49 +164,45 @@ export async function createAeroCardIssue(
   root: string,
   target: Target & { digest: string }
 ): Promise<AeroCreatedIssue> {
-  const key = `${aeroAutonomyRepoKey(root)}\n${slugifyAeroKanban(target.board)}\n${target.card}`
-  if (creating.has(key)) {
-    throw new Error('The issue of this card is already being created')
-  }
-  creating.add(key)
-  try {
+  const { reference } = await prepare(services, root, target)
+  return withAeroIssueClaim(root, reference, async (directory) => {
     if (await isAeroRunInTheWay(services.dataDirectory)) {
       throw new Error('A run is in progress; create the issue when it ends')
     }
     // A run fails when its board changes under it, and marking the card changes the board.
     const release = reserveAeroAutopilotStart()
     try {
-      return await create(services, root, target, key)
+      return await create(services, root, target, { reference, directory })
     } finally {
       release()
     }
-  } finally {
-    creating.delete(key)
-  }
+  })
 }
 
 async function create(
   services: AeroCardIssueServices,
   root: string,
   target: Target & { digest: string },
-  key: string
+  claim: { reference: string; directory: string }
 ): Promise<AeroCreatedIssue> {
+  // Read again: whoever held the claim before may have marked the card.
   const { board, reference, draft } = await prepare(services, root, target)
   const { repository, title, body } = draft
-  if (draft.digest !== target.digest) {
+  if (draft.digest !== target.digest || reference !== claim.reference) {
     throw new Error('The card or its repository changed; read the issue again before creating it')
   }
   if (draft.secret) {
     throw new Error('The card seems to hold a password, key or token, so no issue was created')
   }
+  const unconfirmed = aeroUnconfirmedIssue(claim.directory, reference, services.now)
   let number = await findCreated(services, root, repository, reference)
   const existed = number !== undefined
   if (number === undefined) {
-    if (services.now() - (unconfirmed.get(key) ?? -Infinity) < UNCONFIRMED_MS) {
-      throw new Error('GitHub did not confirm the last try; wait a minute and try again')
+    if (await unconfirmed.mayLand()) {
+      throw new Error('GitHub did not confirm the last try; wait a few minutes and try again')
     }
-    // Set first: whatever goes wrong from here on, the request may have arrived.
-    unconfirmed.set(key, services.now())
+    // Saved first: whatever goes wrong from here on, also in this app, the request may have arrived.
+    await unconfirmed.sending()
     try {
       number = aeroCreatedIssueNumber(
         await services.github(
@@ -221,14 +216,13 @@ async function create(
         throw new Error('GitHub did not name the new issue')
       }
     } catch (error) {
-      unconfirmed.set(key, services.now())
+      await unconfirmed.failed().catch(() => undefined)
       throw new Error(
         `GitHub did not confirm the issue. Trying again first looks for it, so none is created twice. ${message(error)}`,
         { cause: error }
       )
     }
   }
-  unconfirmed.delete(key)
   const url = `https://github.com/${repository}/issues/${number}`
   await markCard(
     root,
@@ -242,5 +236,6 @@ async function create(
       { cause: error }
     )
   })
+  await unconfirmed.settled().catch(() => undefined)
   return { repository, number, url, existed }
 }

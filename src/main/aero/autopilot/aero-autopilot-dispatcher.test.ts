@@ -135,6 +135,29 @@ test('the project order decides who is looked at first and lets no card skip a g
   expect(started).toEqual(['high', 'low', 'other', 'next'])
 })
 
+test('a project whose starts are refused does not hold back the next one, and one run ends the tick', async () => {
+  const [second, third] = [join(data, 'Second'), join(data, 'Third')]
+  for (const project of [second, third]) {
+    await writeAeroPolicy(project, 'level = "merge"\n[checks]\ntest = "npm test"\n')
+    await writeAeroBoard(project, aeroReadyCardToml('own', 'low'))
+    confirmAeroHeldCards(project, await readAeroReadyCards(project))
+    await mutateAeroAutonomyControl(data, project, { action: 'grant', level: 'merge', note: '' })
+    await setAeroDispatchLimits(data, project, LIMITS)
+  }
+  const tried: string[] = []
+  start = async ({ path, card }) => {
+    tried.push(`${path === root ? 'first' : path === second ? 'second' : 'third'}/${card}`)
+    if (path === root) {
+      throw new Error('origin is unreachable')
+    }
+    return { id: randomUUID() }
+  }
+  const roots = async () => [root, second, third]
+  await dispatcher({ roots }).tick()
+  // One card of the refused project, not all of them, and nothing after the run that began.
+  expect(tried).toEqual(['first/high', 'second/own'])
+})
+
 test('a used up dollar budget starts nothing and costs no card its try', async () => {
   await setAeroSpendCaps(data, { daily: 5, loop: null, agent: null })
   await reserveAeroSpend(data, { surface: 'agent', key: 'by hand', maxUsd: 5 })

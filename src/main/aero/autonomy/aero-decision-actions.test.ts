@@ -192,14 +192,14 @@ kept_by_others = "yes"
     const board = await createAeroKanbanStore(root).read('autopilot')
     return readTables(board!.tree, 'card')[0]
   }
-  const decide = async (action: string, fingerprint?: string) =>
+  const decide = async (action: string, seen: { fingerprint?: string; source?: string } = {}) =>
     decideAeroInboxItem(services(), root, {
       kind: 'suggestion',
       board: 'autopilot',
       card: 'csv',
       action,
       comment: '',
-      ...(fingerprint ? { fingerprint } : {})
+      ...seen
     })
   const dismissed = async () => (await readAeroIntake(data)).dismissed[aeroAutonomyRepoKey(root)]
   await expect(decide('restore')).rejects.toThrow('no longer open')
@@ -213,7 +213,16 @@ kept_by_others = "yes"
   )
   expect(await dismissed()).toEqual(['todo:two', 'todo:one'])
 
-  await decide('restore')
+  // An agent points the dismissed card at a source the owner refused for something else.
+  const board = join(root, '.aerofortress', 'kanban', 'autopilot.toml')
+  const honest = await readFile(board, 'utf8')
+  await writeFile(board, honest.replace('todo:one', 'todo:two'))
+  await expect(decide('restore', { source: 'todo:one' })).rejects.toThrow('another source')
+  await expect(decide('restore')).rejects.toThrow('another source')
+  expect(await dismissed()).toEqual(['todo:two', 'todo:one'])
+  await writeFile(board, honest)
+
+  await decide('restore', { source: 'todo:one' })
   expect(await dismissed()).toEqual(['todo:two'])
   const restored = await card()
   expect(restored).toMatchObject({
@@ -223,8 +232,8 @@ kept_by_others = "yes"
     kept_by_others: 'yes'
   })
   expect(restored).not.toHaveProperty('outcome')
-  await expect(decide('accept', 'a'.repeat(64))).rejects.toThrow('read it again')
-  await decide('accept', aeroAutopilotCardFingerprint(restored))
+  await expect(decide('accept', { fingerprint: 'a'.repeat(64) })).rejects.toThrow('read it again')
+  await decide('accept', { fingerprint: aeroAutopilotCardFingerprint(restored) })
   expect(await card()).not.toHaveProperty('suggested')
   expect((await readAeroDecisionLog(data)).map(({ choice }) => choice)).toEqual([
     'dismiss',

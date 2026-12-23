@@ -35983,12 +35983,14 @@
       "triagingAnswered": "Your answer was saved. The judge is reading the card again; this can take a few minutes.",
       "dismissedTab": "Dismissed",
       "noneDismissed": "No dismissed suggestions on the boards.",
-      "dismissedHelp": "Restore puts a suggestion back under Pending. It is not triaged or run until you read and accept it there.",
+      "dismissedHelp": "Restore puts a suggestion back under Pending and lets its source be suggested again. It is not triaged or run until you read and accept it there.",
       "dismissedAt": "Dismissed {{time}}",
       "restore": "Restore suggestion",
       "restoreNamed": "Restore “{{title}}”",
       "suggestionRestored": "Restored the suggestion",
-      "restoreUnderDismissed": "You can restore it under Dismissed while its card is on the board."
+      "restoreUnderDismissed": "You can restore it under Dismissed while its card is on the board.",
+      "dismissedSource": "Source: {{source}}",
+      "dismissedNoSource": "Names no source"
     },
     "updates": {
       "title": "Aero Orca updates",

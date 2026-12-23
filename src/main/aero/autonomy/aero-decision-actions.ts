@@ -73,6 +73,9 @@ export async function decideAeroInboxItem(
     if (!card || !(input.action === 'restore' ? card.dismissed : card.suggested)) {
       throw new Error('That suggestion is no longer open; refresh the inbox')
     }
+    if (input.action === 'restore' && card.dismissed?.source !== input.source) {
+      throw new Error('That suggestion names another source by now; read it again')
+    }
     record = {
       ref: `${input.board}/${input.card}`,
       label: label(card.title),
@@ -87,14 +90,15 @@ export async function decideAeroInboxItem(
           (error: unknown) => console.warn('[aero] A dismissed source was not remembered', error)
         )
       }
-      if (input.action === 'restore' && source) {
-        // First, so a restored card is never one whose source still counts as refused.
-        await forgetAeroDismissedSource(services.dataDirectory, root, source)
-      }
+      // First, so a restored card is never one whose source still counts as refused.
+      const forgotten =
+        input.action === 'restore' && source
+          ? await forgetAeroDismissedSource(services.dataDirectory, root, source)
+          : false
       try {
-        await answerAeroSuggestion(root, input.board, input.card, input.action, input.fingerprint)
+        await answerAeroSuggestion(root, input.board, input.card, input.action, input)
       } catch (error) {
-        if (input.action === 'restore' && source) {
+        if (forgotten && source) {
           await rememberAeroDismissedSource(services.dataDirectory, root, source)
         }
         throw error

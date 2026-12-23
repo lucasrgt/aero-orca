@@ -86,7 +86,7 @@ async function ensureKnowledgeLockDirectory(root: AeroDataRoot): Promise<string>
 async function withAeroLock<T>(
   root: AeroDataRoot,
   target: AeroLockTarget,
-  task: () => Promise<T>,
+  task: (directory: string) => Promise<T>,
   options: AeroKnowledgeLockOptions
 ): Promise<T> {
   const directory = await target.prepare(root)
@@ -134,7 +134,7 @@ async function withAeroLock<T>(
     delay = Math.min(delay * 2, MAX_DELAY_MS)
   }
   try {
-    return await task()
+    return await task(directory)
   } finally {
     await release(path, token)
   }
@@ -180,6 +180,33 @@ export function withAeroKanbanTriageClaim<T>(
     paid: true
   }
   return withAeroLock(repo, target, task, { timeoutMs: options.timeoutMs ?? 1000 })
+}
+
+/**
+ * Holds the publishing of one GitHub issue across every app process of a project, so two never create
+ * it twice. It lives in the git dir, shared by the worktrees and unseen by `git status`; `task` gets that
+ * folder. A holder that is alive keeps it, however long GitHub takes.
+ */
+export function withAeroIssueClaim<T>(
+  repo: string,
+  reference: string,
+  task: (directory: string) => Promise<T>
+): Promise<T> {
+  const target: AeroLockTarget = {
+    prepare: async () => {
+      const directory = await prepareAeroGitLockDirectory(repo)
+      if (directory === undefined) {
+        throw new Error('The git folder of this project cannot be read, so no issue was created')
+      }
+      return directory
+    },
+    lockFile: `issue-${reference}.lock`,
+    breakFile: `issue-${reference}.lock.break`,
+    subject: 'this issue',
+    busy: 'The issue of this card is already being created',
+    paid: true
+  }
+  return withAeroLock(repo, target, task, { timeoutMs: 1000 })
 }
 
 /** Serialises writers of one project's inbox (`<directory>/<key>.lock`), the app and every `orca aero mcp`. */
