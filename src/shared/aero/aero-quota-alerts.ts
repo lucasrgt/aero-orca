@@ -60,4 +60,6 @@ export type AeroQuotaAlertNotice = { title: string; body: string }
 export type AeroQuotaAlertsApi = {
   /** Shows a system notification; false when the OS has none. */
   notify: (notice: AeroQuotaAlertNotice) => Promise<boolean>
+  /** Tells main the thresholds, which are saved in the window, for the alerts on Telegram. */
+  setThresholds: (settings: AeroQuotaAlertSettings) => Promise<void>
 }

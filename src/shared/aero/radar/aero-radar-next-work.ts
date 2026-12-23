@@ -13,9 +13,9 @@ import {
   type AeroRadarTree
 } from './aero-radar-tree'
 
-/** `dig` is one the owner asked for, `auto-dig` the radar's own. */
+/** `dig` is one the owner asked for, `auto-dig` the radar's own. Only the owner starts a `pilot`. */
 export type AeroRadarWork =
-  | { origin: 'dig' | 'auto-dig' | 'board'; target: string }
+  | { origin: 'dig' | 'auto-dig' | 'board' | 'pilot'; target: string }
   | { origin: 'scan' | 'news' | 'adjacent' }
   | { origin: 'wait' }
 
@@ -35,12 +35,16 @@ export function isSameAeroRadarDay(iso: string, now: Date): boolean {
 
 export function aeroRadarToday(rounds: readonly AeroRadarRound[], now: Date) {
   const today = rounds.filter((round) => isSameAeroRadarDay(round.at, now))
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   return {
     /** Scans and digs; the board has a limit of its own. */
     rounds: today.filter(({ kind }) => kind === 'scan' || kind === 'dig').length,
     scans: today.filter(({ kind }) => kind === 'scan').length,
     autoDigs: today.filter(({ origin }) => origin === 'auto-dig').length,
-    boards: today.filter(({ kind }) => kind === 'board').length
+    boards: today.filter(({ kind }) => kind === 'board').length,
+    /** Later days count too, so a clock set back gives no other pilot. */
+    pilots: rounds.filter(({ kind, at }) => kind === 'pilot' && aeroRadarTime(at) >= dayStart)
+      .length
   }
 }
 
@@ -94,6 +98,7 @@ export function pickAeroRadarAutoDig(
     .filter(
       (finding) =>
         !finding.explored &&
+        !finding.held &&
         finding.depth < settings.max_depth &&
         (finding.decision === 'project' ||
           (finding.decision === 'pending' &&
@@ -123,7 +128,9 @@ export function aeroRadarBoardCandidates(
 ): AeroRadarFinding[] {
   return aeroRadarRanking(tree, goal)
     .map(([finding]) => finding)
-    .filter((finding) => finding.evidence_strength > 0 && finding.decision !== 'park')
+    .filter(
+      (finding) => finding.evidence_strength > 0 && finding.decision !== 'park' && !finding.held
+    )
     .slice(0, BOARD_TOP)
     .filter(
       (finding) =>
@@ -157,7 +164,7 @@ export function nextAeroRadarWork(
   const roundsOpen = today.rounds < settings.rounds_per_day
   if (roundsOpen) {
     const asked = tree.findings
-      .filter((finding) => finding.decision === 'deeper' && !finding.explored)
+      .filter((finding) => finding.decision === 'deeper' && !finding.explored && !finding.held)
       .map((finding) => [finding, 0] as const)
       .toSorted(hottestFirst)[0]
     if (asked) {
@@ -197,7 +204,7 @@ export function nextAeroRadarWork(
   }
   return scanAfter(
     tree.rounds.filter(({ kind, error }) => kind === 'scan' && error === '').length,
-    aeroRadarRanking(tree, settings).some(([, heat]) => heat > 0)
+    aeroRadarRanking(tree, settings).some(([{ held }, heat]) => heat > 0 && !held)
   )
 }
 
@@ -207,5 +214,5 @@ export function aeroRadarRoundKind(
   if (origin === 'dig' || origin === 'auto-dig') {
     return 'dig'
   }
-  return origin === 'board' ? 'board' : 'scan'
+  return origin === 'board' || origin === 'pilot' ? origin : 'scan'
 }

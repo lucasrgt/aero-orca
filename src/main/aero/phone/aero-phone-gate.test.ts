@@ -38,7 +38,9 @@ test('with the choice unreadable only what is for Aero is held back', async () =
       message: { message_id: 1, date: 1, chat: { id: 7, type: 'private' }, from, text }
     })
   expect(await says('summarize today')).toBe(false)
-  await expect(says('/stop')).rejects.toThrow('could not read its setting')
+  for (const command of ['/stop', '/ask why?', '/routines', '/agents', '/ws']) {
+    await expect(says(command)).rejects.toThrow('could not read its setting')
+  }
   const press = { update_id: 3, callback_query: { id: 'c', from, data: 'aero:x' } }
   await expect(passAeroPhoneGate(cred, press)).rejects.toThrow('could not read its setting')
 })

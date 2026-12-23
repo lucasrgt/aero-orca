@@ -14,6 +14,8 @@ export const AERO_RADAR_ROLES = [
   'ethics_legal'
 ] as const
 
+export const AERO_RADAR_PILOT_STATUSES = ['ready', 'approved', 'discarded', 'failed'] as const
+
 export const AERO_RADAR_MAX_NOTE = 1000
 /** Past this many findings nothing new is looked for, since every page load and round reads them all. */
 export const AERO_RADAR_MAX_FINDINGS = 300
@@ -51,6 +53,25 @@ const Board = lazyZodSchema(() =>
 )
 export type AeroRadarBoard = z.infer<typeof Board>
 
+const Pilot = lazyZodSchema(() =>
+  z.object({
+    /** `failed` with the error `interrupted` while it is being written. */
+    status: z.enum(AERO_RADAR_PILOT_STATUSES),
+    /** The name of its folder among the pilots; empty when it has none. */
+    folder: text(),
+    started_at: text(),
+    finished_at: text(),
+    decided_at: text(),
+    summary: text(),
+    how_to_run: text(),
+    /** What only the owner can provide. */
+    needs: z.array(z.string()).default([]),
+    error: text()
+  })
+)
+/** An example project written to show an idea's potential. Nothing in it was ever run. */
+export type AeroRadarPilot = z.infer<typeof Pilot>
+
 /** One opportunity. `depth` 0 is the tip; a child is one level under its `parent`. */
 const Finding = lazyZodSchema(() =>
   z.object({
@@ -82,7 +103,10 @@ const Finding = lazyZodSchema(() =>
     complexity: number(),
     /** 1 the model's own guess to 5 several sources with figures; 0 = nothing was estimated. */
     evidence_strength: number(),
-    board: Board.nullable().default(null)
+    board: Board.nullable().default(null),
+    pilot: Pilot.nullable().default(null),
+    /** Imported, and the radar does not work on it until the owner decides. */
+    held: z.boolean().default(false)
   })
 )
 export type AeroRadarFinding = z.infer<typeof Finding>
@@ -114,8 +138,10 @@ export function emptyAeroRadarTree(): AeroRadarTree {
 }
 
 /** A file without a version is AeroFortress's or older than versions: 1. */
-const TREE_VERSION = 1
-const Version = lazyZodSchema(() => z.object({ version: z.number().default(TREE_VERSION) }))
+const FIRST_VERSION = 1
+/** Pilots and held findings, which an app that only knows version 1 would drop. */
+const TREE_VERSION = 2
+const Version = lazyZodSchema(() => z.object({ version: z.number().default(FIRST_VERSION) }))
 
 /** Throws on a file that is damaged or newer than this app, which the caller must then leave alone. */
 export function parseAeroRadarTree(raw: string): AeroRadarTree {
@@ -126,8 +152,11 @@ export function parseAeroRadarTree(raw: string): AeroRadarTree {
   return Tree.parse(saved)
 }
 
-export const formatAeroRadarTree = (tree: AeroRadarTree): string =>
-  `${JSON.stringify({ version: TREE_VERSION, ...tree }, null, 1)}\n`
+export function formatAeroRadarTree(tree: AeroRadarTree): string {
+  const needsLatest = tree.findings.some(({ pilot, held }) => pilot !== null || held)
+  const version = needsLatest ? TREE_VERSION : FIRST_VERSION
+  return `${JSON.stringify({ version, ...tree }, null, 1)}\n`
+}
 
 export const newAeroRadarFinding = (
   fields: Partial<AeroRadarFinding> & Pick<AeroRadarFinding, 'id' | 'title'>
@@ -155,7 +184,8 @@ export function trimAeroRadarTree(tree: AeroRadarTree): AeroRadarTree {
   }
 }
 
-/** The owner's decision. `deeper` makes a finding that was already dug wait for another dig. */
+/** The owner's decision. `deeper` makes a finding that was already dug wait for another dig, and
+ *  `discard` closes a pilot that waits for the owner. */
 export function decideAeroRadarFinding(
   tree: AeroRadarTree,
   id: string,
@@ -175,7 +205,12 @@ export function decideAeroRadarFinding(
             decision,
             decided_at: decision === 'pending' ? '' : now,
             note: decision === 'pending' ? '' : radarText(note, AERO_RADAR_MAX_NOTE),
-            explored: decision === 'deeper' ? false : finding.explored
+            explored: decision === 'deeper' ? false : finding.explored,
+            held: false,
+            pilot:
+              decision === 'discard' && finding.pilot?.status === 'ready'
+                ? { ...finding.pilot, status: 'discarded', decided_at: now }
+                : finding.pilot
           }
         : finding
     )

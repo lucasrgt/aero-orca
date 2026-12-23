@@ -5,13 +5,10 @@ import type {
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { validResetAt } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { clampUsedPercent } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import type { AeroQuotaKind } from '../../../../../shared/aero/aero-quota-readings'
 
-/** A reading older than this is shown dimmed: the last real value, never a guess. Why 30: Orca
- *  polls every 15 minutes, so only a missed poll should dim it. */
-export const AERO_QUOTA_STALE_MS = 30 * 60_000
 const FORECAST_MIN_ELAPSED_MS = 10 * 60_000
 
-export type AeroQuotaKind = 'session' | 'weekly' | 'monthly' | 'fable'
 export type AeroQuotaWindow = { kind: AeroQuotaKind; window: RateLimitWindow }
 
 /** Claude's Fable limit only joins the chip once it nearly blocks Fable turns. */
@@ -32,17 +29,6 @@ export function aeroQuotaWindows(p: ProviderRateLimits): AeroQuotaWindow[] | nul
       ? { kind: 'fable' as const, window: fable }
       : null
   ].filter((entry) => entry !== null)
-}
-
-/** A window whose reset has passed since the reading: shown as a dash until the next one. */
-export function aeroQuotaWindowEnded(window: RateLimitWindow, now: number): boolean {
-  const resetsAt = validResetAt(window.resetsAt)
-  return resetsAt !== null && resetsAt <= now
-}
-
-/** A snapshot without a read time (rehydrated, partial) has no age to judge. */
-export function aeroQuotaReadingStale(p: ProviderRateLimits, now: number): boolean {
-  return p.updatedAt > 0 && now - p.updatedAt > AERO_QUOTA_STALE_MS
 }
 
 export type AeroSessionForecast =

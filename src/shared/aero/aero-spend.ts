@@ -19,15 +19,16 @@ export const hasAeroSpendCaps = (caps: AeroSpendCaps | undefined): boolean =>
   Object.values(caps ?? {}).some((value) => value !== null)
 export const noAeroSpendCaps = (): AeroSpendCaps => ({ daily: null, loop: null, agent: null })
 
-/** `suggest` is Autopilot's daily look for work; like `radar`, only the daily cap bounds it. */
-export type AeroSpendSurface = 'loop' | 'agent' | 'radar' | 'suggest'
+/** `suggest` is Autopilot's daily look for work and `ask` a question from Telegram; like `radar`,
+ *  only the daily cap bounds them. */
+export type AeroSpendSurface = 'loop' | 'agent' | 'radar' | 'suggest' | 'ask'
 
 const usd = lazyZodSchema(() => z.number().finite().nonnegative())
 export const AeroSpendEntry = lazyZodSchema(() =>
   z.strictObject({
     id: z.uuid(),
     at: z.number().finite().nonnegative(),
-    surface: z.enum(['loop', 'agent', 'opener', 'radar', 'suggest']),
+    surface: z.enum(['loop', 'agent', 'opener', 'radar', 'suggest', 'ask']),
     key: z.string().max(4000),
     /** What the run may cost at most; it counts in full until a cost is reported. */
     maxUsd: usd,
@@ -121,8 +122,7 @@ export function decideAeroSpend(input: {
   const limits = [
     { cap: input.caps.daily, entries: today, name: "today's dollar budget" },
     {
-      cap:
-        input.surface === 'radar' || input.surface === 'suggest' ? null : input.caps[input.surface],
+      cap: input.surface === 'loop' || input.surface === 'agent' ? input.caps[input.surface] : null,
       entries: own,
       name: input.surface === 'loop' ? "this loop's daily budget" : "this card's daily budget"
     }

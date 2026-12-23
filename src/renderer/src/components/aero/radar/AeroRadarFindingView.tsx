@@ -7,7 +7,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
-import type { AeroRadarCard } from '../../../../../shared/aero/radar/aero-radar-panel'
+import type {
+  AeroRadarCard,
+  AeroRadarState
+} from '../../../../../shared/aero/radar/aero-radar-panel'
+import type { AeroRadarPilotDecision } from '../../../../../shared/aero/radar/aero-radar-pilot'
 import { isRadarUrl } from '../../../../../shared/aero/radar/aero-radar-text'
 import {
   AERO_RADAR_MAX_NOTE,
@@ -15,6 +19,7 @@ import {
 } from '../../../../../shared/aero/radar/aero-radar-tree'
 import { AeroNoteButton } from '../knowledge/AeroNoteButton'
 import { AeroRadarBoardReview } from './AeroRadarBoardReview'
+import { AeroRadarPilot } from './AeroRadarPilot'
 import {
   aeroRadarConfidenceLabel,
   aeroRadarDecisionLabel,
@@ -114,6 +119,13 @@ function Decision({
   const { busy, act } = controls
   const decide = (decision: AeroRadarDecision) =>
     void act(() => window.api.aeroRadar.decide({ id: card.id, decision, note }))
+  const { pilot } = card
+  const pilotWaits = pilot?.status === 'ready' && card.decision !== 'discard'
+  const decidePilot = (decision: AeroRadarPilotDecision) =>
+    void act(() => window.api.aeroRadar.decidePilot({ id: card.id, decision, note }))
+  // A finding that was dug is not dug again only because it is released.
+  const release = () =>
+    decide(card.decision === 'deeper' && card.explored ? 'pending' : card.decision)
   const digWaits = card.decision === 'deeper' && !card.explored
   return (
     <section className="space-y-2 border-t border-border pt-3">
@@ -129,8 +141,31 @@ function Decision({
           onChange={(event) => setNote(event.target.value)}
         />
       </div>
+      {card.held && card.decision !== 'discard' && (
+        <div className="flex flex-col items-start gap-2 text-xs">
+          <p>
+            {t(
+              'aero.radar.import.held',
+              'Imported from AeroFortress. Radar does not dig into it or review it until you decide.'
+            )}
+          </p>
+          <Button size="xs" variant="outline" disabled={busy} onClick={release}>
+            {t('aero.radar.import.release', 'Let Radar work on it')}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy || digWaits} onClick={() => decide('deeper')}>
+        {pilotWaits && (
+          <Button size="sm" disabled={busy} onClick={() => decidePilot('approved')}>
+            {t('aero.radar.pilot.approve', 'Approve the pilot')}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant={pilotWaits ? 'outline' : 'default'}
+          disabled={busy || digWaits}
+          onClick={() => decide('deeper')}
+        >
           {t('aero.radar.digDeeper', 'Dig deeper')}
         </Button>
         <Button
@@ -158,7 +193,16 @@ function Decision({
           {t('aero.radar.discardIt', 'Discard')}
         </Button>
         {card.decision !== 'pending' && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide('pending')}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() =>
+              pilot?.status === 'approved' || pilot?.status === 'discarded'
+                ? decidePilot('ready')
+                : decide('pending')
+            }
+          >
             {t('aero.radar.reopen', 'Back to undecided')}
           </Button>
         )}
@@ -172,6 +216,7 @@ export function AeroRadarFindingView({
   card,
   parent,
   deeper,
+  state,
   controls,
   onBack,
   onOpen
@@ -179,6 +224,7 @@ export function AeroRadarFindingView({
   card: AeroRadarCard
   parent: AeroRadarCard | undefined
   deeper: readonly AeroRadarCard[]
+  state: AeroRadarState
   controls: AeroRadarControls
   onBack: () => void
   onOpen: (id: string) => void
@@ -209,6 +255,9 @@ export function AeroRadarFindingView({
         </div>
         <p className="text-sm break-words whitespace-pre-wrap">{card.summary}</p>
         <Facts card={card} />
+        {(card.pilot || card.board?.verdict === 'pilot') && (
+          <AeroRadarPilot card={card} state={state} controls={controls} />
+        )}
         <Decision key={`${card.id}:${card.decided_at}`} card={card} controls={controls} />
         {card.board && <AeroRadarBoardReview board={card.board} />}
         {sources.length > 0 && (
