@@ -31,6 +31,9 @@ export type AeroRadarBlock =
         | 'ceiling'
         | 'reserve'
         | 'dollars'
+        | 'pilots-off'
+        | 'pilots'
+        | 'pilot-unfit'
     }
 
 /** A scheduled round needs this many points of the weekly credit left, or it is cut off at once. */

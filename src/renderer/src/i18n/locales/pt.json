@@ -37392,7 +37392,14 @@
         "depth": "Profundidade máxima por conta própria",
         "depthHelp": "Você ainda pode aprofundar à mão.",
         "board": "Reuniões do conselho por dia, além das rodadas",
-        "boardHelp": "Elas têm um limite próprio. 0 desliga o conselho."
+        "boardHelp": "Elas têm um limite próprio. 0 desliga o conselho.",
+        "pilotsTitle": "Pilotos",
+        "pilotsOn": "Quero poder pedir pilotos, um de cada vez",
+        "pilotsOnHelp": "Adiciona um botão aos achados que o conselho considera prontos. O Claude então escreve um projeto de exemplo em arquivos e não executa nada. O Radar nunca inicia um piloto por conta própria.",
+        "pilots": "Pilotos por dia",
+        "pilotsHelp": "Um que falhou também conta.",
+        "longestPilot": "Piloto mais longo (minutos)",
+        "longestPilotHelp": "Um mais longo é interrompido. Os arquivos dele ficam."
       },
       "resumeTitle": "O Radar está pausado até você retomar",
       "resumeHelp": "Ele nunca usa configurações salvas por conta própria depois que o app abre. Confira todas: Retomar coloca todas em vigor.",
@@ -37435,14 +37442,18 @@
         "session": "O que resta da janela de 5 horas fica para você.",
         "ceiling": "O crédito semanal para trabalho autônomo acabou.",
         "reserve": "Só resta a sua reserva semanal.",
-        "dollars": "Os limites em dólar da aba Autonomia não permitem uma nova rodada agora."
+        "dollars": "Os limites em dólar da aba Autonomia não permitem uma nova rodada agora.",
+        "pilotsOff": "Os pilotos estão desligados. Permita nas configurações do Radar.",
+        "pilots": "Os pilotos de hoje acabaram.",
+        "pilotUnfit": "Este achado não pode mais ganhar um piloto."
       },
       "error": {
         "account": "A conta do Claude mudou durante a rodada.",
         "stopped": "Você parou a rodada.",
         "interrupted": "O app fechou durante a rodada.",
         "timeout": "Passou do tempo da rodada mais longa permitida.",
-        "noAnswer": "O Claude não respondeu no formato esperado."
+        "noAnswer": "O Claude não respondeu no formato esperado.",
+        "noReadme": "O Claude terminou sem escrever o README."
       },
       "work": {
         "dig": "Aprofundar “{{value0}}”",
@@ -37451,7 +37462,8 @@
         "news": "Varrer as notícias do Brasil, dos EUA e da Europa",
         "adjacent": "Varrer temas vizinhos dos mais quentes",
         "wait": "Nada mais para hoje",
-        "scan": "Varrer as lentes em busca de temas novos"
+        "scan": "Varrer as lentes em busca de temas novos",
+        "pilot": "Escrever um piloto de “{{value0}}”"
       },
       "lens": {
         "aiSolutions": "Soluções de IA",
@@ -37493,7 +37505,54 @@
         "userEffort": "Seu esforço",
         "credential": "Barreira de credencial",
         "legal": "Risco legal"
-      }
+      },
+      "pilot": {
+        "title": "Piloto",
+        "badge": "Piloto: {{value0}}",
+        "waiting": "Pilotos que esperam sua decisão",
+        "depth": "Pilotos são para achados com pelo menos {{value0}} níveis de profundidade. Aprofunde antes.",
+        "help": "O Claude escreve um pequeno projeto de exemplo em uma pasta nova dentro de “radar-pilots”, na sua pasta pessoal: o plano de negócio, uma página de vendas e um produto mínimo. Ele lê a web e não executa nada. Custa no máximo {{value0}} e para depois de {{value1}} minutos.",
+        "build": "Escrever um piloto",
+        "retry": "Tentar o piloto de novo",
+        "approve": "Aprovar o piloto",
+        "uncommitted": "Os arquivos ficaram sem commit do Git: {{value0}}",
+        "needs": "O que ele precisa de você",
+        "howToRun": "Como rodar",
+        "readFirst": "Nada nele foi executado. Leia o código antes de rodar qualquer coisa.",
+        "open": "Abrir a pasta",
+        "building": "sendo escrito",
+        "ready": "espera sua decisão",
+        "approved": "aprovado",
+        "discarded": "descartado",
+        "failed": "falhou"
+      },
+      "import": {
+        "start": "Importar do AeroFortress…",
+        "missing": "O AeroFortress não tem achados neste computador.",
+        "title": "Importar achados do AeroFortress",
+        "explain": "O arquivo do AeroFortress é apenas lido. O Radar não aprofunda nem avalia um achado importado até você decidir sobre ele.",
+        "nothing": "Não há nada novo para importar.",
+        "close": "Fechar",
+        "confirm_one": "Importar {{count}} achado",
+        "confirm_many": "Importar {{count}} achados",
+        "confirm_other": "Importar {{count}} achados",
+        "done_one": "{{count}} achado importado",
+        "done_many": "{{count}} achados importados",
+        "done_other": "{{count}} achados importados",
+        "known_one": "{{count}} achado já está aqui e fica como está.",
+        "known_many": "{{count}} achados já estão aqui e ficam como estão.",
+        "known_other": "{{count}} achados já estão aqui e ficam como estão.",
+        "noRoom_one": "{{count}} achado fica de fora: a lista guarda no máximo {{max}}.",
+        "noRoom_many": "{{count}} achados ficam de fora: a lista guarda no máximo {{max}}.",
+        "noRoom_other": "{{count}} achados ficam de fora: a lista guarda no máximo {{max}}.",
+        "invalid_one": "{{count}} item não é válido e fica de fora.",
+        "invalid_many": "{{count}} itens não são válidos e ficam de fora.",
+        "invalid_other": "{{count}} itens não são válidos e ficam de fora.",
+        "badge": "Importado",
+        "held": "Importado do AeroFortress. O Radar não o aprofunda nem avalia até você decidir.",
+        "release": "Deixar o Radar trabalhar nele"
+      },
+      "pilotWritten": "Piloto escrito"
     },
     "phone": {
       "help": "Aero Orca\n/inbox: decisões e avisos que esperam por você\n/routines: suas automações\n/run: iniciar uma das suas automações\n/agents: agentes trabalhando\n/ws: espaços de trabalho, e de qual projeto estes comandos tratam\n/ask: uma pergunta sobre o projeto, respondida com as notas e os quadros dele; usa cota do Claude\n/stop: parar o trabalho do próprio Aero\n\nQualquer outra mensagem vai para o agente deste bot. Liberar a parada, permissões e limites só no aplicativo.",

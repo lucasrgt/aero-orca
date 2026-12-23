@@ -4,7 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { visibleAeroText } from '../../../../../shared/aero/aero-facts'
 import type { AeroRadarSettings } from '../../../../../shared/aero/radar/aero-radar-settings'
 import { AeroFactRow } from '../unattended/AeroFactRow'
-import { goalFields, LANGUAGES, limitFields, modelName } from './aero-radar-fields'
+import { goalFields, LANGUAGES, limitFields, modelName, pilotFields } from './aero-radar-fields'
 import { aeroRadarLensLabel, aeroRadarWindowText } from './aero-radar-labels'
 import type { AeroRadarControls } from './use-aero-radar'
 
@@ -39,13 +39,17 @@ export function AeroRadarResumeNotice({
       settings.windows.map(aeroRadarWindowText).join('\n')
     ],
     [t('aero.radar.set.model', 'Model'), modelName(settings.model)],
-    ...[...limitFields(t), ...goalFields(t)].map(({ name, label }) => [
+    ...[...limitFields(t), ...pilotFields(t), ...goalFields(t)].map(({ name, label }) => [
       label,
       String(settings[name])
     ]),
     [
       t('aero.radar.set.fast', 'A little money soon beats a lot later'),
       yesOrNo(settings.prefer_fast)
+    ],
+    [
+      t('aero.radar.set.pilotsOn', 'Let me ask for pilots, one at a time'),
+      yesOrNo(settings.pilots_enabled)
     ],
     [
       t('aero.radar.set.lenses', 'Lenses'),

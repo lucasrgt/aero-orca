@@ -76,6 +76,19 @@ export const limitFields = (t: Translate): NumberField[] => [
   }
 ]
 
+export const pilotFields = (t: Translate): NumberField[] => [
+  {
+    name: 'pilots_per_day',
+    label: t('aero.radar.set.pilots', 'Pilots a day'),
+    help: t('aero.radar.set.pilotsHelp', 'One that failed counts too.')
+  },
+  {
+    name: 'max_pilot_minutes',
+    label: t('aero.radar.set.longestPilot', 'Longest pilot (minutes)'),
+    help: t('aero.radar.set.longestPilotHelp', 'A longer one is stopped. Its files stay.')
+  }
+]
+
 /** Each language by its own name. */
 export const LANGUAGES = { 'pt-BR': 'Português (Brasil)', en: 'English' }
 export const modelName = (model: string) =>

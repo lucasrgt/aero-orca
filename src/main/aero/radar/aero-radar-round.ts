@@ -16,9 +16,11 @@ import {
   applyAeroRadarDig,
   type AeroRadarBoard,
   type AeroRadarFinding,
+  type AeroRadarPilot,
   type AeroRadarTree
 } from '../../../shared/aero/radar/aero-radar-tree'
 import type { AeroRadarModelInput } from './aero-radar-model'
+import { aeroRadarPilotTask } from './aero-radar-pilot'
 
 export type AeroRadarRunnable = Exclude<AeroRadarWork, { origin: 'wait' }>
 
@@ -33,12 +35,18 @@ function findingsIn(answer: Record<string, unknown>): Record<string, unknown> {
 export type AeroRadarTask = {
   prompt: string
   task: AeroRadarModelInput['task']
+  /** Makes the folder the model works in and notes it in the tree. */
+  open?: (change: AeroRadarChange) => Promise<string>
   /** Throws `no-answer` when the answer is not what was asked for. */
-  read: (answer: Record<string, unknown>, now: Date) => AeroRadarResult
+  read: (answer: Record<string, unknown>, now: Date) => AeroRadarResult | Promise<AeroRadarResult>
+  /** What a failure leaves in the tree, besides the round. */
+  fail?: (tree: AeroRadarTree, error: string, now: Date) => AeroRadarTree
 }
+export type AeroRadarChange = (apply: (tree: AeroRadarTree) => AeroRadarTree) => Promise<void>
 export type AeroRadarResult = {
   found: readonly AeroRadarFinding[]
   board: AeroRadarBoard | null
+  pilot?: AeroRadarPilot
   apply: (tree: AeroRadarTree) => { tree: AeroRadarTree; kept: readonly AeroRadarFinding[] }
 }
 
@@ -77,7 +85,8 @@ export function aeroRadarTask(
   settings: AeroRadarSettings,
   tree: AeroRadarTree,
   work: AeroRadarRunnable,
-  now: Date
+  now: Date,
+  pilots: string
 ): AeroRadarTask {
   const titles = tree.findings.map((finding) => finding.title)
   if (!('target' in work)) {
@@ -114,6 +123,9 @@ export function aeroRadarTask(
   }
   if (work.origin === 'board') {
     return reviewTask(settings, tree, target)
+  }
+  if (work.origin === 'pilot') {
+    return aeroRadarPilotTask(settings, aeroRadarChain(tree, target.id), target, pilots, now)
   }
   return {
     prompt: aeroRadarDigPrompt(

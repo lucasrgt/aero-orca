@@ -1,3 +1,7 @@
+import { app } from 'electron'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { AERO_RADAR_PILOT_USD } from '../../../shared/aero/radar/aero-radar-pilot'
 import { quitTeardownStartGate } from '../../startup/quit/quit-teardown-start-gate'
 import {
   aeroAutonomyRuntime,
@@ -32,6 +36,8 @@ export function aeroRadar(): AeroRadar {
     const { dataDirectory } = aeroAutonomyRuntime()
     const created = new AeroRadar({
       dataDirectory,
+      pilots: join(homedir(), 'radar-pilots'),
+      aeroFortress: join(app.getPath('appData'), 'AeroFortress', 'constellation'),
       now: () => new Date(),
       control: currentAeroAutonomyControl,
       usage: readAeroUnattendedUsage,
@@ -39,8 +45,10 @@ export function aeroRadar(): AeroRadar {
       refreshUsage: () => requestAeroUnattendedUsage(60_000),
       assertSpend: () => assertAeroSpendAllowed(dataDirectory, SPEND),
       model: (input) =>
-        withAeroSpend(dataDirectory, { ...SPEND, maxUsd: ROUND_USD }, (spend) =>
-          runAeroRadarClaude(input, spend)
+        withAeroSpend(
+          dataDirectory,
+          { ...SPEND, maxUsd: input.task === 'pilot' ? AERO_RADAR_PILOT_USD : ROUND_USD },
+          (spend) => runAeroRadarClaude(input, spend)
         ),
       every: (ms, task) => {
         const timer = createAeroWakeTimer('Radar', async () => {
