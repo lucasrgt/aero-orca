@@ -11,6 +11,7 @@ import { getAeroClaudeDesktopSearchEntries } from './claude-desktop/aero-claude-
 import { getAeroCrashReportsSearchEntries } from './crash-report/aero-crash-reports-search'
 import { getAeroStateSearchEntries } from './state-transfer/aero-state-search'
 import { getAeroInboxSearchEntries } from './inbox/aero-inbox-search'
+import { getAeroPhoneSearchEntries } from './phone/aero-phone-search'
 
 /** Every fork group's Settings > General search entries, so upstream's list gains one line. */
 export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
@@ -19,6 +20,7 @@ export function getAeroGeneralSearchEntries(): SettingsSearchEntry[] {
     ...getAeroChatCleanupSearchEntries(),
     ...getAeroQuotaAlertsSearchEntries(),
     ...getAeroInboxSearchEntries(),
+    ...getAeroPhoneSearchEntries(),
     ...getAeroAgentModesSearchEntries(),
     ...getAeroSessionStripSearchEntries(),
     ...getAeroQuickCaptureSearchEntries(),
