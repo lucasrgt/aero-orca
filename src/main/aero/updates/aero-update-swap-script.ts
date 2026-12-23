@@ -69,7 +69,7 @@ const RESTORE_ATTEMPTS = 10
 // Crashpad's handler lives as long as the agents' daemon and pins the old tree, and then its backup.
 const STOP_ORPHANED_CRASH_HANDLERS = [
   '$exe = Join-Path $env:AERO_INSTALL $env:AERO_EXE',
-  "$all = Get-CimInstance Win32_Process -Filter ('Name=''' + $env:AERO_EXE + '''') | Where-Object { $_.ExecutablePath -ieq $exe }",
+  "$all = Get-CimInstance Win32_Process -Filter ('Name=''' + $env:AERO_EXE + '''') -OperationTimeoutSec 10 | Where-Object { $_.ExecutablePath -ieq $exe }",
   "$all | Where-Object { $_.CommandLine -match '--type=crashpad-handler' -and $all.ProcessId -notcontains $_.ParentProcessId } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
 ].join('; ')
 
