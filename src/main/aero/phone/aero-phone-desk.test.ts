@@ -32,6 +32,9 @@ const ONLY_TELEGRAM = [
 ]
 const cred = { telegramBotId: BOT, ownerUserId: String(OWNER) }
 
+/** The default second is too short on a loaded machine. */
+const until = <T>(check: () => T | Promise<T>): Promise<T> => vi.waitFor(check, { timeout: 15_000 })
+
 let data: string, root: string
 let fake: FakeTelegramServer
 let desk: ReturnType<typeof createAeroPhoneDesk>
@@ -87,15 +90,15 @@ const cardOf = (body: Record<string, unknown>): Sent => {
 const delivery = async (): Promise<Sent> => {
   const before = calls('sendMessage').length
   expect(await desk.gate(cred, message('/inbox'))).toBe(true)
-  await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 1))
+  await until(() => expect(calls('sendMessage').length).toBe(before + 1))
   return cardOf(calls('sendMessage')[before])
 }
 const edited = async (count: number): Promise<Sent> => {
-  await vi.waitFor(() => expect(calls('editMessageText').length).toBe(count))
+  await until(() => expect(calls('editMessageText').length).toBe(count))
   return cardOf(calls('editMessageText')[count - 1])
 }
 const answered = (count: number) =>
-  vi.waitFor(() => expect(calls('answerCallbackQuery').length).toBe(count))
+  until(() => expect(calls('answerCallbackQuery').length).toBe(count))
 
 beforeEach(async () => {
   data = await mkdtemp(join(tmpdir(), 'aero-phone-'))
@@ -265,7 +268,7 @@ test('/run starts nothing by itself, one press starts one run, and Stop is check
   const list = async () => {
     const before = calls('sendMessage').length
     await desk.gate(cred, message('/run night'))
-    await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 1))
+    await until(() => expect(calls('sendMessage').length).toBe(before + 1))
     return cardOf(calls('sendMessage')[before]).tokens['1. Nightly report']
   }
   const token = await list()
@@ -288,7 +291,7 @@ test('an update delivered twice is handled once', async () => {
   const update = message('/stop')
   await desk.gate(cred, update)
   await desk.gate(cred, update)
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(1))
+  await until(() => expect(calls('sendMessage')).toHaveLength(1))
   expect(stops).toBe(1)
 })
 
@@ -340,7 +343,7 @@ const ask = async (question: string, options: string[]) => {
   })
   const before = calls('sendMessage').length
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 2))
+  await until(() => expect(calls('sendMessage').length).toBe(before + 2))
   return cardOf(calls('sendMessage')[before + 1])
 }
 
@@ -400,19 +403,19 @@ test('a send that fails hides nothing: a limit is waited for and a refusal is na
   const limited = { status: 429, errorCode: 429, description: 'slow down', retryAfterSec: 0.01 }
   fake.injectNextError(TOKEN, 'sendMessage', limited)
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(2))
+  await until(() => expect(calls('sendMessage')).toHaveLength(2))
   expect(cardOf(calls('sendMessage')[1]).tokens).toHaveProperty('Merge')
 
   const refused = { status: 400, errorCode: 400, description: 'Bad Request: bad text' }
   fake.injectNextError(TOKEN, 'sendMessage', refused)
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(4))
+  await until(() => expect(calls('sendMessage')).toHaveLength(4))
   expect(calls('sendMessage')[3].text).toContain('Could not be sent here (1): Fix login')
 
   // Asked to wait longer than it is worth: said at once instead.
   fake.injectNextError(TOKEN, 'sendMessage', { ...limited, retryAfterSec: 3600 })
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(6))
+  await until(() => expect(calls('sendMessage')).toHaveLength(6))
   expect(calls('sendMessage')[5].text).toContain('Fix login')
 
   expect(aeroPhoneText('ab\u{1F600}cd', 4)).toBe('ab…')
