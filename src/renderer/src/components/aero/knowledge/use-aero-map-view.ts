@@ -60,6 +60,15 @@ export function useAeroMapView(points: ReadonlyMap<string, AeroMapPoint>) {
       setZoom(1)
       setPan({ x: 0, y: 0 })
     },
+    /** Brings a star that zooming pushed out of the box back to its middle. */
+    reveal: ({ x, y }: AeroMapPoint) => {
+      if (x < 0 || y < 0 || x > size.width || y > size.height) {
+        setPan((current) => ({
+          x: current.x + (size.width / 2 - x) / zoom,
+          y: current.y + (size.height / 2 - y) / zoom
+        }))
+      }
+    },
     /** True right after a drag, whose release is not a click on the star under it. */
     dragged: () => drag.current?.moved === true,
     handlers: {
@@ -69,8 +78,11 @@ export function useAeroMapView(points: ReadonlyMap<string, AeroMapPoint>) {
         }
       },
       onPointerMove: (event: React.PointerEvent) => {
+        if (event.buttons !== 1) {
+          drag.current = null
+        }
         const from = drag.current
-        if (!from || event.buttons !== 1) {
+        if (!from) {
           return
         }
         const dx = event.clientX - from.x

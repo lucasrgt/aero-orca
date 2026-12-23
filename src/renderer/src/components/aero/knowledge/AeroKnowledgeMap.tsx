@@ -39,7 +39,8 @@ export function AeroKnowledgeMap({
 }): React.JSX.Element {
   const t = useTranslate()
   const points = useMemo(() => layoutAeroKnowledgeMap(rows, edges), [rows, edges])
-  const { attach, ready, size, place, zoomBy, reset, dragged, handlers } = useAeroMapView(points)
+  const { attach, ready, size, place, zoomBy, reset, dragged, reveal, handlers } =
+    useAeroMapView(points)
   const [active, setActive] = useState<string | null>(null)
   const areas = [...new Set(rows.map(({ cell }) => aeroMapArea(cell)))].sort()
   const colorOf = (cell: string): string =>
@@ -72,7 +73,7 @@ export function AeroKnowledgeMap({
   const pointed = stars.find(({ row }) => row.id === active)
   const shown = pointed?.row
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-sleek">
       <div
         ref={attach}
         className="relative min-h-64 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
@@ -110,16 +111,27 @@ export function AeroKnowledgeMap({
                   key={row.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${row.title} · ${row.cell}`}
+                  aria-label={[
+                    row.title,
+                    row.cell,
+                    ...(row.retired ? [t('aero.knowledge.retired', 'Replaced')] : []),
+                    ...(row.stale && !row.retired ? [t('aero.knowledge.stale', 'Check again')] : [])
+                  ].join(' · ')}
                   className="group cursor-pointer outline-none"
                   opacity={row.retired ? 0.35 : 1}
                   transform={`translate(${x} ${y})`}
                   onPointerEnter={() => setActive(row.id)}
                   onPointerLeave={() => setActive(null)}
-                  onFocus={() => setActive(row.id)}
+                  onFocus={(event) => {
+                    setActive(row.id)
+                    if (event.currentTarget.matches(':focus-visible')) {
+                      reveal({ x, y })
+                    }
+                  }}
                   onBlur={() => setActive(null)}
-                  onClick={() => {
-                    if (!dragged()) {
+                  onClick={(event) => {
+                    // Assistive technology clicks without a pointer, so an earlier drag says nothing.
+                    if (event.detail === 0 || !dragged()) {
                       onOpen(row.id)
                     }
                   }}

@@ -102,14 +102,21 @@ export function browseAeroKnowledge(
   )
   const rows = ranked.slice(0, MAX_ROWS).map(({ item }) => rowOf(index, item, now))
   const listed = new Set(rows.map(({ id }) => id))
+  // A note can state one link twice.
+  const edges = new Map(
+    index.relations
+      .filter(({ from, to }) => from !== to && listed.has(from) && listed.has(to))
+      .map(({ from, to, kind, origin }) => [
+        `${from} ${to} ${kind}`,
+        { from, to, kind, inferred: origin === 'inferida' }
+      ])
+  )
   return {
     total: index.items.length,
     stale: index.items.filter((item) => stale(item) && !index.replacedIds.has(item.id)).length,
     matched: ranked.length,
     rows,
-    edges: index.relations
-      .filter(({ from, to }) => from !== to && listed.has(from) && listed.has(to))
-      .map(({ from, to, kind, origin }) => ({ from, to, kind, inferred: origin === 'inferida' })),
+    edges: [...edges.values()],
     types: facets(index.items.map((item) => item.type)),
     tags: facets(index.items.flatMap((item) => item.tags)),
     cells: facets(index.items.map((item) => item.slug))

@@ -115,7 +115,15 @@ export function AeroKnowledgeNotes({
           </p>
         )}
       </div>
-      {onMap && <AeroKnowledgeMap rows={list.rows} edges={list.edges} onOpen={onOpen} />}
+      {onMap && (
+        <AeroKnowledgeMap
+          // A new filter starts from the whole map; a file refresh keeps the view.
+          key={JSON.stringify(filter)}
+          rows={list.rows}
+          edges={list.edges}
+          onOpen={onOpen}
+        />
+      )}
       <div
         className={cn(
           'overflow-y-auto scrollbar-sleek',
