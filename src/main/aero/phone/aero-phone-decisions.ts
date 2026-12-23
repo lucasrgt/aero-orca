@@ -291,7 +291,7 @@ function suggestedIn({ card }: SuggestedItem): string {
   if (reason) {
     rows.push(`${translate('aero.phone.reason', 'Reason')}: ${reason}`)
   }
-  return rows.map((row) => row.replace(/\r\n?|\n/g, '\n  ')).join('\n')
+  return rows.map((row) => row.replace(/\r\n?|[\n\v\f\u0085\u2028\u2029]/g, '\n  ')).join('\n')
 }
 
 /** Nothing of `body` was cut, hidden or redacted on its way to the phone. */

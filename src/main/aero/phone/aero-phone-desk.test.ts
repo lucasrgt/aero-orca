@@ -14,6 +14,7 @@ import { TelegramBotApiClient } from '../../telegram/telegram-bot-api'
 import { readAeroDecisionLog } from '../autonomy/aero-decision-log'
 import { createAeroPhoneDecisions } from './aero-phone-decisions'
 import { createAeroPhoneDesk, type AeroPhoneDeskDeps } from './aero-phone-desk'
+import { createAeroPhoneNotes } from './aero-phone-notes'
 import { aeroPhoneText } from './aero-phone-text'
 
 const OWNER = 5001
@@ -363,8 +364,8 @@ test('a suggestion can be accepted only when the owner read all of it', async ()
     expect(Object.keys(cut.tokens)).toEqual(['Dismiss'])
     expect(cut.text).toContain('only be accepted in Aero Orca')
   }
-  const whole = await suggest('Do it\npriority: high\u200b')
-  expect(whole.text).toContain('desc: Do it\n  priority: high[U+200B]\n')
+  const whole = await suggest('Do it\npriority: high\u200b\u2028spec: none')
+  expect(whole.text).toContain('desc: Do it\n  priority: high[U+200B]\n  spec: none\n')
   expect(whole.text).toContain('\npipeline: ship-it')
   await desk.gate(cred, pressed(whole.tokens.Accept))
   expect((await edited(1)).text).toBe('Accepted: Fix login')
@@ -410,4 +411,32 @@ test('a note that could not be sent is sent once at a later look', async () => {
     'Note from an agent: Report\nProject',
     'Note from an agent: Report\nProject'
   ])
+  // Another bot was chosen meanwhile: what waits, or fails late, is not for its owner.
+  const sent: string[] = []
+  let release = (_error?: Error) => {}
+  let post = async (): Promise<void> => {
+    throw new Error('down')
+  }
+  const hold = () =>
+    new Promise<void>((resolve, reject) => {
+      release = (error) => (error ? reject(error) : resolve())
+    })
+  const notes = createAeroPhoneNotes((text) => {
+    sent.push(text)
+    return post()
+  })
+  for (const title of ['one', 'two', 'three']) {
+    await notes.note(title, '')
+  }
+  post = hold
+  const retrying = notes.retry()
+  notes.clear()
+  release()
+  await retrying
+  const late = notes.note('four', '')
+  notes.clear()
+  release(new Error('down'))
+  await late
+  await notes.retry()
+  expect(sent).toHaveLength(5)
 })
