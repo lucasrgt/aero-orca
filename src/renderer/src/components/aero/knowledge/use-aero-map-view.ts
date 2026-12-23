@@ -50,10 +50,10 @@ export function useAeroMapView(points: ReadonlyMap<string, AeroMapPoint>) {
   })
 
   return {
-    ref: setBox,
+    attach: setBox,
     ready: size.width > 0 && size.height > 0,
     size,
-    zoom,
+
     place,
     zoomBy,
     reset: () => {

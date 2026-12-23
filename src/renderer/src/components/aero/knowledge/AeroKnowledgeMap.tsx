@@ -39,14 +39,14 @@ export function AeroKnowledgeMap({
 }): React.JSX.Element {
   const t = useTranslate()
   const points = useMemo(() => layoutAeroKnowledgeMap(rows, edges), [rows, edges])
-  const view = useAeroMapView(points)
+  const { attach, ready, size, place, zoomBy, reset, dragged, handlers } = useAeroMapView(points)
   const [active, setActive] = useState<string | null>(null)
   const areas = [...new Set(rows.map(({ cell }) => aeroMapArea(cell)))].sort()
   const colorOf = (cell: string): string =>
     AREA_COLORS[areas.indexOf(aeroMapArea(cell)) % AREA_COLORS.length]
   const stars = rows.map((row) => ({
     row,
-    ...view.place(points.get(row.id) ?? { x: 0, y: 0 }),
+    ...place(points.get(row.id) ?? { x: 0, y: 0 }),
     radius: Math.min(11, 4 + row.links * 0.75)
   }))
   const nameOf = ({ row, x, y, radius }: (typeof stars)[number]): AeroMapName => ({
@@ -67,19 +67,19 @@ export function AeroKnowledgeMap({
       ...stars.toSorted((a, b) => b.row.links - a.row.links).map(nameOf)
     ],
     stars,
-    view.size.width
+    size.width
   )
   const pointed = stars.find(({ row }) => row.id === active)
   const shown = pointed?.row
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
-        ref={view.ref}
+        ref={attach}
         className="relative min-h-64 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
-        {...view.handlers}
+        {...handlers}
       >
-        {view.ready && (
-          <svg width={view.size.width} height={view.size.height} className="absolute inset-0">
+        {ready && (
+          <svg width={size.width} height={size.height} className="absolute inset-0">
             {edges.map(({ from, to, kind, inferred }) => {
               const a = points.get(from)
               const b = points.get(to)
@@ -87,7 +87,7 @@ export function AeroKnowledgeMap({
                 return null
               }
               const line = LINES[kind] ?? LINES.references
-              const [start, end] = [view.place(a), view.place(b)]
+              const [start, end] = [place(a), place(b)]
               const touched = active === from || active === to
               return (
                 <line
@@ -119,7 +119,7 @@ export function AeroKnowledgeMap({
                   onFocus={() => setActive(row.id)}
                   onBlur={() => setActive(null)}
                   onClick={() => {
-                    if (!view.dragged()) {
+                    if (!dragged()) {
                       onOpen(row.id)
                     }
                   }}
@@ -174,7 +174,7 @@ export function AeroKnowledgeMap({
             size="icon-xs"
             variant="outline"
             aria-label={t('aero.knowledge.map.zoomIn', 'Zoom in')}
-            onClick={() => view.zoomBy(1.5)}
+            onClick={() => zoomBy(1.5)}
           >
             <ZoomIn />
           </Button>
@@ -182,7 +182,7 @@ export function AeroKnowledgeMap({
             size="icon-xs"
             variant="outline"
             aria-label={t('aero.knowledge.map.zoomOut', 'Zoom out')}
-            onClick={() => view.zoomBy(1 / 1.5)}
+            onClick={() => zoomBy(1 / 1.5)}
           >
             <ZoomOut />
           </Button>
@@ -190,7 +190,7 @@ export function AeroKnowledgeMap({
             size="icon-xs"
             variant="outline"
             aria-label={t('aero.knowledge.map.fit', 'Show the whole map')}
-            onClick={view.reset}
+            onClick={reset}
           >
             <Maximize />
           </Button>
