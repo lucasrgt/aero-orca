@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { List, Plus, Waypoints } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/class-names'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AeroKnowledgeRow } from '../../../../../shared/aero/aero-knowledge-panel'
 import { AeroKnowledgeFilters } from './AeroKnowledgeFilters'
 import { AeroNoteButton } from './AeroNoteButton'
+import { AeroKnowledgeMap } from './AeroKnowledgeMap'
 import { AeroKnowledgeNoteEditor } from './AeroKnowledgeNoteEditor'
 import { aeroNoteTypeLabel, aeroProvenanceLabel } from './aero-knowledge-labels'
+import { useAeroKnowledgeLens } from './aero-knowledge-lens'
 import type { useAeroKnowledge } from './use-aero-knowledge'
 
 function NoteRow({
@@ -55,7 +59,9 @@ export function AeroKnowledgeNotes({
 }): React.JSX.Element {
   const t = useTranslate()
   const [creating, setCreating] = useState(false)
+  const [lens, setLens] = useAeroKnowledgeLens()
   const { filter, changeFilter, list, error, refresh } = knowledge
+  const onMap = lens === 'map' && list !== null && list.rows.length > 0
   return (
     <>
       <div className="space-y-2 border-b border-border p-3">
@@ -69,6 +75,25 @@ export function AeroKnowledgeNotes({
             aria-label={t('aero.knowledge.search', 'Search notes')}
             onChange={(event) => changeFilter({ q: event.target.value })}
           />
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            aria-label={t('aero.knowledge.lens', 'Show notes as')}
+            value={lens}
+            onValueChange={(next) => {
+              if (next) {
+                setLens(next === 'map' ? 'map' : 'list')
+              }
+            }}
+          >
+            <ToggleGroupItem value="list" aria-label={t('aero.knowledge.lensList', 'List')}>
+              <List />
+            </ToggleGroupItem>
+            <ToggleGroupItem value="map" aria-label={t('aero.knowledge.lensMap', 'Map')}>
+              <Waypoints />
+            </ToggleGroupItem>
+          </ToggleGroup>
           <Button size="sm" variant="outline" disabled={!list} onClick={() => setCreating(true)}>
             <Plus className="size-4" />
             {t('aero.knowledge.newNote', 'New note')}
@@ -90,7 +115,21 @@ export function AeroKnowledgeNotes({
           </p>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-1 scrollbar-sleek">
+      {onMap && (
+        <AeroKnowledgeMap
+          // A new filter starts from the whole map; a file refresh keeps the view.
+          key={JSON.stringify(filter)}
+          rows={list.rows}
+          edges={list.edges}
+          onOpen={onOpen}
+        />
+      )}
+      <div
+        className={cn(
+          'overflow-y-auto scrollbar-sleek',
+          onMap ? 'max-h-32 shrink-0 empty:hidden' : 'min-h-0 flex-1 p-1'
+        )}
+      >
         {error && (
           <p role="alert" className="p-2 text-sm break-words text-destructive">
             {t('aero.knowledge.loadError', 'Could not read the notes: {{value0}}', {
@@ -116,11 +155,13 @@ export function AeroKnowledgeNotes({
             {t('aero.knowledge.noMatch', 'No note matches this search.')}
           </p>
         )}
-        <ul>
-          {list?.rows.map((row) => (
-            <NoteRow key={row.id} row={row} onOpen={onOpen} />
-          ))}
-        </ul>
+        {!onMap && (
+          <ul>
+            {list?.rows.map((row) => (
+              <NoteRow key={row.id} row={row} onOpen={onOpen} />
+            ))}
+          </ul>
+        )}
         {list && list.unreadable.length > 0 && (
           <details className="p-2 text-xs text-muted-foreground">
             <summary>
