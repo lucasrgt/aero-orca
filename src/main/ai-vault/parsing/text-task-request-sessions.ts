@@ -1,7 +1,7 @@
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { TEXT_TASK_PROMPT_OPENINGS } from '../../../shared/text-generation/text-task-prompt-openings'
 import { AERO_EFFORT_JUDGE_PROMPT_OPENING } from '../../aero/aero-effort-judge-text'
-import { AERO_CURATOR_PROMPT_OPENING } from '../../../shared/aero/aero-curator-prompt'
+import { AERO_CURATOR_PROMPT_OPENING } from '../../../shared/aero/aero-curator-prompt-opening'
 
 export const MAX_TEXT_TASK_REQUEST_MESSAGES = 6
 

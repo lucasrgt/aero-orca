@@ -1,6 +1,7 @@
 import type { AeroCuratorChange } from './aero-curator'
 import type { AeroKnowledgeDebt } from './aero-curator-debt'
 import type { AeroCuratorPool } from './aero-curator-pool'
+import { AERO_CURATOR_PROMPT_OPENING } from './aero-curator-prompt-opening'
 import {
   excerptAeroCuratorText,
   fitAeroCuratorText,
@@ -8,9 +9,6 @@ import {
 } from './aero-curator-text'
 import { aeroIdPrefix } from './aero-item-serializer'
 import { isAeroItemStale, type AeroKnowledgeItem } from './aero-knowledge-item'
-
-/** Opens every curator prompt, so AI Vault hides its runs like chat naming. */
-export const AERO_CURATOR_PROMPT_OPENING = "Curate a project's knowledge notes."
 
 const TEXT_HEAD_CHARS = 1000
 const TEXT_TAIL_CHARS = 2000
