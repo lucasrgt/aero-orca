@@ -3,14 +3,19 @@ import { z } from 'zod'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
 import type { AeroPhoneState } from '../../shared/aero/aero-phone'
+import type { Automation } from '../../shared/automations/automation-definition'
 import { getAutomationRunRepoId } from '../../shared/automations/history/automation-run-identity'
+import { AERO_QUOTA_ALERT_OFF } from '../../shared/aero/aero-quota-alerts'
+import { aeroQuotaReadings, type AeroQuotaReading } from '../../shared/aero/aero-quota-readings'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { retriageAnsweredAeroKanbanCard } from '../aero/aero-kanban-triage'
 import {
+  aeroAutonomyRuntime,
   currentAeroAutonomyControl,
   setAeroAutonomyEmergencyStop
 } from '../aero/autonomy/aero-autonomy-runtime'
+import { onAeroAutonomyControlChange } from '../aero/autonomy/aero-autonomy-control-signal'
 import { mutateAeroAutonomyControl } from '../aero/autonomy/aero-autonomy-store'
 import { createAeroInboxNotices } from '../aero/inbox/aero-inbox-notices'
 import { listAeroInbox } from '../aero/inbox/aero-inbox-store'
@@ -26,6 +31,8 @@ import { mainI18n } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { aeroDecisionServices } from './aero-decisions'
+import { answerFromAeroProject, isAeroStopped } from './aero-phone-ask'
+import { aeroQuotaThresholds } from './aero-quota-alerts'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
 
@@ -33,6 +40,9 @@ const LOOK_MS = 60_000
 const MAX_LOOK_MS = 15 * 60_000
 /** Finding a board's root runs git, and boards rarely move. */
 const PROJECTS_MS = 10 * 60_000
+/** As often as Orca reads usage while its window is in use. */
+const USAGE_MS = 15 * 60_000
+const ALL_WORKSPACES = 10_000
 
 const ChooseInput = lazyZodSchema(() => z.string().min(1).max(64).nullable())
 
@@ -75,12 +85,39 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     return projects.found
   }
 
+  /** Away from the computer nothing else reads usage, so the alerts ask for it themselves. */
+  async function readQuota(): Promise<AeroQuotaReading[] | null> {
+    const thresholds = aeroQuotaThresholds()
+    if (!thresholds) {
+      return null
+    }
+    const { rateLimits } = aeroAutonomyRuntime()
+    const state = await rateLimits.getState()
+    const wanted = Math.min(thresholds.session, thresholds.weekly) < AERO_QUOTA_ALERT_OFF
+    for (const provider of ['claude', 'codex'] as const) {
+      // Not by its windows: a failed read drops them, and nothing is read yet after a hidden start.
+      if (wanted && state[provider]?.status !== 'unavailable') {
+        rateLimits.requestUsageReading(provider, { notWithinMs: USAGE_MS })
+      }
+    }
+    return aeroQuotaReadings(state, thresholds, Date.now())
+  }
+
   /** Off as well once the bot is disconnected or paired with someone else. */
   const active = (): AeroPhoneChoice | null =>
     chosen &&
     runtime.telegramHost?.getCredential(chosen.telegramBotId)?.ownerUserId === chosen.ownerUserId
       ? chosen
       : null
+
+  const projectOf = (automation: Automation): string => {
+    const repoId = getAutomationRunRepoId(automation)
+    return (
+      store.getBots().find((bot) => bot.id === automation.bot?.botId)?.name ??
+      store.getRepos().find((repo) => repo.id === repoId)?.displayName ??
+      repoId
+    )
+  }
 
   const made = createAeroPhoneDesk({
     saved: () => chosen,
@@ -112,23 +149,32 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
           updatedAt: _updated,
           ...definition
         } = automation
-        const repoId = getAutomationRunRepoId(automation)
         return {
           id: automation.id,
           name: automation.name,
-          project:
-            store.getBots().find((bot) => bot.id === automation.bot?.botId)?.name ??
-            store.getRepos().find((repo) => repo.id === repoId)?.displayName ??
-            repoId,
+          project: projectOf(automation),
           definition: JSON.stringify(definition)
         }
       }),
     runAutomation: (id) => runtime.runAutomationNow(id),
-    stopped: () =>
-      currentAeroAutonomyControl().then(
-        (control) => control.stop.engaged,
-        () => true
-      ),
+    stopped: isAeroStopped,
+    onControlChange: onAeroAutonomyControlChange,
+    answer: (question) => answerFromAeroProject(question, store, authorize),
+    quota: readQuota,
+    places: () => store.getRepos().map(({ id, displayName }) => ({ id, name: displayName })),
+    routines: () =>
+      store.listAutomations().map((automation) => {
+        const projectId = getAutomationRunRepoId(automation)
+        const { name, enabled, rrule, dtstart, on, nextRunAt } = automation
+        const project = projectOf(automation)
+        return { name, enabled, rrule, dtstart, on, nextRunAt, projectId, project }
+      }),
+    workspaces: async () =>
+      (
+        await runtime.getWorktreePs(ALL_WORKSPACES, true, false, undefined, {
+          includeSidebarHidden: true
+        })
+      ).worktrees.filter(({ isArchived }) => !isArchived),
     stop: async () => {
       const { stopRuns, dataDirectory } = aeroDecisionServices(authorize)
       setAeroAutonomyEmergencyStop(true)
@@ -180,7 +226,10 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
     return made.gate(cred, update)
   })
   look(LOOK_MS)
-  app.once('will-quit', () => clearTimeout(timer))
+  app.once('will-quit', () => {
+    clearTimeout(timer)
+    made.reset()
+  })
 
   async function state(): Promise<AeroPhoneState> {
     // Unreadable shows as off, and choosing again repairs it.
@@ -209,8 +258,11 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       throw new Error('That Telegram bot is not paired with its owner')
     }
     const next = id !== null && ownerUserId ? { telegramBotId: id, ownerUserId } : null
-    // Off takes effect even when it cannot be saved.
-    chosen = next === null ? null : chosen
+    if (next === null) {
+      // Off takes effect even when it cannot be saved.
+      chosen = null
+      made.reset()
+    }
     await saveAeroPhoneChoice(next)
     made.reset()
     chosen = next

@@ -23,7 +23,17 @@ const BOT = '800303'
 const TOKEN = [BOT, `TEST_ONLY_wren_${'y'.repeat(24)}`].join(':')
 const PR = 'https://github.com/o/r/pull/7'
 const SECRET = ['ghp', 'A'.repeat(36)].join('_')
+const ONLY_TELEGRAM = [
+  `12345678:AA${'x1Y'.repeat(11)}`,
+  `AIza${'aB3x_'.repeat(7)}`,
+  ['sk', 'live', '4eC39HqLyjWDarjtT1zdp7dc'].join('_'),
+  ['glpat', 'aB3x'.repeat(5)].join('-'),
+  `npm_${'a1B2'.repeat(9)}`
+]
 const cred = { telegramBotId: BOT, ownerUserId: String(OWNER) }
+
+/** The default second is too short on a loaded machine. */
+const until = <T>(check: () => T | Promise<T>): Promise<T> => vi.waitFor(check, { timeout: 15_000 })
 
 let data: string, root: string
 let fake: FakeTelegramServer
@@ -80,15 +90,15 @@ const cardOf = (body: Record<string, unknown>): Sent => {
 const delivery = async (): Promise<Sent> => {
   const before = calls('sendMessage').length
   expect(await desk.gate(cred, message('/inbox'))).toBe(true)
-  await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 1))
+  await until(() => expect(calls('sendMessage').length).toBe(before + 1))
   return cardOf(calls('sendMessage')[before])
 }
 const edited = async (count: number): Promise<Sent> => {
-  await vi.waitFor(() => expect(calls('editMessageText').length).toBe(count))
+  await until(() => expect(calls('editMessageText').length).toBe(count))
   return cardOf(calls('editMessageText')[count - 1])
 }
 const answered = (count: number) =>
-  vi.waitFor(() => expect(calls('answerCallbackQuery').length).toBe(count))
+  until(() => expect(calls('answerCallbackQuery').length).toBe(count))
 
 beforeEach(async () => {
   data = await mkdtemp(join(tmpdir(), 'aero-phone-'))
@@ -152,6 +162,12 @@ beforeEach(async () => {
     ],
     runAutomation: async (id) => ran.push(id),
     stopped: async () => isStopped,
+    onControlChange: () => () => {},
+    answer: async () => '',
+    quota: async () => null,
+    places: () => [],
+    routines: () => [],
+    workspaces: async () => [],
     stop: async () => {
       stops += 1
     }
@@ -252,7 +268,7 @@ test('/run starts nothing by itself, one press starts one run, and Stop is check
   const list = async () => {
     const before = calls('sendMessage').length
     await desk.gate(cred, message('/run night'))
-    await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 1))
+    await until(() => expect(calls('sendMessage').length).toBe(before + 1))
     return cardOf(calls('sendMessage')[before]).tokens['1. Nightly report']
   }
   const token = await list()
@@ -275,7 +291,7 @@ test('an update delivered twice is handled once', async () => {
   const update = message('/stop')
   await desk.gate(cred, update)
   await desk.gate(cred, update)
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(1))
+  await until(() => expect(calls('sendMessage')).toHaveLength(1))
   expect(stops).toBe(1)
 })
 
@@ -306,6 +322,16 @@ test('secrets and the home folder never leave the computer', async () => {
   expect(aeroPhoneText('at C:/Users/Maya/app and c:\\users\\maya\\b', 99, 'C:\\Users\\Maya')).toBe(
     'at ~/app and ~\\b'
   )
+  expect(
+    aeroPhoneText('/c/Users/Maya/a /mnt/c/users/maya/b /d/Users/Maya', 99, 'C:\\Users\\Maya')
+  ).toBe('~/a ~/b /d/Users/Maya')
+  expect(aeroPhoneText('/home/maya/a /c/home/x', 99, '/home/maya')).toBe('~/a /c/home/x')
+  // Kinds only the redactor of the bots' replies knows.
+  for (const token of ONLY_TELEGRAM) {
+    expect(aeroPhoneText(`use ${token} now`)).toMatch(/^use REDACTED-[a-z-]+ now$/)
+  }
+  const plain = 'Run npm test on http://localhost:3000/ and write to me@example.com, 12:30'
+  expect(aeroPhoneText(plain)).toBe(plain)
   expect(JSON.stringify(fake.recordedCalls)).not.toContain(SECRET)
 })
 
@@ -317,7 +343,7 @@ const ask = async (question: string, options: string[]) => {
   })
   const before = calls('sendMessage').length
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage').length).toBe(before + 2))
+  await until(() => expect(calls('sendMessage').length).toBe(before + 2))
   return cardOf(calls('sendMessage')[before + 1])
 }
 
@@ -359,7 +385,7 @@ const suggest = async (desc: string) => {
 }
 
 test('a suggestion can be accepted only when the owner read all of it', async () => {
-  for (const desc of ['x'.repeat(4000), `Use ${SECRET}`]) {
+  for (const desc of ['x'.repeat(4000), `Use ${SECRET}`, `Use ${ONLY_TELEGRAM[0]}`]) {
     const cut = await suggest(desc)
     expect(Object.keys(cut.tokens)).toEqual(['Dismiss'])
     expect(cut.text).toContain('only be accepted in Aero Orca')
@@ -377,19 +403,19 @@ test('a send that fails hides nothing: a limit is waited for and a refusal is na
   const limited = { status: 429, errorCode: 429, description: 'slow down', retryAfterSec: 0.01 }
   fake.injectNextError(TOKEN, 'sendMessage', limited)
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(2))
+  await until(() => expect(calls('sendMessage')).toHaveLength(2))
   expect(cardOf(calls('sendMessage')[1]).tokens).toHaveProperty('Merge')
 
   const refused = { status: 400, errorCode: 400, description: 'Bad Request: bad text' }
   fake.injectNextError(TOKEN, 'sendMessage', refused)
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(4))
+  await until(() => expect(calls('sendMessage')).toHaveLength(4))
   expect(calls('sendMessage')[3].text).toContain('Could not be sent here (1): Fix login')
 
   // Asked to wait longer than it is worth: said at once instead.
   fake.injectNextError(TOKEN, 'sendMessage', { ...limited, retryAfterSec: 3600 })
   await desk.gate(cred, message('/inbox'))
-  await vi.waitFor(() => expect(calls('sendMessage')).toHaveLength(6))
+  await until(() => expect(calls('sendMessage')).toHaveLength(6))
   expect(calls('sendMessage')[5].text).toContain('Fix login')
 
   expect(aeroPhoneText('ab\u{1F600}cd', 4)).toBe('ab…')

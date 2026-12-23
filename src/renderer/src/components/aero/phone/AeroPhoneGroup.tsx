@@ -54,7 +54,7 @@ export function AeroPhoneGroup(): React.JSX.Element {
               )
             : t(
                 'aero.phone.description',
-                'It sends you new decisions and notes, and takes /inbox, /run and /stop. While on, it answers only you, in your private chat: it ignores groups and people you shared it with. Titles and summaries from your boards pass through Telegram.'
+                'It sends you new decisions, notes and quota alerts, and takes /inbox, /run, /routines, /agents, /ws, /ask and /stop. While on, it answers only you, in your private chat: it ignores groups and people you shared it with. Names, titles, summaries and answers from your projects pass through Telegram, and /ask uses Claude quota.'
               )
         }
         control={

@@ -10,6 +10,11 @@ const ChoiceSchema = lazyZodSchema(() =>
 )
 export type AeroPhoneChoice = { telegramBotId: string; ownerUserId: string }
 
+export const isSameAeroPhoneChoice = (
+  one: AeroPhoneChoice | null,
+  other: AeroPhoneChoice
+): boolean => one?.telegramBotId === other.telegramBotId && one.ownerUserId === other.ownerUserId
+
 const choicePath = (): string => join(aeroUserDataPath(), 'aero-phone.json')
 
 /** Off unless a bot was chosen; throws when that cannot be told. The bot's token stays in upstream's sealed store. */
