@@ -1,7 +1,7 @@
 import { aeroAutonomyCeiling, aeroAutonomyWindow } from '../../../shared/aero/aero-autonomy-control'
 import type { AeroAutonomySnapshot } from '../../../shared/aero/aero-autonomy-panel'
 import { slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
-import { aeroLocalDay } from '../../../shared/aero/intake/aero-daily-report'
+import { aeroLocalDay, isAeroDayTaken } from '../../../shared/aero/intake/aero-daily-report'
 import {
   decideAeroSuggest,
   type AeroSuggestReason
@@ -72,7 +72,7 @@ export async function readAeroIntakeView(
     stopped: control.stop.engaged,
     grant: snapshot.grant,
     ...(intake.problem ? { policyProblem: intake.problem } : {}),
-    lookedToday: !own?.claimed && state.days[key] === day,
+    lookedToday: !own?.claimed && isAeroDayTaken(state.days[key], at),
     room,
     budgetSet: aeroAutonomyCeiling(control.budget, at) !== null,
     ...usage,

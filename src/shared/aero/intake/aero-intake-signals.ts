@@ -39,7 +39,12 @@ export function aeroIssueMarker(repository: string, number: number): string {
   return `[src: gh/${repository.toLowerCase()}#${number}]`
 }
 
-export const aeroIssueSource = (number: number) => `gh:#${number}`
+/** Names the repository too: after `origin` changes, #7 is another issue. */
+export const aeroIssueSource = (repository: string, number: number) =>
+  `gh:${repository.toLowerCase()}#${number}`
+
+/** `gh` prints a GitHub App as `app/name`; a policy and GitHub itself write `name[bot]`. */
+const loginOf = (login: string) => login.trim().replace(/^app\/(.+)$/i, '$1[bot]')
 
 const Issue = lazyZodSchema(() =>
   z.object({
@@ -76,12 +81,16 @@ export function parseAeroGitHubIssues(repository: string, json: string): AeroGit
               body: (issue.data.body ?? '').trim(),
               url: `https://github.com/${repository}/issues/${issue.data.number}`,
               labels: issue.data.labels.map((label) => label.name),
-              author: issue.data.author?.login ?? ''
+              author: loginOf(issue.data.author?.login ?? '')
             }
           ]
         : []
     })
 }
+
+export const aeroTrustedAuthors = (repository: string, trusted: readonly string[]): string[] => [
+  ...new Set([repository.split('/')[0], ...trusted].map((login) => loginOf(login).toLowerCase()))
+]
 
 /** autopilot.rs `author_trusted`: the owner of the repository, or a login its policy names. */
 export function isAeroTrustedAuthor(
@@ -89,10 +98,8 @@ export function isAeroTrustedAuthor(
   repository: string,
   trusted: readonly string[]
 ): boolean {
-  const author = login.trim().toLowerCase()
-  return (
-    author !== '' && (author === repository.split('/')[0].toLowerCase() || trusted.includes(author))
-  )
+  const author = loginOf(login).toLowerCase()
+  return author !== '' && aeroTrustedAuthors(repository, trusted).includes(author)
 }
 
 export const hasAeroIssueLabel = (issue: AeroGitHubIssue, label: string) =>
@@ -113,7 +120,7 @@ export function aeroIssueSignals(
     )
     .slice(0, MAX_ISSUE_SIGNALS)
     .map((issue) => ({
-      id: aeroIssueSource(issue.number),
+      id: aeroIssueSource(repository, issue.number),
       origin: issue.url,
       text: `issue #${issue.number}: ${issue.title}\n${clipAeroText(issue.body, 500)}`,
       marker: aeroIssueMarker(repository, issue.number)

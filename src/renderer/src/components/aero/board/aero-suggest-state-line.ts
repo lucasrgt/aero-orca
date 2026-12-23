@@ -10,6 +10,11 @@ export function aeroSuggestStateLine(
   { code, detail = '' }: AeroSuggestReason
 ): string {
   switch (code) {
+    case 'record':
+      return t(
+        'aero.intake.state.record',
+        'The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start a new record.'
+      )
     case 'off':
       return t('aero.intake.state.off', 'Off. Nothing is suggested by itself.')
     case 'paused':

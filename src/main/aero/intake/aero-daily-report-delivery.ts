@@ -14,6 +14,7 @@ export async function deliverAeroDailyReport(message: AeroDailyReportMessage): P
     kind: 'daily-report',
     summary: message.summary,
     body: message.body,
-    dedupeKey: `autopilot-report:${message.day}`
+    dedupeKey: `autopilot-report:${message.day}`,
+    coalesceKey: 'autopilot-report'
   })
 }

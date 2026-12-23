@@ -1,8 +1,5 @@
 import type { AeroIssueImportResult } from '../../../shared/aero/intake/aero-intake-panel'
-import {
-  AERO_IMPORT_LIMIT,
-  planAeroIssueImport
-} from '../../../shared/aero/intake/aero-issue-import'
+import { planAeroIssueImport } from '../../../shared/aero/intake/aero-issue-import'
 import { allowsAeroSuggestions } from '../../../shared/aero/intake/aero-suggest-plan'
 import { reserveAeroAutopilotStart } from '../autopilot/aero-autopilot-run-control'
 import { addAeroIntakeCards } from './aero-intake-board'
@@ -53,8 +50,8 @@ export async function importAeroIssues(
   }
   const release = reserveAeroAutopilotStart()
   try {
-    const label = intake.policy.github_label
-    const { repository, issues } = await sources.readIssues(root, AERO_IMPORT_LIMIT, label)
+    const { trusted_authors: trusted, github_label: label } = intake.policy
+    const { repository, issues, truncated } = await sources.readIssues(root, trusted, label)
     const current = await allowed(sources, root)
     const plan = await addAeroIntakeCards(root, current.board, 'github', sources.now(), (cards) =>
       planAeroIssueImport(repository, issues, current.intake.policy, cards, current.dismissed)
@@ -64,7 +61,7 @@ export async function importAeroIssues(
       created: plan.cards.length,
       known: plan.known,
       untrusted: plan.untrusted,
-      truncated: issues.length >= AERO_IMPORT_LIMIT
+      truncated
     }
   } finally {
     release()

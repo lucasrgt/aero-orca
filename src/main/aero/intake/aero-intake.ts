@@ -14,7 +14,12 @@ import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import { reserveAeroAutopilotStart } from '../autopilot/aero-autopilot-run-control'
 import { addAeroIntakeCards } from './aero-intake-board'
 import { gatherAeroSignals, type readAeroIssues } from './aero-intake-gather'
-import { claimAeroSuggestDay, readAeroIntake, settleAeroSuggestDay } from './aero-intake-store'
+import {
+  AeroIntakeUnusableError,
+  claimAeroSuggestDay,
+  readAeroIntake,
+  settleAeroSuggestDay
+} from './aero-intake-store'
 import { readAeroIntakeView, type AeroIntakeSources, type AeroOwnLook } from './aero-intake-view'
 import type { AeroSuggestQuestion } from './aero-suggest-model'
 
@@ -181,7 +186,17 @@ export function createAeroIntake(services: AeroIntakeServices) {
     },
 
     status: async (root: string): Promise<AeroIntakeStatus> => {
-      const { reason, intake } = await view(root)
+      const current = await view(root).catch((error: unknown) => {
+        if (error instanceof AeroIntakeUnusableError) {
+          return undefined
+        }
+        throw error
+      })
+      if (!current) {
+        // Shown as on, so the owner can switch it off, which starts a new record.
+        return { enabled: true, reason: { code: 'record' }, github: { listed: false, label: '' } }
+      }
+      const { reason, intake } = current
       const { suggest: enabled, last } = await readAeroIntake(dataDirectory)
       const key = aeroAutonomyRepoKey(root)
       return {

@@ -28,9 +28,11 @@ import {
   claimAeroSuggestDay,
   readAeroIntake,
   rememberAeroDismissedSource,
-  setAeroSuggestions
+  setAeroSuggestions,
+  settleAeroSuggestDay
 } from './aero-intake-store'
 import { importAeroIssues } from './aero-issue-intake'
+import type * as IntakeStore from './aero-intake-store'
 
 const POLICY = 'level = "suggest"\nsources = ["kanban", "github"]\n'
 let data: string, root: string, now: number, prompts: string[]
@@ -66,7 +68,8 @@ function services(): AeroIntakeServices {
     },
     readIssues: async () => ({
       repository: 'owner/app',
-      issues: parseAeroGitHubIssues('owner/app', JSON.stringify(issues))
+      issues: parseAeroGitHubIssues('owner/app', JSON.stringify(issues)),
+      truncated: false
     })
   }
 }
@@ -80,8 +83,9 @@ beforeEach(async () => {
   data = await mkdtemp(join(tmpdir(), 'aero-intake-'))
   root = join(data, 'Project')
   prompts = []
+  held = ['Task own']
   issues = [issue(1, 'owner'), issue(2, 'stranger', [], 'secret plan')]
-  ask = async () => ({ suggestions: [suggestion('Fix one', 'gh:#1')] })
+  ask = async () => ({ suggestions: [suggestion('Fix one', 'gh:owner/app#1')] })
   await writeAeroPolicy(root, POLICY)
   await writeAeroBoard(root, aeroReadyCardToml('own', 'high'))
   await control({ action: 'grant', level: 'suggest' })
@@ -133,10 +137,54 @@ test('the day is taken before the call, so a broken CLI is not asked again after
   expect(prompts).toHaveLength(2)
 })
 
-test('two app processes cannot take the same day of a project', async () => {
+/** The store with an empty memory of its own, as another app process has it. */
+async function otherProcess(): Promise<typeof IntakeStore> {
+  vi.resetModules()
+  const store: typeof IntakeStore = await import('./aero-intake-store')
+  await store.readAeroIntake(data)
+  return store
+}
+
+test('two app processes cannot take the same day, and neither erases what the other refused', async () => {
   await setAeroSuggestions(data, root, true)
-  const claims = await Promise.all([1, 2, 3].map(() => claimAeroSuggestDay(data, root, now)))
-  expect(claims.filter(Boolean)).toHaveLength(1)
+  const [one, two] = [await otherProcess(), await otherProcess()]
+  expect(await one.claimAeroSuggestDay(data, root, now)).toBe(true)
+  await one.rememberAeroDismissedSource(data, root, 'todo:one')
+  expect(await one.claimAeroReport(data, now)).not.toBeNull()
+
+  expect(await two.claimAeroSuggestDay(data, root, now)).toBe(false)
+  expect(await two.claimAeroReport(data, now)).toBeNull()
+  await two.rememberAeroDismissedSource(data, root, 'todo:two')
+  const saved = await (await otherProcess()).readAeroIntake(data)
+  expect(Object.values(saved.dismissed)).toEqual([['todo:one', 'todo:two']])
+  expect(Object.values(saved.days)).toEqual(['2026-12-05'])
+})
+
+test('a clock set back frees no second look, and one set far ahead does not block', async () => {
+  const DAY = 86_400_000
+  await setAeroSuggestions(data, root, true)
+  expect(await claimAeroSuggestDay(data, root, now)).toBe(true)
+  expect(await claimAeroSuggestDay(data, root, now - DAY)).toBe(false)
+  expect(await claimAeroSuggestDay(data, root, now + 400 * DAY)).toBe(true)
+  expect(await claimAeroSuggestDay(data, root, now + DAY)).toBe(true)
+})
+
+test('sources of any size leave a record that can be read after a restart', async () => {
+  await setAeroSuggestions(data, root, true)
+  for (const letter of ['a', 'b']) {
+    await rememberAeroDismissedSource(data, root, letter.repeat(2_200_000))
+  }
+  const saved = await (await otherProcess()).readAeroIntake(data)
+  expect(Object.keys(saved.suggest)).toHaveLength(1)
+  await expect(
+    settleAeroSuggestDay(
+      data,
+      root,
+      { outcome: 'made', detail: '', made: [suggestion('x'.repeat(5_000_000), 'todo:1')] },
+      now
+    )
+  ).rejects.toThrow('too large')
+  expect(await (await otherProcess()).readAeroIntake(data)).toEqual(saved)
 })
 
 test('Stop during the call ends it and its answer writes no card', async () => {
@@ -150,7 +198,7 @@ test('Stop during the call ends it and its answer writes no card', async () => {
       }
       signal.addEventListener('abort', () => resolve())
     })
-    return { suggestions: [suggestion('Fix one', 'gh:#1')] }
+    return { suggestions: [suggestion('Fix one', 'gh:owner/app#1')] }
   }
   await createAeroIntake(services()).tick()
   expect(await titles()).toEqual([['Task own', false]])
@@ -172,21 +220,21 @@ test('no look starts while a run is active, and no run starts during a look', as
 
 test('a dismissed source is not offered again', async () => {
   await setAeroSuggestions(data, root, true)
-  await rememberAeroDismissedSource(data, root, 'gh:#1')
+  await rememberAeroDismissedSource(data, root, 'gh:owner/app#1')
   await createAeroIntake(services()).tick()
   expect(prompts).toEqual([])
   expect(await titles()).toEqual([['Task own', false]])
 })
 
 test('what another process writes to the record neither switches it on nor forgets a refusal', async () => {
-  await rememberAeroDismissedSource(data, root, 'gh:#1')
+  await rememberAeroDismissedSource(data, root, 'gh:owner/app#1')
   const file = join(data, 'aero-autonomy', 'intake.json')
   const forged = JSON.parse(await readFile(file, 'utf8'))
   const [key] = Object.keys(forged.dismissed)
   await writeFile(file, JSON.stringify({ ...forged, suggest: { [key]: true }, dismissed: {} }))
   await createAeroIntake(services()).tick()
   expect(prompts).toEqual([])
-  expect((await readAeroIntake(data)).dismissed[key]).toEqual(['gh:#1'])
+  expect((await readAeroIntake(data)).dismissed[key]).toEqual(['gh:owner/app#1'])
 })
 
 test('after an app start a saved switch waits until the owner resumes it', async () => {
@@ -222,11 +270,14 @@ test('a damaged record stops everything instead of reading as empty', async () =
     const sent: AeroDailyReportMessage[] = []
     await expect(report(sent).tick()).rejects.toThrow()
     expect([prompts, sent]).toEqual([[], []])
+    await setAeroSuggestions(data, root, false)
+    expect(await readAeroIntake(data)).toMatchObject({ suggest: {} })
   } finally {
     await rm(other, { recursive: true, force: true })
   }
 })
 
+let held: string[]
 const report = (sent: AeroDailyReportMessage[], deliver = async () => {}) =>
   createAeroDailyReport({
     dataDirectory: data,
@@ -234,7 +285,7 @@ const report = (sent: AeroDailyReportMessage[], deliver = async () => {}) =>
     closing: () => false,
     roots: async () => [root],
     pending: async () => [],
-    held: async () => ['Task own'],
+    held: async () => held,
     deliver: async (message) => {
       sent.push(message)
       await deliver()
@@ -251,10 +302,19 @@ test('the report leaves once a day, also when delivering it failed', async () =>
   expect(sent).toMatchObject([
     { day: '2026-12-05', body: 'Ready cards waiting for you to let them run (1)' }
   ])
-  now += 86_400_000
-  vi.setSystemTime(now)
-  await report(sent).tick()
+  const nextDay = async () => {
+    now += 86_400_000
+    vi.setSystemTime(now)
+    await report(sent).tick()
+  }
+  await nextDay()
   expect(sent).toHaveLength(2)
+  // Nothing new waits, so the same card alone sends no other one.
+  await nextDay()
+  expect(sent).toHaveLength(2)
+  held = ['Task own', 'Another']
+  await nextDay()
+  expect(sent).toHaveLength(3)
 })
 
 test('importing brings trusted labelled issues as suggestions and never touches their cards again', async () => {
@@ -269,7 +329,7 @@ test('importing brings trusted labelled issues as suggestions and never touches 
   expect(await importAeroIssues(services(), root)).toMatchObject({ created: 0, known: 1 })
   const cards = await readAeroIntakeBoard(root, 'autopilot')
   expect(cards).toHaveLength(2)
-  expect(cards[1]).toMatchObject({ suggested: true, source: 'gh:#7' })
+  expect(cards[1]).toMatchObject({ suggested: true, source: 'gh:owner/app#7' })
   expect(cards[1].desc).toContain('first text')
 })
 

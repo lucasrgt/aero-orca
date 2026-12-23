@@ -4,6 +4,7 @@ import {
   aeroIssueSignals,
   aeroOverviewSignal,
   aeroTodoSignals,
+  aeroTrustedAuthors,
   parseAeroGitHubIssues,
   type AeroGitHubIssue,
   type AeroIntakeSignal
@@ -27,27 +28,68 @@ const MANIFESTS = [
   'build.gradle'
 ]
 
-export type AeroIssueList = { repository: string; issues: AeroGitHubIssue[] }
+const ISSUES_PER_READ = 50
+const MAX_AUTHORS = 10
+/** Fifty issues of GitHub's largest size, escaped as JSON. */
+const MAX_ISSUE_BYTES = 20 * 1024 * 1024
 
-/** The open issues of the project's GitHub repository, read with the owner's own `gh` login. */
+export type AeroIssueList = {
+  repository: string
+  issues: AeroGitHubIssue[]
+  /** GitHub may hold more of them than were read. */
+  truncated: boolean
+}
+
+/**
+ * The open issues of the project's GitHub repository, read with the owner's own `gh` login. Each
+ * trusted author is asked for alone, so issues of strangers cannot crowd theirs out. With a label
+ * there is one more read for anyone's, which only serves to name what an import leaves out.
+ */
 export async function readAeroIssues(
   root: string,
-  limit: number,
+  trusted: readonly string[],
   label = ''
 ): Promise<AeroIssueList> {
   const { repository } = await readAeroAutopilotRemote(root)
-  const text = await aeroEvaluationGitHub(root, repository, [
-    'issue',
-    'list',
-    '--state',
-    'open',
-    '--json',
-    'number,title,body,labels,author',
-    '--limit',
-    String(limit),
-    ...(label ? [`--label=${label}`] : [])
+  const read = async (...filters: string[]) =>
+    parseAeroGitHubIssues(
+      repository,
+      await aeroEvaluationGitHub(
+        root,
+        repository,
+        [
+          'issue',
+          'list',
+          '--state',
+          'open',
+          '--json',
+          'number,title,body,labels,author',
+          '--limit',
+          String(ISSUES_PER_READ),
+          ...filters,
+          ...(label ? [`--label=${label}`] : [])
+        ],
+        MAX_ISSUE_BYTES
+      )
+    )
+  const authors = aeroTrustedAuthors(repository, trusted)
+  const lists = await Promise.all([
+    ...authors.slice(0, MAX_AUTHORS).map((author) => read(`--author=${author}`)),
+    ...(label
+      ? [
+          read().catch((error: unknown) => {
+            console.warn('[aero] The issues of other authors could not be listed', error)
+            return []
+          })
+        ]
+      : [])
   ])
-  return { repository, issues: parseAeroGitHubIssues(repository, text) }
+  const issues = new Map(lists.flat().map((issue) => [issue.number, issue]))
+  return {
+    repository,
+    issues: [...issues.values()].toSorted((a, b) => b.number - a.number),
+    truncated: authors.length > MAX_AUTHORS || lists.some(({ length }) => length >= ISSUES_PER_READ)
+  }
 }
 
 async function firstFile(root: string, names: readonly string[]) {
@@ -72,7 +114,7 @@ export async function gatherAeroSignals(
     issuesError = ''
   if (!fileExists || policy.sources.includes('github')) {
     try {
-      const found = await readIssues(root, 50)
+      const found = await readIssues(root, policy.trusted_authors)
       issues = aeroIssueSignals(found.repository, found.issues, policy)
     } catch (error) {
       issuesError = error instanceof Error ? error.message : String(error)

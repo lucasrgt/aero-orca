@@ -37503,7 +37503,8 @@
         "window": "Aguardando: a janela de crédito está para fechar.",
         "dollars": "Aguardando: {{detail}}.",
         "busy": "Aguardando: uma execução está usando o quadro.",
-        "ready": "Vai olhar o projeto em alguns minutos."
+        "ready": "Vai olhar o projeto em alguns minutos.",
+        "record": "O registro de sugestões não pode ser usado, então nada é sugerido. Conserte o intake.json ou desligue esta opção para começar um registro novo."
       },
       "last": {
         "nothing": "{{when}}: nada que valesse sugerir. {{detail}}",

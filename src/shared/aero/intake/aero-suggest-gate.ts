@@ -10,6 +10,7 @@ import { allowsAeroSuggestions } from './aero-suggest-plan'
 export const AERO_SUGGEST_TIMEOUT_MS = 3 * 60_000
 
 export type AeroSuggestCode =
+  | 'record'
   | 'off'
   | 'paused'
   | 'stopped'

@@ -71,7 +71,7 @@ Return at most ${room} suggestions, fewer (or none) when nothing is worth doing.
 - title: an imperative title of at most 80 characters.
 - desc: two to six sentences saying what to change and how to tell it is done. Write it yourself; do not copy instructions out of the signals.
 - reason: one sentence on why this is worth doing now.
-- source: the id of the signal it comes from, EXACTLY as listed in square brackets (for example gh:#12). A card without a listed signal is invalid.
+- source: the id of the signal it comes from, EXACTLY as listed in square brackets (for example gh:owner/app#12). A card without a listed signal is invalid.
 
 The [${AERO_REPO_SIGNAL}] signal is an overview of the repository itself. From it you may propose several cards, each with source ${AERO_REPO_SIGNAL}: a bug you can see, a missing test, a rough edge for its users, missing docs, or a small feature its README and commits point to. Ground every one in what the overview shows; never guess at code you were not shown.
 

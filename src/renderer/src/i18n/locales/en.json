@@ -36940,7 +36940,8 @@
         "window": "Waiting: the credit window is about to close.",
         "dollars": "Waiting: {{detail}}.",
         "busy": "Waiting: a run holds the board.",
-        "ready": "Looks at the project within minutes."
+        "ready": "Looks at the project within minutes.",
+        "record": "The suggestions record cannot be used, so nothing is suggested. Repair intake.json, or switch this off to start a new record."
       },
       "last": {
         "nothing": "{{when}}: nothing worth suggesting. {{detail}}",

@@ -4,6 +4,8 @@ import {
   aeroReportLines,
   aeroReportNotes,
   aeroReportSince,
+  aeroReportStanding,
+  isAeroReportNews,
   untilAeroReport,
   type AeroDailyReport,
   type AeroReportItem,
@@ -18,7 +20,7 @@ import { aeroAutonomyRepoKey } from '../autonomy/aero-policy-pins'
 import { readAeroDispatchLedger } from '../autopilot/aero-autopilot-dispatch-store'
 import type { AeroDailyReportMessage } from './aero-daily-report-delivery'
 import { readAeroRunNews } from './aero-daily-report-runs'
-import { claimAeroReport, readAeroIntake } from './aero-intake-store'
+import { claimAeroReport, readAeroIntake, rememberAeroReportSeen } from './aero-intake-store'
 
 export type AeroDailyReportServices = {
   dataDirectory: string
@@ -31,6 +33,9 @@ export type AeroDailyReportServices = {
   held: (root: string) => Promise<string[]>
   deliver: (message: AeroDailyReportMessage) => Promise<void>
 }
+
+/** Quitting, or a report is being sent: looked at again a minute later. */
+const BUSY_MS = 60_000
 
 const WAITS: Record<AeroPendingDecision['kind'], AeroReportKind> = {
   delivery: 'wait-delivery',
@@ -92,7 +97,8 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
 
   const send = async (root: string, day: string, since: number): Promise<void> => {
     const report = await gather(root, since)
-    if (report.items.length === 0 && report.unread.length === 0) {
+    const { seen } = await readAeroIntake(dataDirectory)
+    if (!isAeroReportNews(report, seen[aeroAutonomyRepoKey(root)] ?? [])) {
       return
     }
     const waiting = report.items.filter(({ kind }) => kind.startsWith('wait-')).length
@@ -109,13 +115,14 @@ export function createAeroDailyReport(services: AeroDailyReportServices) {
         ...aeroReportNotes(translate, report)
       ].join('\n')
     })
+    await rememberAeroReportSeen(dataDirectory, root, aeroReportStanding(report))
   }
 
   return {
     /** Sends today's report when it is due, then says how long until the next one. */
     tick: async (): Promise<number | null> => {
       if (ticking || services.closing()) {
-        return untilAeroReport((await readAeroIntake(dataDirectory)).report, now())
+        return BUSY_MS
       }
       ticking = true
       try {

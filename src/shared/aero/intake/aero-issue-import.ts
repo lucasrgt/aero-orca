@@ -8,9 +8,6 @@ import {
 } from './aero-intake-signals'
 import { isAeroSourceKnown, type AeroIntakeCard, type AeroSuggestion } from './aero-suggest-plan'
 
-/** How many labelled issues one import asks GitHub for. */
-export const AERO_IMPORT_LIMIT = 50
-
 export type AeroIssueImportPlan = {
   cards: AeroSuggestion[]
   /** Issues already on the board, or dismissed before. Their cards are never changed. */
@@ -29,7 +26,7 @@ export function planAeroIssueImport(
 ): AeroIssueImportPlan {
   const plan: AeroIssueImportPlan = { cards: [], known: 0, untrusted: [] }
   for (const issue of issues.filter((entry) => hasAeroIssueLabel(entry, policy.github_label))) {
-    const source = aeroIssueSource(issue.number),
+    const source = aeroIssueSource(repository, issue.number),
       marker = aeroIssueMarker(repository, issue.number)
     if (!isAeroTrustedAuthor(issue.author, repository, policy.trusted_authors)) {
       plan.untrusted.push({ number: issue.number, author: issue.author })

@@ -17,6 +17,7 @@ import { watcherLifecycleState } from './filesystem/watchers/filesystem-watcher-
 import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evaluation-record'
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
+import { rememberAeroDismissedSource } from '../aero/intake/aero-intake-store'
 import { mutateAeroKanbanPanel, saveAeroKanbanSpecPanel } from '../aero/aero-kanban-mutation'
 import { retriageAnsweredAeroKanbanCard, triageAeroKanbanPanel } from '../aero/aero-kanban-triage'
 import { previewAeroKanbanAttachment } from '../aero/aero-kanban-attachment-preview'
@@ -137,7 +138,9 @@ export function registerAeroKanbanHandlers(store: Store, rateLimits: RateLimitSe
     ) {
       throw new Error('Answer card questions through the decisions inbox')
     }
-    return mutateAeroKanbanPanel(args, authorize)
+    return mutateAeroKanbanPanel(args, authorize, (root, source) =>
+      rememberAeroDismissedSource(app.getPath('userData'), root, source)
+    )
   })
   ipcMain.handle('aeroKanban:list', (_event, args: unknown) =>
     readAeroKanbanPanel(

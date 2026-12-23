@@ -5,6 +5,7 @@ import {
   aeroTodoSignals,
   parseAeroGitHubIssues
 } from './aero-intake-signals'
+import { aeroReportLines, type AeroReportKind } from './aero-daily-report'
 import { planAeroIssueImport } from './aero-issue-import'
 import {
   aeroSuggestPrompt,
@@ -60,9 +61,29 @@ test('only the login GitHub reports makes an author trusted, whatever the issue 
     issue(5, 'owner', ['Agent-Ready'])
   )
   expect(aeroIssueSignals('Owner/app', issues, POLICY).map(({ id }) => id)).toEqual([
-    'gh:#1',
-    'gh:#2'
+    'gh:owner/app#1',
+    'gh:owner/app#2'
   ])
+})
+
+test('agents read how much waits, and nothing that a stranger or a failed run wrote', () => {
+  const kinds: AeroReportKind[] = [
+    'wait-delivery',
+    'wait-question',
+    'wait-suggestion',
+    'wait-card',
+    'wait-credit',
+    'suggested'
+  ]
+  const items = [
+    ...kinds.map((kind) => ({ kind, title: 'INJECTED', detail: 'INJECTED' })),
+    { kind: 'unfinished' as const, title: 'Own card', detail: 'INJECTED' },
+    { kind: 'merge-stopped' as const, title: 'Own card', detail: 'INJECTED' }
+  ]
+  const lines = aeroReportLines((_key, text) => text, { items }, 'agents').map(({ text }) => text)
+  expect(lines).toHaveLength(8)
+  expect(lines.join('\n')).not.toContain('INJECTED')
+  expect(lines.filter((line) => line.endsWith(': Own card'))).toHaveLength(2)
 })
 
 test('an import takes labelled issues of trusted authors that no card comes from', () => {
@@ -79,8 +100,11 @@ test('an import takes labelled issues of trusted authors that no card comes from
     'Owner/app',
     issues,
     POLICY,
-    [card({ desc: '[src: gh/OWNER/app#1]\nfrom AeroFortress' }), card({ source: 'gh:#4' })],
-    ['gh:#5']
+    [
+      card({ desc: '[src: gh/OWNER/app#1]\nfrom AeroFortress' }),
+      card({ source: 'gh:owner/app#4' })
+    ],
+    ['gh:owner/app#5']
   )
   expect(plan).toMatchObject({
     known: 3,
@@ -88,7 +112,7 @@ test('an import takes labelled issues of trusted authors that no card comes from
     cards: [
       {
         title: 'Task 6',
-        source: 'gh:#6',
+        source: 'gh:owner/app#6',
         desc: '[src: gh/owner/app#6]\nhttps://github.com/Owner/app/issues/6\nLabels: agent-ready\n\nDo it'
       }
     ]

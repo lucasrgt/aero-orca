@@ -1,6 +1,6 @@
 import type { CopyTranslate } from '../../i18n/english-translate'
 import { visibleAeroText } from '../aero-facts'
-import { clipAeroText } from './aero-intake-signals'
+import { aeroSignalHash, clipAeroText } from './aero-intake-signals'
 
 export const AERO_REPORT_DEFAULT_TIME = '08:00'
 const DAY_MS = 24 * 60 * 60_000
@@ -36,6 +36,15 @@ export function aeroLocalDay(at: number): string {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
+/** The day is used up. A clock set back frees nothing; a day recorded far ahead blocks for no longer than two. */
+export function isAeroDayTaken(recorded: string | null | undefined, now: number): boolean {
+  return (
+    typeof recorded === 'string' &&
+    recorded >= aeroLocalDay(now) &&
+    recorded <= aeroLocalDay(now + 2 * DAY_MS)
+  )
+}
+
 function timeOn(at: number, time: string): number {
   const [hours, minutes] = time.split(':').map(Number)
   return new Date(at).setHours(hours, minutes, 0, 0)
@@ -52,7 +61,7 @@ export type AeroReportSchedule = {
 /** autopilot_digest.rs: once per local day, at its time or as soon as the app is open after it. */
 export function isAeroReportDue(schedule: AeroReportSchedule, now: number): boolean {
   return (
-    schedule.enabled && schedule.lastDay !== aeroLocalDay(now) && now >= timeOn(now, schedule.time)
+    schedule.enabled && !isAeroDayTaken(schedule.lastDay, now) && now >= timeOn(now, schedule.time)
   )
 }
 
@@ -113,8 +122,37 @@ function kindName(t: CopyTranslate, kind: AeroReportKind): string {
 
 export type AeroReportLine = { kind: AeroReportKind; waiting: boolean; text: string }
 
-/** Nobody has read these yet, so agents are told how many there are and not what they say. */
-const UNREAD_BY_OWNER: AeroReportKind[] = ['suggested', 'wait-suggestion', 'wait-card']
+const isWaiting = (kind: AeroReportKind) => kind.startsWith('wait-')
+
+/**
+ * What stands in a report until the owner acts, one hash each. The credit request is left out: it
+ * belongs to the account, so it would announce itself in every project.
+ */
+export const aeroReportStanding = ({
+  items,
+  unread
+}: Pick<AeroDailyReport, 'items' | 'unread'>): string[] => [
+  ...new Set(
+    [
+      ...items
+        .filter(({ kind }) => isWaiting(kind) && kind !== 'wait-credit')
+        .map(({ kind, title, detail = '' }) => `${kind}\n${title}\n${detail}`),
+      ...unread.map((part) => `unread\n${part}`)
+    ].map(aeroSignalHash)
+  )
+]
+
+/** Something happened since the last report, or something waits that it did not name. */
+export function isAeroReportNews(
+  report: Pick<AeroDailyReport, 'items' | 'unread'>,
+  seen: readonly string[]
+): boolean {
+  const known = new Set(seen)
+  return (
+    report.items.some(({ kind }) => !isWaiting(kind)) ||
+    aeroReportStanding(report).some((entry) => !known.has(entry))
+  )
+}
 
 /** One line per kind. Titles come from cards, so they are shown with their invisible characters. */
 export function aeroReportLines(
@@ -122,6 +160,7 @@ export function aeroReportLines(
   report: Pick<AeroDailyReport, 'items'>,
   reader: 'owner' | 'agents' = 'owner'
 ): AeroReportLine[] {
+  const agents = reader === 'agents'
   return ORDER.flatMap((kind) => {
     const items = report.items.filter((item) => item.kind === kind)
     if (items.length === 0) {
@@ -131,17 +170,18 @@ export function aeroReportLines(
       .slice(0, SHOWN)
       .map(({ title, detail }) =>
         clipAeroText(
-          visibleAeroText(detail ? `${title} (${detail})` : title).replace(/\s+/g, ' '),
+          visibleAeroText(detail && !agents ? `${title} (${detail})` : title).replace(/\s+/g, ' '),
           200
         )
       )
     const more = items.length > SHOWN ? ` · +${items.length - SHOWN}` : ''
-    const said =
-      reader === 'agents' && UNREAD_BY_OWNER.includes(kind) ? '' : `: ${titles.join(' · ')}${more}`
+    // Nobody has read these yet, so agents are told how many there are and not what they say.
+    const counted = agents && (isWaiting(kind) || kind === 'suggested')
+    const said = counted ? '' : `: ${titles.join(' · ')}${more}`
     return [
       {
         kind,
-        waiting: kind.startsWith('wait-'),
+        waiting: isWaiting(kind),
         text: `${kindName(t, kind)} (${items.length})${said}`
       }
     ]
