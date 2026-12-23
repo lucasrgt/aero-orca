@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { userConfigPath } from '../../../cli/aero/aero-nya-judge-config'
+import type { AeroRunEffort } from '../../../shared/aero/aero-autopilot-effort'
 import type { AeroAuthorityGuard } from '../autonomy/aero-authority-guard'
 import { withAeroSpend } from '../autonomy/aero-spend-ledger'
 import { runAeroAutopilotAgent } from './aero-autopilot-agent'
@@ -14,6 +15,7 @@ export async function runAeroAutopilotRunAgent({
   worktree,
   launcher,
   authority,
+  effort,
   signal,
   endsAt
 }: {
@@ -22,6 +24,7 @@ export async function runAeroAutopilotRunAgent({
   worktree: string
   launcher: string
   authority: AeroAuthorityGuard
+  effort: AeroRunEffort
   signal: AbortSignal
   endsAt: number
 }) {
@@ -43,6 +46,7 @@ export async function runAeroAutopilotRunAgent({
         accountEnv: context.autonomy.env,
         maxMinutes: input.maxMinutes,
         maxBudgetUsd: spend.maxUsd,
+        effort,
         signal,
         onUsage: (usage) => {
           spend.report({ usd: usage.cost_usd, tokens: usage.tokens })

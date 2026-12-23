@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { AeroDecisionDecided } from './AeroDecisionDecided'
 import { AeroDecisionPending } from './AeroDecisionPending'
+import { AeroDismissedSuggestions } from './AeroDismissedSuggestions'
 import { AeroRetriageNotice } from './AeroRetriageNotice'
 import {
   retriageAnsweredAeroCard,
@@ -142,6 +143,10 @@ export function AeroDecisionInbox({
               {t('aero.decisions.decided', 'Decided')}
               <span className="text-2xs text-muted-foreground">{inbox.decided.length}</span>
             </TabsTrigger>
+            <TabsTrigger value="dismissed">
+              {t('aero.decisions.dismissedTab', 'Dismissed')}
+              <span className="text-2xs text-muted-foreground">{inbox.dismissed.length}</span>
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="pending">
             {inbox.pending.length === 0 ? (
@@ -181,6 +186,9 @@ export function AeroDecisionInbox({
                 ))}
               </ul>
             )}
+          </TabsContent>
+          <TabsContent value="dismissed">
+            <AeroDismissedSuggestions dismissed={inbox.dismissed} busy={busy} onDecide={decide} />
           </TabsContent>
         </Tabs>
       )}

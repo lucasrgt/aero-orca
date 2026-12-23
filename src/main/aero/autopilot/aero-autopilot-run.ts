@@ -99,6 +99,7 @@ async function execute(
       worktree,
       launcher,
       authority,
+      effort: context.effort.effort,
       signal: control.abort.signal,
       endsAt
     })
@@ -157,6 +158,7 @@ async function execute(
       sha: head,
       title: readString(context.card, 'title'),
       summary: result.summary,
+      effort: context.effort,
       fullyProven: verification.fully_proven,
       mayMerge: context.initialReceipt.level_cap === 'merge',
       onPublished: async (event) => {

@@ -6,21 +6,23 @@ import {
 import { findAeroKanbanCard } from '../../../shared/aero/aero-kanban-card-ops'
 import {
   acceptAeroKanbanSuggestion,
-  dismissAeroKanbanSuggestion
+  dismissAeroKanbanSuggestion,
+  restoreAeroKanbanSuggestion
 } from '../../../shared/aero/aero-kanban-suggestion'
+import { readString } from '../../../shared/aero/aero-kanban-tables'
 import { aeroAutopilotCardFingerprint } from '../autopilot/aero-autopilot-approval'
 
 /**
  * Answers a suggested card as the owner (autopilot_eval.rs `answer_suggestion`, `via` app). The card
  * is read again under the board's lock, so a suggestion answered elsewhere is refused, not overwritten,
- * and only the text the owner read is accepted.
+ * only the text the owner read is accepted, and only the source they saw is restored.
  */
 export async function answerAeroSuggestion(
   root: string,
   board: string,
   card: string,
-  action: 'accept' | 'dismiss',
-  fingerprint: string | undefined,
+  action: 'accept' | 'dismiss' | 'restore',
+  seen: { fingerprint?: string; source?: string },
   now = new Date()
 ): Promise<void> {
   const stem = slugifyAeroKanban(board)
@@ -33,12 +35,19 @@ export async function answerAeroSuggestion(
     const current = findAeroKanbanCard(document, card)
     if (
       action === 'accept' &&
-      (current === undefined || aeroAutopilotCardFingerprint(current) !== fingerprint)
+      (current === undefined || aeroAutopilotCardFingerprint(current) !== seen.fingerprint)
     ) {
       throw new Error('That suggestion says something else by now; read it again')
     }
-    const answer = action === 'accept' ? acceptAeroKanbanSuggestion : dismissAeroKanbanSuggestion
-    answer(document, card, 'app', stamp)
+    if (action === 'restore') {
+      if (current && readString(current, 'suggestion_source') !== seen.source) {
+        throw new Error('That suggestion names another source by now; read it again')
+      }
+      restoreAeroKanbanSuggestion(document, card, stamp)
+    } else {
+      const answer = action === 'accept' ? acceptAeroKanbanSuggestion : dismissAeroKanbanSuggestion
+      answer(document, card, 'app', stamp)
+    }
     return { changed: [stem], result: undefined }
   })
 }

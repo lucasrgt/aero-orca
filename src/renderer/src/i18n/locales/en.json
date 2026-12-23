@@ -35980,7 +35980,17 @@
       "interrupted": "Started but not confirmed. Check the card: the app may have stopped while applying it.",
       "failed": "Not applied: {{error}}",
       "attempted": "Chose: {{choice}}",
-      "triagingAnswered": "Your answer was saved. The judge is reading the card again; this can take a few minutes."
+      "triagingAnswered": "Your answer was saved. The judge is reading the card again; this can take a few minutes.",
+      "dismissedTab": "Dismissed",
+      "noneDismissed": "No dismissed suggestions on the boards.",
+      "dismissedHelp": "Restore puts a suggestion back under Pending and lets its source be suggested again. It is not triaged or run until you read and accept it there.",
+      "dismissedAt": "Dismissed {{time}}",
+      "restore": "Restore suggestion",
+      "restoreNamed": "Restore “{{title}}”",
+      "suggestionRestored": "Restored the suggestion",
+      "restoreUnderDismissed": "You can restore it under Dismissed while its card is on the board.",
+      "dismissedSource": "Source: {{source}}",
+      "dismissedNoSource": "Names no source"
     },
     "updates": {
       "title": "Aero Orca updates",
@@ -37134,6 +37144,40 @@
       "partSuggestions": "suggestions",
       "partDecisions": "decisions",
       "partCards": "ready cards"
+    },
+    "projectOrder": {
+      "title": "Project order",
+      "explain": "Autopilot looks at the top project first. This only orders what may already run: each project keeps its own permissions, limits and cards to confirm.",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down"
+    },
+    "effort": {
+      "title": "Autopilot effort",
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "help": "Auto uses Medium for low-risk cards and High for the others. The time and cost limits stay the same. After a change, an automatic run asks you to confirm the card again."
+    },
+    "issue": {
+      "open": "Open issue #{{number}} on GitHub",
+      "start": "Create GitHub issue…",
+      "title": "Create a GitHub issue",
+      "explain": "Exactly this is published from your GitHub account. Everyone who can see the repository can read it, and on a public repository that is anyone.",
+      "repository": "Repository",
+      "issueTitle": "Title",
+      "body": "Text",
+      "secret": "The card seems to hold a password, key or token, so no issue can be created from it. Edit the card first.",
+      "reading": "Preparing the issue…",
+      "marks": "The card then starts with a link to the issue, so its triage has to run again.",
+      "cancel": "Cancel",
+      "creating": "Creating…",
+      "create": "Create issue",
+      "created": "Issue #{{number}} created.",
+      "existed": "Issue #{{number}} already existed. The card now links to it.",
+      "view": "Open",
+      "target": "github.com/{{repository}}"
     }
   },
   "activityInbox": {

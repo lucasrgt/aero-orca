@@ -71,12 +71,15 @@ export const AeroDecisionInput = z.discriminatedUnion('kind', [
     kind: z.literal('suggestion'),
     board: name,
     card: name,
-    action: z.enum(['accept', 'dismiss']),
+    /** `restore` takes a dismissal back; the card is only a suggestion again. */
+    action: z.enum(['accept', 'dismiss', 'restore']),
     /** The text the owner read; a card that says something else by now is not accepted. */
     fingerprint: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .optional(),
+    /** The source the owner saw; a restore of another one is refused. */
+    source: z.string().max(4096).optional(),
     comment
   }),
   z.strictObject({
@@ -144,10 +147,21 @@ export type AeroDecisionReopen =
         | 'delivery-closed'
         | 'answered'
         | 'suggestion-settled'
+        | 'suggestion-dismissed'
         | 'request-passed'
     }
 
 export type AeroDecidedItem = { entry: AeroDecisionEntry; reopen: AeroDecisionReopen }
+
+/** A suggestion the owner said no to, whose card is still on its board. */
+export type AeroDismissedSuggestion = {
+  board: string
+  boardName: string
+  card: { id: string; title: string }
+  reason: string
+  source: string
+  at: string
+}
 
 export type AeroDecisionInbox = {
   repo: string
@@ -156,6 +170,7 @@ export type AeroDecisionInbox = {
   reportOnly: boolean
   pending: AeroPendingDecision[]
   decided: AeroDecidedItem[]
+  dismissed: AeroDismissedSuggestion[]
   badge: number
   /** Why credit requests could not be read; deliveries and questions are still listed. */
   autonomyError?: string

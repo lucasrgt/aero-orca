@@ -9,6 +9,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { AeroKanbanPanelBoard } from '../../../../../shared/aero/aero-kanban-panel'
 import { AeroBoardEditor } from './AeroBoardEditor'
 import { AeroCardDossier } from './AeroCardDossier'
+import { AeroCardEffort, aeroCardEffortName } from './AeroCardEffort'
+import { AeroCardIssue } from './AeroCardIssue'
 import { AeroCardReadiness } from './AeroCardReadiness'
 import { AeroCardSplitLinks } from './AeroCardSplitLinks'
 import { AeroCardSpecEditor } from './AeroCardSpecEditor'
@@ -80,6 +82,9 @@ export function AeroBoardCards({
                           />
                         )}
                         {card.priority && <Badge variant="secondary">{card.priority}</Badge>}
+                        {card.effort && !path && (
+                          <Badge variant="secondary">{aeroCardEffortName(t, card.effort)}</Badge>
+                        )}
                         <p className="whitespace-pre-wrap break-words text-sm">
                           {card.desc || t('aero.kanban.noDescription', 'No description')}
                         </p>
@@ -90,6 +95,22 @@ export function AeroBoardCards({
                               .map((task) => `${task.done ? '✓' : '○'} ${task.title}`)
                               .join('\n')}
                           </p>
+                        )}
+                        {path && onChanged && (
+                          <AeroCardIssue
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
+                        )}
+                        {path && onChanged && (
+                          <AeroCardEffort
+                            path={path}
+                            board={board.stem}
+                            card={card}
+                            onChanged={onChanged}
+                          />
                         )}
                         {path && onChanged && (
                           <AeroAttachments

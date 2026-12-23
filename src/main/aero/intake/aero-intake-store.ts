@@ -107,6 +107,25 @@ export function rememberAeroDismissedSource(
   })
 }
 
+/** Whether it was there. Only the owner's restore reaches this. What is on disk is merged first, so no other entry is lost. */
+export function forgetAeroDismissedSource(
+  dataDirectory: string,
+  project: string,
+  source: string
+): Promise<boolean> {
+  return change(dataDirectory, (state) => {
+    const key = aeroAutonomyRepoKey(project)
+    const before = state.dismissed[key] ?? []
+    const left = before.filter((entry) => entry !== source)
+    if (left.length > 0) {
+      state.dismissed[key] = left
+    } else {
+      delete state.dismissed[key]
+    }
+    return left.length < before.length
+  })
+}
+
 /** Takes today's one look of a project before it spends anything; false when it is already taken. */
 export function claimAeroSuggestDay(
   dataDirectory: string,

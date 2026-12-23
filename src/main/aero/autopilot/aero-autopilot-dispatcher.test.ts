@@ -8,7 +8,8 @@ import {
   mutateAeroAutonomyControl,
   noteAeroOwnerActivity,
   readAeroAutonomyControl,
-  setAeroDispatchLimits
+  setAeroDispatchLimits,
+  setAeroProjectOrder
 } from '../autonomy/aero-autonomy-store'
 import { reserveAeroSpend, setAeroSpendCaps } from '../autonomy/aero-spend-ledger'
 import {
@@ -106,6 +107,55 @@ test('cards start one per tick by priority and the same text never starts twice,
   await dispatcher().tick()
   expect(started).toEqual(['high', 'low'])
   expect((await dispatcher().status(root)).reason).toEqual({ code: 'cards', skipped: { ran: 2 } })
+})
+
+test('the project order decides who is looked at first and lets no card skip a gate', async () => {
+  const other = join(data, 'Other')
+  await writeAeroPolicy(other, 'level = "merge"\n[checks]\ntest = "npm test"\n')
+  await writeAeroBoard(other, aeroReadyCardToml('other', 'low'))
+  await mutateAeroAutonomyControl(data, other, { action: 'grant', level: 'merge', note: '' })
+  const roots = async () => [root, other]
+  await setAeroProjectOrder(data, [join(data, 'Unregistered'), other, root])
+
+  // Switched off, then on with a card nobody confirmed: the next project goes on.
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high'])
+  await setAeroDispatchLimits(data, other, LIMITS)
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low'])
+
+  await writeBoard(aeroReadyCardToml('next', 'urgent'))
+  confirmAeroHeldCards(other, await readAeroReadyCards(other))
+  await control({ action: 'stop', engaged: true })
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low'])
+  await control({ action: 'stop', engaged: false })
+  await dispatcher({ roots }).tick()
+  await dispatcher({ roots }).tick()
+  expect(started).toEqual(['high', 'low', 'other', 'next'])
+})
+
+test('a project whose starts are refused does not hold back the next one, and one run ends the tick', async () => {
+  const [second, third] = [join(data, 'Second'), join(data, 'Third')]
+  for (const project of [second, third]) {
+    await writeAeroPolicy(project, 'level = "merge"\n[checks]\ntest = "npm test"\n')
+    await writeAeroBoard(project, aeroReadyCardToml('own', 'low'))
+    confirmAeroHeldCards(project, await readAeroReadyCards(project))
+    await mutateAeroAutonomyControl(data, project, { action: 'grant', level: 'merge', note: '' })
+    await setAeroDispatchLimits(data, project, LIMITS)
+  }
+  const tried: string[] = []
+  start = async ({ path, card }) => {
+    tried.push(`${path === root ? 'first' : path === second ? 'second' : 'third'}/${card}`)
+    if (path === root) {
+      throw new Error('origin is unreachable')
+    }
+    return { id: randomUUID() }
+  }
+  const roots = async () => [root, second, third]
+  await dispatcher({ roots }).tick()
+  // One card of the refused project, not all of them, and nothing after the run that began.
+  expect(tried).toEqual(['first/high', 'second/own'])
 })
 
 test('a used up dollar budget starts nothing and costs no card its try', async () => {

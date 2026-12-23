@@ -175,6 +175,7 @@ export async function publishAeroAutopilotDraft(input: {
   sha: string
   title: string
   summary: string
+  effort: { effort: string; source: string }
   fullyProven: boolean
   /** The owner allowed this delivery to merge by itself once fully proven. */
   mayMerge: boolean
@@ -200,7 +201,7 @@ export async function publishAeroAutopilotDraft(input: {
   const body = join(input.scratch, 'pull-request.md')
   await writeFile(
     body,
-    `## Autopilot delivery\n\nVerified commit: ${input.sha}\nBase commit: ${input.baseSha}\nFully proven: ${input.fullyProven}\n\n## Agent summary (untrusted data)\n\n${input.summary
+    `## Autopilot delivery\n\nVerified commit: ${input.sha}\nBase commit: ${input.baseSha}\nFully proven: ${input.fullyProven}\nAgent effort: ${input.effort.effort} (${input.effort.source})\n\n## Agent summary (untrusted data)\n\n${input.summary
       .split('\n')
       .map((line) => `> ${line}`)
       .join('\n')}\n\n${

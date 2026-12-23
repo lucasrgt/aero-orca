@@ -12,6 +12,7 @@ import {
   readTables,
   setKnownKey
 } from '../../../shared/aero/aero-kanban-tables'
+import { aeroRunEffort } from '../../../shared/aero/aero-autopilot-effort'
 import { aeroKanbanKeyOrder } from '../../../shared/aero/aero-kanban-schema'
 import { parseAeroKanbanRef, slugifyAeroKanban } from '../../../shared/aero/aero-kanban-identifiers'
 import { isAeroTomlTable, type AeroTomlTable } from '../../../shared/aero/aero-toml-document-writer'
@@ -131,6 +132,10 @@ export async function prepareAeroAutopilotRun(
   }
   await automatic?.assertStart()
   const slot = await createAeroAutopilotRunStore(dataDirectory, source)
+  const effort = aeroRunEffort(
+    readString(card, 'effort'),
+    isAeroTomlTable(card.readiness) ? readString(card.readiness, 'risk') : ''
+  )
   const branch = `autopilot/${slugifyAeroKanban(input.card).slice(0, 100)}-${slot.id.slice(0, 8)}`
   const startedAt = new Date().toISOString()
   const record: AeroTomlTable = {
@@ -218,6 +223,8 @@ export async function prepareAeroAutopilotRun(
     policy_text: reading.text,
     started_at: startedAt,
     approval: input,
+    effort: effort.effort,
+    effort_source: effort.source,
     // The private receipt, not the card, is what an automatic merge trusts.
     automatic: automatic !== undefined,
     level_cap: automatic?.levelCap ?? 'pr',
@@ -261,6 +268,7 @@ export async function prepareAeroAutopilotRun(
     remote,
     base,
     branch,
+    effort,
     startedAt,
     slot,
     update,

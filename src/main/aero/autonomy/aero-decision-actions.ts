@@ -2,7 +2,7 @@ import { readAeroKanbanPanel } from '../aero-kanban-panel'
 import { mutateAeroKanbanPanel } from '../aero-kanban-mutation'
 import { readAeroEvaluationRecord } from '../autopilot/aero-autopilot-evaluation-record'
 import { evaluateAeroExternalDelivery } from '../autopilot/aero-autopilot-external-delivery'
-import { rememberAeroDismissedSource } from '../intake/aero-intake-store'
+import { forgetAeroDismissedSource, rememberAeroDismissedSource } from '../intake/aero-intake-store'
 import { answerAeroSuggestion } from './aero-decision-suggestion'
 import { aeroAutonomyRepoKey } from './aero-autonomy-store'
 import { appendAeroDecision, settleAeroDecision } from './aero-decision-log'
@@ -70,15 +70,18 @@ export async function decideAeroInboxItem(
       return { choice: record.choice, comment: input.comment }
     }
   } else if (input.kind === 'suggestion') {
-    if (!card?.suggested) {
+    if (!card || !(input.action === 'restore' ? card.dismissed : card.suggested)) {
       throw new Error('That suggestion is no longer open; refresh the inbox')
+    }
+    if (input.action === 'restore' && card.dismissed?.source !== input.source) {
+      throw new Error('That suggestion names another source by now; read it again')
     }
     record = {
       ref: `${input.board}/${input.card}`,
       label: label(card.title),
       choice: input.action
     }
-    const source = card.suggestion?.source
+    const source = (card.suggestion ?? card.dismissed)?.source
     effect = async () => {
       if (input.action === 'dismiss' && source) {
         // First, so a dismissed source stays dismissed also when moving its card fails. The no itself
@@ -87,7 +90,19 @@ export async function decideAeroInboxItem(
           (error: unknown) => console.warn('[aero] A dismissed source was not remembered', error)
         )
       }
-      await answerAeroSuggestion(root, input.board, input.card, input.action, input.fingerprint)
+      // First, so a restored card is never one whose source still counts as refused.
+      const forgotten =
+        input.action === 'restore' && source
+          ? await forgetAeroDismissedSource(services.dataDirectory, root, source)
+          : false
+      try {
+        await answerAeroSuggestion(root, input.board, input.card, input.action, input)
+      } catch (error) {
+        if (forgotten && source) {
+          await rememberAeroDismissedSource(services.dataDirectory, root, source)
+        }
+        throw error
+      }
       return { choice: input.action, comment: input.comment }
     }
   } else if (input.kind === 'external_delivery') {

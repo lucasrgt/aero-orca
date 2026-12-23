@@ -72,6 +72,7 @@ beforeEach(async () => {
       remote: { repository: 'fixture/project', pushUrl: '' },
       base: 'a'.repeat(40),
       branch: 'autopilot/card',
+      effort: { effort: 'high', source: 'auto' },
       slot,
       assertPolicy: async () => {},
       update: async (state: string) => {

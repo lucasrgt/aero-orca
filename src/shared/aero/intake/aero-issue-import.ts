@@ -1,3 +1,5 @@
+import { aeroEffortFromLabels } from '../aero-autopilot-effort'
+import { aeroIssueReference } from './aero-card-issue'
 import {
   aeroIssueMarker,
   aeroIssueSource,
@@ -10,7 +12,7 @@ import { isAeroSourceKnown, type AeroIntakeCard, type AeroSuggestion } from './a
 
 export type AeroIssueImportPlan = {
   cards: AeroSuggestion[]
-  /** Issues already on the board, or dismissed before. Their cards are never changed. */
+  /** Issues already on the board, made from a card, or dismissed before. Their cards are never changed. */
   known: number
   /** Labelled issues left out because of who opened them. */
   untrusted: { number: number; author: string }[]
@@ -31,16 +33,19 @@ export function planAeroIssueImport(
     if (!isAeroTrustedAuthor(issue.author, repository, policy.trusted_authors)) {
       plan.untrusted.push({ number: issue.number, author: issue.author })
     } else if (
+      aeroIssueReference(issue.body) !== undefined ||
       isAeroSourceKnown({ source, marker }, [...cards, ...plan.cards.map(asCard)], dismissed)
     ) {
       plan.known++
     } else {
+      const effort = aeroEffortFromLabels(issue.labels)
       plan.cards.push({
         title: clipAeroText(issue.title, 200) || `Issue #${issue.number}`,
         desc: `${marker}\n${issue.url}\nLabels: ${issue.labels.join(', ')}\n\n${clipAeroText(issue.body, 20_000)}`,
         reason: `Issue #${issue.number}, opened by ${issue.author} and labelled “${policy.github_label}”.`,
         source,
-        marker
+        marker,
+        ...(effort ? { effort } : {})
       })
     }
   }

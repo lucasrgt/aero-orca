@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AeroAutonomyLevel } from '../../../shared/aero/aero-autonomy-control'
 import { AeroDispatchLimits } from '../../../shared/aero/aero-autopilot-dispatch'
+import { AERO_PROJECT_ORDER_MAX } from '../../../shared/aero/aero-project-order'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { AeroOwnerMutation } from './aero-owner-mutation'
 
@@ -60,7 +61,21 @@ const dispatchMutation = lazyZodSchema(() =>
     note: z.string().max(4000)
   })
 )
+const priorityMutation = lazyZodSchema(() =>
+  z.strictObject({
+    action: z.literal('priority'),
+    /** Every project shown to the owner, first to last. */
+    order: z.array(z.string().min(1).max(4096)).max(AERO_PROJECT_ORDER_MAX),
+    note: z.string().max(4000)
+  })
+)
 /** Every change the controls take; the ones beyond the panel's have their own entry points. */
 export const AeroControlMutation = lazyZodSchema(() =>
-  z.union([AeroAutonomyMutation, ownerActivityMutation, dispatchMutation, AeroOwnerMutation])
+  z.union([
+    AeroAutonomyMutation,
+    ownerActivityMutation,
+    dispatchMutation,
+    priorityMutation,
+    AeroOwnerMutation
+  ])
 )

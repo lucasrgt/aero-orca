@@ -15,6 +15,7 @@ import { AeroSpendBudget } from '../spend/AeroSpendBudget'
 import { AeroDailyReport } from './AeroDailyReport'
 import { AeroDispatchControl } from './AeroDispatchControl'
 import { AeroIntakeControl } from './AeroIntakeControl'
+import { AeroProjectOrder } from './AeroProjectOrder'
 import { AeroUnattendedPaused } from '../unattended/AeroUnattendedPaused'
 import { announceAeroAutonomyChange, useAeroAutonomyChanges } from './aero-decision-inbox-store'
 import type {
@@ -196,6 +197,7 @@ export function AeroAutonomyStrip({ path }: { path: string }): React.JSX.Element
           )}
           <AeroDispatchControl path={path} />
           <AeroIntakeControl path={path} />
+          <AeroProjectOrder />
         </>
       )}
       <AeroSpendBudget />
