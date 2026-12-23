@@ -7,7 +7,8 @@ import {
   AERO_RADAR_VERDICTS,
   newAeroRadarFinding,
   type AeroRadarBoard,
-  type AeroRadarFinding
+  type AeroRadarFinding,
+  type AeroRadarPilot
 } from './aero-radar-tree'
 
 export const AERO_RADAR_MAX_SCAN = 12
@@ -18,6 +19,8 @@ export const AERO_RADAR_MAX_STEP = 400
 export const AERO_RADAR_MAX_SHORT = 200
 const MAX_SOURCES = 6
 const MAX_TAKE = 600
+const MAX_NEEDS = 20
+const MAX_HOW_TO_RUN = 1000
 const MAX_BRL = 1_000_000
 /** The legal risk of an answer without an ethics review: the worst, which kills the idea. */
 const LEGAL_RISK_UNKNOWN = 5
@@ -76,12 +79,17 @@ export const AERO_RADAR_BOARD_SCHEMA = JSON.stringify(
   })
 )
 
+export const AERO_RADAR_PILOT_SCHEMA = JSON.stringify(
+  object({ summary: string, how_to_run: string, needs: { type: 'array', items: string } })
+)
+
 const Fields = lazyZodSchema(() => z.record(z.string(), z.unknown()))
-const fieldsOf = (value: unknown): Record<string, unknown> => Fields.safeParse(value).data ?? {}
+export const fieldsOf = (value: unknown): Record<string, unknown> =>
+  Fields.safeParse(value).data ?? {}
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
 /** A JSON number, or text that holds one. */
-function numberOf(value: unknown): number | null {
+export function numberOf(value: unknown): number | null {
   const number =
     typeof value === 'string' && value.length < 40 && value.trim() !== '' ? Number(value) : value
   return typeof number === 'number' && Number.isFinite(number) ? number : null
@@ -105,6 +113,28 @@ function sourcesOf(value: unknown): AeroRadarFinding['sources'] {
       return isRadarUrl(address) ? [{ title: radarLine(title, 120), url: address }] : []
     })
     .slice(0, MAX_SOURCES)
+}
+
+/** What a finding says, validated and clamped. */
+export function aeroRadarFindingContent(item: Record<string, unknown>) {
+  const [first, second] = [money(item.monthly_brl_low), money(item.monthly_brl_high)]
+  const range = [first ?? second ?? 0, second ?? first ?? 0]
+  const confidence = radarLine(item.confidence, 10).toLowerCase()
+  return {
+    summary: radarText(item.summary, AERO_RADAR_MAX_SUMMARY),
+    sources: sourcesOf(item.sources),
+    confidence: confidence === 'high' || confidence === 'medium' ? confidence : 'low',
+    potential: radarLine(item.potential, AERO_RADAR_MAX_SHORT),
+    effort: radarLine(item.effort, AERO_RADAR_MAX_SHORT),
+    next_step: radarLine(item.next_step, AERO_RADAR_MAX_STEP),
+    monthly_brl_low: Math.min(...range),
+    monthly_brl_high: Math.max(...range),
+    months_to_first_income: tenth(item.months_to_first_income, 12, 120),
+    hours_per_week: tenth(item.hours_per_week, 0, 168),
+    capital_brl: money(item.capital_brl) ?? 0,
+    complexity: grade(item.complexity, 3),
+    evidence_strength: first === null && second === null ? 0 : grade(item.evidence_strength, 1)
+  } satisfies Partial<AeroRadarFinding>
 }
 
 /**
@@ -131,9 +161,6 @@ export function parseAeroRadarFindings(
       continue
     }
     seen.add(title.toLowerCase())
-    const [first, second] = [money(item.monthly_brl_low), money(item.monthly_brl_high)]
-    const range = [first ?? second ?? 0, second ?? first ?? 0]
-    const confidence = radarLine(item.confidence, 10).toLowerCase()
     found.push(
       newAeroRadarFinding({
         id: identity.id(),
@@ -143,19 +170,7 @@ export function parseAeroRadarFindings(
         created_at: identity.now,
         lens,
         title,
-        summary: radarText(item.summary, AERO_RADAR_MAX_SUMMARY),
-        sources: sourcesOf(item.sources),
-        confidence: confidence === 'high' || confidence === 'medium' ? confidence : 'low',
-        potential: radarLine(item.potential, AERO_RADAR_MAX_SHORT),
-        effort: radarLine(item.effort, AERO_RADAR_MAX_SHORT),
-        next_step: radarLine(item.next_step, AERO_RADAR_MAX_STEP),
-        monthly_brl_low: Math.min(...range),
-        monthly_brl_high: Math.max(...range),
-        months_to_first_income: tenth(item.months_to_first_income, 12, 120),
-        hours_per_week: tenth(item.hours_per_week, 0, 168),
-        capital_brl: money(item.capital_brl) ?? 0,
-        complexity: grade(item.complexity, 3),
-        evidence_strength: first === null && second === null ? 0 : grade(item.evidence_strength, 1)
+        ...aeroRadarFindingContent(item)
       })
     )
   }
@@ -227,6 +242,24 @@ export function parseAeroRadarBoard(
     }),
     children_seen: childrenSeen
   }
+}
+
+/** What the builder says about a pilot it wrote; null without a summary. */
+export function parseAeroRadarPilot(
+  answer: unknown
+): Pick<AeroRadarPilot, 'summary' | 'how_to_run' | 'needs'> | null {
+  const { summary, how_to_run: run, needs } = fieldsOf(answer)
+  const said = radarText(summary, AERO_RADAR_MAX_SUMMARY)
+  return said
+    ? {
+        summary: said,
+        how_to_run: radarText(run, MAX_HOW_TO_RUN),
+        needs: listOf(needs)
+          .slice(0, MAX_NEEDS)
+          .map((need) => radarLine(need, AERO_RADAR_MAX_SHORT))
+          .filter(Boolean)
+      }
+    : null
 }
 
 function jsonObject(text: string): Record<string, unknown> | null {

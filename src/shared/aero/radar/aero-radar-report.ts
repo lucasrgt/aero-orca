@@ -1,6 +1,6 @@
 import { aeroRadarHeat } from './aero-radar-heat'
 import type { AeroRadarSettings } from './aero-radar-settings'
-import type { AeroRadarBoard, AeroRadarFinding } from './aero-radar-tree'
+import type { AeroRadarBoard, AeroRadarFinding, AeroRadarPilot } from './aero-radar-tree'
 
 const WORDS = {
   en: {
@@ -14,6 +14,9 @@ const WORDS = {
     next: 'Next step',
     sources: 'Sources',
     question: 'Next question',
+    folder: 'Folder',
+    run: 'How to run it, after you read the code',
+    needsYou: 'What it needs from you',
     estimate: (f: AeroRadarFinding) =>
       `R$${f.monthly_brl_low}-${f.monthly_brl_high} a month, first income in ${f.months_to_first_income} months, ${f.hours_per_week} h/week, R$${f.capital_brl} up front`,
     unestimated: 'no estimates',
@@ -53,6 +56,9 @@ const WORDS = {
     next: 'Próximo passo',
     sources: 'Fontes',
     question: 'Próxima pergunta',
+    folder: 'Pasta',
+    run: 'Como rodar, depois de ler o código',
+    needsYou: 'O que ele precisa de você',
     estimate: (f: AeroRadarFinding) =>
       `R$${f.monthly_brl_low}-${f.monthly_brl_high} por mês, primeira renda em ${f.months_to_first_income} meses, ${f.hours_per_week} h/semana, R$${f.capital_brl} de início`,
     unestimated: 'sem estimativas',
@@ -90,7 +96,7 @@ const SCORES = [
   'legal_risk',
   'demand'
 ] as const
-type Origin = 'scan' | 'news' | 'adjacent' | 'dig' | 'auto-dig' | 'board'
+type Origin = 'scan' | 'news' | 'adjacent' | 'dig' | 'auto-dig' | 'board' | 'pilot'
 
 /** One round's part of the day's report, as plain text: the page never renders it as markup. */
 export function aeroRadarReportSection(input: {
@@ -99,9 +105,10 @@ export function aeroRadarReportSection(input: {
   target: AeroRadarFinding | undefined
   found: readonly AeroRadarFinding[]
   board: AeroRadarBoard | null
+  pilot?: AeroRadarPilot
   settings: AeroRadarSettings
 }): string {
-  const { at, origin, target, found, board, settings } = input
+  const { at, origin, target, found, board, pilot, settings } = input
   const words = WORDS[settings.language]
   const clock = [at.getHours(), at.getMinutes()]
     .map((part) => String(part).padStart(2, '0'))
@@ -115,6 +122,14 @@ export function aeroRadarReportSection(input: {
       lines.push(`${words.question}: ${board.next_question}`, '')
     }
     lines.push(...board.advisors.map(({ role, take }) => `- ${words[role]}: ${take}`), '')
+  } else if (pilot) {
+    lines.push(pilot.summary, '', `${words.folder}: radar-pilots/${pilot.folder}`, '')
+    if (pilot.how_to_run) {
+      lines.push(`${words.run}:`, pilot.how_to_run, '')
+    }
+    if (pilot.needs.length > 0) {
+      lines.push(`${words.needsYou}:`, ...pilot.needs.map((need) => `- ${need}`), '')
+    }
   } else if (found.length === 0) {
     lines.push(words.nothing, '')
   }

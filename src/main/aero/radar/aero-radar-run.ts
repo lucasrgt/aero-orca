@@ -10,7 +10,7 @@ import type {
 import { AeroClaudeAccountMismatch } from '../autonomy/aero-claude-binding'
 import type { AeroUnattendedClaude } from '../autonomy/aero-unattended-claude'
 import type { AeroRadarServices } from './aero-radar'
-import type { AeroRadarRunnable, AeroRadarTask } from './aero-radar-round'
+import type { AeroRadarChange, AeroRadarRunnable, AeroRadarTask } from './aero-radar-round'
 import { appendAeroRadarReport } from './aero-radar-store'
 
 const WATCH_MS = 5_000
@@ -34,7 +34,7 @@ export type AeroRadarRun = {
   isOn: () => boolean
   /** Keeps how the round ended, also when the file does not take it. */
   remember: (round: AeroRadarRound) => void
-  change: (apply: (tree: AeroRadarTree) => AeroRadarTree) => Promise<void>
+  change: AeroRadarChange
 }
 
 export const aeroRadarMessage = (error: unknown): string =>
@@ -102,17 +102,19 @@ export async function runAeroRadarRound(run: AeroRadarRun): Promise<string | nul
       .then(() => null, aeroRadarMessage)
   }
   try {
+    const folder = await task.open?.(run.change)
     const { answer, costUsd } = await services.model({
       prompt: task.prompt,
       task: task.task,
       model: settings.model,
-      minutes: settings.max_round_minutes,
+      folder,
+      minutes: task.task === 'pilot' ? settings.max_pilot_minutes : settings.max_round_minutes,
       env: run.account.env,
       signal: controller.signal
     })
     controller.signal.throwIfAborted()
     const now = services.now()
-    const result = task.read(answer, now)
+    const result = await task.read(answer, now)
     let kept = result.found
     const unsaved = await finish(
       { cost_usd: costUsd, finding_count: kept.length, error: '' },
@@ -129,6 +131,7 @@ export async function runAeroRadarRound(run: AeroRadarRun): Promise<string | nul
       target: run.target,
       found: kept,
       board: result.board,
+      pilot: result.pilot,
       settings
     })
     const unreported = await appendAeroRadarReport(
@@ -139,10 +142,8 @@ export async function runAeroRadarRound(run: AeroRadarRun): Promise<string | nul
     return unsaved ?? unreported
   } catch (error) {
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : error
-    return await finish(
-      { error: radarLine(aeroRadarMessage(reason), 300) || 'no-answer' },
-      (tree) => tree
-    )
+    const why = radarLine(aeroRadarMessage(reason), 300) || 'no-answer'
+    return await finish({ error: why }, (tree) => task.fail?.(tree, why, services.now()) ?? tree)
   } finally {
     endWatch()
   }

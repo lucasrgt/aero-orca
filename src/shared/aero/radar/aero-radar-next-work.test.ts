@@ -158,7 +158,13 @@ describe('what comes next', () => {
     })
     expect(next(ideas, [review('a'), review('b'), review('c')])).toEqual({ origin: 'scan' })
     const spent = [round('scan'), review('a')]
-    expect(aeroRadarToday(spent, NOW)).toEqual({ rounds: 1, scans: 1, autoDigs: 0, boards: 1 })
+    expect(aeroRadarToday(spent, NOW)).toEqual({
+      rounds: 1,
+      scans: 1,
+      autoDigs: 0,
+      boards: 1,
+      pilots: 0
+    })
     expect(next(ideas, spent, { rounds_per_day: 1 }).origin).toBe('board')
   })
 

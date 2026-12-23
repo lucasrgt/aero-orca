@@ -36820,7 +36820,14 @@
         "depth": "Deepest dig of its own",
         "depthHelp": "You can still dig deeper by hand.",
         "board": "Board reviews a day, besides the rounds",
-        "boardHelp": "They have a limit of their own. 0 turns the board off."
+        "boardHelp": "They have a limit of their own. 0 turns the board off.",
+        "pilotsTitle": "Pilots",
+        "pilotsOn": "Let me ask for pilots, one at a time",
+        "pilotsOnHelp": "Adds a button to the findings that the board calls ready. Claude then writes an example project as files and runs nothing. Radar never starts a pilot by itself.",
+        "pilots": "Pilots a day",
+        "pilotsHelp": "One that failed counts too.",
+        "longestPilot": "Longest pilot (minutes)",
+        "longestPilotHelp": "A longer one is stopped. Its files stay."
       },
       "resumeTitle": "Radar is paused until you resume it",
       "resumeHelp": "It never uses saved settings by itself after the app opens. Check them all: Resume puts them in force.",
@@ -36863,14 +36870,18 @@
         "session": "What is left of the 5-hour window is kept for you.",
         "ceiling": "The weekly credit for autonomous work is used up.",
         "reserve": "Only your weekly reserve is left.",
-        "dollars": "The dollar budgets in the Autonomy tab allow no new round now."
+        "dollars": "The dollar budgets in the Autonomy tab allow no new round now.",
+        "pilotsOff": "Pilots are off. Allow them in the Radar settings.",
+        "pilots": "The pilots of today are done.",
+        "pilotUnfit": "This finding can no longer get a pilot."
       },
       "error": {
         "account": "The Claude account changed while it ran.",
         "stopped": "You stopped it.",
         "interrupted": "The app closed while it ran.",
         "timeout": "It took longer than the longest round allowed.",
-        "noAnswer": "Claude did not answer in the expected form."
+        "noAnswer": "Claude did not answer in the expected form.",
+        "noReadme": "Claude ended without writing the README."
       },
       "work": {
         "dig": "Dig deeper into “{{value0}}”",
@@ -36879,7 +36890,8 @@
         "news": "Scan the news of Brazil, the US and Europe",
         "adjacent": "Scan for themes next to the hottest ones",
         "wait": "Nothing left for today",
-        "scan": "Scan the lenses for new themes"
+        "scan": "Scan the lenses for new themes",
+        "pilot": "Write a pilot of “{{value0}}”"
       },
       "lens": {
         "aiSolutions": "AI solutions",
@@ -36921,7 +36933,49 @@
         "userEffort": "Your effort",
         "credential": "Credential barrier",
         "legal": "Legal risk"
-      }
+      },
+      "pilot": {
+        "title": "Pilot",
+        "badge": "Pilot: {{value0}}",
+        "waiting": "Pilots that wait for your decision",
+        "depth": "Pilots are for findings at least {{value0}} levels deep. Dig deeper first.",
+        "help": "Claude writes a small example project in a new folder inside “radar-pilots”, in your home folder: the business case, a landing page and a minimal product. It reads the web and runs nothing. It costs at most {{value0}} and stops after {{value1}} minutes.",
+        "build": "Write a pilot",
+        "retry": "Try the pilot again",
+        "approve": "Approve the pilot",
+        "uncommitted": "The files have no Git commit: {{value0}}",
+        "needs": "What it needs from you",
+        "howToRun": "How to run it",
+        "readFirst": "Nothing in it was run. Read the code before you run anything.",
+        "open": "Open the folder",
+        "building": "being written",
+        "ready": "waits for your decision",
+        "approved": "approved",
+        "discarded": "discarded",
+        "failed": "failed"
+      },
+      "import": {
+        "start": "Import from AeroFortress…",
+        "missing": "AeroFortress has no findings on this computer.",
+        "title": "Import findings from AeroFortress",
+        "explain": "AeroFortress’s own file is only read. Radar does not dig into an imported finding or review it until you decide on it.",
+        "nothing": "There is nothing new to import.",
+        "close": "Close",
+        "confirm_one": "Import {{count}} finding",
+        "confirm_other": "Import {{count}} findings",
+        "done_one": "{{count}} finding imported",
+        "done_other": "{{count}} findings imported",
+        "known_one": "{{count}} finding is already here and stays as it is.",
+        "known_other": "{{count}} findings are already here and stay as they are.",
+        "noRoom_one": "{{count}} finding is left out: the list holds {{max}} at most.",
+        "noRoom_other": "{{count}} findings are left out: the list holds {{max}} at most.",
+        "invalid_one": "{{count}} entry is not valid and is left out.",
+        "invalid_other": "{{count}} entries are not valid and are left out.",
+        "badge": "Imported",
+        "held": "Imported from AeroFortress. Radar does not dig into it or review it until you decide.",
+        "release": "Let Radar work on it"
+      },
+      "pilotWritten": "Pilot written"
     },
     "phone": {
       "help": "Aero Orca\n/inbox: decisions and notes waiting for you\n/run: start one of your automations\n/stop: stop Aero-owned work\n\nAny other message goes to this bot’s agent. Releasing Stop, grants and budgets stay in the app.",

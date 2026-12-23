@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import {
-  aeroRadarPaceBlock,
   aeroRadarSpendBlock,
   type AeroRadarBlock
 } from '../../../shared/aero/radar/aero-radar-gate'
@@ -8,16 +7,21 @@ import { aeroRadarHeat, aeroRadarRanking } from '../../../shared/aero/radar/aero
 import {
   aeroRadarRoundKind,
   aeroRadarToday,
-  mergeAeroRadarRounds,
-  nextAeroRadarWork,
   type AeroRadarWork
 } from '../../../shared/aero/radar/aero-radar-next-work'
-import type { AeroRadarState } from '../../../shared/aero/radar/aero-radar-panel'
+import type {
+  AeroRadarImportPlan,
+  AeroRadarState
+} from '../../../shared/aero/radar/aero-radar-panel'
+import {
+  aeroRadarPilotRefusal,
+  decideAeroRadarPilot,
+  type AeroRadarPilotDecision
+} from '../../../shared/aero/radar/aero-radar-pilot'
 import { radarLine } from '../../../shared/aero/radar/aero-radar-text'
 import {
   decideAeroRadarFinding,
   emptyAeroRadarTree,
-  isAeroRadarTreeFull,
   type AeroRadarDecision,
   type AeroRadarFinding,
   type AeroRadarRound,
@@ -25,7 +29,10 @@ import {
 } from '../../../shared/aero/radar/aero-radar-tree'
 import type { AeroAutonomyControl } from '../../../shared/aero/aero-autonomy-control'
 import type { AeroUnattendedClaude, AeroUnattendedUsage } from '../autonomy/aero-unattended-claude'
+import { AeroRadarImport } from './aero-radar-import'
+import { lookAtAeroRadar } from './aero-radar-look'
 import type { AeroRadarModelInput } from './aero-radar-model'
+import { aeroRadarPilotPath } from './aero-radar-pilot'
 import { AeroRadarPermission } from './aero-radar-permission'
 import { aeroRadarTask, type AeroRadarRunnable } from './aero-radar-round'
 import { aeroRadarMessage, runAeroRadarRound } from './aero-radar-run'
@@ -33,6 +40,10 @@ import { changeAeroRadarTree, listAeroRadarReports, readAeroRadarTree } from './
 
 export type AeroRadarServices = {
   dataDirectory: string
+  /** Where pilots are written, each in a folder of its own. */
+  pilots: string
+  /** AeroFortress's personal `constellation` folder; it is only read. */
+  aeroFortress: string
   now: () => Date
   control: () => Promise<AeroAutonomyControl>
   /** The quota, without preparing a launch. */
@@ -56,7 +67,7 @@ type Current = {
   manual: boolean
   controller: AbortController
   /** Null while it is only being decided whether a round may start. */
-  work: { origin: AeroRadarRunnable['origin']; title: string | null } | null
+  work: { origin: AeroRadarRunnable['origin']; target: string; title: string | null } | null
   roundId: string
 }
 
@@ -70,6 +81,7 @@ const targetOf = (tree: AeroRadarTree, work: AeroRadarWork): AeroRadarFinding | 
 /** One round at a time, scheduled while the Radar is on or started by the owner. */
 export class AeroRadar {
   private readonly permission: AeroRadarPermission
+  private readonly imports: AeroRadarImport
   /** This session's rounds: neither a failed write nor an edited file gives their allowance back. */
   private readonly rounds = new Map<string, AeroRadarRound>()
   private current: Current | null = null
@@ -77,6 +89,7 @@ export class AeroRadar {
   private endTicks: (() => void) | undefined
 
   constructor(private readonly services: AeroRadarServices) {
+    this.imports = new AeroRadarImport(services.dataDirectory, services.aeroFortress)
     this.permission = new AeroRadarPermission(services.dataDirectory, services.now, () => {
       if (this.current && !this.current.manual && !this.permission.isOn()) {
         this.stop('blocked:inactive')
@@ -132,26 +145,8 @@ export class AeroRadar {
     this.problem = null
   }
 
-  /** What comes next, and what the switch, the tree and the pace say about it. */
-  private look(saved: AeroRadarTree) {
-    const { settings } = this.permission
-    const now = this.services.now()
-    const tree = { ...saved, rounds: mergeAeroRadarRounds(saved.rounds, this.rounds) }
-    const work = nextAeroRadarWork(tree, settings, now)
-    const paceBlock = (manual: boolean): AeroRadarBlock | null => {
-      if (this.permission.waitsForResume === 'settings') {
-        return { code: 'resume' }
-      }
-      if (!manual && !this.permission.isOn()) {
-        return { code: 'inactive' }
-      }
-      if (isAeroRadarTreeFull(tree)) {
-        return { code: 'full' }
-      }
-      const pace = aeroRadarPaceBlock(settings, tree.rounds, work.origin !== 'board', manual, now)
-      return pace ?? (work.origin === 'wait' ? { code: 'waiting' } : null)
-    }
-    return { tree, work, paceBlock }
+  private look(saved: AeroRadarTree, pilotOf?: string) {
+    return lookAtAeroRadar(saved, this.rounds, this.permission, this.services.now(), pilotOf)
   }
 
   private async spendBlock(
@@ -174,8 +169,9 @@ export class AeroRadar {
     }
   }
 
-  /** Answers why no round started; a round goes on after this resolves. */
-  async start(manual: boolean): Promise<AeroRadarBlock | null> {
+  /** Answers why no round started; a round goes on after this resolves. Only the owner's own press
+   *  names a finding to write a pilot of, so no scheduled round ever does. */
+  async start(manual: boolean, pilotOf?: string): Promise<AeroRadarBlock | null> {
     await this.permission.load()
     if (this.current) {
       return { code: 'running' }
@@ -185,20 +181,27 @@ export class AeroRadar {
     let running: Promise<string | null> | null = null
     try {
       const saved = await readAeroRadarTree(this.services.dataDirectory)
-      const { tree, work, paceBlock } = this.look(saved)
+      const { tree, work, paceBlock } = this.look(saved, pilotOf)
       const early = paceBlock(manual) ?? (await this.spendBlock(manual, this.services.usage)).block
       if (early || work.origin === 'wait') {
         return early
       }
       const target = targetOf(tree, work)
-      current.work = { origin: work.origin, title: target?.title ?? null }
+      if (work.origin === 'pilot' && (!target || aeroRadarPilotRefusal(target))) {
+        return { code: 'pilot-unfit' }
+      }
+      current.work = {
+        origin: work.origin,
+        target: target?.id ?? '',
+        title: target?.title ?? null
+      }
       this.services.changed()
       const account = await this.services.bind().catch(accountBlock)
       if ('code' in account) {
         return account
       }
       const { settings } = this.permission
-      const task = aeroRadarTask(settings, tree, work, this.services.now())
+      const task = aeroRadarTask(settings, tree, work, this.services.now(), this.services.pilots)
       const round: AeroRadarRound = {
         id: randomUUID(),
         at: this.services.now().toISOString(),
@@ -218,7 +221,8 @@ export class AeroRadar {
       const off =
         current.controller.signal.aborted ||
         this.services.quitting() ||
-        (!manual && !this.permission.isOn())
+        (!manual && !this.permission.isOn()) ||
+        (work.origin === 'pilot' && !this.permission.settings.pilots_enabled)
       if (last.block || off) {
         await this.change((now) => ({
           ...now,
@@ -265,19 +269,41 @@ export class AeroRadar {
     this.services.changed()
   }
 
+  async decidePilot(id: string, decision: AeroRadarPilotDecision, note: string): Promise<void> {
+    await this.change((tree) =>
+      decideAeroRadarPilot(tree, id, decision, note, this.services.now().toISOString())
+    )
+    this.services.changed()
+  }
+
+  async pilotPath(id: string): Promise<string> {
+    const { findings } = await readAeroRadarTree(this.services.dataDirectory)
+    const pilot = findings.find((finding) => finding.id === id)?.pilot
+    return aeroRadarPilotPath(this.services.pilots, pilot?.folder ?? '')
+  }
+
+  previewImport(): Promise<AeroRadarImportPlan | null> {
+    return this.imports.preview()
+  }
+
+  async applyImport(plan: string): Promise<number> {
+    const added = await this.imports.apply(plan, (apply) => this.change(apply))
+    this.services.changed()
+    return added
+  }
+
   async state(): Promise<AeroRadarState> {
     await this.permission.load()
     const { settings, damaged, waitsForResume } = this.permission
     const { dataDirectory } = this.services
     const saved = await readAeroRadarTree(dataDirectory).catch(aeroRadarMessage)
     const treeError = typeof saved === 'string' ? saved : null
-    const { tree, work, paceBlock } = this.look(
-      typeof saved === 'string' ? emptyAeroRadarTree() : saved
-    )
-    const blockOf = async (manual: boolean) =>
+    const readable = typeof saved === 'string' ? emptyAeroRadarTree() : saved
+    const { tree, work, paceBlock } = this.look(readable)
+    const blockOf = async (manual: boolean, pace = paceBlock) =>
       treeError
         ? null
-        : (paceBlock(manual) ?? (await this.spendBlock(manual, this.services.usage)).block)
+        : (pace(manual) ?? (await this.spendBlock(manual, this.services.usage)).block)
     const ranks = new Map(
       aeroRadarRanking(tree, settings).map(([finding], index) => [finding.id, index + 1])
     )
@@ -290,6 +316,7 @@ export class AeroRadar {
       next: { origin: work.origin, title: targetOf(tree, work)?.title ?? null },
       blocked: await blockOf(false),
       manualBlocked: await blockOf(true),
+      pilotBlocked: await blockOf(true, this.look(readable, '').paceBlock),
       today: aeroRadarToday(tree.rounds, this.services.now()),
       last: tree.rounds.findLast(({ id }) => !id || id !== this.current?.roundId) ?? null,
       treeError,

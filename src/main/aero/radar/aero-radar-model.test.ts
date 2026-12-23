@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { aeroRadarClaudeArgs, runAeroRadarClaude } from './aero-radar-model'
+import { aeroRadarClaudeArgs, aeroRadarPilotEnv, runAeroRadarClaude } from './aero-radar-model'
 
 // Stands in for the CLI: answers with how it was launched and leaves a child behind.
 const FAKE_CLI = `
@@ -128,4 +128,35 @@ it('gives research the web only, the board nothing, and neither a session or MCP
   expect(board.slice(board.indexOf('--disallowedTools'))).toEqual(
     expect.arrayContaining(['WebSearch', 'WebFetch'])
   )
+})
+
+it('lets a pilot write files in its folder and run nothing', () => {
+  const args = aeroRadarClaudeArgs('pilot', 'sonnet', 'settings.json', 10)
+  const after = (flag: string) => args[args.indexOf(flag) + 1]
+  const denied = args.slice(args.indexOf('--disallowedTools') + 1)
+  expect(args).toEqual(
+    expect.arrayContaining(['--restricted', '--safe-mode', '--strict-mcp-config'])
+  )
+  expect(after('--permission-mode')).toBe('acceptEdits')
+  expect(after('--tools')).toBe('Read,Write,Edit,Glob,Grep,WebSearch,WebFetch')
+  expect(args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'))).toEqual(
+    ['WebSearch', 'WebFetch']
+  )
+  expect(denied).toEqual([
+    'Bash',
+    'PowerShell',
+    'NotebookEdit',
+    'Task',
+    'Agent',
+    'Workflow',
+    'Skill'
+  ])
+  expect(args).not.toContain('--add-dir')
+})
+
+it('leaves every secret but the Claude login out of a pilot', () => {
+  const kept = ['Path', 'SystemRoot', 'HOME', 'https_proxy', 'CLAUDE_CONFIG_DIR']
+  const left = ['GH_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'OPENAI_API_KEY', 'MY_PATH', 'NODE_OPTIONS']
+  const env = Object.fromEntries([...kept, ...left].map((name) => [name, name]))
+  expect(Object.keys(aeroRadarPilotEnv(env))).toEqual(kept)
 })

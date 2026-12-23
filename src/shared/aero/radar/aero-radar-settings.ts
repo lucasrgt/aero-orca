@@ -30,7 +30,9 @@ export const AERO_RADAR_LIMITS = {
   auto_digs_per_day: [0, 40],
   auto_dig_min_heat: [0, 100],
   scans_per_day: [0, 24],
-  board_reviews_per_day: [0, 100]
+  board_reviews_per_day: [0, 100],
+  pilots_per_day: [0, 5],
+  max_pilot_minutes: [10, 180]
 } as const
 export type AeroRadarNumber = keyof typeof AERO_RADAR_LIMITS
 
@@ -48,6 +50,8 @@ export type AeroRadarSettings = Record<AeroRadarNumber, number> & {
   model: (typeof AERO_RADAR_MODELS)[number]
   /** A little money soon beats a lot later. */
   prefer_fast: boolean
+  /** Whether the owner may have a pilot written. The radar never starts one by itself. */
+  pilots_enabled: boolean
 }
 
 export const defaultAeroRadarSettings = (): AeroRadarSettings => ({
@@ -60,6 +64,7 @@ export const defaultAeroRadarSettings = (): AeroRadarSettings => ({
   language: 'pt-BR',
   model: 'sonnet',
   prefer_fast: true,
+  pilots_enabled: false,
   rounds_per_day: 3,
   gap_minutes: 60,
   weekly_reserve_pct: 20,
@@ -72,7 +77,9 @@ export const defaultAeroRadarSettings = (): AeroRadarSettings => ({
   auto_digs_per_day: 2,
   auto_dig_min_heat: 10,
   scans_per_day: 2,
-  board_reviews_per_day: 12
+  board_reviews_per_day: 12,
+  pilots_per_day: 1,
+  max_pilot_minutes: 40
 })
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -151,6 +158,7 @@ export const AeroRadarSettingsInput = lazyZodSchema(() =>
       language: z.enum(['en', 'pt-BR']),
       model: z.enum(AERO_RADAR_MODELS),
       prefer_fast: z.boolean(),
+      pilots_enabled: z.boolean(),
       rounds_per_day: inRange('rounds_per_day'),
       gap_minutes: inRange('gap_minutes'),
       weekly_reserve_pct: inRange('weekly_reserve_pct'),
@@ -163,7 +171,9 @@ export const AeroRadarSettingsInput = lazyZodSchema(() =>
       auto_digs_per_day: inRange('auto_digs_per_day'),
       auto_dig_min_heat: inRange('auto_dig_min_heat'),
       scans_per_day: inRange('scans_per_day'),
-      board_reviews_per_day: inRange('board_reviews_per_day')
+      board_reviews_per_day: inRange('board_reviews_per_day'),
+      pilots_per_day: inRange('pilots_per_day'),
+      max_pilot_minutes: inRange('max_pilot_minutes')
     })
     .refine((settings) => settings.stretch_brl_month >= settings.target_brl_month, {
       message: 'The stretch goal must not be under the target',
@@ -183,6 +193,7 @@ const SavedSettings = lazyZodSchema(() =>
       language: z.string(),
       model: z.string(),
       prefer_fast: z.boolean(),
+      pilots_enabled: z.boolean(),
       ...Object.fromEntries(Object.keys(AERO_RADAR_LIMITS).map((name) => [name, z.number()]))
     })
     .partial()
@@ -216,6 +227,7 @@ export function readAeroRadarSettings(text: string): AeroRadarSettings {
     language: saved.language === 'en' ? 'en' : base.language,
     model: AERO_RADAR_MODELS.find((model) => model === saved.model) ?? base.model,
     prefer_fast: saved.prefer_fast ?? base.prefer_fast,
+    pilots_enabled: saved.pilots_enabled === true,
     rounds_per_day: number('rounds_per_day'),
     gap_minutes: number('gap_minutes'),
     weekly_reserve_pct: number('weekly_reserve_pct'),
@@ -228,6 +240,8 @@ export function readAeroRadarSettings(text: string): AeroRadarSettings {
     auto_digs_per_day: number('auto_digs_per_day'),
     auto_dig_min_heat: number('auto_dig_min_heat'),
     scans_per_day: number('scans_per_day'),
-    board_reviews_per_day: number('board_reviews_per_day')
+    board_reviews_per_day: number('board_reviews_per_day'),
+    pilots_per_day: number('pilots_per_day'),
+    max_pilot_minutes: number('max_pilot_minutes')
   }
 }

@@ -1,5 +1,6 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
+import { AERO_RADAR_PILOT_DECISIONS } from '../../shared/aero/radar/aero-radar-pilot'
 import { AERO_RADAR_DECISIONS, AERO_RADAR_MAX_NOTE } from '../../shared/aero/radar/aero-radar-tree'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { aeroRadar, onAeroRadarChange } from '../aero/radar/aero-radar-service'
@@ -8,10 +9,19 @@ import { aeroAutonomyRuntime } from '../aero/autonomy/aero-autonomy-runtime'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import { isFullTrustUIRendererMainFrame } from './ui'
 
+const FindingId = lazyZodSchema(() => z.string().min(1).max(200))
 const Decision = lazyZodSchema(() =>
   z.strictObject({
-    id: z.string().min(1).max(200),
+    id: FindingId,
     decision: z.enum(AERO_RADAR_DECISIONS),
+    note: z.string().max(AERO_RADAR_MAX_NOTE)
+  })
+)
+
+const PilotDecision = lazyZodSchema(() =>
+  z.strictObject({
+    id: FindingId,
+    decision: z.enum(AERO_RADAR_PILOT_DECISIONS),
     note: z.string().max(AERO_RADAR_MAX_NOTE)
   })
 )
@@ -27,6 +37,19 @@ const HANDLERS: Record<string, (given: unknown) => Promise<unknown>> = {
     const { id, decision, note } = Decision.parse(given)
     return aeroRadar().decide(id, decision, note)
   },
+  buildPilot: (given) => aeroRadar().start(true, FindingId.parse(given)),
+  decidePilot: (given) => {
+    const { id, decision, note } = PilotDecision.parse(given)
+    return aeroRadar().decidePilot(id, decision, note)
+  },
+  openPilot: async (given) => {
+    const problem = await shell.openPath(await aeroRadar().pilotPath(FindingId.parse(given)))
+    if (problem) {
+      throw new Error(problem)
+    }
+  },
+  previewImport: () => aeroRadar().previewImport(),
+  applyImport: (given) => aeroRadar().applyImport(z.uuid().parse(given)),
   report: (given) =>
     readAeroRadarReport(aeroAutonomyRuntime().dataDirectory, z.string().parse(given))
 }

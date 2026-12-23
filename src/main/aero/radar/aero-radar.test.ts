@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -51,6 +52,8 @@ const known = (usedPct: number, sessionPct = 10): AeroUnattendedUsage => ({
 const open = () =>
   new AeroRadar({
     dataDirectory: root,
+    pilots: join(root, 'radar-pilots'),
+    aeroFortress: join(root, 'constellation'),
     now: () => new Date(now),
     control: readControl,
     usage: async () => usage,
@@ -95,6 +98,9 @@ async function idle(radar: AeroRadar) {
 /** Answers only when the round is ended. */
 const untilAborted = ({ signal }: AeroRadarModelInput) =>
   new Promise<never>((_resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('killed'))
+    }
     signal.addEventListener('abort', () => reject(new Error('killed')), { once: true })
   })
 const watchTick = () =>
@@ -389,9 +395,128 @@ describe('a round', () => {
   })
 })
 
+describe('a pilot', () => {
+  const PILOT = { summary: 'A landing page.', how_to_run: 'node app.js', needs: ['a domain'] }
+  const scores = {
+    autonomy: 5,
+    saturation: 1,
+    user_effort: 1,
+    credential_barrier: 1,
+    legal_risk: 1,
+    demand: 5
+  }
+  const ready = {
+    id: 'idea',
+    title: 'Idea',
+    depth: 2,
+    explored: true,
+    board: { verdict: 'pilot', scores }
+  }
+  const build = async ({ folder }: AeroRadarModelInput) => {
+    await writeFile(join(folder ?? '', 'README.md'), '# Idea')
+    await mkdir(join(folder ?? '', 'app', '.git'), { recursive: true })
+    await writeFile(join(folder ?? '', 'app', '.git', 'config'), '[core]')
+    return PILOT
+  }
+  const pilotOf = async (radar: AeroRadar) => (await idle(radar)).findings[0].pilot
+
+  beforeEach(async () => {
+    await save('radar-tree.json', { findings: [ready] })
+    answer = build
+  })
+
+  it('needs the switch, the press of the owner and a slot of the day', async () => {
+    const radar = await openOn()
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'pilots-off' })
+    await radar.save(settings({ pilots_enabled: true, scans_per_day: 0 }))
+    await radar.tick()
+    expect(await radar.start(true)).toEqual({ code: 'waiting' })
+    expect(await radar.start(true, 'other')).toEqual({ code: 'pilot-unfit' })
+    assertSpend = () => Promise.reject(new Error('used up'))
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'dollars' })
+    assertSpend = async () => {}
+    control.stop.engaged = true
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'stopped' })
+    control.stop.engaged = false
+    expect(calls).toHaveLength(0)
+    expect(existsSync(join(root, 'radar-pilots'))).toBe(false)
+    answer = async () => PILOT
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect(await pilotOf(radar)).toMatchObject({ status: 'failed', error: 'no-readme' })
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'pilots' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('is written in its own folder, committed by the app and left to the owner', async () => {
+    const radar = open()
+    await radar.save(settings({ pilots_enabled: true }))
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect(await pilotOf(radar)).toMatchObject({
+      ...PILOT,
+      status: 'ready',
+      folder: 'idea-idea',
+      error: ''
+    })
+    const folder = await radar.pilotPath('idea')
+    expect(calls[0]).toMatchObject({ task: 'pilot', minutes: 40, folder: await realpath(folder) })
+    expect((await readdir(folder)).toSorted()).toEqual(['.git', 'README.md', 'app'])
+    expect(await readdir(join(folder, 'app'))).toEqual([])
+    expect(await radar.start(true, 'idea')).toEqual({ code: 'pilots' })
+    await radar.decidePilot('idea', 'approved', 'go')
+    const { findings } = await radar.state()
+    expect(findings[0]).toMatchObject({
+      decision: 'project',
+      note: 'go',
+      pilot: { status: 'approved' }
+    })
+  })
+
+  it('reads as interrupted while it is written, and stays failed when it is stopped', async () => {
+    const radar = open()
+    await radar.save(settings({ pilots_enabled: true }))
+    let saved = ''
+    answer = async (input) => {
+      saved = await readFile(fileOf('radar-tree.json'), 'utf8')
+      radar.stop()
+      return untilAborted(input)
+    }
+    expect(await radar.start(true, 'idea')).toBeNull()
+    expect(await pilotOf(radar)).toMatchObject({ status: 'failed', error: 'stopped' })
+    expect(JSON.parse(saved)).toMatchObject({
+      version: 2,
+      findings: [{ pilot: { status: 'failed', folder: 'idea-idea', error: 'interrupted' } }]
+    })
+  })
+})
+
+describe('an import from AeroFortress', () => {
+  const theirs = JSON.stringify({
+    findings: [{ id: 'a1', title: 'Old idea', lens: 'content', decision: 'deeper' }]
+  })
+  const path = () => join(root, 'constellation', 'radar', 'tree.json')
+
+  it('adds only what was shown, once, and changes neither their file nor what runs', async () => {
+    const radar = await openOn()
+    expect(await radar.previewImport()).toBeNull()
+    await mkdir(join(root, 'constellation', 'radar'), { recursive: true })
+    await writeFile(path(), theirs)
+    const plan = await radar.previewImport()
+    expect(plan?.add.map(({ title }) => title)).toEqual(['Old idea'])
+    expect((await radar.state()).findings).toEqual([])
+    await writeFile(path(), theirs.replace('Old idea', 'Swapped after the preview'))
+    expect(await radar.applyImport(plan?.id ?? '')).toBe(1)
+    await expect(radar.applyImport(plan?.id ?? '')).rejects.toThrow('out of date')
+    const { findings, next } = await radar.state()
+    expect([findings.map(({ title }) => title), next.origin]).toEqual([['Old idea'], 'scan'])
+    expect(await radar.previewImport()).toMatchObject({ add: [], known: 1 })
+    expect(await readdir(join(root, 'constellation', 'radar'))).toEqual(['tree.json'])
+    expect(calls).toHaveLength(0)
+  })
+})
+
 describe('a damaged tree', () => {
   const DAMAGED = '{ "findings": [ broken'
-  const NEWER = '{ "version": 2, "findings": [{ "id": "a", "title": "t", "later": 1 }] }'
+  const NEWER = '{ "version": 3, "findings": [{ "id": "a", "title": "t", "later": 1 }] }'
 
   it.each([DAMAGED, NEWER])('is an error: nothing runs and the file is left alone', async (raw) => {
     await save('radar-tree.json', raw)
