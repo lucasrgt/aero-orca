@@ -54,11 +54,12 @@ export const aeroIssueReference = (body: string): string | undefined => FOOTER_E
 /**
  * GitHub notifies whoever an `@name` names, so a space goes between the two, wherever it stands: what
  * GitHub takes for code cannot be told for sure here, and there a space can still be read. An
- * address like a@b.c names nobody. GitHub also reads the sign and the name written as entities.
+ * address like a@b.c names nobody. GitHub also reads the sign and the name written as entities, and
+ * inside HTML the number form even without its `;`.
  */
 const withoutMentions = (text: string): string =>
   text
-    .replace(/&(?:#0*64|#x0*40|commat);/gi, '@')
+    .replace(/&(?:#0*64(?!\d);?|#x0*40(?![0-9a-f]);?|commat;)/gi, '@')
     .replace(/(?<![A-Za-z0-9])@(?=[A-Za-z0-9&])/g, '@ ')
 
 /**

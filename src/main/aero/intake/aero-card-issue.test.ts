@@ -171,10 +171,13 @@ test('a footer in the card itself names no issue, and only the real one is publi
 })
 
 test('nobody is mentioned, and what is shown is what is sent', async () => {
-  const text = 'Ask @octocat, &#64;org/team, \\@x and a@b.io; use `@types/node`.'
+  const text =
+    'Ask @octocat, &#64;org/team, &#64octocat, &#x40org, &#640, \\@x and a@b.io; use `@types/node`.'
   await writeAeroBoard(root, cardToml(card, text))
   const { body } = await draft()
-  expect(body).toContain('Ask @ octocat, @ org/team, \\@ x and a@b.io; use `@ types/node`.')
+  expect(body).toContain(
+    'Ask @ octocat, @ org/team, @ octocat, @ org, &#640, \\@ x and a@b.io; use `@ types/node`.'
+  )
   await create()
   expect(onGitHub).toEqual([{ number: 40, body }])
 })
