@@ -4,6 +4,7 @@ import { WrapText } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { withoutRenderedCodeNewline } from '@/lib/clipboard/clipboard-line-endings'
 import { getCodeFenceLanguageLabel } from './code-fence-language-label'
 import { NativeChatCopyButton } from '../../messages/actions/NativeChatCopyButton'
 import { NativeChatMarkdownCodeBlockContext } from '../native-chat-markdown-code-block-context'
@@ -11,6 +12,7 @@ import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-d
 import { NativeChatHighlightedCode } from './NativeChatHighlightedCode'
 import { NativeChatHtmlPreview, NativeChatHtmlViewToggle } from './NativeChatHtmlPreview'
 import { isHtmlDocumentCodeBlock } from '../../../../../../shared/markdown/html-document-fences'
+import { useNativeChatFindInDrawnSource } from '../../viewport/find/NativeChatFindDrawnSource'
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 
 /** Code fences need their own copy target rather than the whole chat message. */
@@ -53,15 +55,18 @@ export function NativeChatCodeBlock({
   )
   const previewAvailable = !growing || fenceClosed
   const previewing = htmlDocument && previewAvailable && previewOpen
+  // Find counts the page's source, so a match in it shows the source under the preview.
+  const foundUnderPreview = useNativeChatFindInDrawnSource(previewing ? code : null)
+  const sourceHidden = previewing && !foundUnderPreview
   const content = useRef<HTMLPreElement | null>(null)
   const highlights = Boolean(language && code && !plain)
-  const colored = useSeenOnScreen(content, highlights && deferHighlight && !previewing)
+  const colored = useSeenOnScreen(content, highlights && deferHighlight && !sourceHidden)
   const actions = code ? (
     <>
       <NativeChatCodeWrapButton wrapped={wrapped} onToggle={() => setWrapped(!wrapped)} />
       <NativeChatCopyButton
         platformLineEndings
-        text={code}
+        text={withoutRenderedCodeNewline(code)}
         label={t('components.native-chat.copyCode', 'Copy code')}
       />
     </>
@@ -77,8 +82,9 @@ export function NativeChatCodeBlock({
         <div
           data-native-chat-code-header
           className={cn(
-            'sticky top-0 z-10 flex items-center justify-between bg-chat-code-surface px-3',
-            htmlDocument ? 'h-8.5 gap-2' : 'h-7.5'
+            // Not the message's words, so a copied or quoted selection leaves them out.
+            'sticky top-0 z-10 flex select-none items-center justify-between gap-2 bg-chat-code-surface px-3',
+            htmlDocument ? 'h-8.5' : 'h-7.5'
           )}
         >
           {htmlDocument ? (
@@ -92,9 +98,9 @@ export function NativeChatCodeBlock({
               data-code-language={language}
               // Chrome, not the message's words: Find counts what the message says.
               data-native-chat-find-skip
-              className="min-w-0 font-sans text-xs text-chat-foreground-faint"
+              className="min-w-0 truncate font-sans text-xs text-chat-foreground-faint"
             >
-              <span className="truncate">{getCodeFenceLanguageLabel(language)}</span>
+              {getCodeFenceLanguageLabel(language)}
             </span>
           )}
           {code ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
@@ -111,17 +117,28 @@ export function NativeChatCodeBlock({
       <pre
         ref={content}
         data-native-chat-code-content
-        hidden={previewing}
+        hidden={sourceHidden}
         className={cn(
-          'scrollbar-sleek m-0 max-w-full font-mono text-chat-code text-chat-code-foreground',
+          'scrollbar-sleek m-0 max-w-full font-mono text-chat-code leading-[1.625] text-chat-code-foreground',
+          // Long inline code stalls Chromium layout. min-content preserves the padding after wide lines.
+          code.length >= 10_000 &&
+            React.isValidElement(children) &&
+            '[&>code]:block [&>code]:min-w-min',
           wrapped ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto',
           // Margin, not padding: overflowing text scrolls under padding, so only a margin keeps it out from under the actions.
-          htmlDocument ? 'px-3 pt-0.5 pb-3' : language ? 'px-3.5 pt-0.5 pb-3' : 'mr-17 p-3 pr-1.5'
+          htmlDocument
+            ? cn(
+                'px-3 pb-3',
+                foundUnderPreview ? 'border-t border-chat-code-border pt-3' : 'pt-0.5'
+              )
+            : language
+              ? 'px-3 pt-0.5 pb-3'
+              : 'mr-17 p-3 pr-1.5'
         )}
       >
         {highlights && language ? (
           <code>
-            {colored && !previewing ? (
+            {colored && !sourceHidden ? (
               <NativeChatHighlightedCode
                 code={code}
                 language={language}

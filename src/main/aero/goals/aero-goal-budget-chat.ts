@@ -56,7 +56,7 @@ export async function setAeroCodexGoalBudget(
     status: goal.status === 'paused' ? 'paused' : 'active',
     tokenBudget: tokens === null ? null : goal.tokensUsed + tokens
   }
-  const result = await host.changeThreadGoal(CALLER, {
+  const result = await host.mutations.changeThreadGoal(CALLER, {
     envelope: envelope(host, sessionId, 'agentSession.threadGoal', { change }),
     change
   })
@@ -86,7 +86,7 @@ export async function clearAeroClaudeGoal(
 ): Promise<void> {
   const reads = await host.journalReads(sessionId)
   if (await reads.runningTurn({ root: true })) {
-    const stopped = await host.cancel(CALLER, {
+    const stopped = await host.mutations.cancel(CALLER, {
       envelope: envelope(host, sessionId, 'agentSession.cancel', {}, now())
     })
     if (!stopped.ok) {

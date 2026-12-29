@@ -1,6 +1,7 @@
 import * as z from 'zod'
-import type { BotSidebarGroupBy } from './bot-sidebar-view'
+import type { BotSidebarGroupBy } from './sidebar/bot-sidebar-view'
 import { botRoleSortRank, type BotRole } from './bot-fleet-role'
+import { normalizeBotProjectKey } from './bot-project-key'
 
 export const BOT_PROJECT_MAX_LENGTH = 80
 export const BotProjectSchema = z
@@ -14,11 +15,6 @@ export const BOT_PROJECT_GENERAL_KEY = '__general__'
 
 export function botProjectCollapseKey(projectKey: string): string {
   return `${BOT_PROJECT_COLLAPSE_PREFIX}${projectKey}`
-}
-
-export function normalizeBotProjectKey(project: string | null | undefined): string | null {
-  const trimmed = project?.trim()
-  return trimmed ? trimmed.toLowerCase() : null
 }
 
 type GroupableBotEntry =

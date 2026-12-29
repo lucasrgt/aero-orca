@@ -2,7 +2,7 @@ import { isAbsolute, posix, relative, resolve } from 'node:path'
 import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
 import type { AgentJournalItemBody } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/journal-writer-changes'
+import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/writing/journal-writer-changes'
 
 const WORK_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 /** Fewer distinct files than this opened in one area is ordinary work. */

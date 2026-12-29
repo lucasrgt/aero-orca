@@ -36,6 +36,7 @@ registerUpdaterService({
   isQuittingForUpdate: () => updater.isQuittingForUpdate() || aeroIsApplyingUpdate(),
   isNativeUpdateInstallUnderWay: () => updater.isNativeUpdateInstallUnderWay(),
   applyTeamPolicyBeforeQuit: () => updater.applyTeamPolicyBeforeQuit(),
+  recordInstallOnQuit: () => updater.recordInstallOnQuit(),
   // Fork: the setting is read when the Aero updater checks; the stock updater must never schedule or download.
   applyAutomaticUpdatesSetting: () => {}
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { NewBotNameSchema } from '../../../shared/bot-types'
-import { BotLaunchSchema } from '../../../shared/bots/bot-launch'
+import { BotLaunchSchema } from '#shared/bots/chats/bot-launch'
 import { BotProjectSchema } from '../../../shared/bots/bot-project-groups'
 
 /** Written into the built profile by `import apply`; the app turns it into automations and bots on its first open. */
@@ -38,4 +38,3 @@ export const DefinitionsPlanFileSchema = z.object({
 
 export type AutomationPlan = z.infer<typeof AutomationPlanSchema>
 export type BotPlan = z.infer<typeof BotPlanSchema>
-export type DefinitionsPlanFile = z.infer<typeof DefinitionsPlanFileSchema>

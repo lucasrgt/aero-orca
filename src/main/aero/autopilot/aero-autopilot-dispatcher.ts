@@ -254,4 +254,3 @@ export function createAeroAutopilotDispatcher(services: AeroDispatchServices) {
     }
   }
 }
-export type AeroAutopilotDispatcher = ReturnType<typeof createAeroAutopilotDispatcher>

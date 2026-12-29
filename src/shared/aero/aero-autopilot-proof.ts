@@ -1,3 +1,5 @@
+import { errorMessage } from '../errors/error-message'
+
 export type AeroAutopilotBinding = { index: number; test_path: string; test_name: string }
 export type AeroAutopilotCriterionProof = AeroAutopilotBinding & {
   status: 'proven' | 'unproven'
@@ -36,7 +38,7 @@ async function verifyBinding(
   try {
     path = normalizeAeroAutopilotTestPath(binding.test_path)
   } catch (error) {
-    return error instanceof Error ? error.message : String(error)
+    return errorMessage(error)
   }
   if (!isAeroAutopilotTestPath(path)) {
     return 'the binding does not name a test file'

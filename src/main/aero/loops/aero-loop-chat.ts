@@ -165,7 +165,7 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
     async release({ sessionId }, operationId) {
       const current = live()
       const fields = { messageId: operationId }
-      const sent = await current.queuedMessageSend(CALLER, {
+      const sent = await current.queued.queuedMessageSend(CALLER, {
         envelope: envelope(current, sessionId, 'agentSession.queuedMessageSend', fields),
         ...fields
       })
@@ -180,7 +180,7 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
         return
       }
       const fields = { messageId: operationId }
-      const removed = await current.queuedMessageDelete(CALLER, {
+      const removed = await current.queued.queuedMessageDelete(CALLER, {
         envelope: envelope(current, sessionId, 'agentSession.queuedMessageDelete', fields),
         ...fields
       })
@@ -197,7 +197,7 @@ export function aeroLoopChat(host: () => Host | null): AeroLoopChat {
         return
       }
       const named = own.runningTurnId ? { turnId: own.runningTurnId } : {}
-      const stopped = await current.cancel(CALLER, {
+      const stopped = await current.mutations.cancel(CALLER, {
         envelope: envelope(current, sessionId, 'agentSession.cancel', named),
         ...named
       })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBotFleetSection } from './bot-fleet-role'
-import { formatBotLaunchSummary } from './bot-launch'
+import { formatBotLaunchSummary } from './chats/bot-launch'
 import { buildBotSidebarRows } from './bot-project-groups'
 
 describe('buildBotFleetSection', () => {

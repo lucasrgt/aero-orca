@@ -27,7 +27,7 @@ vi.mock('electron', () => ({
   powerMonitor: { on: () => {} }
 }))
 vi.mock('./aero-trusted-sender', () => ({ assertAeroTrustedSender: () => {} }))
-vi.mock('./filesystem/access/filesystem-auth', () => ({
+vi.mock('../filesystem/access/filesystem-auth', () => ({
   resolveAuthorizedPath: async (path: string) => path
 }))
 vi.mock('../aero/aero-wake-timer', () => ({

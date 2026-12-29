@@ -1,3 +1,4 @@
+import { isFileMissing } from '#shared/errors/errno-code'
 import { dirname, join } from 'node:path'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { z } from 'zod'
@@ -63,9 +64,6 @@ export function aeroCuratorRootOf(file: CuratorFile, root: string): AeroCuratorR
 const deviceOf = async (folder: string): Promise<string> =>
   String((await lstat(folder, { bigint: true })).dev)
 
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT'
-
 /** The checkout holding `folder`; undefined outside git. A submodule comes and goes with the branch. */
 async function worktreeOf(folder: string): Promise<string | undefined> {
   const marker = join(folder, '.git')
@@ -86,7 +84,7 @@ async function isGone(worktree: string, device: string): Promise<boolean> {
       const found = await deviceOf(folder)
       return folder !== worktree && found === device
     } catch (error) {
-      if (!isMissing(error) || folder === dirname(folder)) {
+      if (!isFileMissing(error) || folder === dirname(folder)) {
         return false
       }
     }

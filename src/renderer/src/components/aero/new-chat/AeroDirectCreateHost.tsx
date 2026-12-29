@@ -28,9 +28,7 @@ const LOCAL_AGENTS = {
 }
 
 const DirectComposer = lazyWithRetry(() =>
-  import('../../new-workspace/composer/NewWorkspaceComposerModal').then((module) => ({
-    default: module.QuickTabBody
-  }))
+  import('./AeroDirectComposer').then((module) => ({ default: module.AeroDirectComposer }))
 )
 
 /** The first agent check takes seconds; asking early lets the first create start on the click. */
@@ -105,7 +103,7 @@ export function AeroDirectCreateHost(): React.JSX.Element {
             modalData={data}
             onClose={() => settleAeroDirectCreate(id)}
             isSubmissionCancelled={neverCancelled}
-            onDirectNeedsDialog={() => fallBackToDialog(id, data)}
+            onNeedsDialog={() => fallBackToDialog(id, data)}
           />
         </RecoverableRenderErrorBoundary>
       ))}

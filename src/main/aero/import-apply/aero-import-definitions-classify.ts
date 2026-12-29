@@ -1,7 +1,7 @@
 import { parseExtraAgentArgs } from '../../../shared/agent-launch/startup/automation-extra-agent-args'
 import type { AeroAgent, AeroRoutine } from '../../../shared/aero/aero-prompt-definitions'
 import { mapAeroScheduleToOrca } from '../../../shared/aero/aero-routine-orca-schedule'
-import { BotLaunchSchema, type BotLaunch } from '../../../shared/bots/bot-launch'
+import { BotLaunchSchema, type BotLaunch } from '#shared/bots/chats/bot-launch'
 import { BotCreate } from '../../../shared/rpc-contract/bots-params'
 
 export const CONFIDENTIAL_REASON = 'Confidential store: reported only, never written into Orca'

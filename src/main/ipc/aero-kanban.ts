@@ -12,8 +12,8 @@ import {
   configureAeroStoreWatch,
   disposeAeroStoreWatches
 } from '../aero/data-store/aero-data-store-watch'
-import { getLocalWatcherRoot } from './filesystem/watchers/filesystem-watcher-paths'
-import { watcherLifecycleState } from './filesystem/watchers/filesystem-watcher-lifecycle-state'
+import { getLocalWatcherRoot } from '../filesystem/local-watchers/filesystem-watcher-paths'
+import { watcherLifecycleState } from '../filesystem/local-watchers/filesystem-watcher-lifecycle-state'
 import { getAeroEvaluationIntent } from '../aero/autopilot/aero-autopilot-evaluation-record'
 import type { Store } from '../persistence/loading-store/store'
 import { readAeroKanbanPanel } from '../aero/aero-kanban-panel'
@@ -24,7 +24,7 @@ import { previewAeroKanbanAttachment } from '../aero/aero-kanban-attachment-prev
 import { mainI18n } from '../i18n/main-i18n'
 import { aeroKanbanLanguage } from '../../shared/aero/aero-kanban-translation'
 import { mutateAeroKanbanAttachment } from '../aero/aero-kanban-attachment'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { startAeroAutopilotRun, stopAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-run'
 import { recoverAeroAutopilotRun } from '../aero/autopilot/aero-autopilot-recovery'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'

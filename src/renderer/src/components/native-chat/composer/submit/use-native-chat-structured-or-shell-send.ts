@@ -1,12 +1,12 @@
 import { useCallback, useRef } from 'react'
 import { translate } from '@/i18n/i18n'
-import { createNewTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-tab-create'
+import { createNewTerminalTab } from '@/lib/workspace/tabs/terminal-tab-create'
 import { nativeChatShellCommand } from '../../../../../../shared/native-chat/input/native-chat-shell-command'
-import { nativeChatComposerDraftLeftAfterSend } from '../../drafts/native-chat-composer-draft-comparison'
+import { nativeChatComposerDraftLeftAfterSend } from '@/store/native-chat/drafts/native-chat-composer-draft-comparison'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from '../../drafts/native-chat-composer-draft-store'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { projectNativeChatPastedText } from '../../paste/native-chat-composer-pasted-text-references'
 import {
   useNativeChatStructuredComposerSend,

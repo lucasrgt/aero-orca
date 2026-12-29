@@ -16,6 +16,10 @@ function showCopyError(error: unknown): void {
   )
 }
 
+export function cancelOrcaSignIn(): void {
+  void window.api.orcaProfiles.cancelSignIn().catch(() => {})
+}
+
 export function OrcaSignInButton({
   children,
   disabled,
@@ -96,12 +100,7 @@ export function OrcaSignInWaitNotice({
         aria-hidden="true"
         className="inline-block h-2.5 w-px shrink-0 bg-border/80 align-middle"
       />
-      <Button
-        type="button"
-        variant="link"
-        size="xs"
-        onClick={() => void window.api.orcaProfiles.cancelSignIn().catch(() => {})}
-      >
+      <Button type="button" variant="link" size="xs" onClick={cancelOrcaSignIn}>
         {cancelLabel ?? t('auto.components.OrcaSignInProgress.cancel', 'Cancel')}
       </Button>
     </div>

@@ -1,3 +1,4 @@
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import { readdir, stat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
@@ -9,12 +10,6 @@ import { loadWindowsNativeRegistry } from '../../windows/windows-native-registry
 
 const MANAGED_REFUSAL =
   'Admin-managed Claude Code settings are present; they can bill another provider than the measured subscription, so autonomy cannot run on this machine'
-
-const absent = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error.code === 'ENOENT' || error.code === 'ENOTDIR')
 
 /** Policy settings load under every `--setting-sources` and Aero cannot reproduce their merge,
  *  so quota-bound autonomy refuses any source Claude documents instead of judging its contents. */
@@ -34,7 +29,7 @@ export async function refuseManagedClaudeSettings(
   )
   for (const directory of directories) {
     const dropIns = await readdir(join(directory, 'managed-settings.d')).catch((error: unknown) => {
-      if (absent(error)) {
+      if (isDefinitiveAbsence(error)) {
         return []
       }
       throw error
@@ -57,7 +52,7 @@ export async function refuseManagedClaudeSettings(
     const found = await stat(file).then(
       () => true,
       (error: unknown) => {
-        if (absent(error)) {
+        if (isDefinitiveAbsence(error)) {
           return false
         }
         throw error

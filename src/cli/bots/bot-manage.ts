@@ -1,13 +1,14 @@
 // Direct bot inspection, update, deletion, agent discovery, and messaging CLI commands.
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type { Bot, BotAgent } from '../../shared/bot-types'
 import type { BotToolProblem, BotTools } from '../../shared/bot-tools'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots, findBot, formatBot } from './bot'
+import { formatBot } from './bot'
+import { callBots, findBot } from './bot-client'
 import {
   parseBotAgentFlag,
   parseBotPermissionModeFlag,
@@ -17,12 +18,7 @@ import {
 import { botRoleDisplayLabel } from '../../shared/bots/bot-fleet-role'
 import { formatBotTools } from './bot-tools'
 
-type BotShowPayload = {
-  bot: Bot
-  homeFolder: string
-  soul: string | null
-  memory: string | null
-}
+type BotShowPayload = RpcResultByMethod['bots.show']
 
 type BotToolsListPayload = BotTools & {
   problems?: Record<string, BotToolProblem>
@@ -95,16 +91,17 @@ async function readMessageFlags(
 async function handleBotShow({ flags, client, json }: HandlerContext): Promise<void> {
   const target = await findBot(client, requireBotSelector(flags))
   const [profile, tools] = await Promise.all([
-    callBots<BotShowPayload>(client, 'bots.show', { botId: target.id }),
-    callBots<BotToolsListPayload>(client, 'bots.tools.list', { botId: target.id }).catch(() => null)
+    callBots(client, 'bots.show', { botId: target.id }),
+    callBots(client, 'bots.tools.list', { botId: target.id }).catch(() => null)
   ])
+  const listed: BotToolsListPayload | null = tools?.result ?? null
   if (json) {
     printResult(
       {
         ...profile,
         result: {
           ...profile.result,
-          ...(tools ? { tools: tools.result, toolProblems: tools.result.problems ?? {} } : {})
+          ...(listed ? { tools: listed, toolProblems: listed.problems ?? {} } : {})
         }
       },
       true,
@@ -112,7 +109,7 @@ async function handleBotShow({ flags, client, json }: HandlerContext): Promise<v
     )
     return
   }
-  printResult(profile, false, (value) => formatBotShow(value, tools?.result ?? null))
+  printResult(profile, false, (value) => formatBotShow(value, listed))
 }
 
 async function handleBotUpdate({ flags, client, cwd, json }: HandlerContext): Promise<void> {
@@ -224,7 +221,10 @@ async function handleBotUpdate({ flags, client, cwd, json }: HandlerContext): Pr
       'Specify at least one update flag (--name, --agent, --model, --permission-mode, --project, --clear-project, --role, --clear-role, --territory, --clear-territory, --soul, --soul-file, --pause, --resume, --avatar, --tidy-up).'
     )
   }
-  const result = await callBots<{ bot: Bot }>(client, 'bots.update', { botId: target.id, updates })
+  const result = await callBots<'bots.update', Record<string, unknown>>(client, 'bots.update', {
+    botId: target.id,
+    updates
+  })
   printResult(result, json, ({ bot }) => {
     const modelNote = bot.launch?.model ? `, model: ${bot.launch.model}` : ''
     return `Updated bot ${formatBot(bot)}${modelNote}`
@@ -240,7 +240,7 @@ async function handleBotDelete({ flags, client, json }: HandlerContext): Promise
   }
   const target = await findBot(client, requireBotSelector(flags))
   const deleteFolder = flags.has('delete-folder')
-  const result = await callBots<{ deleted: boolean }>(client, 'bots.delete', {
+  const result = await callBots(client, 'bots.delete', {
     botId: target.id,
     ...(deleteFolder ? { deleteFolder: true } : {})
   })
@@ -252,9 +252,11 @@ async function handleBotDelete({ flags, client, json }: HandlerContext): Promise
 }
 
 async function handleBotAgents({ client, json }: HandlerContext): Promise<void> {
-  const result = await callBots<{ agents: BotAgent[] }>(client, 'bots.agentChoices')
+  const result = await callBots(client, 'bots.agentChoices')
   printResult(result, json, ({ agents }) =>
-    agents.length === 0 ? 'No chat agents available on this host.' : agents.join('\n')
+    Array.isArray(agents) && agents.length > 0
+      ? agents.join('\n')
+      : 'No chat agents available on this host.'
   )
 }
 
@@ -262,15 +264,11 @@ async function handleBotSend({ flags, client, cwd, json }: HandlerContext): Prom
   const target = await findBot(client, requireBotSelector(flags))
   const message = await readMessageFlags(flags, cwd)
   const sessionId = getOptionalStringFlag(flags, 'chat')
-  const result = await callBots<{ botId: string; sessionId: string; outcome: unknown }>(
-    client,
-    'bots.send',
-    {
-      botId: target.id,
-      message,
-      ...(sessionId ? { sessionId } : {})
-    }
-  )
+  const result = await callBots(client, 'bots.send', {
+    botId: target.id,
+    message,
+    ...(sessionId ? { sessionId } : {})
+  })
   printResult(result, json, (value) => `Sent to ${target.name} (chat ${value.sessionId}).`)
 }
 

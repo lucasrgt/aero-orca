@@ -38,7 +38,7 @@ vi.mock('../claude/cli-capabilities/claude-cli-flag-support', () => ({
 vi.mock('../claude/configuration/claude-sideload-policy', () => ({
   isClaudeSideloadingRefused: async () => state.sideloadRefused
 }))
-vi.mock('../ipc/command-path/command-path-resolver', () => ({
+vi.mock('../command-path/command-path-resolver', () => ({
   resolveCommandOnLocalPath: async () => state.resolved
 }))
 vi.mock('../mcp-servers/agent-own-mcp-server-names', () => ({

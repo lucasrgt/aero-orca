@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { randomBytes } from 'node:crypto'
 import { runProcess } from '@orca/process-host'
 import type { AeroNyaScar } from '../../shared/aero/aero-nya'
@@ -69,7 +70,7 @@ async function fetchReviewComment(permalink: string): Promise<AeroNyaReviewComme
     args: ['api', '--hostname', hostname, endpoint],
     timeoutMs: GH_TIMEOUT_MS
   }).catch((error: unknown) => {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = errorMessage(error)
     throw new Error(`failed to start GitHub CLI; install and authenticate \`gh\`: ${reason}`)
   })
   if (result.timedOut || result.code !== 0) {

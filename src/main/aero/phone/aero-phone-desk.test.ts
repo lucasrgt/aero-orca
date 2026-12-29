@@ -326,9 +326,11 @@ test('secrets and the home folder never leave the computer', async () => {
     aeroPhoneText('/c/Users/Maya/a /mnt/c/users/maya/b /d/Users/Maya', 99, 'C:\\Users\\Maya')
   ).toBe('~/a ~/b /d/Users/Maya')
   expect(aeroPhoneText('/home/maya/a /c/home/x', 99, '/home/maya')).toBe('~/a /c/home/x')
-  // Kinds only the redactor of the bots' replies knows.
+  // Kinds the crash redactor may miss; the redactor of the bots' replies catches the rest.
   for (const token of ONLY_TELEGRAM) {
-    expect(aeroPhoneText(`use ${token} now`)).toMatch(/^use REDACTED-[a-z-]+ now$/)
+    expect(aeroPhoneText(`use ${token} now`)).toMatch(
+      /^use (?:REDACTED-[a-z-]+|\[redacted:[a-z-]+\]) now$/
+    )
   }
   const plain = 'Run npm test on http://localhost:3000/ and write to me@example.com, 12:30'
   expect(aeroPhoneText(plain)).toBe(plain)

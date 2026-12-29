@@ -9,7 +9,7 @@ import { openBotChat, openBotHomeTab } from '@/lib/bot-catalog'
 import { routeBotOpen } from '@/lib/workspace/ownership/route-bot-open'
 import { useAppStore } from '@/store'
 import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
-import { botErrorMessage } from './bot-presentation'
+import { botErrorMessage } from './core/bot-presentation'
 
 export const BOT_SPLIT_DRAG_MIME = 'application/x-orca-bot-split'
 export const BOT_SPLIT_DRAG_START_EVENT = 'orca:bot-split-drag-start'

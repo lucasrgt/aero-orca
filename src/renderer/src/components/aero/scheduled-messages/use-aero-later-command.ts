@@ -7,8 +7,8 @@ import type { NativeChatStructuredComposerTransport } from '../../native-chat/co
 import {
   clearNativeChatComposerDraftIfUnchanged,
   readNativeChatComposerDraft
-} from '../../native-chat/drafts/native-chat-composer-draft-store'
-import { structuredAgentSessionDraftScopeKey } from '../../native-chat/drafts/native-chat-draft-scope'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { addAeroScheduledMessage } from './aero-scheduled-messages-store'
 import { aeroLaterWhen } from './aero-later-when'

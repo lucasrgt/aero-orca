@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors/error-message'
 import { parseAeroKanbanBoard } from './aero-kanban-board'
 import { aeroKanbanKeyOrder } from './aero-kanban-schema'
 import { AeroKanbanError, readTables, setKnownKey } from './aero-kanban-tables'
@@ -83,7 +84,7 @@ export function assertAeroKanbanRewriteSafe(raw: string, document: AeroKanbanDoc
   try {
     rewritten = renderAeroTomlDocument(document.tree)
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = errorMessage(error)
     throw new AeroKanbanError(
       `board '${document.stem}' cannot be rewritten without changing it (${reason}); nothing was written`
     )

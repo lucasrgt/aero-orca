@@ -1,17 +1,18 @@
 // Direct bot inspection and messaging RPCs (`bots.show`, `bots.send`) for CLI and paired clients.
 import { join } from 'node:path'
-import { BotSend, BotShow } from '../../../../shared/rpc-contract/bots-params'
-import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
-import { runtimeBotChats } from '../../../bots/bot-chat-session'
+import { BotSend, BotShow } from '#shared/rpc-contract/bots-params'
+import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/workspaces/bot-home'
+import { runtimeBotChats } from '../../../bots/chats/bot-chat-session'
 import { defineMethod, InvalidArgumentError, notShared } from '../core'
 
 export const BOT_MANAGE_METHODS = [
   defineMethod({
     name: 'bots.show',
     ...notShared('workspace'),
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotShow,
     handler: async (params, { runtime }) => {
-      const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+      const bot = runtime.parts.bots.records.list().find((entry) => entry.id === params.botId)
       if (!bot) {
         throw new InvalidArgumentError('bot_not_found')
       }
@@ -26,10 +27,11 @@ export const BOT_MANAGE_METHODS = [
   defineMethod({
     name: 'bots.send',
     ...notShared('workspace'),
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotSend,
     handler: async (params, { runtime }) => {
-      runtime.bots.assertEnabled()
-      const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+      runtime.parts.bots.records.assertEnabled()
+      const bot = runtime.parts.bots.records.list().find((entry) => entry.id === params.botId)
       if (!bot) {
         throw new InvalidArgumentError('bot_not_found')
       }

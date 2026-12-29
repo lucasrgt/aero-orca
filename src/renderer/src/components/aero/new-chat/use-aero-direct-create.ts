@@ -8,13 +8,11 @@ const NOTICE_DELAY_MS = 400
 
 /** Submits a dialog-less create once its defaults settle; whatever still needs the user opens the dialog. */
 export function useAeroDirectCreate({
-  enabled,
   ready,
   needsInput,
   create,
   openDialog
 }: {
-  enabled: boolean
   ready: boolean
   needsInput: boolean
   create: () => Promise<void>
@@ -29,7 +27,7 @@ export function useAeroDirectCreate({
   })
   const showDialog = useEffectEvent(openDialog)
   useEffect(() => {
-    if (!enabled || submitted.current) {
+    if (submitted.current) {
       return
     }
     if (needsInput) {
@@ -39,11 +37,8 @@ export function useAeroDirectCreate({
       submitted.current = true
       void submit()
     }
-  }, [enabled, needsInput, ready])
+  }, [needsInput, ready])
   useEffect(() => {
-    if (!enabled) {
-      return
-    }
     const timer = setTimeout(() => {
       if (!submitted.current) {
         submitted.current = true
@@ -62,5 +57,5 @@ export function useAeroDirectCreate({
       clearTimeout(notice)
       toast.dismiss(noticeId)
     }
-  }, [enabled, noticeId])
+  }, [noticeId])
 }

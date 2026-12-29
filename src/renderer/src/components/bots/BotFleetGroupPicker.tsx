@@ -3,14 +3,12 @@ import { Check, ChevronDown, Folder, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import {
-  BOT_PROJECT_MAX_LENGTH,
-  normalizeBotProjectKey
-} from '../../../../shared/bots/bot-project-groups'
+import { BOT_PROJECT_MAX_LENGTH } from '../../../../shared/bots/bot-project-groups'
+import { normalizeBotProjectKey } from '../../../../shared/bots/bot-project-key'
 import type { Repo } from '../../../../shared/repository/repo-types'
 
 export type BotProjectSuggestion = {
@@ -23,6 +21,7 @@ export type BotProjectSuggestion = {
 export function useBotProjectSuggestions(): BotProjectSuggestion[] {
   const repos = useAppStoreKey('repos')
   const bots = useSyncExternalStore(subscribeToBotChanges, readBots, readBots)
+  const locale = useIntlLocale()
   return useMemo(() => {
     const byKey = new Map<string, BotProjectSuggestion>()
     for (const repo of repos) {
@@ -44,9 +43,9 @@ export function useBotProjectSuggestions(): BotProjectSuggestion[] {
       }
       byKey.set(key, { key, label, repo: null })
     }
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
+    const collator = new Intl.Collator(locale, { sensitivity: 'base' })
     return [...byKey.values()].sort((a, b) => collator.compare(a.label, b.label))
-  }, [repos, bots])
+  }, [repos, bots, locale])
 }
 
 /** Matches a bot's project label to a registered Orca repo (case-insensitive) to reuse its icon and color. */

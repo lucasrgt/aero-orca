@@ -1,4 +1,6 @@
 import { getAgentSessionOptionLaunchCatalog } from '../../../../shared/agent-session/options/agent-session-option-catalog'
+import { remembersInteractiveChatPicks } from '#shared/native-chat/input/native-chat-session-options'
+import { selectedClaudeAccount } from '#shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { fingerprintString } from '../../../../shared/text/string-fingerprint'
 import { recomputeOn } from '@/lib/recompute-on'
 import { useHostStructuredAgentsVersion } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
@@ -26,7 +28,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { readHostAgentLaunchDefaults } from '../../runtime/agent-launch-settings/agent-launch-settings-transport'
-import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
+import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import { buildRouteInputForStatuses } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { readRuntimeStatusesForView } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { workspaceKindForWorktreeId } from '../../../../shared/agent-launch/contracts/workspace-launch-kind'
@@ -59,10 +61,11 @@ export function useAgentLaunchPickerInventory(
   worktreeId: string | undefined,
   model: NewTabAgentMenuModel,
   open: boolean,
-  selected?: AgentPickerEntry['agent']
+  selected?: AgentPickerEntry['agent'],
+  seedSource?: 'configured' | 'chat'
 ): AgentPickerEntry[] {
   return useAgentPickerInventoryEntries(
-    useAgentLaunchPickerInventorySource(worktreeId, model, open, selected)
+    useAgentLaunchPickerInventorySource(worktreeId, model, open, selected, seedSource)
   )
 }
 export function useAgentLaunchPickerInventorySource(
@@ -192,6 +195,7 @@ export function useAgentLaunchPickerInventorySource(
             agentLaunchChoices: settings.agentLaunchChoices,
             agentPermissionDefault: settings.agentPermissionDefault,
             agentPermissionOverrides: settings.agentPermissionOverrides,
+            claudeAccount: selectedClaudeAccount(settings),
             chat: seedSource === 'chat' && settings.nativeChatSessionOptions,
             nativeChatPermissionMode: settings.nativeChatPermissionMode
           }
@@ -232,8 +236,9 @@ export function useAgentLaunchPickerInventorySource(
         }))
       : []
   // Remote createSupport returns the interactive chat seed, even in a settings picker.
-  const needsChatSupport = ({ agent, surfaces }: AgentPickerEntry) =>
-    surfaces.includes('chat') && (seedSource === 'chat' || !['claude', 'codex'].includes(agent))
+  const needsChatSupport = (entry: AgentPickerEntry) =>
+    entry.surfaces.includes('chat') &&
+    (!remembersInteractiveChatPicks(entry.agent) || seedSource === 'chat')
   const fallback = useMemo(
     () =>
       target?.kind === 'environment'

@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,13 +28,13 @@ export function getAeroQuotaAlertsSearchEntries(): SettingsSearchEntry[] {
         'aero.quotaAlerts.searchDescription',
         'Warn before an agent plan’s session or weekly limit runs out.'
       ),
-      keywords: [
+      keywords: searchKeywords([
         translate('aero.quotaAlerts.session', 'Session (5h) warning at'),
         translate('aero.quotaAlerts.weekly', 'Weekly and monthly warning at'),
-        ...translateSearchKeyword('aero.quotaAlerts.keywords.limit', 'limit'),
-        ...translateSearchKeyword('aero.quotaAlerts.keywords.usage', 'usage'),
-        ...translateSearchKeyword('aero.quotaAlerts.keywords.quota', 'quota')
-      ]
+        ['aero.quotaAlerts.keywords.limit', 'limit'],
+        ['aero.quotaAlerts.keywords.usage', 'usage'],
+        ['aero.quotaAlerts.keywords.quota', 'quota']
+      ])
     }
   ]
 }

@@ -23,6 +23,7 @@ function tab(id: string, contentType: Tab['contentType'], entityId: string): Tab
 function screen(overrides: Partial<AeroChatCleanupScreenState> = {}): AeroChatCleanupScreenState {
   return {
     settings: null,
+    startPages: [],
     floatingWorkspacePanelOpen: false,
     activeView: 'terminal',
     activeWorktreeId: 'w1',

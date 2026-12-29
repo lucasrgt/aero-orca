@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroClaudeDesktopSearchEntries(): SettingsSearchEntry[] {
         'aero.claudeDesktop.searchDescription',
         'Lets the Claude Desktop app use a project’s knowledge and boards.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.claudeDesktop.keywords.connect', 'connect'),
-        ...translateSearchKeyword('aero.claudeDesktop.keywords.mcp', 'mcp'),
-        ...translateSearchKeyword('aero.claudeDesktop.keywords.knowledge', 'knowledge')
-      ]
+      keywords: searchKeywords([
+        ['aero.claudeDesktop.keywords.connect', 'connect'],
+        ['aero.claudeDesktop.keywords.mcp', 'mcp'],
+        ['aero.claudeDesktop.keywords.knowledge', 'knowledge']
+      ])
     }
   ]
 }

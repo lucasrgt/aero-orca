@@ -9,6 +9,7 @@ import { AERO_QUOTA_ALERT_OFF } from '../../shared/aero/aero-quota-alerts'
 import { aeroQuotaReadings, type AeroQuotaReading } from '../../shared/aero/aero-quota-readings'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
 import { retriageAnsweredAeroKanbanCard } from '../aero/aero-kanban-triage'
 import {
   aeroAutonomyRuntime,
@@ -34,7 +35,7 @@ import { aeroDecisionServices } from './aero-decisions'
 import { answerFromAeroProject, isAeroStopped } from './aero-phone-ask'
 import { aeroQuotaThresholds } from './aero-quota-alerts'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 
 const LOOK_MS = 60_000
 const MAX_LOOK_MS = 15 * 60_000
@@ -171,10 +172,12 @@ export function registerAeroPhoneHandlers(store: Store, runtime: OrcaRuntimeServ
       }),
     workspaces: async () =>
       (
-        await runtime.getWorktreePs(ALL_WORKSPACES, true, false, undefined, {
-          includeSidebarHidden: true
+        await runtime.parts.overview.getWorktreePs(ALL_WORKSPACES, true, false, undefined, {
+          agentInventory: true
         })
-      ).worktrees.filter(({ isArchived }) => !isArchived),
+      ).worktrees.filter(
+        ({ isArchived, worktreeId }) => !isArchived && worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
+      ),
     stop: async () => {
       const { stopRuns, dataDirectory } = aeroDecisionServices(authorize)
       setAeroAutonomyEmergencyStop(true)

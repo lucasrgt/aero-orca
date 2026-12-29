@@ -31,6 +31,7 @@ export type AddRemoteHostDialogProps = {
   onSandboxCreated?: (environmentId: string) => void
   /** Mode 'wsl': the distro picked before the dialog opened. */
   wslDistro?: string
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus']
 }
 
 type SshDialogView = 'form' | 'config-picker'
@@ -39,7 +40,8 @@ export function AddRemoteHostDialog({
   mode,
   onOpenChange,
   onSandboxCreated,
-  wslDistro
+  wslDistro,
+  onCloseAutoFocus
 }: AddRemoteHostDialogProps): React.JSX.Element {
   const t = useTranslate()
   const open = mode !== null
@@ -305,6 +307,7 @@ export function AddRemoteHostDialog({
       }}
     >
       <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
         density={renderMode === 'ssh' && !showSshConfigPicker ? 'responsive' : 'default'}
         className={
           showSshConfigPicker

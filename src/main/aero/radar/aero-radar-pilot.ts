@@ -1,3 +1,4 @@
+import { hasErrorCode, isFileMissing } from '#shared/errors/errno-code'
 import { lstat, mkdir, readdir, realpath, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
@@ -16,10 +17,7 @@ const MAX_SLUG = 40
 /** A pilot that failed keeps its folder, and the next try gets a new one. */
 const MAX_FOLDERS = 50
 
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT'
-const isTaken = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'EEXIST'
+const isTaken = (error: unknown): boolean => hasErrorCode(error, 'EEXIST')
 
 /** Lowercase words of the title and the start of the id: no separator or dot of the title survives. */
 export function aeroRadarPilotSlug(title: string, id: string): string {
@@ -40,7 +38,7 @@ export function aeroRadarPilotSlug(title: string, id: string): string {
 async function assertOutsideRepository(folder: string): Promise<void> {
   for (let at = folder; ; at = dirname(at)) {
     const found = await lstat(join(at, '.git')).catch((error: unknown) => {
-      if (isMissing(error)) {
+      if (isFileMissing(error)) {
         return null
       }
       throw error

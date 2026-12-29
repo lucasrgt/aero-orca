@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroWindowOpenerSearchEntries(): SettingsSearchEntry[] {
         'aero.windowOpener.searchDescription',
         'Opens the Claude 5-hour window at the times you choose.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.windowOpener.keywords.quota', 'quota'),
-        ...translateSearchKeyword('aero.windowOpener.keywords.schedule', 'schedule'),
-        ...translateSearchKeyword('aero.windowOpener.keywords.session', 'session')
-      ]
+      keywords: searchKeywords([
+        ['aero.windowOpener.keywords.quota', 'quota'],
+        ['aero.windowOpener.keywords.schedule', 'schedule'],
+        ['aero.windowOpener.keywords.session', 'session']
+      ])
     }
   ]
 }

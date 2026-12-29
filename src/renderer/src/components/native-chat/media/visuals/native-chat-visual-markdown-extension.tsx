@@ -15,8 +15,8 @@ import { WEBHOOK_HOOK_ID_PATTERN } from '../../../../../../shared/connector-webh
 import { NativeChatInlineVisual } from './NativeChatInlineVisual'
 import { NativeChatScreenCard } from '../../NativeChatScreenCard'
 import { NativeChatWebhookCard } from '../../NativeChatWebhookCard'
-import type { NativeChatVisualOwner } from './native-chat-visual-owner'
-import { useNativeChatVisualOwner } from './native-chat-visual-owner'
+import type { NativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
+import { useNativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 import {
   NATIVE_CHAT_VISUAL_PLACEHOLDER_PROPERTIES,
   nativeChatVisualRemarkPlugins

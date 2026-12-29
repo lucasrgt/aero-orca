@@ -51,6 +51,10 @@ export function aeroCreatesWithoutDialog(data: ComposerModalData): boolean {
     !readAeroNewChatDialogShown() &&
     !data.aeroShowDialog &&
     !data.recovery &&
+    !data.reopened &&
+    !data.resumed &&
+    !data.initialPrompt &&
+    !data.initialNote &&
     !data.directSetup &&
     data.prefilledName === undefined &&
     !data.linkedWorkItem &&

@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroStateSearchEntries(): SettingsSearchEntry[] {
         'aero.state.searchDescription',
         'Carries Aero’s settings, authorizations and scheduled messages to a file and back.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.state.keywords.export', 'export'),
-        ...translateSearchKeyword('aero.state.keywords.import', 'import'),
-        ...translateSearchKeyword('aero.state.keywords.backup', 'backup')
-      ]
+      keywords: searchKeywords([
+        ['aero.state.keywords.export', 'export'],
+        ['aero.state.keywords.import', 'import'],
+        ['aero.state.keywords.backup', 'backup']
+      ])
     }
   ]
 }

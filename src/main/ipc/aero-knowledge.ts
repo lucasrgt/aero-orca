@@ -21,7 +21,7 @@ import {
 } from '../aero/knowledge/aero-curator'
 import { configureAeroCuratorChats } from '../aero/knowledge/aero-curator-chats'
 import type { AeroAuthorizePath } from '../aero/knowledge/aero-knowledge-sessions'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { isFullTrustUIRenderer } from './ui'
 
 type Handler = (given: unknown, authorize: AeroAuthorizePath) => Promise<unknown>

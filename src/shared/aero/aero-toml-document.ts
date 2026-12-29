@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors/error-message'
 import type { ZodType } from 'zod'
 import { aeroFailure, describeZodIssues, type AeroParseResult } from './aero-parse-result'
 import { parseAeroToml } from './aero-toml-integers'
@@ -8,7 +9,7 @@ export function parseAeroTomlDocument<T>(raw: string, schema: ZodType<T>): AeroP
   try {
     document = parseAeroToml(raw)
   } catch (error) {
-    return aeroFailure(`invalid TOML: ${error instanceof Error ? error.message : String(error)}`)
+    return aeroFailure(`invalid TOML: ${errorMessage(error)}`)
   }
   const parsed = schema.safeParse(document)
   return parsed.success

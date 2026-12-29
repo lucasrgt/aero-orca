@@ -1,7 +1,7 @@
 import { access } from 'node:fs/promises'
 import path from 'node:path'
 import type { AgentStartupShell } from '../../shared/agent-launch/startup/tui-agent-startup-shell'
-import { resolveCommandOnLocalPath } from '../ipc/command-path/command-path-resolver'
+import { resolveCommandOnLocalPath } from '../command-path/command-path-resolver'
 
 const WINDOWS_BATCH = /\.(?:cmd|bat)$/i
 

@@ -1,13 +1,16 @@
 import { BookOpen, Plug, Users, Wrench } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAccessRequests } from '@/lib/bot-access-requests'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { botMembersFrom, type Bot } from '../../../../../shared/bot-types'
-import { botSkillSourceNames, useBotOwnSkills } from '../../settings/bots/use-bot-skill-projects'
-import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
-import { countValue, whoCanAskValue } from '../bot-settings-row-states'
-import { useBotTools } from '../bot-tool-checks'
-import type { BotSettingsPage } from './bot-settings-place'
+import {
+  botSkillSourceNames,
+  useBotHostRepos,
+  useBotOwnSkills
+} from '../../settings/bots/use-bot-skill-projects'
+import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../connectors/bot-connectors'
+import { countValue, whoCanAskValue } from './bot-settings-row-states'
+import { useBotTools } from '../tools/bot-tool-checks'
+import type { BotSettingsPage } from '@/lib/bots/settings/bot-settings-place'
 import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 
 function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
@@ -35,7 +38,7 @@ export function BotAccessSettingsGroup({
   const t = useTranslate()
   const values = useAccessValues(bot)
   const { view } = useBotTools(bot, 'finished')
-  const repos = useAppStoreKey('repos')
+  const repos = useBotHostRepos(bot)
   const own = useBotOwnSkills(bot)
   const skills = countValue(
     botSkillSourceNames(

@@ -18,7 +18,7 @@ import type {
 } from '../../shared/aero/aero-claude-desktop'
 import type { Store } from '../persistence/loading-store/store'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { isFullTrustUIRenderer } from './ui'
 
 const ProjectPath = lazyZodSchema(() => z.string().max(4096).refine(isAbsolute))

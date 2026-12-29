@@ -13,7 +13,6 @@ export {
   NATIVE_CHAT_SCREEN_DIRECTIVE_MARKER,
   NATIVE_CHAT_SCREEN_REASON_MAX_LENGTH,
   NATIVE_CHAT_SCREEN_SANDBOX_MAX_LENGTH,
-  NATIVE_CHAT_SCREEN_URL_MAX_LENGTH,
   formatNativeChatScreenDirective,
   isLocalScreenUrl,
   type NativeChatScreenDirective

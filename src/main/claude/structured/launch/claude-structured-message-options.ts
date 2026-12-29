@@ -15,10 +15,11 @@ import {
   ClaudePermissionModeUnsettled,
   setClaudeAllowedPermissionMode
 } from '../permissions/claude-permission-mode-ladder'
+import { grantClaudeAttachmentFolders } from '../permissions/claude-attachment-folder-grant'
 import { claudeStartedUnechoedSend } from '../turns/claude-command-lifecycle'
+import { backgroundClaudeWorkForSteer } from '../turns/claude-steer-background-work'
 import { claudeExecutionObservations } from '../turns/claude-structured-execution-observations'
 import { dispatchClaudeTurn } from '../dispatch/claude-structured-dispatch'
-import { backgroundClaudeWorkForSteer } from './claude-steer-background'
 import { aeroClaudeMessageOptions } from '../../../aero/aero-claude-auto-effort'
 import {
   syncClaudeTurnBackgroundCompaction,
@@ -270,6 +271,14 @@ export async function dispatchClaudeMessage(
           signal: input.signal
         })
       }
+      await waitForPromiseWithSignal(
+        grantClaudeAttachmentFolders(session, {
+          sessionId: input.sessionId,
+          timeoutMs,
+          logger
+        }),
+        input.signal
+      )
       input.signal?.throwIfAborted()
       await input.beforeDispatch?.()
       input.onExecutionSnapshot?.()

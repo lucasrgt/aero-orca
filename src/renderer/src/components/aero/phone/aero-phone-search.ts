@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroPhoneSearchEntries(): SettingsSearchEntry[] {
         'aero.phone.settingsSearch',
         'Decide, start automations and stop Aero from your private chat with a Telegram bot.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.phone.keywords.telegram', 'telegram'),
-        ...translateSearchKeyword('aero.phone.keywords.phone', 'phone'),
-        ...translateSearchKeyword('aero.phone.keywords.approve', 'approve')
-      ]
+      keywords: searchKeywords([
+        ['aero.phone.keywords.telegram', 'telegram'],
+        ['aero.phone.keywords.phone', 'phone'],
+        ['aero.phone.keywords.approve', 'approve']
+      ])
     }
   ]
 }

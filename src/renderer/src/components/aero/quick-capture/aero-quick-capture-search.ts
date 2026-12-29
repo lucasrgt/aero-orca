@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroQuickCaptureSearchEntries(): SettingsSearchEntry[] {
         'aero.quickCapture.searchDescription',
         'A system-wide shortcut that files a line on the project’s Inbox board.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.quickCapture.keywords.shortcut', 'shortcut'),
-        ...translateSearchKeyword('aero.quickCapture.keywords.inbox', 'inbox'),
-        ...translateSearchKeyword('aero.quickCapture.keywords.idea', 'idea')
-      ]
+      keywords: searchKeywords([
+        ['aero.quickCapture.keywords.shortcut', 'shortcut'],
+        ['aero.quickCapture.keywords.inbox', 'inbox'],
+        ['aero.quickCapture.keywords.idea', 'idea']
+      ])
     }
   ]
 }

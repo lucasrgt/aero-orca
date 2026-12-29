@@ -85,6 +85,7 @@ export type Tab = {
   isPreview?: boolean // preview tabs get replaced by next single-click open
   isPinned?: boolean // pinned tabs survive "close others"
   /** Provider backing a structured agent-session tab. */
+  sourceControlOwnerHostId?: ExecutionHostId
   agentSessionAgent?: AgentType
   /** When set, this tab is an embedded/split view of a bot's Home Chat from another workspace. */
   embeddedBotId?: string

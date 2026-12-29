@@ -7,7 +7,7 @@ import {
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { BotHostedAddProjectDialog } from './BotProjectPicker'
+import { BotHostedAddProjectDialog } from './workspaces/BotProjectPicker'
 
 /** The dialogs New bot opens; fork: a sandbox made here becomes the bot's computer. */
 export function NewBotHostDialogs({

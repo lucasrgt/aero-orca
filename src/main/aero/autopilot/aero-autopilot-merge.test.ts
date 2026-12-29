@@ -5,6 +5,7 @@ import { test, expect } from 'vitest'
 import { runAeroAutopilotGit } from './aero-autopilot-git'
 import { mergeAeroVerifiedCommit, type AeroVerifiedMergeContext } from './aero-autopilot-merge'
 
+// Real git: about twenty spawns, each slow on a busy Windows machine.
 test('verified merge preserves exact tree and parents and refuses a concurrent base advance atomically', async () => {
   const root = await mkdtemp(join(tmpdir(), 'aero-merge-cas-')),
     source = join(root, 'source'),

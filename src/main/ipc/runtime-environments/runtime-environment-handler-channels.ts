@@ -53,5 +53,3 @@ export const RUNTIME_ENVIRONMENT_HANDLER_CHANNELS = [
   'localSandboxes:stop',
   'localSandboxes:remove'
 ] as const
-
-export type RuntimeEnvironmentHandlerChannel = (typeof RUNTIME_ENVIRONMENT_HANDLER_CHANNELS)[number]

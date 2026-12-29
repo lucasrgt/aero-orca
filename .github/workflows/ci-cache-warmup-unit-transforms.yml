@@ -29,6 +29,11 @@ jobs:
           node-version: '24'
           cache-pnpm-store: 'false'
           persist-native-cache: 'false'
+      - uses: ./.github/actions/prepare-xterm-build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        with:
+          seed: 'true'
       # The action verifies the restored contents and only publishes from main.
       - uses: ./.github/actions/prepare-unit-transforms
         with:

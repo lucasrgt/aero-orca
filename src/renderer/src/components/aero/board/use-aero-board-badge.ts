@@ -4,7 +4,7 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useAeroDecisionInbox } from './aero-decision-inbox-store'
 import { useAeroInbox } from '../inbox/aero-inbox-store'
-import { useSourceControlWatchConsumer } from '../../editor/external-changes/watching/source-control-watch-consumers'
+import { useSourceControlWatchConsumer } from '@/lib/editor/external-changes/watching/source-control-watch-consumers'
 
 export function aeroDecisionBadgeLabel(t: Translate, count: number): string {
   return t('aero.decisions.badge', '{{count}} decisions wait for you', {

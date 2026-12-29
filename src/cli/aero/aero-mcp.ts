@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { resolve } from 'node:path'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -15,10 +16,7 @@ export const AERO_MCP_HANDLERS: Record<string, CommandHandler> = {
       pathFlag === undefined ? cwd : resolve(cwd, pathFlag),
       pathFlag !== undefined
     ).catch((error: unknown) => {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        error instanceof Error ? error.message : String(error)
-      )
+      throw new RuntimeClientError('invalid_argument', errorMessage(error))
     })
     await serveAeroKnowledge(root, readOrcaCliVersion() ?? '0.0.0', {
       readOnly: flags.get('read-only') === true

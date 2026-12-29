@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text } from 'react-native'
 import { ChevronDown, ChevronRight, Folder } from 'lucide-react-native'
 import {
   botProjectCollapseKey,
@@ -9,8 +9,11 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { feedback, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { MobileHomeBotRow } from './MobileHomeBotRow'
+import { botFaceState } from './MobileHomeBotFace'
+import { MobileHomeBotListRow, type HomeBotAskLine } from './MobileHomeBotListRow'
+import type { HomeBotPlaces } from './home-bot-pins'
 import type { HomeBotRow } from './home-bot-rows'
+import type { HomeBotPinHandlers } from './use-home-bot-pins'
 
 /** Which projects of the Bots list are folded, shared by every computer's section. */
 export function useCollapsedBotProjects(): {
@@ -33,10 +36,15 @@ export function useCollapsedBotProjects(): {
 /** Project-grouped Bots list for Mobile Home: global Admirals pinned on top, then collapsible projects. */
 export const MobileHomeBotProjectRows = memo(function MobileHomeBotProjectRows(props: {
   rows: readonly HomeBotRow[]
-  /** It sits on Feed's grouped panel, which its status ring matches. */
-  grouped?: boolean
+  asks: ReadonlyMap<string, HomeBotAskLine>
+  askingBotIds: ReadonlySet<string>
+  /** Keys of the rows whose line names their computer. */
+  nameComputer: ReadonlySet<string>
+  places: HomeBotPlaces
+  marksPin: boolean
+  onPin: HomeBotPinHandlers
   projects: ReturnType<typeof useCollapsedBotProjects>
-  onOpen: (row: HomeBotRow) => void
+  onOpen: (row: HomeBotRow, paneKey?: string) => void
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -81,34 +89,26 @@ export const MobileHomeBotProjectRows = memo(function MobileHomeBotProjectRows(p
         </Pressable>
       )
     }
-    const prev = virtualRows[index - 1]
-    const showDivider =
-      prev?.kind === 'entry' && !(item.fleetChild === 'first' || item.fleetChild === 'only')
-    const rowEl = (
-      <MobileHomeBotRow
+    const { row } = item.entry
+    return (
+      <MobileHomeBotListRow
         key={item.id}
-        row={item.entry.row}
-        divider={showDivider}
-        grouped={props.grouped}
+        row={row}
+        state={botFaceState(row, props.askingBotIds)}
+        ask={props.asks.get(row.key)}
+        nameComputer={props.nameComputer.has(row.key)}
+        place={props.places.get(row.key)}
+        marksPin={props.marksPin}
+        nested={
+          !item.fleetChild
+            ? undefined
+            : item.fleetChild === 'last' || item.fleetChild === 'only'
+              ? 'last'
+              : 'middle'
+        }
+        onPin={props.onPin}
         onOpen={props.onOpen}
       />
-    )
-    if (!item.fleetChild) {
-      return rowEl
-    }
-    return (
-      <View key={item.id} style={styles.fleetChildWrap}>
-        <View
-          pointerEvents="none"
-          style={[
-            styles.fleetChildRail,
-            (item.fleetChild === 'first' || item.fleetChild === 'only') &&
-              styles.fleetChildRailStart,
-            (item.fleetChild === 'last' || item.fleetChild === 'only') && styles.fleetChildRailEnd
-          ]}
-        />
-        {rowEl}
-      </View>
     )
   })
 })
@@ -142,24 +142,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     marginLeft: 'auto',
     fontSize: 11,
     color: colors.textMuted
-  },
-  fleetChildWrap: {
-    position: 'relative',
-    paddingLeft: 16
-  },
-  fleetChildRail: {
-    position: 'absolute',
-    left: 20,
-    top: 0,
-    bottom: 0,
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderSubtle
-  },
-  fleetChildRailStart: {
-    top: 4
-  },
-  fleetChildRailEnd: {
-    bottom: 10
   },
   pressed: { opacity: feedback.pressedOpacity }
 }))

@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -39,9 +40,7 @@ async function readUntrackedText(root: string, path: string, read: ReadFileBytes
     ) {
       return ''
     }
-    throw new Error(
-      `cannot audit untracked file ${path}: ${error instanceof Error ? error.message : String(error)}`
-    )
+    throw new Error(`cannot audit untracked file ${path}: ${errorMessage(error)}`)
   }
 }
 

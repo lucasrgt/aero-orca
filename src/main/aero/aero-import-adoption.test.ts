@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { writeCodexHistoryFixture } from '../native-chat/agent-session-journal/history-import/codex-history-test-fixture'
-import { openAgentSessionJournal } from '../native-chat/agent-session-journal/journal-store-factory'
+import { openAgentSessionJournal } from '../native-chat/agent-session-journal/store/journal-store-factory'
 import type { JournalSqlDatabase } from '../native-chat/agent-session-journal/database/journal-sql-database'
 import { codexProviderHandle } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { openTestAgentSessionRecordStoreSlot } from '../runtime/agent-session/records/agent-session-record-store-test-harness'
@@ -19,20 +19,23 @@ const THREAD = '01a17c81-30d1-72f0-b84e-002ddfe6fd47'
 const roots: string[] = []
 const journalOpens = vi.hoisted(() => ({ failures: 0 }))
 
-vi.mock('../native-chat/agent-session-journal/journal-store-factory', async (importActual) => {
-  const actual = await importActual<{
-    openAgentSessionJournal: typeof openAgentSessionJournal
-  }>()
-  return {
-    openAgentSessionJournal: (options: Parameters<typeof actual.openAgentSessionJournal>[0]) => {
-      if (journalOpens.failures > 0) {
-        journalOpens.failures--
-        return Promise.reject(new Error('journal unavailable'))
+vi.mock(
+  '../native-chat/agent-session-journal/store/journal-store-factory',
+  async (importActual) => {
+    const actual = await importActual<{
+      openAgentSessionJournal: typeof openAgentSessionJournal
+    }>()
+    return {
+      openAgentSessionJournal: (options: Parameters<typeof actual.openAgentSessionJournal>[0]) => {
+        if (journalOpens.failures > 0) {
+          journalOpens.failures--
+          return Promise.reject(new Error('journal unavailable'))
+        }
+        return actual.openAgentSessionJournal(options)
       }
-      return actual.openAgentSessionJournal(options)
     }
   }
-})
+)
 
 afterEach(async () => {
   await retireAgentSessionRecordStore((opened) =>

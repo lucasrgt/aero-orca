@@ -6,7 +6,12 @@ function context(callerScope: unknown) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: updateBot reads only these context fields on this path.
   const ctx = {
     callerScope,
-    runtime: { bots: { update, list: () => [{ id: 'b1' }] }, listRepos: () => [] }
+    runtime: {
+      parts: {
+        bots: { records: { update, list: () => [{ id: 'b1' }], workChoices: () => ({}) } },
+        catalog: { listRepos: () => [] }
+      }
+    }
   } as unknown as Parameters<typeof updateBot>[1]
   return { ctx, update }
 }

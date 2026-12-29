@@ -10,7 +10,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { updateBot } from '@/lib/bot-catalog'
 import type { Bot } from '../../../../shared/bot-types'
-import { normalizeBotProjectKey } from '../../../../shared/bots/bot-project-groups'
+import { normalizeBotProjectKey } from '../../../../shared/bots/bot-project-key'
 import { useBotProjectSuggestions } from './BotFleetGroupPicker'
 
 /** Fork: a bot row's fleet group and fleet role submenus. */

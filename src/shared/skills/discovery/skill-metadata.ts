@@ -11,7 +11,7 @@ type FrontmatterValue = string | string[]
 
 // Captures the optional indentation indicator, which YAML allows before or after the chomping one.
 const BLOCK_SCALAR_HEADER = /^[|>](?:([1-9])[+-]?|[+-]([1-9])?)?(?:\s+#.*)?$/
-const NESTED_MAPPING_KEY = /^[A-Za-z0-9_-]+:(?:\s|$)/
+const NESTED_MAPPING_KEY = /^(['"]?)([A-Za-z0-9_-]+)\1:(?:\s|$)/
 const DOUBLE_QUOTED_SCALAR = /^"((?:[^"\\]|\\[\s\S])*)"(?:\s+#[\s\S]*)?$/
 const SINGLE_QUOTED_SCALAR = /^'((?:[^']|'')*)'(?:\s+#[\s\S]*)?$/
 // Match a quoted-scalar line up to its closing quote; a trailing `\` escapes the line break.
@@ -68,14 +68,14 @@ function parseYamlFrontmatter(raw: string): Record<string, FrontmatterValue> {
   let index = 0
   while (index < lines.length) {
     const line = lines[index]
-    const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line)
+    const match = /^(['"]?)([A-Za-z0-9_-]+)\1:\s*(.*)$/.exec(line)
     if (!match) {
       index += 1
       continue
     }
 
-    const key = match[1]
-    let value = match[2].trim()
+    const key = match[2]
+    let value = match[3].trim()
     if (value === '' || value.startsWith('#')) {
       const items: string[] = []
       index += 1
@@ -220,24 +220,37 @@ export function summarizeSkillMarkdown(markdown: string): SkillFrontmatterSummar
   // Cached summaries must not pin the decoded SKILL.md they were sliced from.
   return {
     name: name ? ownRetainedString(name) : null,
+    ...(fallback.heading ? { nameFromHeading: true as const } : {}),
     description: description ? ownRetainedString(description) : null
   }
 }
 
-/** The name and description a SKILL.md declares in frontmatter; null when either is missing, so
- *  arbitrary text never stands in for them. */
+/** The name, description, and optional manual-only flag a SKILL.md declares in frontmatter; null
+ *  when name or description is missing, so arbitrary text never stands in for them. */
 export function declaredSkillMetadata(
   markdown: string
-): { name: string; description: string } | null {
+): { name: string; description: string; manualOnly?: true } | null {
   const match = /^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/.exec(markdown.replace(/^\uFEFF/, ''))
   if (!match) {
     return null
   }
-  const { name, description } = parseYamlFrontmatter(match[1])
-  return typeof name === 'string' &&
-    name.trim() &&
-    typeof description === 'string' &&
-    description.trim()
-    ? { name: ownRetainedString(name.trim()), description: ownRetainedString(description.trim()) }
-    : null
+  const frontmatter = parseYamlFrontmatter(match[1])
+  const { name, description } = frontmatter
+  if (
+    typeof name !== 'string' ||
+    !name.trim() ||
+    typeof description !== 'string' ||
+    !description.trim()
+  ) {
+    return null
+  }
+  const disableModelInvocation = frontmatter['disable-model-invocation']
+  const manualOnly =
+    typeof disableModelInvocation === 'string' &&
+    disableModelInvocation.trim().toLowerCase() === 'true'
+  return {
+    name: ownRetainedString(name.trim()),
+    description: ownRetainedString(description.trim()),
+    ...(manualOnly ? { manualOnly: true as const } : {})
+  }
 }

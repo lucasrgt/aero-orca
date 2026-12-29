@@ -40,7 +40,7 @@ it('preserves every byte, never overwrites a same-name upload and keeps detached
       throw new Error('Missing attachment')
     }
     expect(stored.path).toMatch(new RegExp(`^kanban/attachments/${card}/[^/]+$`))
-    expect(await readFile(join(root, '.aerofortress', stored.path))).toEqual(Buffer.from(bytes))
+    expect((await readFile(join(root, '.aerofortress', stored.path))).equals(bytes)).toBe(true)
     await expect(
       mutateAeroKanbanAttachment(
         { ...request, bytes: new Uint8Array(16 * 1024 * 1024 + 1) },
@@ -58,7 +58,7 @@ it('preserves every byte, never overwrites a same-name upload and keeps detached
       { path: root, board: 'binary', card, action: 'detach', attachmentPath: stored.path },
       authorize
     )
-    expect(await readFile(join(root, '.aerofortress', stored.path))).toEqual(Buffer.from(bytes))
+    expect((await readFile(join(root, '.aerofortress', stored.path))).equals(bytes)).toBe(true)
     await expect(
       mutateAeroKanbanAttachment(request, async () => {
         throw new Error('Denied')

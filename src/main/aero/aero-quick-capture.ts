@@ -10,7 +10,7 @@ import { mainWindow } from '../window/app-window-registry'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import { isCurrentLinuxWaylandSession } from '../startup/linux-display/current-linux-wayland-session'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
-import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
+import { quitTeardownStartGate } from '../host/quit-teardown-start-gate'
 import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 
 let enabled: boolean | null = null
