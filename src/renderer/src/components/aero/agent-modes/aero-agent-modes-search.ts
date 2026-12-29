@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,14 +28,14 @@ export function getAeroAgentModesSearchEntries(): SettingsSearchEntry[] {
         'aero.modes.searchDescription',
         'No Hesitation, Economy, Grill me and Single session for new chats.'
       ),
-      keywords: [
+      keywords: searchKeywords([
         translate('aero.modes.noHesitation', 'No Hesitation'),
         translate('aero.modes.economy', 'Economy'),
         translate('aero.modes.grill', 'Grill me'),
         translate('aero.modes.single', 'Single session'),
-        ...translateSearchKeyword('aero.modes.keywords.prompt', 'prompt'),
-        ...translateSearchKeyword('aero.modes.keywords.autonomy', 'autonomy')
-      ]
+        ['aero.modes.keywords.prompt', 'prompt'],
+        ['aero.modes.keywords.autonomy', 'autonomy']
+      ])
     }
   ]
 }

@@ -300,7 +300,7 @@ it('never cancels the user turn its queued message waits behind', async () => {
   await aeroLoopChat(() => rig.host).send(store.get('loop')!, operationId)
   expect(await rig.drafts()).toHaveLength(1)
   stopEngaged = true
-  const refused = vi.spyOn(rig.host, 'queuedMessageDelete').mockResolvedValueOnce({
+  const refused = vi.spyOn(rig.host.queued, 'queuedMessageDelete').mockResolvedValueOnce({
     ok: false,
     refusal: { code: 'agent_session_operation_invalid', message: 'busy' }
   })

@@ -1,5 +1,5 @@
 import type { DashboardCard } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
-import type { ActiveDashboardWorkspace } from '@/components/dashboard/snapshot/dashboard-snapshot-workspaces'
+import type { ActiveDashboardWorkspace } from '@/store/slices/agent-status/projection/dashboard-snapshot-workspaces'
 import {
   structuredChatTabBySessionId,
   structuredChatWorkspacesBySessionId

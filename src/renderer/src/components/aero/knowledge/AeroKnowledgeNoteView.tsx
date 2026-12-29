@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { CommentMarkdownAsync } from '@/components/comment-markdown/comment-markdown-lazy'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'

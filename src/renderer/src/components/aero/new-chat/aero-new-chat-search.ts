@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -27,12 +27,12 @@ export function getAeroNewChatSearchEntries(): SettingsSearchEntry[] {
         'aero.newChat.searchDescription',
         'Create without the dialog, and the model and effort new chats start with.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.newChat.keywords.dialog', 'dialog'),
-        ...translateSearchKeyword('aero.newChat.keywords.model', 'default model'),
-        ...translateSearchKeyword('aero.newChat.keywords.effort', 'effort'),
-        ...translateSearchKeyword('aero.newChat.keywords.workspace', 'create workspace')
-      ]
+      keywords: searchKeywords([
+        ['aero.newChat.keywords.dialog', 'dialog'],
+        ['aero.newChat.keywords.model', 'default model'],
+        ['aero.newChat.keywords.effort', 'effort'],
+        ['aero.newChat.keywords.workspace', 'create workspace']
+      ])
     }
   ]
 }

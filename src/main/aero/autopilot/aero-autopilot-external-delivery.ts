@@ -39,7 +39,6 @@ const Input = z.strictObject({
   /** Merge only: the human accepts a PR whose checks are not green (or not reported). */
   waiveCi: z.boolean().optional()
 })
-export type AeroExternalDeliveryInput = z.input<typeof Input>
 
 /** The slice of GitHub a delivery evaluation needs; tests pass a fake, the app uses `gh`. */
 export type AeroExternalDeliveryGitHub = {

@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
@@ -78,7 +79,7 @@ function buildServer(
       }
       return { content: [{ type: 'text', text }], isError: false }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       return { content: [{ type: 'text', text: `erro: ${reason}` }], isError: true }
     }
   })

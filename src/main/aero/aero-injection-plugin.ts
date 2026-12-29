@@ -5,7 +5,7 @@ import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic
 import { quotePowerShellLiteral } from '../../shared/shell/launch/powershell-native-argument'
 import { wrapWindowsDirectCmdHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { wrapWindowsPowerShellEncodedCommand } from '../agent-hooks/installation/commands/windows-powershell-hook-launcher'
-import { cmdShimArgument } from '../bots/bot-tools-claude'
+import { cmdShimArguments } from '../windows/windows-cmd-shim-command'
 
 /** Same name as AeroFortress gives its server, so the tools are `mcp__knowledge__*` there and here. */
 export const AERO_KNOWLEDGE_SERVER_NAME = 'knowledge'
@@ -40,7 +40,7 @@ export function aeroKnowledgeServer(
     ? {
         type: 'stdio',
         command: 'cmd',
-        args: ['/c', launcher, ...args.map(cmdShimArgument)],
+        args: ['/c', launcher, ...cmdShimArguments(args)],
         ...env
       }
     : { type: 'stdio', command: launcher, args, ...env }

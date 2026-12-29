@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { Store } from '../persistence/loading-store/store'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { resolveAeroKanbanRoot } from '../../cli/aero/aero-kanban-root'
 import {
   AeroAutonomyMutation,

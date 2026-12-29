@@ -18,7 +18,7 @@ import {
 import { aeroAutopilotGitEnvironment } from '../aero/autopilot/aero-autopilot-git'
 import { createAeroWindowOpener } from '../aero/window-opener/aero-window-opener'
 import { sendAeroOpenerRequest } from '../aero/window-opener/aero-window-opener-request'
-import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
+import { quitTeardownStartGate } from '../host/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { assertAeroTrustedSender } from './aero-trusted-sender'
 

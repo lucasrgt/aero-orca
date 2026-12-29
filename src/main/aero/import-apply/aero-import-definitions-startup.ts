@@ -21,11 +21,11 @@ export function startAeroDefinitionsAdoption(store: Store, runtime: OrcaRuntimeS
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
       return automation
     },
-    bots: () => runtime.bots.list(),
-    assertBotsEnabled: () => runtime.bots.assertEnabled(),
+    bots: () => runtime.parts.bots.records.list(),
+    assertBotsEnabled: () => runtime.parts.bots.records.assertEnabled(),
     // The same gate `orca bot create` passes through before the controller sees the params.
-    createBot: (params) => runtime.bots.create(BotCreate.parse(params)),
-    endBotFirstRun: (botId) => runtime.bots.endFirstRun(botId)
+    createBot: (params) => runtime.parts.bots.records.create(BotCreate.parse(params)),
+    endBotFirstRun: (botId) => runtime.parts.bots.records.endFirstRun(botId)
   }).catch((error: unknown) => {
     console.warn('[aero-import] could not adopt the staged routines and specialists', error)
   })

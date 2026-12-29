@@ -22,7 +22,7 @@ import {
   answerAeroPhoneQuestion
 } from '../aero/phone/aero-phone-ask-model'
 import type { Store } from '../persistence/loading-store/store'
-import { quitTeardownStartGate } from '../startup/quit/quit-teardown-start-gate'
+import { quitTeardownStartGate } from '../host/quit-teardown-start-gate'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 
 /** True as well when the controls cannot be read. */

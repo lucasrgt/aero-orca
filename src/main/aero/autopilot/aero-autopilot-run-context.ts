@@ -182,13 +182,13 @@ export async function prepareAeroAutopilotRun(
         // Another window or machine may have started or delivered this card since it was read.
         assertCardCanRun(current)
       }
+      const approved = current.autopilot_run
       if (
         requireCurrent &&
         state !== 'starting' &&
-        isAeroTomlTable(current.autopilot_run) &&
+        isAeroTomlTable(approved) &&
         Object.entries(record).some(
-          ([key, value]) =>
-            !['state', 'reason', 'pr'].includes(key) && current.autopilot_run[key] !== value
+          ([key, value]) => !['state', 'reason', 'pr'].includes(key) && approved[key] !== value
         )
       ) {
         throw new Error('The Autopilot approval changed; review the card again')

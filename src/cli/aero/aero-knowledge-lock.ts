@@ -114,14 +114,14 @@ async function withAeroLock<T>(
         `${target.subject} cannot be written to: Windows refuses new files in its folder`
       )
     }
-    if (held && (await isStale(path, held, limitMs, target.paid))) {
-      // Retry at once only after actually going through the break; a busy break lock means wait.
-      if (
-        (await breakStale(path, breakPath, token, held, limitMs, target.paid)) &&
-        Date.now() < deadline
-      ) {
-        continue
-      }
+    // Retry at once only after actually going through the break; a busy break lock means wait.
+    if (
+      held &&
+      (await isStale(path, held, limitMs, target.paid)) &&
+      (await breakStale(path, breakPath, token, held, limitMs, target.paid)) &&
+      Date.now() < deadline
+    ) {
+      continue
     }
     if (Date.now() >= deadline) {
       if (target.busy !== undefined) {

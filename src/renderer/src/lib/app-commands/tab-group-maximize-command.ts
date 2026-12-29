@@ -1,4 +1,4 @@
-import { isEventTargetInsideFloatingWorkspacePanel } from '@/components/floating-terminal/workspace/floating-workspace-terminal-actions'
+import { isEventTargetInsideFloatingWorkspacePanel } from '@/store/workspaces/floating/floating-workspace-terminal-actions'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
 import { isNativeChatPaneTarget } from '@/lib/text-input/focus/editable-target'
@@ -7,6 +7,7 @@ import type { KeybindingActionId } from '../../../../shared/keybindings/types'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { appStoreActions } from '../../store/actions'
 import { useAppStore } from '../../store/index'
+import { selectStartPageShown } from '../../store/slices/ui/start-page-state'
 
 type Claim = (actionId: KeybindingActionId, run: () => void) => boolean
 
@@ -23,7 +24,8 @@ export function tabGroupMaximizeCommandEntry(
         return false
       }
       const worktreeId = state.activeWorktreeId
-      if (useAppStore.getState().layoutByWorktree[worktreeId]?.type !== 'split') {
+      const store = useAppStore.getState()
+      if (selectStartPageShown(store) || store.layoutByWorktree[worktreeId]?.type !== 'split') {
         return false
       }
       return claim('tabGroup.toggleMaximize', () =>
@@ -44,10 +46,10 @@ export function tryToggleTabGroupMaximizeFromChatComposer(
     return false
   }
   const store = useAppStore.getState()
-  const targetWorktreeId = isEventTargetInsideFloatingWorkspacePanel(event.target)
-    ? FLOATING_TERMINAL_WORKTREE_ID
-    : store.activeWorktreeId
+  const inFloatingPanel = isEventTargetInsideFloatingWorkspacePanel(event.target)
+  const targetWorktreeId = inFloatingPanel ? FLOATING_TERMINAL_WORKTREE_ID : store.activeWorktreeId
   if (
+    (!inFloatingPanel && selectStartPageShown(store)) ||
     !targetWorktreeId ||
     store.layoutByWorktree[targetWorktreeId]?.type !== 'split' ||
     !keybindingMatchesAction(

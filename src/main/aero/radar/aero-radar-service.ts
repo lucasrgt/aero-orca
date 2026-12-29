@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { AERO_RADAR_PILOT_USD } from '../../../shared/aero/radar/aero-radar-pilot'
-import { quitTeardownStartGate } from '../../startup/quit/quit-teardown-start-gate'
+import { quitTeardownStartGate } from '../../host/quit-teardown-start-gate'
 import {
   aeroAutonomyRuntime,
   currentAeroAutonomyControl,

@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroLoopsSearchEntries(): SettingsSearchEntry[] {
         'aero.loop.settingsSearch',
         'Whether a /repeat loop clears a nearly full chat and goes on from a handoff.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.loop.keywords.repeat', 'repeat'),
-        ...translateSearchKeyword('aero.loop.keywords.context', 'context'),
-        ...translateSearchKeyword('aero.loop.keywords.rotation', 'rotation')
-      ]
+      keywords: searchKeywords([
+        ['aero.loop.keywords.repeat', 'repeat'],
+        ['aero.loop.keywords.context', 'context'],
+        ['aero.loop.keywords.rotation', 'rotation']
+      ])
     }
   ]
 }

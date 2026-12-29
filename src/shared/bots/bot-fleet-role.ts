@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { normalizeBotProjectKey } from './bot-project-groups'
+import { normalizeBotProjectKey } from './bot-project-key'
 
 export const BOT_ROLES = ['admiral', 'captain'] as const
 export type BotRole = (typeof BOT_ROLES)[number]

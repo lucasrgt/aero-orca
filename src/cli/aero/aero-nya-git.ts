@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { runProcess } from '@orca/process-host'
 import { resolveAeroRepoRoot } from '../../main/aero/aero-workspace-files'
 
@@ -39,7 +40,7 @@ export async function resolveAeroNyaRepository(start: string): Promise<string> {
   try {
     top = await runAeroNyaGit(start, ['rev-parse', '--show-toplevel'], { trim: true })
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = errorMessage(error)
     throw new Error(`not inside a Git repository: ${reason}`)
   }
   return resolveAeroRepoRoot(top)

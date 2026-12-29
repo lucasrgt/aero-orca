@@ -8,11 +8,12 @@ import type { NativeChatTurnStatus } from '../../../../../../shared/native-chat/
 
 const NO_TURN_CHOICES: ReadonlyMap<string, boolean> = new Map()
 
+/** A transcript's expanded turns, kept with its chat tab so a released view returns with them open. */
 export function useNativeChatExpandedTurns(
   transcriptKey: string,
   completed: Readonly<Record<string, NativeChatTurnStatus>>,
   expandByDefault: boolean
-): [ReadonlySet<string>, (turnKey: string) => void] {
+): [ReadonlySet<string>, (turnKey: string) => void, (turnKey: string) => void] {
   const [choices, setChoices] = useNativeChatViewState(
     `expanded-turns:${transcriptKey}`,
     NO_TURN_CHOICES,
@@ -43,5 +44,9 @@ export function useNativeChatExpandedTurns(
       }),
     [completed, expandByDefault, setChoices]
   )
-  return [expanded, toggle]
+  const expand = useCallback(
+    (turnKey: string) => setChoices((current) => chooseNativeChatExpanded(current, turnKey, true)),
+    [setChoices]
+  )
+  return [expanded, toggle, expand]
 }

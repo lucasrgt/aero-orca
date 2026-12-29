@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroInboxSearchEntries(): SettingsSearchEntry[] {
         'aero.inbox.settingsSearch',
         'Whether a note left by an agent or a routine also raises a system notification.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.inbox.keywords.inbox', 'inbox'),
-        ...translateSearchKeyword('aero.inbox.keywords.notification', 'notification'),
-        ...translateSearchKeyword('aero.inbox.keywords.bell', 'bell')
-      ]
+      keywords: searchKeywords([
+        ['aero.inbox.keywords.inbox', 'inbox'],
+        ['aero.inbox.keywords.notification', 'notification'],
+        ['aero.inbox.keywords.bell', 'bell']
+      ])
     }
   ]
 }

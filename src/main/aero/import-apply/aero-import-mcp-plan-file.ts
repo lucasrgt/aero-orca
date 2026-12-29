@@ -13,4 +13,3 @@ export const McpPlanFileSchema = z.object({
   // The plan holds the servers' environment values, so it is owner-only and gone once adopted.
   servers: z.array(z.object({ server: BotToolServerSchema, workspaces: McpServerWorkspacesSchema }))
 })
-export type McpPlanFile = z.infer<typeof McpPlanFileSchema>

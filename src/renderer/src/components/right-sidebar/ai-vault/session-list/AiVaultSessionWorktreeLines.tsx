@@ -9,7 +9,7 @@ import {
 import {
   aiVaultWorktreeStatusLabel,
   shouldShowAiVaultWorktreeStatusBadge
-} from './ai-vault-session-worktree-affordances'
+} from '@/lib/agent-session/resume/history/ai-vault-session-worktree-affordances'
 
 export function WorktreeMetadataLines({
   worktreeInfo,

@@ -22,7 +22,9 @@ async function profile() {
   return root
 }
 
-async function snapshot(root: string) {
+type Snapshot = (string | Snapshot)[][]
+
+async function snapshot(root: string): Promise<Snapshot> {
   const files = (await readdir(root)).sort()
   return Promise.all(
     files.map(async (name) => {

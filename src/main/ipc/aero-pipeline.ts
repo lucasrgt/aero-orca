@@ -5,7 +5,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { readAeroPipeline } from '../aero/aero-pipeline-read'
 import { ensureAeroStoreWatch } from '../aero/data-store/aero-data-store-watch'
 import type { Store } from '../persistence/loading-store/store'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { isFullTrustUIRenderer } from './ui'
 
 const ReadInput = lazyZodSchema(() =>

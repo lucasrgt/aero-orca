@@ -71,13 +71,17 @@ export function emitClaudeStructuredSessionEvent({
     deps.onEvent?.(event)
   }
   if (event.type === 'ended' || event.type === 'retiring') {
+    session?.recordUsage?.(null)
     session?.delivery.dispose()
     session?.childWork.clear()
+    session?.schedules.clear()
     session?.backgroundTasks.clear()
   } else if (event.type === 'message') {
     observeAeroClaudeGoalUsage(event.sessionId, event.message)
     observeAeroLoopSpend(event.sessionId, event.message)
+    session?.recordUsage?.(event.message)
     session?.childWork.observe(event.message, session.translator?.childToolOwner)
+    session?.schedules.observe(event.message)
     session?.backgroundTasks.observe(event.message, event.startsTurn === true)
   } else if (event.type === 'prompt-cancelled') {
     // Clear waiting before journaling cancellation so status cannot wait on a closed card.

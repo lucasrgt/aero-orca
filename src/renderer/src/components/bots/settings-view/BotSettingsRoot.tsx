@@ -1,4 +1,4 @@
-// The settings view's root: the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
+// The settings view's root: the bot's card, then Agent, how it works, Schedule, Soul and memory, Access and Notifications, then Delete.
 import { useContext, useState } from 'react'
 import {
   Activity,
@@ -24,29 +24,33 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useBotPermissionRowValue } from '../../settings/bots/BotGeneralSettings'
 import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import { botRoleDisplayLabel } from '../../../../../shared/bots/bot-fleet-role'
-import { formatBotLaunchSummary } from '../../../../../shared/bots/bot-launch'
-import { botLookAround, lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
-import { botTidyUp } from '../../../../../shared/bots/bot-tidy-up'
+import { formatBotLaunchSummary } from '../../../../../shared/bots/chats/bot-launch'
+import {
+  botLookAround,
+  lookAroundSupported
+} from '../../../../../shared/bots/look-around/bot-look-around'
+import { botTidyUp } from '../../../../../shared/bots/soul-memory/bot-tidy-up'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { BotHome } from '../../settings/bots/bot-home-files'
 import { useBotMemoryTopicCount } from '../../settings/bots/use-bot-memory-topics'
 import { useBotNotificationToggles } from '../../settings/bots/use-bot-notification-toggles'
 import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-setting'
-import { BotNameInlineEdit } from '../BotNameInlineEdit'
-import { BotPictureButton } from '../BotPictureButton'
-import { botAgentLabel } from '../bot-presentation'
-import { lookAroundValue, memoryValue, tidyUpValue } from '../bot-settings-row-states'
-import { useDeleteBot } from '../use-delete-bot'
+import { BotNameInlineEdit } from './BotNameInlineEdit'
+import { BotPictureButton } from '../avatars/BotPictureButton'
+import { botAgentLabel } from '../core/bot-presentation'
+import { lookAroundValue, memoryValue, tidyUpValue } from './bot-settings-row-states'
+import { useDeleteBot } from '../core/use-delete-bot'
 import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { BotShareFlow } from '../sharing/BotShareFlow'
 import { BotSharedFromLine } from './BotSharedFromLine'
 import { BotSharingGroup } from './BotSharingPage'
 import { useBotComputerName } from './BotComputerPage'
-import type { BotSettingsPage } from './bot-settings-place'
+import type { BotSettingsPage } from '@/lib/bots/settings/bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { BotAccessSettingsGroup } from './BotAccessSettingsGroup'
+import { BotWorkChoiceRows } from '../../settings/bots/BotWorkChoiceRows'
 import { BotProjectBindingGroup } from './BotProjectBindingGroup'
 import { appStoreActions } from '@/store/actions'
 
@@ -304,12 +308,13 @@ export function BotSettingsRoot({
         />
       </SettingsInsetGroup>
       <SettingsInsetGroup>
+        <BotWorkChoiceRows bot={bot} update={update} />
+        <BotItemsSettingsGroup bot={bot} update={update} />
+      </SettingsInsetGroup>
+      <SettingsInsetGroup>
         <BotProjectBindingGroup bot={bot} update={update} />
       </SettingsInsetGroup>
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
-      <SettingsInsetGroup>
-        <BotItemsSettingsGroup bot={bot} update={update} />
-      </SettingsInsetGroup>
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <BotAccessSettingsGroup bot={bot} open={open} />
       <BotSharingGroup bot={bot} open={open} />

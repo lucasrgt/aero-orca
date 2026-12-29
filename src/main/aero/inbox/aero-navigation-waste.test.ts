@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
-import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/journal-writer-changes'
+import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/writing/journal-writer-changes'
 import {
   aeroWorstNavigationWaste,
   createAeroNavigationObserver,

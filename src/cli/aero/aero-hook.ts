@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { parseAeroHookInput, formatAeroHookOutput } from '../../shared/aero/aero-agent-injection'
 import type { AeroHookEvent } from '../../shared/aero/aero-agent-injection'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -52,7 +53,7 @@ async function runHook(
       process.stdout.write(`${formatAeroHookOutput(event, context)}\n`)
     }
   } catch (error) {
-    console.error(`${command}: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`${command}: ${errorMessage(error)}`)
   }
 }
 

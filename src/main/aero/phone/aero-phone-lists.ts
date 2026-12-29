@@ -2,7 +2,7 @@ import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/
 import type { RuntimeWorktreePsSummary } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import { formatAutomationScheduleTime } from '../../../shared/automations/scheduling/automation-schedules'
-import { botAutomationWhenParts } from '../../../shared/bots/bot-automation-when'
+import { botAutomationWhenParts } from '#shared/bots/automations/bot-automation-when'
 import { translate } from '../../host/aero-translate-port'
 import type { AeroPhoneCard } from './aero-phone-buttons'
 import { aeroPhoneLine, aeroPhoneWhen } from './aero-phone-text'

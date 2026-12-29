@@ -7,7 +7,7 @@ import {
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS, isBotAgent, type BotAgent } from '../../shared/bot-types'
 import { BOT_ROLES, isBotRole, type BotRole } from '../../shared/bots/bot-fleet-role'
-import { BOT_TEMPLATES, botTemplate } from '../../shared/bots/bot-templates'
+import { BOT_TEMPLATES, botTemplate } from '#shared/bots/create/bot-templates'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
 

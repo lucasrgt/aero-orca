@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { useBotToolCredentialsRoot } from '../../bots/bot-tool-credentials'
+import { useBotToolCredentialsRoot } from '../../bots/tools/bot-tool-credentials'
 import {
   changeHostEntries,
   readMcpHostList,

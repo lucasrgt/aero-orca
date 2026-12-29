@@ -7,10 +7,10 @@ import {
   buildBotSidebarRows,
   type BotSidebarVirtualRow
 } from '../../../../shared/bots/bot-project-groups'
+import { normalizeBotProjectKey } from '../../../../shared/bots/bot-project-key'
 import { BotProjectHeaderRow } from './BotFleetGroupPicker'
 import { BotFleetChildFrame } from './BotFleetRolePicker'
-import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
-import { normalizeBotProjectKey } from '../../../../shared/bots/bot-project-groups'
+import { BotSidebarVirtualRows } from './sidebar/rows/BotSidebarVirtualRows'
 
 type GroupableEntry = Parameters<typeof buildBotSidebarRows>[0][number]
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { resolve } from 'node:path'
 import { aeroNyaScarToJson } from '../../shared/aero/aero-nya-scar-format'
 import type { AeroNyaRememberRequest } from '../../shared/aero/aero-nya-remember'
@@ -18,10 +19,7 @@ async function repositoryOf(flags: Flags, cwd: string, command: string): Promise
   assertAeroLocalExecution(flags, command, 'it reads and writes the git repo of this machine')
   const pathFlag = readAeroPathFlag(flags)
   return resolveAeroNyaRepository(resolve(cwd, pathFlag ?? '.')).catch((error: unknown) => {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      error instanceof Error ? error.message : String(error)
-    )
+    throw new RuntimeClientError('invalid_argument', errorMessage(error))
   })
 }
 

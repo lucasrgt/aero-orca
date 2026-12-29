@@ -1,4 +1,6 @@
+import type { FindFoldMode } from '#shared/locale-lowercase-index'
 import type { DomTextSearchScope } from '@/lib/text-search/dom-text-search-highlights'
+import { nativeChatDockFade } from '../../appearance/native-chat-dock-fade'
 
 // Share visibility rules between picking and revealing so a match deemed visible is never needlessly scrolled.
 
@@ -28,6 +30,8 @@ function outside(rect: Box, box: Box): boolean {
 }
 
 export type NativeChatFindGeometry = {
+  /** The transcript's view above its end fade. */
+  view: () => Box
   /** Fully inside the transcript's view and every scroll box around it, and not under opaque chrome. */
   inView: (match: Range, bar: Box | null) => boolean
   /** Cut off by a box that cannot scroll (a folded prompt, a truncated label): never shown. */
@@ -66,12 +70,20 @@ export function nativeChatFindGeometry(transcript: Element): NativeChatFindGeome
     match.startContainer.parentElement
       ?.closest('[data-native-chat-code-content]')
       ?.parentElement?.querySelector(':scope > [data-native-chat-code-header]') ?? null
+  let fade: number | undefined
+  // Text under the transcript's end fade is dimmed, so a match there still needs scrolling into view.
+  const view = (): Box => {
+    const rect = transcript.getBoundingClientRect()
+    fade ??= nativeChatDockFade(transcript)
+    return { top: rect.top, bottom: rect.bottom - fade, left: rect.left, right: rect.right }
+  }
   return {
+    view,
     inView: (match, bar) => {
       const rect = match.getBoundingClientRect()
       const codeHeader = codeHeaderOf(match)
       return (
-        within(rect, transcript.getBoundingClientRect()) &&
+        within(rect, view()) &&
         !(bar && overlaps(rect, bar)) &&
         !(codeHeader && overlaps(rect, codeHeader.getBoundingClientRect())) &&
         clipsOfMatch(match).every(
@@ -124,7 +136,10 @@ const SKIPPED_TEXT_SELECTOR = '.sr-only, [hidden], [data-native-chat-find-skip]'
 /** A streamed reply's text node while its words fade in: each new word is its own element. */
 export const WORD_GROUP_SELECTOR = '[data-word-group]'
 
-export function visibleTextScope(reuse: Range[], foldSearchVariants: boolean): DomTextSearchScope {
+export function visibleTextScope(
+  reuse: Range[],
+  foldSearchVariants: FindFoldMode
+): DomTextSearchScope {
   const rejected = new Map<HTMLElement, boolean>()
   return {
     rejectElement: (element) => {

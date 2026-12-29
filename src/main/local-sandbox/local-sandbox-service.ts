@@ -10,8 +10,8 @@ import {
   type LocalSandboxSummary
 } from '../../shared/local-sandbox/local-sandbox-types'
 import { removeEnvironment } from '../../shared/remote-runtime/host-store/runtime-environment-store'
-import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../ipc/runtime-environments/pairing/runtime-environment-pairing-verification'
-import { publishVerifiedPairing } from '../ipc/runtime-environments/pairing/runtime-environment-verified-pairing-publish'
+import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../runtime/environments/pairing/runtime-environment-pairing-verification'
+import { publishVerifiedPairing } from '../runtime/environments/pairing/runtime-environment-verified-pairing-publish'
 import {
   allocateLoopbackPort,
   checkDockerAvailability,

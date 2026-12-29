@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -30,15 +30,15 @@ export function getAeroChatCleanupSearchEntries(): SettingsSearchEntry[] {
         'aero.chatCleanup.searchDescription',
         'Clear idle finished chats from the Activity list automatically.'
       ),
-      keywords: [
+      keywords: searchKeywords([
         translate('aero.chatCleanup.enabled', 'Clear idle chats automatically'),
         translate('aero.chatCleanup.idleDays', 'Idle days before clearing'),
         translate('aero.chatCleanup.restore', 'Restore last cleanup'),
-        ...translateSearchKeyword('aero.chatCleanup.keywords.archive', 'archive'),
-        ...translateSearchKeyword('aero.chatCleanup.keywords.activity', 'activity'),
-        ...translateSearchKeyword('aero.chatCleanup.keywords.idle', 'idle'),
-        ...translateSearchKeyword('aero.chatCleanup.keywords.sweep', 'sweep')
-      ]
+        ['aero.chatCleanup.keywords.archive', 'archive'],
+        ['aero.chatCleanup.keywords.activity', 'activity'],
+        ['aero.chatCleanup.keywords.idle', 'idle'],
+        ['aero.chatCleanup.keywords.sweep', 'sweep']
+      ])
     }
   ]
 }

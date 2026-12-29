@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { AeroPipelineReading } from '../../../../../shared/aero/aero-pipeline-progress'
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
-import { useSourceControlWatchConsumer } from '../../editor/external-changes/watching/source-control-watch-consumers'
+import { useSourceControlWatchConsumer } from '@/lib/editor/external-changes/watching/source-control-watch-consumers'
 
 /** The pipeline run of the checkout at `path`, live from its file watcher; null path reads nothing. */
 export function useAeroPipeline(path: string | null): AeroPipelineReading | null {

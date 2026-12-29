@@ -20,7 +20,7 @@ import {
   isLocalScreenUrl,
   type NativeChatScreenDirective
 } from '../../../../shared/native-chat/visuals/native-chat-visual-directive'
-import type { NativeChatVisualOwner } from './media/visuals/native-chat-visual-owner'
+import type { NativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 
 type ScreenResolutionState =
   | { status: 'loading' }
@@ -347,6 +347,8 @@ export function NativeChatScreenCard({
                   : 'h-full w-full border-0'
               }
               style={dragPassthrough || !interactive ? { pointerEvents: 'none' } : undefined}
+              // oxlint-disable-next-line react/iframe-missing-sandbox -- a local screen on another origin; its viewer needs scripts and its own storage
+              sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock"
               referrerPolicy="no-referrer"
             />
             {!interactive ? (

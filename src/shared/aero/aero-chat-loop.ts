@@ -67,8 +67,6 @@ const loopSchema = lazyZodSchema(() =>
 )
 
 export type AeroChatLoop = z.infer<typeof loopSchema>
-export type AeroChatLoopPhase = AeroChatLoop['phase']
-export type AeroChatLoopPause = NonNullable<AeroChatLoop['paused']>
 
 export function readAeroChatLoop(value: unknown): AeroChatLoop | null {
   return loopSchema.safeParse(value).data ?? null

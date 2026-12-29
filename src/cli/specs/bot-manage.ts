@@ -2,7 +2,7 @@ import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const BOT_NOTES = [
-  'A bot lives on the computer that runs the command, in ~/.orca/bots/<name>.'
+  'A bot lives on the computer that runs the command, in ~/.orca/bots/<folder>.'
 ]
 export const BOT_CONFIG_FLAGS = [
   'name',

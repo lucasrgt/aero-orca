@@ -67,7 +67,7 @@ describe('store then read', () => {
       'links',
       '---'
     ])
-    const parsed = parseAeroKnowledgeItem(text, relative, new Date())
+    const parsed = parseAeroKnowledgeItem(text, relative, new Date('2026-01-01T00:00:00Z'))
     expect(parsed.ok && parsed.value).toMatchObject({
       id,
       slug: 'design/colors',

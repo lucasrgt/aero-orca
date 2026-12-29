@@ -23,7 +23,7 @@ import {
   codexArgsHookKeys,
   codexArgsMcpServerNames
 } from '../codex/structured/launch/codex-structured-launch-args'
-import { resolveCommandOnLocalPath } from '../ipc/command-path/command-path-resolver'
+import { resolveCommandOnLocalPath } from '../command-path/command-path-resolver'
 import { agentOwnMcpServerNames } from '../mcp-servers/agent-own-mcp-server-names'
 import { mcpServerEntriesForLaunch } from '../mcp-servers/mcp-host-list-launch'
 import { codexTerminalMcpArgs } from '../mcp-servers/terminal/codex-terminal-mcp-args'

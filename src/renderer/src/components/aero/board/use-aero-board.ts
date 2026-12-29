@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { AeroKanbanPanelSnapshot } from '../../../../../shared/aero/aero-kanban-panel'
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
-import { useSourceControlWatchConsumer } from '../../editor/external-changes/watching/source-control-watch-consumers'
+import { useSourceControlWatchConsumer } from '@/lib/editor/external-changes/watching/source-control-watch-consumers'
 
 type BoardLoad = { path: string; snapshot?: AeroKanbanPanelSnapshot; error?: string }
 

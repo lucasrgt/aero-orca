@@ -24,7 +24,7 @@ it('stops the running turn of a spent Claude goal, then clears the goal', async 
   rig = await createQueuedMessageTestRig({ agent: 'claude', restartable: true })
   const current = rig
   const id = await current.workingSend()
-  await current.host.settleLateDispatch({
+  await current.host.mutations.settleLateDispatch({
     sessionId: SESSION,
     clientMessageId: id,
     providerIdentity: { provider: 'claude', sessionId: THREAD, uuid: 'goal-prompt' }

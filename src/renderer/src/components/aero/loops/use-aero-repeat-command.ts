@@ -12,8 +12,8 @@ import type { NativeChatStructuredComposerTransport } from '../../native-chat/co
 import {
   clearNativeChatComposerDraftIfUnchanged,
   readNativeChatComposerDraft
-} from '../../native-chat/drafts/native-chat-composer-draft-store'
-import { structuredAgentSessionDraftScopeKey } from '../../native-chat/drafts/native-chat-draft-scope'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { aeroDraftIsPlainText } from '../scheduled-messages/aero-plain-draft'
 import { startAeroChatLoop } from './aero-loops-store'
 

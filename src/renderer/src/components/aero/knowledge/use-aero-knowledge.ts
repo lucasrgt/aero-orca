@@ -4,7 +4,7 @@ import type {
   AeroKnowledgeList
 } from '../../../../../shared/aero/aero-knowledge-panel'
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
-import { useSourceControlWatchConsumer } from '../../editor/external-changes/watching/source-control-watch-consumers'
+import { useSourceControlWatchConsumer } from '@/lib/editor/external-changes/watching/source-control-watch-consumers'
 import { describeAeroKnowledgeError } from './use-aero-knowledge-action'
 
 const TYPING_DELAY_MS = 150

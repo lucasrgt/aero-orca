@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import type { JournalSqlDatabase } from '../native-chat/agent-session-journal/database/journal-sql-database'
 import { prepareLegacyTranscriptImport } from '../native-chat/agent-session-journal/history-import/journal-legacy-import'
-import { openAgentSessionJournal } from '../native-chat/agent-session-journal/journal-store-factory'
+import { openAgentSessionJournal } from '../native-chat/agent-session-journal/store/journal-store-factory'
 import type { StructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
 import {

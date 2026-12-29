@@ -1,5 +1,6 @@
 // One readiness triage of a card (autopilot.rs `triage`), shared by the app's Triage button and the
 // kanban_card_triage tool: ask the user's own judge, compute the verdict and store it on the board.
+import { errorMessage } from '#shared/errors/error-message'
 import { join } from 'node:path'
 import type { AeroDataLocation } from '../../main/aero/data-store/aero-data-location'
 import { readGuardedFile } from '../../main/aero/aero-workspace-files'
@@ -84,10 +85,6 @@ export type AeroKanbanTriageRequest = {
   now?: () => Date
 }
 
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 /** Whether the user configured a judge of their own; without one no triage can run. */
 export async function hasAeroKanbanJudge(): Promise<boolean> {
   return (await readAeroUserJudgeConfig()) !== undefined
@@ -136,13 +133,13 @@ async function askJudge(judge: AeroJudge, prompt: string, language: string | und
     output = await judge(withAeroNyaOutputSchema(prompt, aeroKanbanTriageSchema(language)))
   } catch (error) {
     throw new AeroKanbanError(
-      `triage got no usable answer (${reasonOf(error)}). The card was left unchanged.`
+      `triage got no usable answer (${errorMessage(error)}). The card was left unchanged.`
     )
   }
   try {
     return parseAeroKanbanTriageAnswer(output, language)
   } catch (error) {
-    throw new AeroKanbanError(`${reasonOf(error)}. The card was left unchanged.`)
+    throw new AeroKanbanError(`${errorMessage(error)}. The card was left unchanged.`)
   }
 }
 
@@ -178,7 +175,7 @@ async function linkPieces(
       }))
       return
     } catch (error) {
-      failure = reasonOf(error)
+      failure = errorMessage(error)
     }
   }
   await store.transact({ required: [stem] }, (boards) => {
@@ -221,7 +218,7 @@ async function storeAnswer(
       await write('split', true)
       return
     } catch (error) {
-      await linkPieces(store, stem, cardId, await write({ failed: reasonOf(error) }, false))
+      await linkPieces(store, stem, cardId, await write({ failed: errorMessage(error) }, false))
       return
     }
   }

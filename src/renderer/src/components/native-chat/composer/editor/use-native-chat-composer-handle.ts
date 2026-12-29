@@ -1,6 +1,6 @@
 import { useCallback, useImperativeHandle, type ForwardedRef } from 'react'
 import type { ClipboardEventLike } from '../../paste/native-chat-clipboard-payload'
-import type { NativeChatComposerHandle } from '../native-chat-composer-types'
+import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { useNativeChatComposerPaste } from '../../paste/use-native-chat-composer-paste'
 import { useNativeChatGeneratedImageAttach } from '../../paste/use-native-chat-generated-image-attach'
 import type { UseNativeChatComposerPasteArgs } from '../../paste/native-chat-composer-paste-options'
@@ -28,6 +28,7 @@ export function useNativeChatComposerHandle(
   const { textareaRef, isComposing, setDraft, setActiveSuggestion, ...pasteArgs } = args
   const {
     insertTypedText,
+    replaceText,
     appendText: appendPlainText,
     acceptsText,
     insertPastedText,
@@ -83,11 +84,9 @@ export function useNativeChatComposerHandle(
     ...pasteArgs,
     insertTypedText: insertPastedTextOrFile
   })
-  const editorInput = useCallback(() => textareaRef.current, [textareaRef])
   const attachGeneratedImage = useNativeChatGeneratedImageAttach(
     pasteParts,
-    args.resolveAttachmentOwner,
-    editorInput
+    args.resolveAttachmentOwner
   )
 
   useImperativeHandle(
@@ -106,6 +105,7 @@ export function useNativeChatComposerHandle(
       focus,
       resend: args.resend,
       insertTypedText,
+      replaceText,
       insertPastedText: insertPastedTextOrFile,
       acceptsText,
       appendText,
@@ -120,6 +120,7 @@ export function useNativeChatComposerHandle(
       focus,
       args.resend,
       insertTypedText,
+      replaceText,
       insertPastedTextOrFile,
       acceptsText,
       appendText,

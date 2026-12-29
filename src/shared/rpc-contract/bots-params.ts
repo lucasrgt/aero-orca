@@ -1,8 +1,8 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_AGENTS, type Bot } from '../bot-types'
-import { BotTakeOverSchema } from '../bots/bot-take-over'
-import type { BotCancelledWait } from '../bots/bot-cancelled-waits'
+import { BotTakeOverSchema } from '../bots/work/bot-take-over'
+import type { BotCancelledWait } from '../bots/automations/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
 
@@ -129,6 +129,16 @@ export const BotChatOpen = lazyZodSchema(() =>
   })
 )
 
+/** Some of a bot's chats, by the ids `orca bot chats` prints, closed with their history kept. */
+export const BotChatsClose = lazyZodSchema(() =>
+  z.object({
+    /** The bot by id or name, resolved by the host from its roster alone. */
+    bot: OptionalString,
+    callerSessionId: OptionalString,
+    chatIds: z.array(z.string().min(1)).min(1).max(100)
+  })
+)
+
 /** Every bot with what it is for; run from a bot's chat, that bot is marked as itself. */
 /** `allComputers`: the paired servers' bots too, after this host's own; `withoutChats`: no Chats
  *  line, so no bot's chats are read. */
@@ -174,12 +184,14 @@ export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
     | 'itemsCleared'
     | 'itemActivityMarks'
     | 'shares'
+    | 'slackPending'
+    | 'teamsCompanies'
   > & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
   }
 export type BotDeleteParams = z.infer<typeof BotDelete>
-export { BotAvatarRead, BotAvatarUpload, type BotAvatarUploadParams } from './bot-avatar-params'
+export { BotAvatarRead, BotAvatarUpload } from './bot-avatar-params'
 export type BotSessionStartParams = z.infer<typeof BotSessionStart>
 /** A run that couldn't start, sent again from its card in that chat. */
 export const BotRunSendAgainParams = lazyZodSchema(() =>
@@ -192,4 +204,4 @@ export const BotRunSendAgainParams = lazyZodSchema(() =>
 export type BotTakeOverParams = z.infer<typeof BotTakeOverParams>
 export type BotChatResetParams = z.infer<typeof BotChatReset>
 
-export { applyBotMemberUpdates, applyBotUpdates } from './bots-params-apply'
+export { applyBotUpdates } from './bots-params-apply'

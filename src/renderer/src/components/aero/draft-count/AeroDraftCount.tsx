@@ -2,9 +2,9 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type React from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { subscribeToNativeChatComposerDraft } from '../../native-chat/drafts/native-chat-composer-draft-store'
+import { subscribeToNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { resolveNativeChatPastedText } from '../../native-chat/paste/native-chat-composer-pasted-text-references'
-import { readNativeChatDraftCache } from '../../native-chat/drafts/native-chat-draft-views'
+import { readNativeChatDraftCache } from '@/store/native-chat/drafts/native-chat-draft-views'
 
 /** AF's quiet character count beside Send, hidden while the draft is empty; only it re-renders per key. */
 export function AeroDraftCount({ scopeKey }: { scopeKey: string }): React.JSX.Element | null {

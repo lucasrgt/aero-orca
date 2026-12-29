@@ -48,7 +48,7 @@ export async function previewAeroCrash(
   // Before upstream formats them: its own redaction cuts a path at its first space.
   const notes = typed && redactAeroCrashText(typed, identity)
   const text = redactAeroCrashText(
-    report ? formatCrashReportText(report, notes) : buildUncapturedCrashReportText(notes),
+    report ? formatCrashReportText(report, notes) : buildUncapturedCrashReportText({ notes }),
     identity
   )
   const preview = {

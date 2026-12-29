@@ -15,7 +15,7 @@ import { translateMain } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import { mainWindow } from '../window/app-window-registry'
 import { sendToAllFullWindows } from '../window/app-window-routing'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
+import { resolveAuthorizedPath } from '../filesystem/access/filesystem-auth'
 import { aeroPhoneNotices } from './aero-phone'
 import { isFullTrustUIRenderer } from './ui'
 

@@ -211,4 +211,3 @@ export function createAeroIntake(services: AeroIntakeServices) {
     }
   }
 }
-export type AeroIntake = ReturnType<typeof createAeroIntake>

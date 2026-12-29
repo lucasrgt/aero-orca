@@ -12,7 +12,7 @@ export function startAeroMcpAdoption(runtime: OrcaRuntimeService): void {
   }
   started = true
   void adoptAeroMcpServers(app.getPath('userData'), mcpHostListFolder(), () =>
-    runtime.notifyMcpServersChanged()
+    runtime.parts.events.notifyMcpServersChanged()
   ).catch((error: unknown) => {
     console.warn('[aero-import] could not adopt the staged MCP servers', error)
   })

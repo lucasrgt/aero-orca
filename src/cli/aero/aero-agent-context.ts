@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { join, resolve } from 'node:path'
 import {
   AERO_AGENT_RECALL_LIMIT,
@@ -64,6 +65,6 @@ export async function aeroPromptRecallContext(cwd: string, prompt: string): Prom
     })
     return scars.length === 0 ? null : fitAeroRecallContext(scars.map(aeroNyaScarToJson))
   } catch (error) {
-    return formatAeroRecallErrorContext(error instanceof Error ? error.message : String(error))
+    return formatAeroRecallErrorContext(errorMessage(error))
   }
 }

@@ -14,8 +14,8 @@ import {
   getStructuredAgentSessionHost,
   onStructuredAgentSessionHostChanged
 } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { quitTeardownStartGate } from '../../startup/quit/quit-teardown-start-gate'
+import type { ChatHostRuntime } from '../../runtime/session-tabs/chat/structured-chat-host-contract'
+import { quitTeardownStartGate } from '../../host/quit-teardown-start-gate'
 import { readAeroWorkspace } from '../aero-workspace-reader'
 import {
   currentAeroAutonomyControl,
@@ -110,9 +110,7 @@ export const actOnAeroChatLoop = async (id: string, action: AeroLoopAction): Pro
   (await loops()).driver.act(id, action)
 
 /** Loops saved by the last run carry on once their chats' host is up. */
-export function startAeroLoops(
-  runtime: Pick<OrcaRuntimeService, 'ensureStructuredAgentSessionHost'>
-): void {
+export function startAeroLoops(runtime: ChatHostRuntime): void {
   if (tick) {
     return
   }
@@ -139,7 +137,7 @@ export function startAeroLoops(
       return
     }
     if (!getStructuredAgentSessionHost()) {
-      await runtime.ensureStructuredAgentSessionHost()
+      await runtime.parts.chatHost.ensureStructuredAgentSessionHost()
     }
     await driver.tick()
   }

@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -28,11 +28,11 @@ export function getAeroCrashReportsSearchEntries(): SettingsSearchEntry[] {
         'aero.crash.searchDescription',
         'Shows the last crash and opens a GitHub issue about it.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.crash.keywords.crash', 'crash'),
-        ...translateSearchKeyword('aero.crash.keywords.freeze', 'freeze'),
-        ...translateSearchKeyword('aero.crash.keywords.issue', 'issue')
-      ]
+      keywords: searchKeywords([
+        ['aero.crash.keywords.crash', 'crash'],
+        ['aero.crash.keywords.freeze', 'freeze'],
+        ['aero.crash.keywords.issue', 'issue']
+      ])
     }
   ]
 }

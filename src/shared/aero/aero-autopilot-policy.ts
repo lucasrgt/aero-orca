@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors/error-message'
 import { z } from 'zod'
 import { describeZodIssues } from './aero-parse-result'
 import { aeroI64, parseAeroToml } from './aero-toml-integers'
@@ -171,7 +172,7 @@ export function parseAeroAutopilotPolicy(raw: string): AeroAutopilotReading {
   try {
     document = parseAeroToml(raw)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     return unusableAeroAutopilotReading(`does not parse (${message.trim().replace(/\n/g, ' ')})`)
   }
   const parsed = AeroAutopilotPolicySchema.safeParse(document)

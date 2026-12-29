@@ -1,3 +1,4 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -72,10 +73,6 @@ function sameSnapshot(a: Snapshot | undefined, b: Snapshot | undefined): boolean
   return a === undefined || b === undefined
     ? a === b
     : a.hash === b.hash && a.mtimeNs === b.mtimeNs && a.size === b.size
-}
-
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function createAeroKanbanStore(
@@ -259,7 +256,7 @@ export function createAeroKanbanStore(
         }
         const left = staged.slice(index).map((entry) => entry.stem)
         throw new AeroKanbanError(
-          `${reasonOf(error)}; boards already written: ${[...written].join(', ')}; not written: ${left.join(', ')}`
+          `${errorMessage(error)}; boards already written: ${[...written].join(', ')}; not written: ${left.join(', ')}`
         )
       }
     }
@@ -284,11 +281,11 @@ export function createAeroKanbanStore(
           for (let tries = 1; tries <= MAX_ATTEMPTS; tries += 1) {
             const outcome = await attempt(options, apply, written).catch((error: unknown) => {
               // A retry that fails before its writes must still say what an earlier try wrote.
-              if (written.size === 0 || reasonOf(error).includes('boards already written:')) {
+              if (written.size === 0 || errorMessage(error).includes('boards already written:')) {
                 throw error
               }
               throw new AeroKanbanError(
-                `${reasonOf(error)}; boards already written: ${[...written].join(', ')}`
+                `${errorMessage(error)}; boards already written: ${[...written].join(', ')}`
               )
             })
             if (outcome !== 'conflict') {

@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { translateSearchKeyword } from '../../settings/search/settings-search-keywords'
+import { searchKeywords } from '../../settings/search/settings-search-keywords'
 import {
   matchesSettingsSearch,
   type SettingsSearchEntry
@@ -27,11 +27,11 @@ export function getAeroSessionStripSearchEntries(): SettingsSearchEntry[] {
         'aero.sessionStrip.searchDescription',
         'A row of tabs above the workspace with the agents running in any project and the chats you keep.'
       ),
-      keywords: [
-        ...translateSearchKeyword('aero.sessionStrip.keywords.tabs', 'tabs'),
-        ...translateSearchKeyword('aero.sessionStrip.keywords.projects', 'projects'),
-        ...translateSearchKeyword('aero.sessionStrip.keywords.running', 'running')
-      ]
+      keywords: searchKeywords([
+        ['aero.sessionStrip.keywords.tabs', 'tabs'],
+        ['aero.sessionStrip.keywords.projects', 'projects'],
+        ['aero.sessionStrip.keywords.running', 'running']
+      ])
     }
   ]
 }

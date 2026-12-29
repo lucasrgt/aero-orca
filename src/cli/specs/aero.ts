@@ -16,6 +16,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'import', 'stage'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: 'Copy migration data into an isolated rehearsal folder'
+    },
     summary: 'Stage Aero data into a new isolated rehearsal folder without changing the source',
     usage: 'orca aero import stage --source <constellation> --directory <parent> [--json]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'source', 'directory'],
@@ -26,6 +30,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'import', 'apply'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: 'Build the Aero Orca profile from a stage'
+    },
     summary: 'Build the Aero Orca profile from a stage: chats, language, autonomy grants',
     usage:
       'orca aero import apply --stage <aero-rehearsal-folder> [--profile <dir>] [--dry-run] [--json]',
@@ -62,6 +70,11 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'inspect'],
+    rootHelp: {
+      section: 'AeroFortress',
+      order: -1,
+      summary: 'Report the AeroFortress artifacts found in a repo'
+    },
     summary:
       'Report the AeroFortress artifacts (knowledge, boards, autopilot, routines) found in a repo',
     usage: 'orca aero inspect [--path <repo> | --profile <constellation>] [--json]',
@@ -75,6 +88,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'mcp'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: "Serve a repo's AeroFortress knowledge network as an MCP server"
+    },
     summary: "Serve a repo's AeroFortress knowledge network to an agent as an MCP server (stdio)",
     usage: 'orca aero mcp [--path <repo>]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'read-only'],
@@ -117,6 +134,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'nya', 'recall'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: 'Recall the Not You Again scars relevant to a task and paths'
+    },
     summary: 'Recall the Not You Again scars (reusable lessons) relevant to a task and its paths',
     usage:
       'orca aero nya recall --task <text> [--paths <glob>]... [--limit <n>] [--path <repo>] [--json]',
@@ -133,6 +154,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'nya', 'remember'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: 'Record a corrected, reusable failure as a scar'
+    },
     summary:
       'Record a corrected, reusable failure as a Not You Again scar, or append an occurrence',
     usage:
@@ -164,6 +189,10 @@ export const AERO_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['aero', 'nya', 'check'],
+    rootHelp: {
+      section: 'AeroFortress',
+      summary: 'Audit the git diff for a recurrence of a known scar'
+    },
     summary: 'Audit the git diff for a recurrence of a known scar with an isolated LLM judge',
     usage: 'orca aero nya check [--base <rev>] [--path <repo>] [--json]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'base'],
