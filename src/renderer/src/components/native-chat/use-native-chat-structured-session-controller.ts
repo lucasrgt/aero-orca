@@ -6,7 +6,7 @@ import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/
 import { nativeChatQueueFollowUps } from '../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import { botQueueFollowUps } from '../../../../shared/bots/settings/bot-follow-up-behavior'
 import { useBotForChat } from '@/lib/bots/workspaces/bot-workspace'
-import { useNativeChatTabVisualOwner } from '@/lib/agent-session/tab-identity/use-native-chat-tab-visual-owner'
+import { useNativeChatTabVisualOwner } from './use-native-chat-tab-visual-owner'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { useAppStoreKey } from '@/store/use-app-store-keys'

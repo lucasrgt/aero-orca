@@ -7,6 +7,7 @@ import { useAppStore } from '@/store'
 import type { GitHubWorkItem } from '#shared/github/work-items/work-item-types'
 import type { GitHubPrStartPoint } from '#shared/worktree/types'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
+import { setAeroNewChatDialogShown } from '../aero/new-chat/aero-new-chat-dialog-setting'
 import NewWorkspaceComposerCard from '../new-workspace/composer/NewWorkspaceComposerCard'
 import { NewWorkspaceComposerBody } from './NewWorkspaceComposerBody'
 
@@ -116,11 +117,14 @@ beforeEach(() => {
     },
     true
   )
+  // Fork: without this a plain New creates at once instead of opening the form.
+  setAeroNewChatDialogShown(true)
   store().openModal('new-workspace-composer', { initialRepoId: 'shop' })
 })
 
 afterEach(() => {
   cleanup()
+  setAeroNewChatDialogShown(false)
   vi.restoreAllMocks()
   vi.useRealTimers()
 })

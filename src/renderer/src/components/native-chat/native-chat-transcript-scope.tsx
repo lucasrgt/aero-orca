@@ -4,7 +4,7 @@ import {
   NativeChatVisualOwnerContext,
   type NativeChatVisualOwner
 } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
-import { useNativeChatTabVisualOwner } from '@/lib/agent-session/tab-identity/use-native-chat-tab-visual-owner'
+import { useNativeChatTabVisualOwner } from './use-native-chat-tab-visual-owner'
 import {
   NativeChatMarkdownImageOwnerContext,
   useNativeChatTabMarkdownImageOwner,

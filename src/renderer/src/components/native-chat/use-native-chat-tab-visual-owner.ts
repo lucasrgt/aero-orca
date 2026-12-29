@@ -1,9 +1,9 @@
-// Apart from the owner context: the bot catalog reads that context, and this hook reads the bot catalog.
+// Fork: apart from the owner context, which the bot catalog reads; this hook reads the bot catalog.
 import { useMemo } from 'react'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { NativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
+import { useNativeChatTabOwnerWorktreeId } from '@/lib/agent-session/tab-identity/use-native-chat-tab-owner'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useEmbeddedBotForTab } from '@/components/bots/embedded-bot-tab'
-import type { NativeChatVisualOwner } from './native-chat-visual-owner'
-import { useNativeChatTabOwnerWorktreeId } from './use-native-chat-tab-owner'
 
 /** Null for a bridge chat (no target), which reads no visuals. */
 export function useNativeChatTabVisualOwner(
